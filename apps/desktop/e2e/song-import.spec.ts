@@ -1,7 +1,8 @@
 // The ProPresenter import on Sånger (spec 02 "Import card", SONG-R35–R44): `.pro` files chosen or
-// dropped become songs with their parts and labels; a file with no text is counted, a duplicate asked
-// about. The files are built here (packages/core/test/node/pro-fixture.ts), as real songs are under copyright.
+// dropped, or those in a `.probundle` or `.proplaylist` export, become songs with their parts and labels; a file with
+// no text is counted, a duplicate asked about. The files are built here (packages/core/test/node/pro-fixture.ts), as real songs are under copyright.
 import { expect, test } from '@playwright/test';
+import { makeZip, utf8Encode } from '@gp/core';
 import { pro } from '../../../packages/core/test/node/pro-fixture.ts';
 import { launch, type Desktop } from './apps.ts';
 import { dropFiles, openAdmin, setUpHost } from './flows.ts';
@@ -31,6 +32,25 @@ test('chosen .pro files become songs with their parts and labels; a file without
   await expect(page.getByLabel('Delar 1', { exact: true })).toHaveValue('Ett');
   await expect(page.getByLabel('Delar 2', { exact: true })).toHaveValue('Två');
   await expect(page.getByRole('combobox', { name: 'Etikett' })).toHaveText(['Verse 1', 'Chorus']);
+});
+
+test('a ProPresenter bundle’s .pro files become songs, its media and a Mac’s copies passed over', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openAdmin(page, 'Sånger');
+  const song = file('Hos Dig', ['Ett', 'Två']);
+  const bundle = makeZip([
+    { name: 'Hos Dig.pro', data: new Uint8Array(song.buffer) },
+    { name: 'Media/Bakgrund.jpg', data: utf8Encode('not a picture') },
+    { name: '__MACOSX/._Hos Dig.pro', data: utf8Encode('resource fork') },
+  ]);
+
+  await page.getByTestId('pro-file').setInputFiles([{ name: 'Söndag.probundle', mimeType: 'application/zip', buffer: Buffer.from(bundle) }]);
+
+  await expect(page.getByRole('status').filter({ hasText: 'ny' })).toHaveText('1 ny.');
+  await page.getByRole('link', { name: 'Hos Dig' }).click();
+  await expect(page.getByLabel('Delar 2', { exact: true })).toHaveValue('Två');
 });
 
 test('a name the library has is asked about per song, with both texts to compare, and skipped or replaced as chosen', async () => {

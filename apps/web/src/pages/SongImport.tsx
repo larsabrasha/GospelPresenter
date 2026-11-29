@@ -16,7 +16,7 @@ import {
   IMPORT_BATCH,
   importResult,
   importResultText,
-  isProPresenterFile,
+  proFilesOf,
   MAX_PRO_BYTES,
   namesakes,
   planImport,
@@ -60,7 +60,8 @@ export function useSongImport(library: Song[] | undefined) {
 
   const files = async (chosen: File[]) => {
     if (stage) return;
-    const pro = chosen.filter((f) => isProPresenterFile(f.name));
+    // A bundle's or a playlist's .pro files as files of their own (Lars, 2026-11-29).
+    const pro = await proFilesOf(chosen);
     if (!pro.length) return setMessage({ text: t('songs.import.none'), error: true });
     setMessage(null);
     setStage('reading');
@@ -121,7 +122,7 @@ export function useSongImport(library: Song[] | undefined) {
     <input
       ref={picker}
       type="file"
-      accept=".pro"
+      accept=".pro,.probundle,.proplaylist"
       multiple
       hidden
       disabled={busy}

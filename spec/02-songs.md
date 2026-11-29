@@ -377,6 +377,8 @@ Search
 Import (ProPresenter 7)
 - **SONG-R35** Only files whose name ends in `.pro` (case-insensitive) are considered; none →
   "Inga .pro-filer att importera" (device) / HTTP 400 "No .pro files" (web). `UploadEndpoints.cs:241-249`; `Songs.razor:288-303`
+  (2.0, Lars 2026-11-29: a ProPresenter `.probundle` or `.proplaylist` export, a zip, is opened and its `.pro` files
+  considered, its media and a Mac's `__MACOSX` copies passed over.)
 - **SONG-R36** Title = first non-placeholder of: the presentation name stored in the file, the file
   name without extension, the CCLI song title; else "Untitled". Placeholder =
   `^untitled([ _-]*\d+)?$` (case-insensitive) or blank. `GospelPresenter.Shared/Services/ProPresenterParser.cs:46-49,198`; `GospelPresenter.UnitTests/Services/ProPresenterTitleTests.cs:12-70`

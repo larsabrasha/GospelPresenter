@@ -286,7 +286,7 @@ A **Programpunkt** is an item of its own kind (`header`): a name only, a point o
 ("Kollekt", "Bön – Anna", "Predikan" before its slideshow), so the running order is the whole service, as Planning
 Center's items without media. It looks as any item does: its own icon (a point with a line) and its name in the
 running order, its name and comment in the slide list, and nothing under it (Lars, 2026-11-05: no bold heading, no
-second kind for sections, no syntax for them). It has no slides: presenting steps over it (PRES-R42). It is added
+second kind for sections, no syntax for them). It has no slides: the arrows land on it, and nothing shows it (PRES-R42). It is added
 from +, which is a menu on every device: the kinds in their order, singular (**Sång**, **Bibeltext**, **Bild**,
 **Ljud**, **Video**, **Bildspel**), then under a line **Programpunkt**. A kind opens the add dialog of that kind
 alone, titled "Lägg till sång" and so on, without the row of tabs, on a computer too, so Ctrl/⌘+1…6 are gone (Lars,
@@ -514,9 +514,12 @@ ManageOrganizationAudios), newest deletion first (tie → id).
   Escape "Esc", Delete "Del"; letters verbatim (`Shortcut.cs:37-61`).
 - PRES-R41 List navigation never wraps; first ↓ from nothing lands on the first item, first ↑ on the
   last; Home/End jump; any modifier disables movement (`S/Utils/ListNavigation.cs:28-94`).
-- PRES-R42 A programme point (`header`, section 2f) has no slides: stepping while presenting passes it, and the screen
-  does not change for it. It is inserted after an item, last, or right before an item (`beforeItemId`, the mutator's;
-  the app's menus add after an item only).
+- PRES-R42 A programme point (`header`, section 2f) has no slides and is never shown (Lars, 2026-11-29): the arrows
+  land on it, so the service's place shows (its row in the running order selected and, on a computer, its name over the
+  slide list with nothing under it: Lars, 2026-11-29, nothing special), and ↵ there changes nothing on the outputs; the next
+  arrow goes on to the item after it. Space and the clicker's keys step over it, from the slide before to the one
+  after. So does any item with no slides (a song in the trash). It is inserted after an item, last, or right before
+  an item (`beforeItemId`, the mutator's; the app's menus add after an item only).
 - PRES-R43 An item's comment (`note`, one line of ≤ 200 characters, blank stored as null) is shown in the running order only,
   never on an output; it is copied with the item into a template and out of one.
 
@@ -668,8 +671,9 @@ ManageOrganizationAudios), newest deletion first (tie → id).
 - PRES-A37 Given a caller of org A, when they call any presentation/item write with org A's id and an id
   belonging to org B, then nothing in org B changes (API/sync-level test).
 - PRES-A38 Given a running order, when the user chooses + → Programpunkt and names it, then the point is in the list;
-  when they choose Lägg till efter › Programpunkt on the first item, then a point stands right after it; presenting, the
-  arrows step from the item before a point to the one after it.
+  when they choose Lägg till efter › Programpunkt on the first item, then a point stands right after it; presenting, →
+  from the item before a point lands on it and ↵ there leaves the output as it is; the next → goes on to the item after
+  it, and the clicker's PageDown steps from the item before to the one after.
 - PRES-A39 Given an item, when the user writes a comment under Kommentar in its ⋯, then the comment shows under the
   item's name, and not on the output.
 - PRES-A40 Given presentations planned, undated and past, when **Tabell** is chosen on the start page, then the

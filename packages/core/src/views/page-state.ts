@@ -210,7 +210,10 @@ export function pageEventView(args: unknown) {
     case 'show': {
       const at = needPart();
       const item = needItem();
-      if (p.presenting) {
+      // A programme point (an item with no slides) is never shown (Lars, 2026-11-29): a tap makes it ready, as the
+      // arrows do. One not in the order yet (just added, ⌘K's Lägg till och visa) is shown, its slides on their way.
+      const stop = p.has(item) && p.count(item) === 0;
+      if (p.presenting && !stop) {
         p.set('picked', null);
         live = { itemId: item, partIndex: at, black: false };
       } else {

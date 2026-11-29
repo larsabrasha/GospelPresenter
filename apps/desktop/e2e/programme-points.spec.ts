@@ -1,5 +1,6 @@
 // Programme points and comments in the running order (spec 03 2f, PRES-A38, A39): + is a menu with Programpunkt under
-// the kinds, an item's Lägg till efter › Programpunkt puts a point right after it, presenting steps over a point, and a
+// the kinds, an item's Lägg till efter › Programpunkt puts a point right after it, the arrows land on a point and
+// nothing shows it, the clicker stepping over it (Lars, 2026-11-29), and a
 // comment never reaches a screen.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
@@ -11,7 +12,7 @@ test.afterEach(async () => {
   host = undefined;
 });
 
-test("a programme point from + and one from an item's Lägg till efter stand in the running order, and presenting steps over them (PRES-A38)", async () => {
+test("a programme point from + and one from an item's Lägg till efter stand in the running order, and presenting lands on one without showing it (PRES-A38)", async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
@@ -38,6 +39,21 @@ test("a programme point from + and one from an item's Lägg till efter stand in 
   await page.getByRole('button', { name: 'Starta presentation' }).click();
   const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
   await output.getByTestId('output').waitFor();
+  await pickItem(page, 'Sång A');
+  await page.getByRole('button', { name: 'Sång A 1' }).click();
+  await expect(output.getByTestId('slide-text')).toHaveText('A ett');
+  // → lands on Predikan, its row selected and its name over the slide list: the output stays as it is, and ↵ there
+  // shows nothing.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('live-slides').getByRole('heading', { name: 'Predikan' })).toBeVisible();
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/stop-landed.png` });
+  await expect(rows.nth(1).locator('[aria-pressed="true"]')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(output.getByTestId('slide-text')).toHaveText('A ett');
+  // → goes on to Sång B's first slide, ↵ shows it; the clicker's PageDown steps over a point, from A to B.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(output.getByTestId('slide-text')).toHaveText('B ett');
   await pickItem(page, 'Sång A');
   await page.getByRole('button', { name: 'Sång A 1' }).click();
   await expect(output.getByTestId('slide-text')).toHaveText('A ett');

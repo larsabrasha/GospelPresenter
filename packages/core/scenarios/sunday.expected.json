@@ -311,11 +311,11 @@
           "state": {
             "followed": "i1",
             "picked": {
-              "itemId": "i1",
-              "partIndex": 1
+              "itemId": "i2",
+              "partIndex": 0
             },
             "presenting": true,
-            "selectedId": "i1",
+            "selectedId": "i2",
             "typed": ""
           }
         },
@@ -323,17 +323,20 @@
           "event": {
             "type": "delete"
           },
-          "command": null,
-          "handled": false,
+          "command": {
+            "itemId": "i2",
+            "type": "remove"
+          },
+          "handled": true,
           "live": null,
           "state": {
             "followed": "i1",
             "picked": {
-              "itemId": "i1",
-              "partIndex": 1
+              "itemId": "i2",
+              "partIndex": 0
             },
             "presenting": true,
-            "selectedId": "i1",
+            "selectedId": "i2",
             "typed": ""
           }
         },
@@ -349,11 +352,11 @@
           "state": {
             "followed": "i1",
             "picked": {
-              "itemId": "i1",
-              "partIndex": 1
+              "itemId": "i2",
+              "partIndex": 0
             },
             "presenting": true,
-            "selectedId": "i1",
+            "selectedId": "i2",
             "typed": ""
           }
         }
@@ -482,11 +485,11 @@
           "state": {
             "followed": "i1",
             "picked": {
-              "itemId": "i1",
-              "partIndex": 1
+              "itemId": "i2",
+              "partIndex": 0
             },
             "presenting": true,
-            "selectedId": "i1",
+            "selectedId": "i2",
             "typed": ""
           }
         },
@@ -494,17 +497,20 @@
           "event": {
             "type": "delete"
           },
-          "command": null,
-          "handled": false,
+          "command": {
+            "itemId": "i2",
+            "type": "remove"
+          },
+          "handled": true,
           "live": null,
           "state": {
             "followed": "i1",
             "picked": {
-              "itemId": "i1",
-              "partIndex": 1
+              "itemId": "i2",
+              "partIndex": 0
             },
             "presenting": true,
-            "selectedId": "i1",
+            "selectedId": "i2",
             "typed": ""
           }
         },
@@ -520,11 +526,11 @@
           "state": {
             "followed": "i1",
             "picked": {
-              "itemId": "i1",
-              "partIndex": 1
+              "itemId": "i2",
+              "partIndex": 0
             },
             "presenting": true,
-            "selectedId": "i1",
+            "selectedId": "i2",
             "typed": ""
           }
         }

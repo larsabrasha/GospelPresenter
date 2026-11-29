@@ -1,4 +1,4 @@
-import type { MutatorArgs } from '@gp/core';
+import { readZip, zipEntryBytes, type MutatorArgs } from '@gp/core';
 import { songImportDuplicates, songNamesakes, type DuplicateChoice, type ImportedSong } from '@gp/core/core';
 import { t } from '../i18n.ts';
 
@@ -18,7 +18,32 @@ export const IMPORT_BATCH = 500;
 export const MAX_PRO_BYTES = 25 * 1024 * 1024;
 
 /** Whether a file name is one the import considers (SONG-R35); the file itself is read by the core. */
-export const isProPresenterFile = (fileName: string) => fileName.toLowerCase().endsWith('.pro');
+const isProPresenterFile = (fileName: string) => fileName.toLowerCase().endsWith('.pro');
+
+/** A ProPresenter bundle or playlist export: a zip of its .pro files and their media (Lars, 2026-11-29). */
+const isProPresenterBundle = (fileName: string) => /\.(probundle|proplaylist)$/i.test(fileName);
+
+/**
+ * The .pro files chosen, those inside a bundle or a playlist taken out as files of their own (a Mac's `__MACOSX` copies
+ * left out); a bundle that does not open as a zip is passed over, as a file that is neither.
+ */
+export async function proFilesOf(chosen: File[]): Promise<File[]> {
+  const out: File[] = [];
+  for (const f of chosen) {
+    if (isProPresenterFile(f.name)) out.push(f);
+    if (!isProPresenterBundle(f.name)) continue;
+    try {
+      const data = new Uint8Array(await f.arrayBuffer());
+      for (const e of readZip(data)) {
+        const name = e.name.split('/').pop() ?? '';
+        if (isProPresenterFile(name) && !e.name.startsWith('__MACOSX/') && !name.startsWith('._')) out.push(new File([new Uint8Array(zipEntryBytes(data, e))], name));
+      }
+    } catch {
+      // Not a zip: nothing in it to read.
+    }
+  }
+  return out;
+}
 
 /** A library song whose name an imported song has, with its parts' text in order. */
 export interface LibrarySong {
