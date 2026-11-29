@@ -23,6 +23,9 @@ export const DANGER_ROW =
   'sm:self-start sm:w-auto sm:min-h-0 sm:h-9 sm:py-0 sm:rounded-full sm:bg-red-500/10 sm:hover:bg-red-500/16 sm:dark:bg-red-400/15 sm:dark:hover:bg-red-400/22';
 
 /** A group's small grey caption, over its card. */
+/** A field's label in a form, as Titel and Plats have it in their fields (Floating.tsx). */
+export const FIELD_LABEL = 'text-stone-500 dark:text-stone-400';
+
 export const CAPTION = 'px-4 text-sm/5 font-semibold text-stone-500 dark:text-stone-400';
 
 /**
@@ -99,11 +102,12 @@ export function OpeningRow({ label, value, onClick, href, testId, icon }: { labe
 }
 
 /** A setting that is on or off: a row of its group, with what it does in grey under its name. */
-export function SwitchRow({ title, description, checked, disabled, onChange }: { title: string; description?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+export function SwitchRow({ title, description, checked, disabled, quiet, onChange }: { title: string; description?: string; checked: boolean; disabled?: boolean; quiet?: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className={`${GROUP_ROW} ${disabled ? 'cursor-default' : 'cursor-pointer'}`}>
       <span>
-        <span className="block">{title}</span>
+        {/* `quiet` in a form, in the grey its fields' labels have (Lars, 2026-11-29). */}
+        <span className={`block ${quiet ? FIELD_LABEL : ''}`}>{title}</span>
         {description && <span className="block text-xs text-stone-500 dark:text-stone-400 mt-0.5">{description}</span>}
       </span>
       <input type="checkbox" role="switch" className={SWITCH} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />

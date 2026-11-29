@@ -12,7 +12,7 @@ import { whenText, type ListRow } from './data.ts';
 import { useNewPresentationFor } from './NewPresentationFor.tsx';
 
 // The start page's rows (docs/planning.md, "One list"): each an event, its tile, its title, when and where and the
-// first filled fields, how many are missing. A tap opens the event; the button at its end goes straight to its
+// first filled fields. A tap opens the event; the button at its end goes straight to its
 // presentation, made first when it has none, so a Sunday is one tap (Lars, 2026-11-28).
 
 /**
@@ -50,12 +50,11 @@ function EventRow({ e, today, liveId, nav }: { e: ListRow; today: string; liveId
       href={href({ page: 'event', id: e.id })}
       start={<DateTile date={e.date} today={e.date === today} />}
       title={e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>}
-      subtitle={[whenText(e), e.place, who].filter(Boolean).join(' · ') || undefined}
+      subtitle={[whenText(e), e.where, who].filter(Boolean).join(' · ') || undefined}
       subtitleTitle={e.date ? fullDate(e.date) : undefined}
       nav={nav}
       end={
         <span className="flex items-center gap-1.5 shrink-0">
-          {e.missing > 0 && <span className="px-2 py-px rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">{t('calendar.missing', { n: e.missing })}</span>}
           {/* A small red dot, as Music marks what plays in a list: the card "Visas just nu" above says it. */}
           {live && <span role="img" aria-label={t('presentations.live')} title={t('presentations.live')} className="size-2 rounded-full bg-red-500" />}
         </span>

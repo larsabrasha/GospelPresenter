@@ -8,6 +8,7 @@ import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
 import { GROUP_ROW } from '../../ui/Group.tsx';
 import { CARD, ROW_HOVER, RowChevron } from '../../ui/List.tsx';
 import { navigate } from '../../ui/router.ts';
+import { PickerInput } from '../../ui/PickerInput.tsx';
 import { DEFAULT_FIELDS, eventTemplates } from './data.ts';
 
 // Ny händelse (docs/planning.md, "Templates"): its date, and which template it starts from, or none; a template naming
@@ -20,8 +21,6 @@ export const NEW_HOUR = { time: '11:00', endTime: '12:00' };
 
 /** When a change is made, as the mutators take it. */
 const stamp = () => Date.now();
-
-const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 tabular-nums outline-none focus:ring-2 focus:ring-sky-500 dark:scheme-dark';
 
 export function NewEventDialog({ today, onClose, onPresentation }: { today: string; onClose: () => void; onPresentation: () => void }) {
   const db = useDb();
@@ -58,7 +57,7 @@ export function NewEventDialog({ today, onClose, onPresentation }: { today: stri
     <Dialog title={t('calendar.new')} onClose={onClose}>
       <label className={`${GROUP_ROW} px-0`}>
         <span>{t('event.date')}</span>
-        <input type="date" required aria-label={t('event.date')} className={PILL} value={date} onChange={(e) => setDate(e.target.value)} />
+        <PickerInput type="date" required aria-label={t('event.date')} value={date} onValue={setDate} />
       </label>
       <p className="text-sm text-stone-500 dark:text-stone-400">{t('calendar.pickTemplate')}</p>
       <ul className={CARD} aria-label={t('calendar.pickTemplate')}>

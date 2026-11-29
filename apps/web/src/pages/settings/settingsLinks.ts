@@ -8,6 +8,7 @@ import {
   ArrowDownTrayIcon,
   BarsIcon,
   BookOpenIcon,
+  BuildingIcon,
   BugIcon,
   CcliReportIcon,
   CogIcon,
@@ -61,6 +62,7 @@ const ROUTES: Record<string, Pick<SettingsLink, 'route' | 'pages'>> = {
   customSlides: { route: { page: 'customSlides' }, pages: ['customSlides', 'customSlide'] },
   overlays: { route: { page: 'overlays' }, pages: ['overlays', 'overlay'] },
   labels: { route: { page: 'labels' }, pages: ['labels'] },
+  rooms: { route: { page: 'rooms' }, pages: ['rooms'] },
   displays: { route: { page: 'displays' }, pages: ['displays'] },
   themes: { route: { page: 'themes' }, pages: ['themes', 'theme'] },
   ccliReport: { route: { page: 'ccliReport' }, pages: ['ccliReport'] },
@@ -127,6 +129,7 @@ const GROUPS: { title: TextKey | null; rows: Row[] }[] = [
       row('users', 'nav.users', UsersIcon, 'bg-blue-500', 'search.users'),
       row('devices', 'nav.devices', DevicesIcon, 'bg-teal-500', 'search.devices', 'intro.devices'),
       row('orgSettings', 'nav.orgSettings', CogIcon, 'bg-stone-500', 'search.orgSettings', 'intro.orgSettings'),
+      row('rooms', 'rooms.title', BuildingIcon, 'bg-amber-600', 'search.rooms', 'intro.rooms'),
       row('orgs', 'nav.orgs', ViewGridIcon, 'bg-indigo-600', 'search.orgs'),
       row('reports', 'nav.reports', BugIcon, 'bg-red-500', 'search.reports'),
     ],
@@ -148,7 +151,7 @@ const MY_ROWS: Row[] = [
 const NEEDS: Record<string, Permission> = {
   bibles: 'ManageBibles', images: 'ViewImages', audios: 'ViewAudios', videos: 'ViewVideos', customSlides: 'ManagePresentations', overlays: 'ManageOverlays',
   labels: 'ManageSongs', displays: 'ManageRemoteDisplays', ccliReport: 'ViewCcliReport', users: 'ViewUsers', devices: 'ManageUsers',
-  orgSettings: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', reports: 'ManageOrganizations',
+  orgSettings: 'ManageOrganizationSettings', rooms: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', reports: 'ManageOrganizations',
 };
 
 /** Whether `role` (on a desktop host or not) may open the row: as the pages refuse the others, the list leaves them out. */

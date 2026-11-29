@@ -19,11 +19,13 @@ import { useShortcutGroup, type ShortcutGroup } from '../ui/ShortcutHelp.tsx';
 import { usePhone } from '../ui/usePhone.ts';
 import { useLiveSessions, type LiveLink } from '../live/remote.ts';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
-import { calendarList, CALENDAR_READS, passes, type Scope } from './calendar/data.ts';
+import { calendarList, calendarTable, CALENDAR_READS, passes, type Scope } from './calendar/data.ts';
 import { EventList } from './calendar/EventList.tsx';
 import { ImportDialog } from './calendar/ImportDialog.tsx';
 import { NewEventDialog } from './calendar/NewEventDialog.tsx';
-import { localToday } from './dashboard.ts';
+import { EventsPrint } from './calendar/EventsPrint.tsx';
+import { usePrint } from '../ui/print.tsx';
+import { localToday, monthTitle } from './dashboard.ts';
 import { MonthFilter } from './StartCalendar.tsx';
 import { StartFilters, useStartFlags } from './StartFilters.tsx';
 import { START_VIEWS, StartMore, StartNew, StartViews, type StartView } from './StartHeader.tsx';
@@ -158,7 +160,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const searching = query.trim() !== '';
   // A month's events under Kalender, every event while searching, else the coming or the past.
   const scope: Scope = flags.calendar ? { month } : searching ? { all: true } : { today, past };
-  const filter = { presentation: flags.presentation, missing: flags.missing, mine: flags.mine, query, day: flags.calendar ? day : null };
+  const filter = { presentation: flags.presentation, mine: flags.mine, query, day: flags.calendar ? day : null };
   const keep = passes(filter, userId);
   const rows = useDataReading((db) => calendarList(db, scope), [JSON.stringify(scope)], CALENDAR_READS);
   // The days with an event the filters other than the day let through: Kalender's dots.
@@ -174,13 +176,21 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const [creating, setCreating] = useState<{ template: Presentation | null } | null>(null);
   const [newEvent, setNewEvent] = useState(false);
   const [importing, setImporting] = useState(false);
+  const { print, printing } = usePrint();
+  const store = useDb();
+  // Skriv ut…: what the list shows, its filters and month too, as the church's sheet (EventsPrint).
+  const printList = async () => {
+    const all = await calendarTable(store, scope);
+    const what = flags.calendar ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : past ? t('print.past') : t('print.coming');
+    print(<EventsPrint title={`${orgName} · ${what}`} today={today} data={{ columns: all.columns, rows: all.rows.filter(keep) }} />);
+  };
   const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId;
   // What this window presents may be past, or another month's: looked up among all.
   const ownLive = useData((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation])?.find((p) => p.id === livePresentation);
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
   // The plain coming list: the undated row at its top and Tidigare at its end; a filter or a search shows what it finds.
-  const plain = !flags.calendar && !searching && !flags.missing && !flags.mine;
-  const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : flags.calendar && !searching && !flags.presentation && !flags.missing && !flags.mine ? t('presentations.noneThen') : t('start.noMatch');
+  const plain = !flags.calendar && !searching && !flags.mine;
+  const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : flags.calendar && !searching && !flags.presentation && !flags.mine ? t('presentations.noneThen') : t('start.noMatch');
   const startCreating = () => (templates?.length ? setPicking(true) : setCreating({ template: null }));
   useShortcutGroup(KEYS);
   usePageKeys((e) => {
@@ -197,7 +207,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       <PageHeader title={orgName} large>
         <span className="flex items-center gap-2 max-sm:gap-1.5">
           {!empty && !phone && <StartViews value={view} onChange={setView} />}
-          <StartMore onImport={() => setImporting(true)} manageTemplates={manageTemplates} />
+          <StartMore onImport={() => setImporting(true)} onPrint={() => void printList()} manageTemplates={manageTemplates} />
           <StartNew onClick={() => setNewEvent(true)} />
         </span>
       </PageHeader>
@@ -226,6 +236,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         />
       )}
       {importing && <ImportDialog today={today} onClose={() => setImporting(false)} />}
+      {printing}
       {(!page || !counts) && (
         <div className={CARD}>
           <div className="loading-line px-4 py-3 text-stone-400">{loadingText()}</div>

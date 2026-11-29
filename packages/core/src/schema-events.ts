@@ -44,3 +44,24 @@ export const eventFields = sqliteTable('event_fields', {
   sort: integer('sort').notNull(),
   entries: text('entries').notNull(),
 });
+
+/**
+ * A room of the church's (docs/planning.md, "Rooms"; Lars, 2026-11-29): a name, which an event takes as its place, one
+ * or several (`event_rooms`), beside its free text. Kept by an Admin under Inställningar.
+ */
+export const rooms = sqliteTable('rooms', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  updatedAt: integer('updated_at'),
+});
+
+/** A room an event (or a template) takes, its id `{event id}~{room id}`, the same on every device. */
+export const eventRooms = sqliteTable('event_rooms', {
+  id: text('id').primaryKey(),
+  eventId: text('event_id')
+    .notNull()
+    .references(() => events.id),
+  roomId: text('room_id')
+    .notNull()
+    .references(() => rooms.id),
+});

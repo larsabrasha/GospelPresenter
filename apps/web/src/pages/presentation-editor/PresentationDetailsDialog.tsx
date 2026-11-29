@@ -7,6 +7,7 @@ import { Group, GROUP_ROW } from '../../ui/Group.tsx';
 import { CheckIcon, CloseIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { FloatingInput } from '../../ui/Floating.tsx';
+import { PickerInput } from '../../ui/PickerInput.tsx';
 
 /** What the dialog edits; empty strings are cleared fields. */
 export interface PresentationDetails {
@@ -32,9 +33,6 @@ export function detailsArgs(d: PresentationDetails) {
 const ROUND = 'size-11 rounded-full flex items-center justify-center cursor-pointer';
 /** A field in a card's row, without a box of its own: the card is its box, as Calendar's fields. */
 const BARE = 'w-full min-w-0 bg-transparent outline-none placeholder:text-stone-400 dark:placeholder:text-stone-500';
-/** A date's or a time's value at the right of its row, in a grey pill, as Calendar shows one. */
-const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 tabular-nums outline-none focus:ring-2 focus:ring-sky-500 dark:scheme-dark';
-
 /**
  * Skapa presentation's details (Components/Presentations/PresentationDetailsDialog.razor), as Calendar's "Ny
  * händelse" (Lars, 2026-11-05: the boxes and pills before were a mix): Avbryt and Skapa at the top, the name and the
@@ -114,11 +112,11 @@ export function PresentationDetailsDialog({
           <Group>
             <label className={GROUP_ROW}>
               <span>{t('presentation.date')}</span>
-              <input type="date" aria-label={t('presentation.date')} className={PILL} value={d.date} onChange={set('date')} />
+              <PickerInput type="date" aria-label={t('presentation.date')} value={d.date} onValue={(v) => setD((was) => ({ ...was, date: v }))} />
             </label>
             <label className={GROUP_ROW}>
               <span>{t('presentation.time')}</span>
-              <input type="time" aria-label={t('presentation.time')} className={PILL} value={d.time} onChange={set('time')} />
+              <PickerInput type="time" aria-label={t('presentation.time')} value={d.time} onValue={(v) => setD((was) => ({ ...was, time: v }))} />
             </label>
           </Group>
           <Group title={t('presentation.description')}>

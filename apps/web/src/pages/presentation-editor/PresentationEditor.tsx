@@ -42,6 +42,9 @@ import { isHostWindow } from '../../hostWindow.ts';
 import { SaveAsTemplateDialog } from './SaveAsTemplateDialog.tsx';
 import { SideMenu } from './SideMenu.tsx';
 import { PresentationInfo } from './PresentationInfo.tsx';
+import { PresentationPrint } from './PresentationPrint.tsx';
+import { usePrint } from '../../ui/print.tsx';
+import { eventPage, presentationEvent } from '../calendar/data.ts';
 import { PairScreenDialog } from '../PairScreen.tsx';
 
 /** The item last selected in each presentation, for this window's life: opened again, it is selected again. */
@@ -145,9 +148,16 @@ export function PresentationEditor({
   const texts = useItemTexts(id, added);
   const [details, setDetails] = useState(false);
   const [savingAsTemplate, setSavingAsTemplate] = useState(false);
-  // Spara offline…: its dialog, from the menu or the line at the foot of the left column.
   // The info sheet from the bar's name (PresentationInfo), and Anslut tillfällig utgång from it.
   const [info, setInfo] = useState(false);
+  const { print, printing } = usePrint();
+  // Skriv ut…, its event's Medverkande read first: the dialog prints what is in the page at once.
+  const printPresentation = async () => {
+    if (!data?.presentation) return;
+    const event = await presentationEvent(db, data.presentation.id);
+    const eventInfo = event ? await eventPage(db, event.id) : null;
+    print(<PresentationPrint presentation={data.presentation} event={eventInfo} items={data.items} slides={data.slides} />);
+  };
   const [pairing, setPairing] = useState(false);
   // Noter och länkar…: the songs' sheet music, recordings and links, for the band.
   const [showingMaterials, setShowingMaterials] = useState(false);
@@ -440,10 +450,12 @@ export function PresentationEditor({
             onMaterials={showMaterials}
             onSaveAsTemplate={saveAsTemplate}
             onPairScreen={owner ? () => setPairing(true) : undefined}
+            onPrint={() => void printPresentation()}
             onTrash={trashing}
           />
         )}
         {pairing && owner && <PairScreenDialog sessionId={owner.sessionId} onClose={() => setPairing(false)} />}
+        {printing}
         {showingMaterials && <PresentationMaterials items={items} onClose={() => setShowingMaterials(false)} />}
       </section>
     </div>

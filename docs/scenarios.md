@@ -33,7 +33,8 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 
 | Scenario | Tests |
 | --- | --- |
-| Plan who does what at each event in place of a shared sheet: import the sheet, fill a cell in Tabell, a member in a field, a presentation made from the event, only those with a presentation shown (docs/planning.md) | `calendar.spec.ts`: "Kalender says what it is for", `calendar.spec.ts`: "an event from Ny händelse", `calendar.spec.ts`: "an event template naming a presentation template", `calendar.spec.ts`: "a presentation made with a date", `calendar.spec.ts`: '"Med presentation"' |
+| Plan who does what at each event in place of a shared sheet: import the sheet, fill a cell in Tabell, a member in a field, a presentation made from the event, only those with a presentation shown (docs/planning.md) | `calendar.spec.ts`: "Kalender says what it is for", `calendar.spec.ts`: "an event from Ny händelse", `calendar.spec.ts`: "an event template naming a presentation template", `calendar.spec.ts`: "a presentation made with a date", `calendar.spec.ts`: '"Med presentation"', `calendar.spec.ts`: "Lokaler" |
+| Print the running order with its texts for the musicians, or the coming events with who takes part, or save either as a PDF (docs/layout-2-0.md, "The info sheet") | `print.spec.ts`: "Skriv ut in the info sheet", `print.spec.ts`: "Skriv ut in the start page’s ⋯" |
 | Import songs from ProPresenter | `song-import.spec.ts`: "chosen .pro files become songs", `song-import.spec.ts`: "a name the library has" |
 | Write and edit a song; it saves as you type | `milestone2.spec.ts`: "the song saves 500 ms after typing" |
 | Arrangements | `milestone2.spec.ts`: "arrangements" |

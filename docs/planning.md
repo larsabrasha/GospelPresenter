@@ -45,8 +45,8 @@ en händelse." A row is a **händelse** (English: event).
 - **Search and quick filters**, under the title, each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Välj dag**, a month above the list or the
   table, which then shows that month, or a day tapped in it, the past too; **Med presentation**, what the start page
-  showed before; **Saknar folk**, events with a field missing someone; **Mina**, events with the signed-in member in a
-  field as a person. The quick filters are this device's, as the view is; the search is not kept.
+  showed before; **Mina**, events with the signed-in member in a field as a person (Saknar folk, events with a field
+  missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and
   the date is the event's. Ny presentation with a date (from a template too) makes the event with it: the
@@ -104,16 +104,24 @@ en händelse." A row is a **händelse** (English: event).
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
   the device; no template is stored for a new organisation.
 - **Who may see it outside the church** (Synlighet, a pop-up at the end of one row below På skärmen, what the choice
-  shows told under it: seldom changed, so not three rows; Lars, 2026-11-29, who named them Intern, Upptaget and Publik): one of Intern (only the organisation's members), Upptaget (only the time and the place, with the
-  template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it is taken, not to whom), and Publik
+  shows told under it: seldom changed, so not three rows; Lars, 2026-11-29, who named them Dölj publikt, Visa som upptaget and Visa publikt, after Intern, Upptaget and Publik for a day): one of Dölj publikt (only the organisation's members), Visa som upptaget (only the time and the place, with the
+  template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it is taken, not to whom), and Visa publikt
   (the title, the time, the place and the description). Fields are never shown outside the church. An event without a
-  template is Intern. Step 1 stores it and offers it; nothing outside the church
+  template is Dölj publikt. Step 1 stores it and offers it; nothing outside the church
   shows it until the public calendar is built.
-- **Missing**: a field with nothing in it is a task that still needs someone, as Planning Center's and Elvanto's needed
-  positions: Tabell shows its cell as "saknas", an event's page its row, and Lista "2 saknas" on the event's row. A
-  field not needed is removed from the event, or holds "–".
-- **The views**: Lista (a row per event by month, a date tile, the time and place, the first filled fields, how many
-  are missing, the presentation button) and, from a tablet's width, Tabell (the window's width, up to 1600 px) (the sheet: date and time kept in view while it scrolls sideways, the title,
+- **Rooms** (Lokaler; Lars, 2026-11-29, schema 31): the church's rooms, a name each, kept by an Admin under Inställningar
+  (Organisationen, Lokaler). An event, or a template, takes one or several of them as chips in its form, beside its
+  place as written ("Annan plats" once it has a room), for somewhere else or a word to add; where it is shows as the
+  rooms by name and then that text, on the start page, in Tabell, the info sheet, the printouts and its presentation's
+  place. An event made from a template takes its rooms. When another event, out of the trash, takes one of its rooms
+  while it does, the form says so in amber ("Lillsalen är bokad 11:00–12:00 av Fika"): a warning, saved all the same,
+  the first step towards letting rooms out. An event with a start and no end holds its room an hour; one all day, its
+  days. A room deleted leaves the events that took it, which keep their text.
+- **Empty**: a field with no one in it shows a grey dash, in Tabell, on an event's page, in the info sheet and in the
+  printouts, and nothing points it out: no "2 saknas" on Lista's row and no filter for it (Lars, 2026-11-29: "saknas"
+  sounded negative, and should not show at all). A field not needed is removed from the event, or holds "–".
+- **The views**: Lista (a row per event by month, a date tile, the time and place, the first filled fields,
+  the presentation button) and, from a tablet's width, Tabell (the window's width, up to 1600 px) (the sheet: date and time kept in view while it scrolls sideways, the title,
   the screen column, then a column per field name among the events shown, in the order they first come; a cell is
   edited in place, and greyed where the event has no field of that name, a click adding it). On a phone, Lista only.
   Past events behind "Tidigare händelser (n)", a quiet button where Lista or Tabell ends. An event's page: title, when, place, description, "Vem gör
@@ -128,7 +136,7 @@ en händelse." A row is a **händelse** (English: event).
   ("12-13/9") takes its neighbours' year. Read: "kl 11", "kl 11.00", "kl 15-18" (an end time),
   "Lö 3/1-Sö4/1 kl 11-11" and "12-13/9" (an end date). Anything else in the first column ("och 16", "pingst",
   "Sommarfest?") is kept in the description. A row with a date and nothing else is an event without a title. Imported
-  events are Intern. Before anything is saved, the import shows how many events it read and the rows whose date it
+  events are Dölj publikt. Before anything is saved, the import shows how many events it read and the rows whose date it
   could not read, which it leaves out.
 
 ## Step 1

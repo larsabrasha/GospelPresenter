@@ -5,15 +5,33 @@ import { MutationError } from '../mutation.ts';
 import { argsOf, idOf, isObj, type Obj } from './serde.ts';
 import type { RunSql } from './sql.ts';
 
-const EVENT_COLUMNS = 'e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.visibility, e.busy_word, e.presentation_id, e.updated_at';
+/** An event's rooms (docs/planning.md, "Rooms"), by name, as a JSON array of {id, name}. */
+const ROOMS = `(SELECT json_group_array(json_object('id', id, 'name', name)) FROM (SELECT r.id, r.name FROM event_rooms er
+  JOIN rooms r ON r.id = er.room_id WHERE er.event_id = e.id ORDER BY r.name, r.id))`;
+const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.visibility, e.busy_word, e.presentation_id, e.updated_at, ${ROOMS}`;
 /** The linked presentation's name, when it is there and out of the trash. */
 const PRESENTATION_NAME = '(SELECT p.name FROM presentations p WHERE p.id = e.presentation_id AND p.deleted_at IS NULL)';
 
-/** An event's row: its fields as the shells name them, and its presentation, if it is there. */
+/** A JSON array of rooms as `ROOMS` gives it; one that does not read, none. */
+function roomsOf(json: unknown): { id: string; name: string }[] {
+  try {
+    const v: unknown = typeof json === 'string' ? JSON.parse(json) : [];
+    return Array.isArray(v) ? v.filter((x): x is { id: string; name: string } => isObj(x) && typeof x.id === 'string' && typeof x.name === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * An event's row: its fields as the shells name them, its rooms, `where` (the rooms' names and then its place as
+ * written, the one text to show), and its presentation, if it is there.
+ */
 function eventRow(r: unknown[]) {
-  const [id, title, date, time, endDate, endTime, place, description, visibility, busyWord, presentationId, updatedAt, presentationName] = r;
+  const [id, title, date, time, endDate, endTime, place, description, visibility, busyWord, presentationId, updatedAt, roomsJson, presentationName] = r;
   const presentation = presentationId && typeof presentationName === 'string' ? { id: presentationId, name: presentationName } : null;
-  return { id, title, date, time, endDate, endTime, place, description, visibility, busyWord, presentation, updatedAt };
+  const rooms = roomsOf(roomsJson);
+  const where = [...rooms.map((x) => x.name), place].filter(Boolean).join(', ') || null;
+  return { id, title, date, time, endDate, endTime, place, rooms, where, description, visibility, busyWord, presentation, updatedAt };
 }
 
 /** A field's entries as stored, those that do not read left out. */
@@ -82,7 +100,7 @@ async function eventsAndFields(sql: RunSql, args: unknown) {
 function facets(e: ReturnType<typeof eventRow>, fields: Field[]) {
   const entries = fields.flatMap((f) => f.entries);
   const persons = [...new Set(entries.flatMap((x) => ('person' in x ? [x.person] : [])))];
-  const words = [e.title, e.place, e.description, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
+  const words = [e.title, e.where, e.description, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
   return { persons, search: words.join(' ').toLocaleLowerCase('sv') };
 }
 
@@ -125,7 +143,7 @@ export async function eventView(args: unknown, sql: RunSql) {
   const e = eventRow(r);
   const fields = (await fieldsOf(sql, 'e.id = ?', [eventId])).map(({ id, name, entries }) => ({ id, name, entries }));
   const items = e.presentation ? Number((await sql('SELECT count(*) FROM presentation_items WHERE presentation_id = ?', [e.presentation.id]))[0]?.[0] ?? 0) : 0;
-  return { ...e, presentation: e.presentation ? { ...e.presentation, items } : null, isTemplate: Boolean(r[13]), deletedAt: r[14] ?? null, fields };
+  return { ...e, presentation: e.presentation ? { ...e.presentation, items } : null, isTemplate: Boolean(r[14]), deletedAt: r[15] ?? null, fields };
 }
 
 /**
@@ -182,4 +200,48 @@ export async function presentationEventView(args: unknown, sql: RunSql) {
   const presentationId = idOf(argsOf(args), 'presentationId');
   const [r] = await sql(`SELECT ${EVENT_COLUMNS}, NULL FROM events e WHERE e.presentation_id = ? AND e.is_template = 0 AND e.deleted_at IS NULL`, [presentationId]);
   return r ? eventRow(r) : null;
+}
+
+/** `roomsView`: the church's rooms by name (docs/planning.md, "Rooms"), for Lokaler and an event's place. */
+export async function roomsView(args: unknown, sql: RunSql) {
+  argsOf(args);
+  const rows = await sql('SELECT id, name FROM rooms', []);
+  return rows.map((r) => ({ id: String(r[0]), name: String(r[1]) })).toSorted((a, b) => a.name.localeCompare(b.name, 'sv') || (a.id < b.id ? -1 : 1));
+}
+
+const minutes = (hhmm: unknown) => (typeof hhmm === 'string' && /^\d{2}:\d{2}/.test(hhmm) ? Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) : null);
+const dayOf = (iso: unknown) => (typeof iso === 'string' ? Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000 : 0);
+
+/**
+ * When an event holds its rooms, in minutes: from its start (the day's beginning when all day) to its end (its end time;
+ * a start with no end an hour; all day the whole of its last day).
+ */
+function span(date: unknown, time: unknown, endDate: unknown, endTime: unknown): [number, number] {
+  const start = dayOf(date) * 1440 + (minutes(time) ?? 0);
+  const endMinutes = minutes(endTime) ?? (minutes(time) !== null && !endDate ? (minutes(time) ?? 0) + 60 : 1440);
+  const end = dayOf(endDate ?? date) * 1440 + endMinutes;
+  return [start, end > start ? end : start + 60];
+}
+
+/**
+ * `roomClashesView` {eventId}: the other events, out of the trash, that take one of its rooms while it does (Lars,
+ * 2026-11-29: a warning, saving all the same), by room: the room's name and the other event's title and times.
+ */
+export async function roomClashesView(args: unknown, sql: RunSql) {
+  const eventId = idOf(argsOf(args), 'eventId');
+  const [own] = await sql('SELECT date, time, end_date, end_time, is_template FROM events WHERE id = ? AND deleted_at IS NULL', [eventId]);
+  if (!own || own[4] || typeof own[0] !== 'string') return [];
+  const [from, to] = span(own[0], own[1], own[2], own[3]);
+  const rows = await sql(
+    `SELECT r.name, e.id, e.title, e.date, e.time, e.end_date, e.end_time FROM event_rooms er JOIN events e ON e.id = er.event_id
+     JOIN rooms r ON r.id = er.room_id WHERE er.room_id IN (SELECT room_id FROM event_rooms WHERE event_id = ?) AND e.id <> ?
+     AND e.is_template = 0 AND e.deleted_at IS NULL AND e.date <= ? AND COALESCE(e.end_date, e.date) >= ? ORDER BY r.name, e.date, e.time`,
+    [eventId, eventId, own[2] ?? own[0], own[0]],
+  );
+  return rows
+    .filter((r) => {
+      const [start, end] = span(r[3], r[4], r[5], r[6]);
+      return start < to && from < end;
+    })
+    .map((r) => ({ room: String(r[0]), eventId: String(r[1]), title: String(r[2] ?? ''), date: r[3], time: r[4] ?? null, endDate: r[5] ?? null, endTime: r[6] ?? null }));
 }

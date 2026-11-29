@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeAdmin, closeInfo, createPresentation, createSong, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
+import { addSongs, closeAdmin, closeInfo, createPresentation, createSong, openAdmin, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -148,7 +148,7 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await shot(page, 'start-filtered-phone');
 });
 
-test('Synlighet is a pop-up whose choice is told under it, and Upptaget asks for the word it shows', async () => {
+test('Synlighet is a pop-up whose choice is told under it, and Visa som upptaget asks for the word it shows', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
@@ -158,7 +158,7 @@ test('Synlighet is a pop-up whose choice is told under it, and Upptaget asks for
   const who = page.getByRole('combobox', { name: 'Synlighet' });
   await expect(who).toHaveValue('hidden');
 
-  await who.selectOption({ label: 'Upptaget' });
+  await who.selectOption({ label: 'Visa som upptaget' });
 
   await expect(who).toHaveValue('busy');
   await expect(page.getByText(/^Alla ser tid och plats med ett ord som "Uthyrd"/)).toBeVisible();
@@ -172,4 +172,61 @@ test('Synlighet is a pop-up whose choice is told under it, and Upptaget asks for
       await page.screenshot({ path: `${process.env.GP_SHOTS}/event-who-${theme}.png` });
     }
   }
+});
+
+test('Lokaler: a room made under Inställningar is taken by an event, and another there at the same time is warned of', async () => {
+  // Arrange: Lillsalen, and Fika in it on today's 11–12.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openAdmin(page, 'Lokaler');
+  await page.getByRole('button', { name: 'Ny lokal' }).click();
+  await page.getByRole('dialog', { name: 'Ny lokal' }).getByLabel('Namn').fill('Lillsalen');
+  await page.getByRole('dialog', { name: 'Ny lokal' }).getByLabel('Namn').press('Enter');
+  await expect(page.getByRole('list', { name: 'Lokaler' }).getByRole('listitem')).toHaveText([/Lillsalen/]);
+  await closeAdmin(page);
+  for (const title of ['Fika', 'Bön']) {
+    await openCalendar(page);
+    await startPage(page).click();
+    await page.getByRole('button', { name: /^Tom händelse/ }).click();
+    await page.getByLabel('Titel').fill(title);
+    await page.getByLabel('Titel').blur();
+
+    // Act
+    await page.getByRole('group', { name: 'Lokaler' }).getByRole('button', { name: 'Lillsalen' }).click();
+
+    await expect(page.getByRole('group', { name: 'Lokaler' }).getByRole('button', { name: 'Lillsalen' })).toHaveAttribute('aria-pressed', 'true');
+  }
+
+  // Assert: Bön is warned of Fika, saved all the same, and the start page says where each is.
+  await expect(page.getByRole('status').filter({ hasText: 'Lillsalen är bokad' })).toContainText('av Fika');
+  await shot(page, 'event-rooms');
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Bön/ })).toContainText('Lillsalen');
+});
+
+test('Nollställ on an iPhone empties the end time: the field has no value attribute to go back to', async () => {
+  // Arrange: an event 11–12.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await startPage(page).click();
+  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  await page.getByLabel('Titel').fill('Fika');
+  await page.getByLabel('Titel').blur();
+  const end = page.getByLabel('Sluttid', { exact: true });
+  await expect(end).toHaveValue('12:00');
+  expect(await end.getAttribute('value')).toBeNull();
+
+  // Act: as iOS's Nollställ does, the field put back to its attribute, and an input event.
+  await end.evaluate((el: HTMLInputElement) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, el.defaultValue);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  // Assert: saved without an end.
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Fika/ })).toContainText('11:00');
+  await expect(page.getByRole('link', { name: /^Fika/ })).not.toContainText('12:00');
 });

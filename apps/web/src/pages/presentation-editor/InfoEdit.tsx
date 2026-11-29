@@ -3,13 +3,11 @@ import { ownThemes } from '../../db/queries.ts';
 import { useData, useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
-import { Group, GROUP_ROW, PopUp } from '../../ui/Group.tsx';
+import { FIELD_LABEL, Group, GROUP_ROW, PopUp } from '../../ui/Group.tsx';
 import { playful } from '../../ui/playful.ts';
 import { themeName } from '../../themes.ts';
+import { PickerInput } from '../../ui/PickerInput.tsx';
 import { CALENDAR_READS, presentationEvent } from '../calendar/data.ts';
-
-/** A date's or a time's value at the right of its row, in a grey pill, as Calendar shows one. */
-const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 tabular-nums outline-none focus:ring-2 focus:ring-sky-500 dark:scheme-dark';
 
 /** A presentation's theme, the organisation's default first (`''`); in the info sheet's edit mode. */
 function ThemePopUp({ value, onChange }: { value: string; onChange: (themeId: string) => void }) {
@@ -44,7 +42,7 @@ export function InfoEdit({ presentation: p }: { presentation: Presentation }) {
   const theme = (
     <Group>
       <label className={GROUP_ROW}>
-        <span className="shrink-0">{t('presentation.theme')}</span>
+        <span className={`shrink-0 ${FIELD_LABEL}`}>{t('presentation.theme')}</span>
         <ThemePopUp value={p.themeId ?? ''} onChange={(v) => void save({ themeId: v || null })} />
       </label>
     </Group>
@@ -58,8 +56,8 @@ export function InfoEdit({ presentation: p }: { presentation: Presentation }) {
       </Group>
       <Group title={t('presentation.inCalendar')}>
         <label className={GROUP_ROW}>
-          <span>{t('event.date')}</span>
-          <input type="date" aria-label={t('event.date')} className={PILL} value="" onChange={(e) => e.target.value && void save({ eventDate: e.target.value })} />
+          <span className={FIELD_LABEL}>{t('event.date')}</span>
+          <PickerInput type="date" aria-label={t('event.date')} value="" onValue={(v) => v && void save({ eventDate: v })} />
         </label>
       </Group>
       {theme}

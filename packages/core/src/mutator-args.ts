@@ -27,7 +27,7 @@ export const MUTATOR_VERSIONS = {
   createOverlay: 1, updateOverlay: 1, deleteOverlay: 1, createDisplay: 1, newDisplayCode: 1, deleteDisplay: 1,
   createEvent: 1, updateEvent: 1, trashEvent: 1, restoreEvent: 1, purgeEvent: 1,
   addEventField: 1, updateEventField: 1, moveEventField: 1, removeEventField: 1,
-  linkEventPresentation: 1, createPresentationForEvent: 1, setTemplatePresentation: 1, createEventFromPresentation: 1, importEvents: 1,
+  linkEventPresentation: 1, createPresentationForEvent: 1, setTemplatePresentation: 1, createRoom: 1, renameRoom: 1, deleteRoom: 1, setEventRooms: 1, createEventFromPresentation: 1, importEvents: 1,
   probeWriteThenThrow: 1,
 } as const;
 
@@ -167,6 +167,10 @@ interface AllMutatorArgs {
   linkEventPresentation: { eventId: string; presentationId: string | null; at: number };
   createPresentationForEvent: { eventId: string; presentationId: string; name: string; template?: string; at: number };
   setTemplatePresentation: { id: string; presentationId: string | null; at: number };
+  createRoom: { id: string; name: string; at: number };
+  renameRoom: { id: string; name: string; at: number };
+  deleteRoom: { id: string; at: number };
+  setEventRooms: { eventId: string; roomIds: string[]; at: number };
   createEventFromPresentation: { presentationId: string; eventId: string; at: number };
   importEvents: { events: ImportedEventArgs[]; at: number };
   probeWriteThenThrow: { songId: string };

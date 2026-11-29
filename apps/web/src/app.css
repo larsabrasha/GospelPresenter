@@ -337,3 +337,13 @@ input.native-picker-hidden::-webkit-calendar-picker-indicator {
     margin-left: -12px !important;
   }
 }
+
+/* A printout (ui/print.tsx; Lars, 2026-11-29): only what is put in `.print-root` is printed, black on white whatever
+   the theme, the page as tall as it is; on the screen it is never seen. */
+.print-root { display: none; }
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  body > :not(.print-root) { display: none !important; }
+  .print-root { display: block; padding: 0; color: #000; font-size: 11pt; line-height: 1.4; }
+  @page { margin: 16mm; }
+}

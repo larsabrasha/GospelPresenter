@@ -14,7 +14,7 @@ import { FieldEntries } from './FieldEntries.tsx';
 
 // Tabell (docs/planning.md): the sheet the church had, a row per event and a column per task. The date and time stay
 // in view as it scrolls sideways; a cell is edited where it is, and one the event has no field for is grey, a click
-// adding it. A cell with nothing in it says "saknas".
+// adding it. A cell with nothing in it shows a grey dash (Lars, 2026-11-29: "saknas" sounded negative).
 
 const TH = 'text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 px-2 py-2 whitespace-nowrap bg-surface';
 const TD = 'border-t-[0.5px] border-separator align-middle';

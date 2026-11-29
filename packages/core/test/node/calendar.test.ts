@@ -482,3 +482,77 @@ describe('a presentation’s event', () => {
     ]);
   });
 });
+
+describe('rooms', () => {
+  /** Kyrksalen (k) and Lillsalen (l), and Sunday's service at 11–12. */
+  async function withRooms() {
+    const o = org();
+    await runMutation(o, 'createRoom', { id: 'k', name: 'Kyrksalen', at: 1 }, admin);
+    await runMutation(o, 'createRoom', { id: 'l', name: 'Lillsalen', at: 1 }, admin);
+    await runMutation(o, 'createEvent', { ...sunday, endTime: '12:00' }, user);
+    return o;
+  }
+
+  it('shows an event’s rooms by name before its place as written', async () => {
+    const o = await withRooms();
+    await runMutation(o, 'updateEvent', { id: 'e1', place: 'och trädgården', at: 2 }, user);
+
+    await runMutation(o, 'setEventRooms', { eventId: 'e1', roomIds: ['l', 'k'], at: 3 }, user);
+
+    expect((await o.view<{ where: string }[]>('calendarListView', { today }))[0]!.where).toBe('Kyrksalen, Lillsalen, och trädgården');
+  });
+
+  it('gives the linked presentation the rooms in its place', async () => {
+    const o = await withRooms();
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Gudstjänst', at: 2 }, user);
+
+    await runMutation(o, 'setEventRooms', { eventId: 'e1', roomIds: ['k'], at: 3 }, user);
+
+    expect(o.db0.prepare('SELECT location FROM presentations WHERE id = ?').get('p1')).toEqual({ location: 'Kyrksalen' });
+  });
+
+  it('lets only an admin make a room', async () => {
+    const o = org();
+
+    await expect(runMutation(o, 'createRoom', { id: 'k', name: 'Kyrksalen', at: 1 }, user)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('copies a template’s rooms into an event made from it', async () => {
+    const o = await withRooms();
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Fika', date: null, isTemplate: true, at: 2 }, admin);
+    await runMutation(o, 'setEventRooms', { eventId: 't1', roomIds: ['l'], at: 2 }, admin);
+
+    await runMutation(o, 'createEvent', { id: 'e2', title: 'Fika', date: '2026-12-06', template: 't1', at: 3 }, user);
+
+    expect(await o.view('eventView', { id: 'e2' })).toMatchObject({ rooms: [{ id: 'l', name: 'Lillsalen' }] });
+  });
+
+  it('names another event that takes the same room at the same time', async () => {
+    const o = await withRooms();
+    await runMutation(o, 'createEvent', { id: 'e2', title: 'Fika', date: sunday.date, time: '11:30', endTime: '13:00', at: 2 }, user);
+    await runMutation(o, 'setEventRooms', { eventId: 'e1', roomIds: ['k', 'l'], at: 3 }, user);
+
+    await runMutation(o, 'setEventRooms', { eventId: 'e2', roomIds: ['l'], at: 4 }, user);
+
+    expect(await o.view('roomClashesView', { eventId: 'e1' })).toMatchObject([{ room: 'Lillsalen', eventId: 'e2', title: 'Fika' }]);
+  });
+
+  it('names no clash with an event in the same room at another time', async () => {
+    const o = await withRooms();
+    await runMutation(o, 'createEvent', { id: 'e2', title: 'Fika', date: sunday.date, time: '12:00', endTime: '13:00', at: 2 }, user);
+    await runMutation(o, 'setEventRooms', { eventId: 'e1', roomIds: ['l'], at: 3 }, user);
+
+    await runMutation(o, 'setEventRooms', { eventId: 'e2', roomIds: ['l'], at: 4 }, user);
+
+    expect(await o.view('roomClashesView', { eventId: 'e1' })).toEqual([]);
+  });
+
+  it('lets the events go of a room deleted', async () => {
+    const o = await withRooms();
+    await runMutation(o, 'setEventRooms', { eventId: 'e1', roomIds: ['k'], at: 2 }, user);
+
+    await runMutation(o, 'deleteRoom', { id: 'k', at: 3 }, admin);
+
+    expect(await o.view('eventView', { id: 'e1' })).toMatchObject({ rooms: [], where: null });
+  });
+});

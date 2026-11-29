@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ROUND_CLOSE } from '../../ui/glass.ts';
-import { CheckIcon, DocumentDuplicateIcon, MusicalNoteIcon, PencilIcon, PlusIcon, TrashIcon } from '../../ui/icons.tsx';
+import { CheckIcon, DocumentDuplicateIcon, MusicalNoteIcon, PencilIcon, PlusIcon, PrinterIcon, TrashIcon } from '../../ui/icons.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { EventInfo } from '../calendar/EventInfo.tsx';
 import { RemotePanel } from '../live/RemotePanel.tsx';
@@ -31,6 +31,7 @@ export function PresentationInfo({
   onMaterials,
   onSaveAsTemplate,
   onPairScreen,
+  onPrint,
   onTrash,
 }: {
   presentation: Presentation;
@@ -46,6 +47,8 @@ export function PresentationInfo({
   onMaterials?: () => void;
   onSaveAsTemplate?: () => void;
   onPairScreen?: () => void;
+  /** Skriv ut…: the running order with its texts, or Spara som PDF in the system's dialog. */
+  onPrint: () => void;
   onTrash?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -92,6 +95,9 @@ export function PresentationInfo({
               {t('templates.saveAs')}
             </MenuRow>
           )}
+          <MenuRow icon={<PrinterIcon className="size-5" />} onClick={onPrint}>
+            {t('print.action')}
+          </MenuRow>
         </MenuGroup>
         {offline && <OfflineGroup presentation={p} />}
         {remote && <RemotePanel id={p.id} sessionId={remote.sessionId} always={remote.always} />}

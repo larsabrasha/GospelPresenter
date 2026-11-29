@@ -55,7 +55,7 @@ tapped shows nothing, and ▶ starts it.
   quiet; it was a menu, with the event and the description atop the left column and status lines at the columns' feet):
   the name and time in the bar open a sheet named for the presentation, the same on a computer and a phone. What it
   shows and edits is in practice the event (Lars, 2026-11-29: a presentation mostly has one): its when and where and
-  who does what as text (a task with no one "saknas"), or Lägg i kalendern; the description; Noter och länkar and Spara
+  who does what as text (one with no one in it a grey dash), or Lägg i kalendern; the description; Noter och länkar and Spara
   som mall; Spara offline as a switch; while this window presents it Fjärrstyrning (its switch, Kopiera länk and the
   QR code) and Anslut tillfällig utgång; and to the trash when not presented
   (`apps/web/src/pages/presentation-editor/PresentationInfo.tsx`). The pen at its top right, ✕ then at the left as
@@ -64,6 +64,12 @@ tapped shows nothing, and ▶ starts it.
   presentation's theme; ✓ turns it back. One without an event has its own name and description, and a date to give,
   which makes its event. The pen took Redigera detaljer's place and Öppna händelsen's; a template keeps its dialog, and
   Skapa presentation keeps its own (without the theme).
+  Skriv ut… in it prints the running order (Lars, 2026-11-29): the name, when and where, the event's Medverkande, the
+  description, then the items in order, headings as headings and the others numbered with their notes, and the
+  songs' and Bible readings' texts as their slides have them (`PresentationPrint.tsx`). The start page's ⋯ has Skriv
+  ut… too, the list as it shows (its filters and month) as a sheet: a row per event, a column per kind of Medverkande
+  (`EventsPrint.tsx`). Both open the system's print dialog, where Spara som PDF is (`ui/print.tsx`; only what is put
+  in `.print-root` is printed, app.css).
   The columns' feet keep only a line for what is wrong: a sync that waits or fails, a file this device lacks.
   While presenting, a phone held upright has the picture small at
   the left, half the width, with Släck at its right and the round buttons under Släck, to keep room to scroll the

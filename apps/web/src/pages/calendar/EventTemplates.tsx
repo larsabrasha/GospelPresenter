@@ -35,7 +35,7 @@ export function EventTemplates() {
       {!!templates?.length && (
         <ListCard label={t('eventTemplates.title')}>
           {templates.map((tp) => (
-            <ListLinkRow key={tp.id} href={href({ page: 'event', id: tp.id })} title={tp.title || t('calendar.untitled')} subtitle={[tp.time, tp.place, tp.fields.join(', ')].filter(Boolean).join(' · ') || undefined} />
+            <ListLinkRow key={tp.id} href={href({ page: 'event', id: tp.id })} title={tp.title || t('calendar.untitled')} subtitle={[tp.time, tp.where, tp.fields.join(', ')].filter(Boolean).join(' · ') || undefined} />
           ))}
         </ListCard>
       )}

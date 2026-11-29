@@ -2,7 +2,7 @@ import { t } from '../i18n.ts';
 import { ROUND_ADD } from '../ui/AddButton.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
 import { Dropdown, MENU_ITEM } from '../ui/Dropdown.tsx';
-import { ArrowDownTrayIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, TableCellsIcon } from '../ui/icons.tsx';
+import { ArrowDownTrayIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, PrinterIcon, TableCellsIcon } from '../ui/icons.tsx';
 import { href } from '../ui/router.ts';
 import { IconSegmented } from '../ui/ViewPicker.tsx';
 
@@ -29,13 +29,17 @@ export function StartViews({ value, onChange }: { value: StartView; onChange: (v
 
 const ROUND_MORE = 'size-8 touch:size-10 rounded-full grid place-items-center bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2 text-sky-600 dark:text-sky-400 cursor-pointer';
 
-/** ⋯: Importera från Excel, and for an Admin the templates of presentations and of events. */
-export function StartMore({ onImport, manageTemplates }: { onImport: () => void; manageTemplates: boolean }) {
+/** ⋯: Importera från Excel, Skriv ut… (the list as it shows), and for an Admin the templates of presentations and of events. */
+export function StartMore({ onImport, onPrint, manageTemplates }: { onImport: () => void; onPrint: () => void; manageTemplates: boolean }) {
   return (
     <Dropdown menuClassName="min-w-56" button={{ className: ROUND_MORE, 'aria-label': t('start.more'), title: t('start.more') }} trigger={<EllipsisIcon className="size-4" />}>
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onImport}>
         <ArrowDownTrayIcon className="size-4" />
         {t('calendar.import')}
+      </AppButton>
+      <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onPrint}>
+        <PrinterIcon className="size-4" />
+        {t('print.action')}
       </AppButton>
       {manageTemplates && (
         <>

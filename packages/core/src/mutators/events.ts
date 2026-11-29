@@ -1,7 +1,8 @@
 import { and, asc, count, eq, isNotNull, isNull, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { EVENT_LIMITS, VISIBILITIES } from '../calendar.ts';
-import { eventFields, events, presentations } from '../schema.ts';
+import { FIELD_RULES } from '../mutation.ts';
+import { eventFields, eventRooms, events, presentations, rooms } from '../schema.ts';
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 import { eventDescription, eventLocation, eventTime } from './presentations.ts';
 import { copyTemplate } from './templates.ts';
@@ -38,7 +39,7 @@ async function eventOf(tx: Tx, eventId: string): Promise<EventRow | undefined> {
 }
 
 /** The event to change, if there is one, by one who may: a template's by those who manage templates. */
-async function editable(tx: Tx, eventId: string, ctx: MutatorCtx): Promise<EventRow | undefined> {
+export async function editable(tx: Tx, eventId: string, ctx: MutatorCtx): Promise<EventRow | undefined> {
   const row = await eventOf(tx, eventId);
   requirePermission(ctx, row?.isTemplate ? 'ManageTemplates' : 'ManageEvents');
   return row;
@@ -54,8 +55,20 @@ async function followPresentation(tx: Tx, row: EventRow, at: number) {
   const named = row.title.trim();
   await tx
     .update(presentations)
-    .set({ eventDate: row.date, time: row.time, location: row.place, ...(named ? { name: named } : {}), ...(row.description ? { description: row.description } : {}), updatedAt: at })
+    .set({ eventDate: row.date, time: row.time, location: await whereOf(tx, row), ...(named ? { name: named } : {}), ...(row.description ? { description: row.description } : {}), updatedAt: at })
     .where(and(eq(presentations.id, row.presentationId), eq(presentations.isTemplate, false)));
+}
+
+/** Where an event is, as one text: its rooms by name, then its place as written (docs/planning.md, "Rooms"). */
+async function whereOf(tx: Tx, row: EventRow): Promise<string | null> {
+  const names = await tx.select({ name: rooms.name }).from(eventRooms).innerJoin(rooms, eq(rooms.id, eventRooms.roomId)).where(eq(eventRooms.eventId, row.id)).orderBy(asc(rooms.name));
+  return [...names.map((n) => n.name), row.place].filter(Boolean).join(', ').slice(0, FIELD_RULES.location.max) || null;
+}
+
+/** An event's rooms changed, or a room's name: its presentation takes the place anew. */
+export async function placeChanged(tx: Tx, eventId: string, at: number) {
+  const row = await eventOf(tx, eventId);
+  if (row) await followPresentation(tx, row, at);
 }
 
 async function nextSort(tx: Tx, eventId: string): Promise<{ n: number; sort: number }> {
@@ -100,9 +113,14 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
   if (!t) return;
   const fields = await tx.select().from(eventFields).where(eq(eventFields.eventId, t.id)).orderBy(asc(eventFields.sort));
   for (const f of fields) await tx.insert(eventFields).values({ ...f, id: `${a.id}~${f.id}`, eventId: a.id });
+  for (const r of await tx.select({ roomId: eventRooms.roomId }).from(eventRooms).where(eq(eventRooms.eventId, t.id)))
+    await tx.insert(eventRooms).values({ id: `${a.id}~${r.roomId}`, eventId: a.id, roomId: r.roomId }).onConflictDoNothing();
   if (!a.presentationId || !t.presentationId) return;
   const presentation = { id: a.presentationId, templateId: t.presentationId, name: a.title, eventDate: when.date, time: when.time, location: when.place, at: a.at };
-  if (await copyTemplate(tx, presentation, ctx)) await tx.update(events).set({ presentationId: a.presentationId }).where(eq(events.id, a.id));
+  if (!(await copyTemplate(tx, presentation, ctx))) return;
+  await tx.update(events).set({ presentationId: a.presentationId }).where(eq(events.id, a.id));
+  // Its place with the template's rooms in it, as the event has them.
+  await placeChanged(tx, a.id, a.at);
 }
 
 export const setTemplatePresentationArgs = z.object({ id, presentationId: id.nullable(), at: z.number().int() });
@@ -182,6 +200,7 @@ export async function purgeEvent(tx: Tx, a: z.output<typeof purgeEventArgs>, ctx
 
 async function deleteEventRows(tx: Tx, eventId: string) {
   await tx.delete(eventFields).where(eq(eventFields.eventId, eventId));
+  await tx.delete(eventRooms).where(eq(eventRooms.eventId, eventId));
   await tx.delete(events).where(eq(events.id, eventId));
 }
 

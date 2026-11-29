@@ -8,7 +8,7 @@ import { t } from '../../i18n.ts';
 import { fullDate } from '../dashboard.ts';
 
 /** The tables the calendar's views read: a page reads again when one of them changes. */
-export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items'];
+export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms'];
 
 export interface EventRow {
   id: string;
@@ -17,14 +17,18 @@ export interface EventRow {
   time: string | null;
   endDate: string | null;
   endTime: string | null;
+  /** The place as written, beside the rooms. */
   place: string | null;
+  rooms: Room[];
+  /** Where it is, as one text: the rooms by name, then the place as written. */
+  where: string | null;
   description: string | null;
   visibility: Visibility;
   busyWord: string | null;
   presentation: { id: string; name: string } | null;
 }
-/** What the start page's filters read of a row: how many fields are missing someone, its members, its words. */
-export type Facets = { missing: number; persons: string[]; search: string };
+/** What the start page's filters read of a row: its members, its words. */
+export type Facets = { persons: string[]; search: string };
 export type ListRow = EventRow & Facets & { filled: { name: string; text: string }[] };
 type Cell = { id: string; entries: FieldEntry[] };
 export type TableData = { columns: string[]; rows: (EventRow & Facets & { cells: Record<string, Cell> })[] };
@@ -45,7 +49,6 @@ export const calendarTable = (db: ReadDb, scope: Scope) => db.view<TableData>('c
 /** The start page's filters (docs/planning.md, "One list"): each one on narrows the rows; all of them together. */
 export interface StartFilter {
   presentation: boolean;
-  missing: boolean;
   mine: boolean;
   /** What is typed in the search, every word to be found. */
   query: string;
@@ -58,7 +61,6 @@ export const passes = (f: StartFilter, userId: string) => (e: EventRow & Facets)
   const words = f.query.toLocaleLowerCase('sv').split(/\s+/).filter(Boolean);
   return (
     (!f.presentation || !!e.presentation) &&
-    (!f.missing || e.missing > 0) &&
     (!f.mine || e.persons.includes(userId)) &&
     words.every((w) => e.search.includes(w)) &&
     (!f.day || e.date === f.day)
@@ -69,6 +71,12 @@ export const eventTemplates = (db: ReadDb) => db.view<(EventRow & { fields: stri
 export const eventSuggestions = (db: ReadDb) => db.view<Suggestions>('eventSuggestionsView', {});
 export const personEvents = (db: ReadDb, person: string, today: string) => db.view<(EventRow & { fields: string[] })[]>('personEventsView', { person, today });
 export const presentationEvent = (db: ReadDb, presentationId: string) => db.view<EventRow | null>('presentationEventView', { presentationId });
+/** A room of the church's (docs/planning.md, "Rooms"). */
+export type Room = { id: string; name: string };
+export const rooms = (db: ReadDb) => db.view<Room[]>('roomsView', {});
+/** Another event that takes one of an event's rooms while it does: the room's name, the event, its times. */
+export type RoomClash = { room: string; eventId: string; title: string } & Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'>;
+export const roomClashes = (db: ReadDb, eventId: string) => db.view<RoomClash[]>('roomClashesView', { eventId });
 
 /** "kl 11–12", "kl 11", or two days' start and end. */
 export function whenText(e: Pick<EventRow, 'time' | 'endDate' | 'endTime'>): string {

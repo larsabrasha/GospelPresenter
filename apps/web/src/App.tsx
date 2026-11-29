@@ -45,6 +45,7 @@ import { ThemeEditor } from './pages/theme-editor/ThemeEditor.tsx';
 import { Themes } from './pages/Themes.tsx';
 import { Songs } from './pages/Songs.tsx';
 import { Templates } from './pages/Templates.tsx';
+import { Rooms } from './pages/calendar/Rooms.tsx';
 import { Labels } from './pages/Labels.tsx';
 import { Trash } from './pages/Trash.tsx';
 import { UserDetail } from './pages/UserDetail.tsx';
@@ -161,6 +162,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       {route.page === 'report' && (can(me.role, 'ManageOrganizations') ? <BugReportDetail key={route.id} id={route.id} /> : <Refused text={t('reports.forbidden')} />)}
       {route.page === 'ccliReport' && (can(me.role, 'ViewCcliReport') ? <CcliReport role={me.role} /> : <Refused text={t('ccli.forbidden')} />)}
       {route.page === 'labels' && (can(me.role, 'ManageSongs') ? <Labels /> : <Refused text={t('error.forbidden')} />)}
+      {route.page === 'rooms' && (can(me.role, 'ManageOrganizationSettings') ? <Rooms /> : <Refused text={t('error.forbidden')} />)}
       {route.page === 'songHistory' && <SongHistory key={route.id} id={route.id} />}
       {route.page === 'songArrangements' && <SongArrangements key={route.id} id={route.id} />}
       {route.page === 'songArrangement' && <SongArrangement key={route.arrangementId} id={route.id} arrangementId={route.arrangementId} />}

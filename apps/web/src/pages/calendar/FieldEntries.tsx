@@ -119,7 +119,7 @@ export function FieldEntries({
           })}
           onKeyDown={onKey}
           onBlur={addTyped}
-          className="flex-1 min-w-24 bg-transparent outline-none py-1 placeholder:text-amber-600/80 dark:placeholder:text-amber-400/70"
+          className="flex-1 min-w-24 bg-transparent outline-none py-1 placeholder:text-stone-400 dark:placeholder:text-stone-500"
         />
       )}
       {/* Under the field, moving with the page (a phone's keyboard moves it); fixed in a table, whose scrolling would cut

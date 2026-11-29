@@ -1,20 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
-import { CalendarIcon, DesktopIcon, SearchIcon, UserIcon, WarningIcon } from '../ui/icons.tsx';
+import { CalendarIcon, DesktopIcon, SearchIcon, UserIcon } from '../ui/icons.tsx';
 import { SimpleInput } from '../ui/SimpleInput.tsx';
 
 // The start page's filters (docs/planning.md, "One list"; Lars, 2026-11-28): a search, and quick filters that add up:
-// Välj dag (a month above the list), Med presentation, Saknar folk and Mina. The quick filters are this device's, as
-// the view is; the search is not kept.
+// Välj dag (a month above the list), Med presentation and Mina (Saknar folk went, Lars 2026-11-29: what is missing is
+// not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
 
 export interface StartFlags {
   calendar: boolean;
   presentation: boolean;
-  missing: boolean;
   mine: boolean;
 }
-const NONE: StartFlags = { calendar: false, presentation: false, missing: false, mine: false };
+const NONE: StartFlags = { calendar: false, presentation: false, mine: false };
 const KEY = 'start-filters';
 
 /** The quick filters, kept on this device; a browser that keeps nothing starts with none. */
@@ -52,8 +51,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 export function StartFilters({ flags, onFlags, query, onQuery }: { flags: StartFlags; onFlags: (f: StartFlags) => void; query: string; onQuery: (q: string) => void }) {
   const flip = (k: keyof StartFlags) => onFlags({ ...flags, [k]: !flags[k] });
-  // Always shown (Lars, 2026-11-28): four are few enough, and Saknar folk and Mina are worth seeing; a button to show
-  // them would cost a tap and hide them from whoever has not found it.
+  // Always shown (Lars, 2026-11-28): three are few enough, and Mina is worth seeing; a button to show them would cost a
+  // tap and hide them from whoever has not found it.
   return (
     // Room under it, so the search and the filters stand apart from the list (Lars, 2026-11-28).
     <div className="flex flex-wrap items-center gap-2 px-2 pb-3">
@@ -77,10 +76,6 @@ export function StartFilters({ flags, onFlags, query, onQuery }: { flags: StartF
         <Chip on={flags.presentation} onClick={() => flip('presentation')}>
           <DesktopIcon className="size-4" />
           {t('start.withPresentation')}
-        </Chip>
-        <Chip on={flags.missing} onClick={() => flip('missing')}>
-          <WarningIcon className="size-4" />
-          {t('start.missing')}
         </Chip>
         <Chip on={flags.mine} onClick={() => flip('mine')}>
           <UserIcon className="size-4" />

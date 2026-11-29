@@ -19,6 +19,8 @@ export const EVENT_LIMITS = {
   title: 200,
   busyWord: 30,
   importAtOnce: 1000,
+  rooms: 100,
+  roomName: 100,
 } as const;
 
 /** What an entry says: its text, or the person's name. */

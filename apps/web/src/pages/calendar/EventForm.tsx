@@ -5,22 +5,21 @@ import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
-import { CAPTION, Group, GROUP_ROW, PopUp, SwitchRow, TEXT_ACTION } from '../../ui/Group.tsx';
+import { CAPTION, FIELD_LABEL, Group, GROUP_ROW, PopUp, SwitchRow, TEXT_ACTION } from '../../ui/Group.tsx';
 import { PlusIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
 import { eventSuggestions, usePeople, type EventField, type EventPage as Page } from './data.ts';
+import { EventRooms } from './EventRooms.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
+import { PickerInput } from '../../ui/PickerInput.tsx';
 
 // An event's fields (docs/planning.md), on its page and in its presentation's info sheet (Lars, 2026-11-29: what is
 // edited there is the event): its title, when and where, the description, who does what, and who may see it outside
 // the church; `children` between who does what and who may see it (the event page's presentation). Every field saves
 // as it is changed.
 
-const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 tabular-nums outline-none focus:ring-2 focus:ring-sky-500 dark:scheme-dark';
-/** Börjar and Slutar in the label colour, as Titel and Plats have it in their fields (Lars, 2026-11-29). */
-const LABEL = 'text-stone-500 dark:text-stone-400';
 /** A card whose rows may open a list over it (FieldEntries): CARD without its overflow-hidden. */
 const OPEN_CARD = 'bg-surface rounded-xl border-[0.5px] border-separator flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator';
 
@@ -35,34 +34,36 @@ export function EventForm({ page, children }: { page: Page; children?: ReactNode
         <AutoSaveField bare label={t('event.title')} showLabel value={page.title} maxChars={EVENT_LIMITS.title} onSave={(v) => save({ title: v })} />
         {/* Hela dagen, as iOS's Calendar: an event has times or is all day; no time is all day (Lars, 2026-11-28). Turned
             off, it takes 11–12 to change, as iOS gives a new event an hour. */}
-        <SwitchRow title={t('event.allDay')} checked={allDay} onChange={(on) => void save(on ? { time: null, endTime: null } : { time: '11:00', endTime: '12:00' })} />
+        <SwitchRow quiet title={t('event.allDay')} checked={allDay} onChange={(on) => void save(on ? { time: null, endTime: null } : { time: '11:00', endTime: '12:00' })} />
         {/* Börjar and Slutar, each its date and time side by side, as Apple's Calendar (Lars, 2026-11-28). A template
             all day has neither: no date and no time. */}
         {!(page.isTemplate && allDay) && (
           <>
             <div className={GROUP_ROW}>
-              <span className={LABEL}>{t('event.starts')}</span>
+              <span className={FIELD_LABEL}>{t('event.starts')}</span>
               <span className="flex items-center gap-2">
                 {!page.isTemplate && (
-                  <input type="date" required aria-label={t('event.date')} className={PILL} value={page.date ?? ''} onChange={(e) => e.target.value && void save({ date: e.target.value })} />
+                  <PickerInput type="date" required aria-label={t('event.date')} value={page.date ?? ''} onValue={(v) => void save({ date: v })} />
                 )}
-                {!allDay && <input type="time" aria-label={t('event.time')} className={PILL} value={page.time ?? ''} onChange={(e) => void save({ time: e.target.value || null })} />}
+                {!allDay && <PickerInput type="time" aria-label={t('event.time')} value={page.time ?? ''} onValue={(v) => void save({ time: v || null })} />}
               </span>
             </div>
             <div className={GROUP_ROW}>
-              <span className={LABEL}>{t('event.ends')}</span>
+              <span className={FIELD_LABEL}>{t('event.ends')}</span>
               <span className="flex items-center gap-2">
                 {!page.isTemplate && (
-                  <input type="date" aria-label={t('event.endDate')} className={PILL} value={page.endDate ?? ''} onChange={(e) => void save({ endDate: e.target.value || null })} />
+                  <PickerInput type="date" aria-label={t('event.endDate')} value={page.endDate ?? ''} onValue={(v) => void save({ endDate: v || null })} />
                 )}
-                {!allDay && <input type="time" aria-label={t('event.endTime')} className={PILL} value={page.endTime ?? ''} onChange={(e) => void save({ endTime: e.target.value || null })} />}
+                {!allDay && <PickerInput type="time" aria-label={t('event.endTime')} value={page.endTime ?? ''} onValue={(v) => void save({ endTime: v || null })} />}
               </span>
             </div>
           </>
         )}
-        <AutoSaveField bare label={t('event.place')} showLabel value={page.place ?? ''} maxChars={FIELD_RULES.location.max} onSave={(v) => save({ place: v })} />
+        {/* The church's rooms, then the place as written: somewhere else, or a word to add (Lars, 2026-11-29). */}
+        <EventRooms page={page} />
+        <AutoSaveField bare label={page.rooms.length ? t('event.otherPlace') : t('event.place')} showLabel value={page.place ?? ''} maxChars={FIELD_RULES.location.max} onSave={(v) => save({ place: v })} />
       </Group>
-      <Group title={t('event.description')} footer={t('event.descriptionHint')}>
+      <Group title={t('event.description')}>
         <AutoSaveField bare multiline rows={3} label={t('event.description')} value={page.description ?? ''} maxChars={5000} onSave={(v) => save({ description: v })} />
       </Group>
       <Fields page={page} />
@@ -158,7 +159,7 @@ function Visibility({ page, onSave }: { page: Page; onSave: (a: Record<string, u
   return (
     <Group footer={`${chosen?.hint ?? ''} ${t('event.visibilityHint')}`.trim()}>
       <label className={GROUP_ROW}>
-        <span>{t('event.visibility')}</span>
+        <span className={FIELD_LABEL}>{t('event.visibility')}</span>
         <PopUp value={page.visibility} onChange={(e) => void onSave({ visibility: e.target.value })}>
           {choices.map((c) => (
             <option key={c.key} value={c.key}>

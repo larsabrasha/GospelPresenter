@@ -1,0 +1,87 @@
+// Skriv ut (Lars, 2026-11-29): a presentation's running order with its texts from its info sheet, and the start page's
+// list as a sheet from ⋯, each through the system's print dialog, where Spara som PDF is. The dialog itself is the
+// operating system's: here window.print keeps what would be printed instead, and GP_SHOTS saves it as a PDF too.
+import { writeFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { launch, type Desktop } from './apps.ts';
+import { addSongs, closeInfo, createPresentation, createSong, editInfo, openInfo, openPresentations, setUpHost } from './flows.ts';
+
+let host: Desktop | undefined;
+test.afterEach(async () => {
+  await host?.app.close();
+  host = undefined;
+});
+
+/** window.print, in place of the dialog: what `.print-root` holds is kept, and a PDF of the page saved when asked. */
+async function catchPrint(page: Page) {
+  await page.evaluate(() => {
+    window.print = () => {
+      (window as unknown as { printed: string }).printed = document.querySelector('.print-root')?.textContent ?? '';
+    };
+  });
+}
+
+/** What the last Skriv ut… would have printed; with GP_SHOTS, saved as `name`.pdf as Electron prints the window. */
+async function printed(desktop: Desktop, name: string): Promise<string> {
+  const page = desktop.page;
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? '')).not.toBe('');
+  if (process.env.GP_SHOTS) {
+    const pdf = await desktop.app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.printToPDF({})).toString('base64'));
+    writeFileSync(`${process.env.GP_SHOTS}/${name}.pdf`, Buffer.from(pdf, 'base64'));
+  }
+  return page.evaluate(() => (window as unknown as { printed: string }).printed);
+}
+
+test('Skriv ut in the info sheet prints the running order with the songs’ texts and who takes part', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Härlig är jorden', [['Verse 1', 'Härlig är jorden, härlig är Guds himmel']]);
+  await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
+  await addSongs(page, ['Härlig är jorden']);
+  const info = await editInfo(page);
+  await info.getByLabel('Lägg till medverkande').fill('Predikan');
+  await info.getByLabel('Lägg till medverkande').press('Enter');
+  await info.getByRole('combobox', { name: 'Predikan' }).fill('Ann');
+  await page.getByRole('option', { name: /Anna/ }).click();
+  await closeInfo(page);
+  await catchPrint(page);
+
+  // Act
+  await (await openInfo(page)).getByRole('button', { name: 'Skriv ut…', exact: true }).click();
+
+  // Assert
+  const text = await printed(host, 'print-presentation');
+  expect(text).toContain('Söndag');
+  expect(text).toContain('Predikan');
+  expect(text).toContain('Anna');
+  expect(text).toContain('1. Härlig är jorden');
+  expect(text).toContain('Härlig är jorden, härlig är Guds himmel');
+});
+
+test('Skriv ut in the start page’s ⋯ prints the list as a sheet, a column for each kind of participant', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
+  const info = await editInfo(page);
+  await info.getByLabel('Lägg till medverkande').fill('Ljud');
+  await info.getByLabel('Lägg till medverkande').press('Enter');
+  await expect(info.getByRole('combobox', { name: 'Ljud' })).toBeVisible();
+  await closeInfo(page);
+  await openPresentations(page);
+  await catchPrint(page);
+
+  // Act
+  await page.getByRole('button', { name: 'Fler val' }).click();
+  await page.getByRole('menuitem', { name: 'Skriv ut…' }).click();
+
+  // Assert: the event, its column, and a dash where no one takes part yet.
+  const text = await printed(host, 'print-events');
+  expect(text).toContain('Kommande händelser');
+  expect(text).toContain('Söndag');
+  expect(text).toContain('Ljud');
+  expect(text).toContain('–');
+});

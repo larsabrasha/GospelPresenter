@@ -210,6 +210,7 @@ import {
   importEventsArgs,
   importEvents,
 } from './events.ts';
+import { createRoom, createRoomArgs, deleteRoom, deleteRoomArgs, renameRoom, renameRoomArgs, setEventRooms, setEventRoomsArgs } from './rooms.ts';
 import {
   setRemoteControlArgs,
   setRemoteControl,
@@ -358,6 +359,10 @@ export const mutators = {
   linkEventPresentation: m(linkEventPresentationArgs, linkEventPresentation),
   createPresentationForEvent: m(createPresentationForEventArgs, createPresentationForEvent),
   setTemplatePresentation: m(setTemplatePresentationArgs, setTemplatePresentation),
+  createRoom: m(createRoomArgs, createRoom),
+  renameRoom: m(renameRoomArgs, renameRoom),
+  deleteRoom: m(deleteRoomArgs, deleteRoom),
+  setEventRooms: m(setEventRoomsArgs, setEventRooms),
   createEventFromPresentation: m(createEventFromPresentationArgs, createEventFromPresentation),
   importEvents: m(importEventsArgs, importEvents),
   probeWriteThenThrow: m(probeArgs, probeWriteThenThrow),

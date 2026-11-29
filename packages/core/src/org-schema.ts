@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 30;
+export const SCHEMA_VERSION = 31;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -66,6 +66,15 @@ const eventsDdl = [
   'CREATE INDEX IF NOT EXISTS event_fields_by_event ON event_fields (event_id, sort)',
 ];
 
+/** The church's rooms and the events that take them (docs/planning.md, "Rooms", schema 31). */
+const roomsDdl = [
+  'CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, updated_at INTEGER)',
+  `CREATE TABLE IF NOT EXISTS event_rooms (id TEXT PRIMARY KEY NOT NULL, event_id TEXT NOT NULL REFERENCES events(id),
+     room_id TEXT NOT NULL REFERENCES rooms(id))`,
+  'CREATE INDEX IF NOT EXISTS event_rooms_by_event ON event_rooms (event_id)',
+  'CREATE INDEX IF NOT EXISTS event_rooms_by_room ON event_rooms (room_id)',
+];
+
 const videoFilesDdl = `CREATE TABLE IF NOT EXISTS video_files (hash TEXT PRIMARY KEY NOT NULL, size INTEGER NOT NULL, received INTEGER NOT NULL,
      used_at INTEGER NOT NULL)`;
 
@@ -116,6 +125,7 @@ export const orgDdl: string[] = [
   customSlidesDdl,
   themesDdl,
   ...eventsDdl,
+  ...roomsDdl,
   ...orgIndexes,
 ];
 
@@ -238,6 +248,8 @@ export const orgMigrations: Record<number, string[]> = {
   // with a date, out of the trash, gets its event, of its id, with its name, date, time and place, seen only inside the
   // church. The same on every device and the server, so the rows agree before they sync.
   30: [PRESENTATION_EVENTS_SQL],
+  // The church's rooms, an event's place among them (docs/planning.md, "Rooms"; Lars, 2026-11-29).
+  31: roomsDdl,
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

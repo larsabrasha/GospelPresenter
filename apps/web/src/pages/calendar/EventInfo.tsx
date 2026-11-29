@@ -9,7 +9,8 @@ import { EventForm } from './EventForm.tsx';
 
 /**
  * The event a presentation belongs to, as text in its info sheet (Lars, 2026-11-29: shown there, not behind a link):
- * when and where, its description when it has one of its own, and who does what, a task with no one in it "saknas".
+ * when and where, its description when it has one of its own, and who takes part, one with no one in it a grey dash
+ * (Lars, 2026-11-29: "saknas" sounded negative).
  * It is changed by the sheet's pen. A presentation with a date and no event has Lägg
  * i kalendern (AddToCalendar) instead; one without a date, nothing. While the sheet edits (its pen), the event page's
  * own fields, all of them (Lars, 2026-11-29: what is edited there is the event).
@@ -28,7 +29,7 @@ export function EventInfo({ presentation: p, manage, editing = false }: { presen
         <CalendarIcon className="size-5 shrink-0 mt-0.5 text-stone-500 dark:text-stone-400" />
         <div className="min-w-0">
           <div className="font-medium">{when}</div>
-          {event.place && <div className="text-stone-500 dark:text-stone-400">{event.place}</div>}
+          {event.where && <div className="text-stone-500 dark:text-stone-400">{event.where}</div>}
         </div>
       </div>
       {description && <p className="whitespace-pre-line select-text">{description}</p>}
@@ -37,7 +38,7 @@ export function EventInfo({ presentation: p, manage, editing = false }: { presen
           {page.fields.map((f) => (
             <div key={f.id} className="contents">
               <dt className="text-stone-500 dark:text-stone-400">{f.name}</dt>
-              <dd className={`min-w-0 ${f.entries.length ? '' : 'text-amber-600 dark:text-amber-400'}`}>{f.entries.length ? f.entries.map(entryText).join(', ') : t('calendar.missingCell')}</dd>
+              <dd className={`min-w-0 ${f.entries.length ? '' : 'text-stone-400 dark:text-stone-500'}`}>{f.entries.length ? f.entries.map(entryText).join(', ') : t('calendar.missingCell')}</dd>
             </div>
           ))}
         </dl>
