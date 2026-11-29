@@ -1,7 +1,6 @@
 import type { LivePointer, Overlay, Presentation, PresentationItem, CustomPage, Song, SongArrangement, Theme, ItemSlides } from '@gp/core';
 import { useRef, useState } from 'react';
-import { orgRemoteControl } from '../../../db/queries.ts';
-import { useData, useDb } from '../../../db/react.tsx';
+import { useDb } from '../../../db/react.tsx';
 import { t } from '../../../i18n.ts';
 import { addAfter } from '../../../live/liveList.ts';
 import type { PageControl } from '../../../live/pageState.ts';
@@ -9,7 +8,7 @@ import type { LiveControl } from '../../../live/remote.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
 import { FloatingSearchButton } from '../../../ui/CommandPalette.tsx';
 import { useConfirm } from '../../../ui/Dialog.tsx';
-import { ItemBadge, PencilIcon, PlusIcon } from '../../../ui/icons.tsx';
+import { ItemBadge, PlusIcon } from '../../../ui/icons.tsx';
 import { href } from '../../../ui/router.ts';
 import { Sheet } from '../../../ui/Sheet.tsx';
 import { FLOATING_PRIMARY } from '../../../ui/glass.ts';
@@ -20,7 +19,6 @@ import { useItemTexts } from '../../presentation-editor/HeaderDialog.tsx';
 import { ImageItemEditor } from '../../presentation-editor/ItemParts.tsx';
 import { ItemSheet } from './ItemSheet.tsx';
 import { MenuGroup, MenuRow } from './MenuRows.tsx';
-import { OfflineStatus } from '../../presentation-editor/OfflineStatus.tsx';
 import { PresentationBar } from '../PresentationBar.tsx';
 import { useLiveMotion } from '../liveMotion.ts';
 import { SyncLine } from '../../../TopBar.tsx';
@@ -29,13 +27,11 @@ import { SlideList } from '../SlideList.tsx';
 import type { Presenting } from '../../presentation-editor/PresentationEditor.tsx';
 import { RemoteBanner } from '../RemoteBanner.tsx';
 import { OverlaysPanel } from '../OverlaysPanel.tsx';
-import { RemoteStatus } from '../RemotePanel.tsx';
 import { OutputsPanel } from '../OutputsPanel.tsx';
-import { DescriptionGlyph, DisplayGlyph } from './LiveGlyphs.tsx';
-import { Description } from '../../presentation-editor/Description.tsx';
+import { DisplayGlyph } from './LiveGlyphs.tsx';
 
 /** `opened` counts an item's sheet's openings: each one is its own sheet (below). */
-type Open = null | 'display' | 'description' | { item: PresentationItem; opened: number } | { images: PresentationItem };
+type Open = null | 'display' | { item: PresentationItem; opened: number } | { images: PresentationItem };
 
 /** How long an item just added stays marked. */
 const MARKED_MS = 2600;
@@ -62,11 +58,7 @@ export function PhoneLive({
   page,
   canStart,
   onStart,
-  onDetails,
-  onSaveAsTemplate,
-  onKeepOffline,
-  onMaterials,
-  onTrash,
+  onInfo,
 }: {
   id: string;
   presentation: Presentation;
@@ -86,16 +78,11 @@ export function PhoneLive({
   /** ▶: not in a template, nor while another presentation is shown. */
   canStart: boolean;
   onStart: () => void;
-  onDetails: () => void;
-  onSaveAsTemplate?: () => void;
-  /** The line under the running order while it is kept offline opens the dialog; not for a template, nor in the host's window. */
-  onKeepOffline?: () => void;
-  onMaterials?: () => void;
-  onTrash?: () => void;
+  /** Opens the presentation's info from the bar's name (PresentationInfo). */
+  onInfo: () => void;
 }) {
   const db = useDb();
   const { dialog, ask } = useConfirm();
-  const remotePolicy = useData(orgRemoteControl, []);
   const [open, setOpen] = useState<Open>(null);
   const openings = useRef(0);
   // The add dialog: after the item named, or with `images` adding pictures to that image item. + first asks which kind
@@ -147,10 +134,7 @@ export function PhoneLive({
         owner={owner}
         canStart={canStart}
         onStart={onStart}
-        onDetails={onDetails}
-        onSaveAsTemplate={onSaveAsTemplate}
-        onMaterials={onMaterials}
-        onTrash={onTrash}
+        onInfo={onInfo}
       />
 
       {presentation.isTemplate && <div className="bg-sky-500 text-white text-center py-1.5 text-sm font-medium shrink-0">{t('templates.banner')}</div>}
@@ -171,8 +155,7 @@ export function PhoneLive({
           black={pointer.black}
           onClear={() => live.set({ black: true })}
           testId="phone-live-picture"
-          // Under Släck upright, at the ends of its row lying down (LivePicture).
-          leading={presentation.description ? <DescriptionGlyph onClick={() => setOpen('description')} /> : undefined}
+          // Under Släck upright, at the end of its row lying down (LivePicture). The description is in the info sheet.
           trailing={
             (owner || !!overlays.length) && <DisplayGlyph link={owner ? presenting.link : null} sessionId={owner?.sessionId ?? ''} pointer={pointer} onClick={() => setOpen('display')} />
           }
@@ -240,38 +223,12 @@ export function PhoneLive({
           picked={page.state.picked}
           onPick={(p) => page.send({ type: 'show', ...p })}
           onItemMenu={(item) => setOpen({ item, opened: ++openings.current })}
-          // Before presenting, the description at the top of the list, as a computer has it atop its left column; while
-          // presenting, behind the button left of Släck (Lars, 2026-11-03).
-          header={!presenting && !!presentation.description && <Description key={presentation.description} text={presentation.description} className="mt-4" />}
-          // Whether it is kept offline and Fjärrstyrning at the foot of the list (Lars, 2026-11-02), as a computer has
-          // them at the foot of its columns.
-          footer={
-            <>
-              <SyncLine className="w-auto" fallback={onKeepOffline && <OfflineStatus presentation={presentation} onOpen={onKeepOffline} className="w-auto" />} />
-              {owner && remotePolicy && remotePolicy !== 'never' && (
-                <RemoteStatus id={id} sessionId={owner.sessionId} always={remotePolicy === 'always'} className="w-auto" />
-              )}
-            </>
-          }
+          // A sync that waits or fails at the foot of the list; the rest is in the info sheet (Lars, 2026-11-29).
+          footer={<SyncLine className="w-auto" />}
         />
       )}
       </div>
 
-      {/* Beskrivning: the text to read, and the way to change it (Lars, 2026-11-03). */}
-      {open === 'description' && presentation.description && (
-        <Sheet title={t('presentation.description')} onClose={() => setOpen(null)}>
-          <div className="flex flex-col gap-5">
-            <p className="rounded-[1.375rem] bg-sheet-cell px-4 py-3.5 text-[17px] whitespace-pre-line select-text" data-testid="description-sheet">
-              {presentation.description}
-            </p>
-            <MenuGroup>
-              <MenuRow icon={<PencilIcon className="size-5" />} onClick={onDetails}>
-                {t('presentation.editDetailsMenu')}
-              </MenuRow>
-            </MenuGroup>
-          </div>
-        </Sheet>
-      )}
       {/* Visning: the outputs and the overlays in one sheet, each its group (Lars, 2026-11-02). */}
       {open === 'display' && presenting && (
         <Sheet title={t('live.display')} onClose={() => setOpen(null)}>

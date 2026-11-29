@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { BIBLE_ITEM_LIMITS, BIBLE_LIMITS, bibleItemTitle, splitBibleSlides, type BibleItemContent } from '../bible.ts';
 import { overlays, presentationItems, presentations, songArrangements, songs } from '../schema.ts';
 import { ORIGINAL_ARRANGEMENT } from '../slides.ts';
-import { eventFollowsPresentation } from './event-link.ts';
+import { eventFollowsPresentation, titleFollowsName } from './event-link.ts';
 import { requireTheme } from './themes.ts';
 import { id, LIMITS, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 
@@ -53,6 +53,7 @@ export async function renamePresentation(tx: Tx, a: z.output<typeof renamePresen
     .update(presentations)
     .set({ name: a.name, updatedAt: changedAt(ctx) })
     .where(and(eq(presentations.id, a.id), eq(presentations.isTemplate, false)));
+  await titleFollowsName(tx, a.id, changedAt(ctx));
 }
 
 export const updatePresentationArgs = z.object({
@@ -78,6 +79,7 @@ export async function updatePresentation(tx: Tx, a: z.output<typeof updatePresen
       .where(and(eq(presentations.id, presentationId), eq(presentations.isTemplate, false)));
   // Its date, time and place are its event's: written there too, the event made or let go (docs/planning.md).
   if (['eventDate', 'time', 'location'].some((k) => k in set)) await eventFollowsPresentation(tx, presentationId, changedAt(ctx));
+  if ('name' in set) await titleFollowsName(tx, presentationId, changedAt(ctx));
 }
 
 /**

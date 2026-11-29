@@ -47,18 +47,25 @@ tapped shows nothing, and ▶ starts it.
   one glass button in two parts: … and ■, which ends the presentation (asking first). Start and stop are always an
   icon at the far right of the bar, on a phone and a computer (Lars, 2026-11-01).
   The title never wraps: one line each, a fixed height, the place cut with "…" first. A tap on it opens the
-  presentation's menu, the same as on a computer (Lars, 2026-11-02): Redigera detaljer… and Noter och länkar, Spara
-  som mall…, and to the trash when not presented.
+  presentation's info, the same as on a computer (below, "The info sheet").
 - **…** holds only what the title's menu does not, in groups as on iOS (Lars, 2026-11-02): Utgångar, Överlägg and
-  Fjärrstyrning; then Inställningar. Spara offline is the line under the running order while it is kept. "…" in a
-  menu only where a dialog asks first. There is no
+  Fjärrstyrning; then Inställningar. "…" in a menu only where a dialog asks first. There is no
   Scenläge: the live view is it on a phone and a tablet (Lars, 2026-11-01).
-- **The description** sits at the top of the left column on a computer, on a flat card a step lighter than the column, as
-  a group in iOS's Settings (Lars, 2026-11-02), three lines with mer at the end of the last to unfold the rest.
-  A phone, with no side column, has it too (Lars, 2026-11-03, after leaving it out on 2026-11-02): before presenting
-  the same card at the top of the running order, scrolling away with it; while presenting a round button under Släck
-  before Visning (lying down, at the left end of Släck's row, in the room that keeps Släck in the middle), which opens
-  a sheet with the text and Redigera detaljer…; with no description it is not there. While presenting, a phone held upright has the picture small at
+- **The info sheet** (Lars, 2026-11-29: one text for more about the event and the presentation, the rest of the page
+  quiet; it was a menu, with the event and the description atop the left column and status lines at the columns' feet):
+  the name and time in the bar open a sheet named for the presentation, the same on a computer and a phone. What it
+  shows and edits is in practice the event (Lars, 2026-11-29: a presentation mostly has one): its when and where and
+  who does what as text (a task with no one "saknas"), or Lägg i kalendern; the description; Noter och länkar and Spara
+  som mall; Spara offline as a switch; while this window presents it Fjärrstyrning (its switch, Kopiera länk and the
+  QR code) and Anslut tillfällig utgång; and to the trash when not presented
+  (`apps/web/src/pages/presentation-editor/PresentationInfo.tsx`). The pen at its top right, ✕ then at the left as
+  iOS's sheets have them, turns the text into fields that save as they change: the event page's own (`EventForm.tsx`:
+  the title, Hela dagen, Börjar and Slutar, the place, the description, who does what, who may see it) and the
+  presentation's theme; ✓ turns it back. One without an event has its own name and description, and a date to give,
+  which makes its event. The pen took Redigera detaljer's place and Öppna händelsen's; a template keeps its dialog, and
+  Skapa presentation keeps its own (without the theme).
+  The columns' feet keep only a line for what is wrong: a sync that waits or fails, a file this device lacks.
+  While presenting, a phone held upright has the picture small at
   the left, half the width, with Släck at its right and the round buttons under Släck, to keep room to scroll the
   parts (Lars, 2026-11-08: the picture over Släck took too much).
   A phone lying down has two columns: the running order at the left, the picture and Släck at the right, the +
@@ -134,8 +141,8 @@ tapped shows nothing, and ▶ starts it.
   (packages/rust-core/test/scenarios.test.ts). A computer allowed it after Släck and a phone did not; now neither does.
   The list goes to the new item and marks it; nothing changes on the outputs. Adding and removing can be undone.
 - **Utgångar** is a sheet as high as its content (centred on an iPad held upright, as iPadOS's form sheet, as are
-  the other sheets): each output with its state and a switch, then Anslut tillfällig
-  utgång. The outputs are equals in the list, not nested. Anslut tillfällig utgång opens a sheet of its own as
+  the other sheets): each output with its state and a switch. The outputs are equals in the list, not nested. Anslut
+  tillfällig utgång, from the info sheet, opens a sheet of its own as
   Fjärrstyrning's (Lars, 2026-11-03): the QR code with one line under it, then the address to open (a tap copies it)
   and the four code boxes as rows of one group, with no numbered steps and no "eller".
 
@@ -149,8 +156,7 @@ overlay.
 
 - **The bar** is the presentation's own, the same before and while it is presented, so its name stays in one place
   (the left column has none): "‹ Presentationer" at the left; in the middle the name, LIVE only while following another's session (this window's own has the red ■: Lars, 2026-11-02), and when
-  and where, which open the presentation's menu (Redigera detaljer… and Noter och länkar, Spara som mall…, and to the trash
-  when not presented, each group apart); at the right round icons for Fjärrstyrning (while presented) and Inställningar, no … (Lars,
+  and where, which open the info sheet (above); at the right round icons for Inställningar, no … (Lars,
   2026-11-01), and at the far right ▶ to start or ■ to end, which asks first. The cloud shows there while the
   sync has a problem. A template has no ▶, and its ‹ goes back to Presentationsmallar.
 - **Presentationsmallar** (`/templates`; Mallar until 2026-11-29) is a page of its own beside the start page, not in Inställningar (Lars, 2026-11-02: a
@@ -185,20 +191,13 @@ overlay.
   sound in the output window (Lars, 2026-11-07; docs/live.md "Where audio and video play"); a controller's shows its
   still. Before presenting an item keeps its preview player in the slides. Moving to another page stops neither audio
   nor video: the presentation is still live.
-- **Folding the columns away** (Lars, 2026-11-03), as iPadOS's and macOS's sidebars: a quiet button with a sidebar
-  icon in each column's foot, at its inner edge beside its last line (the left column's at the right of the sync line;
-  the live column's at the left, Fjärrstyrning at the right), folds it away ("Göm sidofält", "Göm livekolumnen"); while
-  it is folded a round, lifted button floats at the middle's foot on its side and brings it out ("Visa sidofält",
-  "Visa livekolumnen"), coming in once the column has slid away. One of the two shows at a time; the first is the
-  column's own, so it comes and goes with the column, Starta and Avsluta presentation included
-  (`apps/web/src/ui/PanelToggle.tsx`). Each column slides off its edge and back by transform only, the middle taking
-  the room at once as it goes in and giving it back once it is out (`apps/web/src/ui/sidePanels.ts`); whether each is
-  out is kept on the device, and a start always brings the live column out. Tested in `e2e/panels.spec.ts`.
+- **No folding of the columns** (Lars, 2026-11-29: never used, so its buttons were noise; folding was there from
+  2026-11-03): the running order and, while presenting, the live column are always out on a computer.
 - **No Scenläge.** The stage view is gone (Lars, 2026-11-01): the live view does it on a phone and a tablet, and a
   clicker's keys (→ ← Space PageDown PageUp, B and .) work on the live page.
 - **Right:** the picture, Släck, the next slide, the overlays as switches (one shown at a time, drawn on the
   picture too), and the outputs folded to one line that says how they are ("3 på · 12 tittare", a green dot) and
-  turns orange with what is wrong ("Kyrksal är offline"); a click unfolds the switches and Anslut tillfällig utgång.
+  turns orange with what is wrong ("Kyrksal är offline"); a click unfolds the switches.
 
 ## The start page and the bar
 

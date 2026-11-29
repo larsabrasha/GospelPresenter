@@ -164,7 +164,9 @@ nothing.
   - **Redigera detaljer** — presentation: details dialog with name, date, time, location,
     description and **Tema** select ("Följer församlingens standard" + all themes usable by the org,
     built-ins named from resources). Template: name, weekday select (ordered from the culture's
-    first day of week; "Ingen dag vald"), time, location.
+    first day of week; "Ingen dag vald"), time, location. (2.0, 2026-11-29: a presentation's name and time in the
+    bar open its info sheet, whose pen turns its text into these fields, saved as they change; a template keeps the
+    dialog. docs/layout-2-0.md, "The info sheet".)
   - **Spara som mall** (presentations only, ManageTemplates only) → name dialog prefilled with the
     presentation name → toast "Sparad som mall".
   - **Markera** — toggles multi-select mode.
@@ -627,7 +629,7 @@ ManageOrganizationAudios), newest deletion first (tie → id).
   then selection stops on the last item (no wrap); Ctrl+↓ does nothing.
 - PRES-A20 Given a song item is selected, when the user presses → in the slide grid, then focus moves to
   the next tile without changing the live slide; Enter shows it (live area).
-- PRES-A21 Given the editor menu, when the user chooses **Redigera detaljer**, sets a date, location and
+- PRES-A21 Given the editor menu (2.0: the info sheet's pen), when the user chooses **Redigera detaljer**, sets a date, location and
   theme "X" and saves, then the sidebar shows date/location, the slides use theme X, and the dashboard
   shows the presentation under the right section.
 - PRES-A22 Given a presentation, when the user chooses **Radera presentation**, then no dialog appears (2.0: a question first, then),

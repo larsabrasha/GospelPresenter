@@ -4,7 +4,7 @@
 // page, and deleted to their own trash.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeAdmin, createSong, newPresentation, openAdmin, openPresentations, setUpHost, startPage } from './flows.ts';
+import { addSongs, closeAdmin, closeInfo, createSong, fromInfo, newPresentation, openInfo, openAdmin, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 
@@ -45,9 +45,8 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await expect(page.getByTestId('schedule')).toHaveText('Söndag 11:00 · Kyrkan');
   await expect(page.getByRole('button', { name: 'Starta presentation' })).toHaveCount(0);
   await addSongs(page, ['Härlig är jorden']);
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Spara som mall' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect((await openInfo(page)).getByRole('button', { name: 'Spara som mall', exact: true })).toHaveCount(0);
+  await closeInfo(page);
   // ‹ goes back to Presentationsmallar, where the template was opened from, and its ‹ to the start page.
   await page.getByRole('link', { name: 'Tillbaka till presentationsmallarna' }).click();
   await expect(page.getByRole('list', { name: 'Presentationsmallar' }).getByRole('listitem')).toHaveText([/^Söndag/]);
@@ -72,8 +71,7 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await expect(page.getByRole('button', { name: 'Starta presentation' })).toBeVisible();
 
   // PRES-A31: Spara som mall, then both templates on the templates page.
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Spara som mall' }).click();
+  await fromInfo(page, 'Spara som mall');
   const save = page.getByRole('dialog', { name: 'Spara som mall' });
   await expect(save.getByLabel('Namn')).toHaveValue('Söndag 1');
   await save.getByLabel('Namn').fill('Påsk');
@@ -89,8 +87,7 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   // The copy has the song; deleting it goes to the templates' own trash.
   await list.getByRole('link', { name: 'Påsk' }).click();
   await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveText([/Härlig är jorden/]);
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Radera mall' }).click();
+  await fromInfo(page, 'Radera mall');
   await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
   await expect(page.getByRole('status').getByText('Påsk flyttad till papperskorgen')).toBeVisible();
   await expect(list.getByRole('listitem')).toHaveText([/^Söndag/]);

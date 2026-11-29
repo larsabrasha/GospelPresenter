@@ -14,7 +14,7 @@ import { useSheetDrag } from './sheetDrag.ts';
  * from below as it opens (`sheet-in`) and down off the screen as it closes; centred it grows out of its place and
  * fades as it closes. However it is closed: ✕, a tap outside, Escape, or a choice in it (`useSheetDismiss`).
  */
-export function Sheet({ title, onClose, leading, children }: { title: string; onClose: () => void; leading?: ReactNode; children: ReactNode }) {
+export function Sheet({ title, onClose, trailing, children }: { title: string; onClose: () => void; trailing?: ReactNode; children: ReactNode }) {
   const titleId = useId();
   const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -68,6 +68,11 @@ export function Sheet({ title, onClose, leading, children }: { title: string; on
     // onClose would close that one.
     setTimeout(() => alive.current && onClose(), OUT_MS);
   };
+  const close = (
+    <AppButton variant="plain" aria-label={t('common.close')} onClick={() => dismiss()} className={ROUND_CLOSE}>
+      <CloseIcon className="size-4" />
+    </AppButton>
+  );
   // The page under it brightens as the sheet is pulled away.
   useSheetDrag(panel, bar, onClose, (progress, ms) => {
     const el = backdrop.current;
@@ -108,18 +113,13 @@ export function Sheet({ title, onClose, leading, children }: { title: string; on
             <span className="w-9 h-1.5 rounded-full bg-stone-300 dark:bg-raised-2" aria-hidden="true" />
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 pt-1 pb-3">
-            <div className="justify-self-start">{leading}</div>
+            {/* ✕ at the right; where the sheet has an action of its own (`trailing`, as Klar), ✕ at the left and the
+                action at the right, as iOS's sheets have them (Lars, 2026-11-29). */}
+            <div className="justify-self-start">{trailing && close}</div>
             <h2 id={titleId} className="text-[17px] font-semibold truncate">
               {title}
             </h2>
-            <AppButton
-              variant="plain"
-              aria-label={t('common.close')}
-              onClick={() => dismiss()}
-              className={`justify-self-end ${ROUND_CLOSE}`}
-            >
-              <CloseIcon className="size-4" />
-            </AppButton>
+            <div className="justify-self-end">{trailing ?? close}</div>
           </div>
         </div>
         <Dismiss.Provider value={dismiss}>

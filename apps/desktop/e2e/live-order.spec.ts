@@ -100,7 +100,7 @@ test('on an iPad lying down, the live layout has touch sizes and a finger drags 
     list.getByRole('button', { name: 'Fler val för Sång A' }),
     list.getByTestId('drag-handle').first(),
     page.getByTestId('presentation-bar').getByRole('button', { name: 'Avsluta presentation' }),
-    page.getByTestId('presentation-bar').getByRole('button', { name: 'Alternativ', exact: true }),
+    page.getByTestId('presentation-bar').getByTestId('presentation-info'),
     page.getByRole('button', { name: 'Släck' }),
   ]) {
     const box = (await target.boundingBox())!;

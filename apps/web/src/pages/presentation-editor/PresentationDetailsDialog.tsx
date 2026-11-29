@@ -1,13 +1,9 @@
-import { FIELD_RULES, listThemes, PLAYFUL_THEME_IDS } from '@gp/core';
-import { playful } from '../../ui/playful.ts';
+import { FIELD_RULES } from '@gp/core';
 import { useState } from 'react';
-import { ownThemes } from '../../db/queries.ts';
-import { useData } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
-import { themeName } from '../../themes.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
-import { Group, GROUP_ROW, PopUp } from '../../ui/Group.tsx';
+import { Group, GROUP_ROW } from '../../ui/Group.tsx';
 import { CheckIcon, CloseIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { FloatingInput } from '../../ui/Floating.tsx';
@@ -19,7 +15,6 @@ export interface PresentationDetails {
   time: string;
   location: string;
   description: string;
-  themeId: string;
 }
 
 /** The fields as the mutators take them: an empty one is null. */
@@ -41,32 +36,27 @@ const BARE = 'w-full min-w-0 bg-transparent outline-none placeholder:text-stone-
 const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 tabular-nums outline-none focus:ring-2 focus:ring-sky-500 dark:scheme-dark';
 
 /**
- * A presentation's details (Components/Presentations/PresentationDetailsDialog.razor), as Calendar's "Redigera
- * händelse" (Lars, 2026-11-05: the boxes and pills before were a mix): Avbryt and the save at the top, the name and
- * the place in one card, the date and the time in one with their values at the right, the theme a row of its own, and
- * the description last. Used for Skapa and for Redigera detaljer. Enter in the name saves; `onSave` resolves when the
- * dialog may close, with `savingText` on the button until then.
+ * Skapa presentation's details (Components/Presentations/PresentationDetailsDialog.razor), as Calendar's "Ny
+ * händelse" (Lars, 2026-11-05: the boxes and pills before were a mix): Avbryt and Skapa at the top, the name and the
+ * place in one card, the date and the time in one with their values at the right, and the description last. Enter in
+ * the name saves; `onSave` resolves when the dialog may close, with Skapar on the button until then. A presentation
+ * there is changed in its info sheet (InfoEdit; Lars, 2026-11-29), its theme too.
  */
 export function PresentationDetailsDialog({
-  isNew,
   initial,
   onSave,
   onClose,
 }: {
-  /** Skapa presentation, or Redigera detaljer of one there, which also asks for the theme. */
-  isNew: boolean;
   initial: PresentationDetails;
   onSave: (d: PresentationDetails) => Promise<void> | void;
   onClose: () => void;
 }) {
-  const title = isNew ? t('presentations.createTitle') : t('presentation.editDetails');
-  const saveText = isNew ? t('common.create') : t('common.save');
-  const savingText = isNew ? t('common.creating') : undefined;
+  const title = t('presentations.createTitle');
+  const saveText = t('common.create');
+  const savingText = t('common.creating');
   const cancelText = t('common.cancel');
-  const withTheme = !isNew;
   const [d, setD] = useState(initial);
   const [saving, setSaving] = useState(false);
-  const own = useData(ownThemes, []);
     const set = (field: keyof PresentationDetails) => (e: { target: { value: string } }) => setD((was) => ({ ...was, [field]: e.target.value }));
   const save = async () => {
     if (saving || !d.name.trim()) return;
@@ -131,24 +121,6 @@ export function PresentationDetailsDialog({
               <input type="time" aria-label={t('presentation.time')} className={PILL} value={d.time} onChange={set('time')} />
             </label>
           </Group>
-          {withTheme && (
-            <Group>
-              <label className={GROUP_ROW}>
-                <span className="shrink-0">{t('presentation.theme')}</span>
-                <PopUp aria-label={t('presentation.theme')} value={d.themeId} onChange={set('themeId')}>
-                  <option value="">{t('presentation.themeDefault')}</option>
-                  {listThemes(own ?? [])
-                    // The Terminal theme only while Lekfullt läge is on, or where it is chosen (ui/playful.ts).
-                    .filter((th) => !PLAYFUL_THEME_IDS.has(th.id) || playful() || th.id === d.themeId)
-                    .map((th) => (
-                    <option key={th.id} value={th.id}>
-                      {themeName(th)}
-                    </option>
-                  ))}
-                </PopUp>
-              </label>
-            </Group>
-          )}
           <Group title={t('presentation.description')}>
             <textarea
               aria-label={t('presentation.description')}

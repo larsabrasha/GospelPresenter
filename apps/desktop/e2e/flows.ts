@@ -41,7 +41,7 @@ export async function adminMenu(page: Page) {
   if (await menu.isVisible()) return menu;
   const bar = page.getByTestId('presentation-bar');
   if (await bar.isVisible()) {
-    await closeRemoteSheet(page);
+    await closeInfo(page);
     await bar.getByRole('link', { name: 'Inställningar', exact: true }).click();
   } else {
     await page.getByRole('navigation').getByRole('link', { name: 'Inställningar', exact: true }).first().click();
@@ -356,31 +356,62 @@ export async function pair(host: Page, device: Page, name: string, as?: string) 
   await device.getByRole('button', { name: 'Anslut' }).click();
 }
 
-/** The live page's "Tillåt fjärrstyrning", in the sheet the live column's Fjärrstyrning line opens on a computer. */
-export async function remoteSwitch(page: Page) {
-  const toggle = page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true }).getByLabel('Tillåt fjärrstyrning');
-  if (!(await toggle.isVisible())) await page.getByTestId('live-panel').getByTestId('remote-status').click();
-  return toggle;
+/**
+ * A presentation's info sheet (PresentationInfo), named for the presentation: what the menu behind its name had, its
+ * event, Spara offline, and while presented Fjärrstyrning and Anslut tillfällig utgång.
+ */
+export const infoSheet = (page: Page) => page.getByRole('dialog').filter({ has: page.getByTestId('info-sheet') });
+
+/** Opens the info sheet from the name in the presentation's bar, unless it is open. */
+export async function openInfo(page: Page) {
+  const info = infoSheet(page);
+  if (!(await info.isVisible())) await page.locator('[data-testid="presentation-info"]:visible').first().click();
+  await expect(info).toBeVisible();
+  return info;
 }
 
-/** Closes the Fjärrstyrning sheet, if it is open: it covers the page as iOS's form sheet does. */
-async function closeRemoteSheet(page: Page) {
-  const sheet = page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true });
-  if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Stäng', exact: true }).click();
-  await expect(sheet).toHaveCount(0);
+/** Closes the info sheet, if it is open: it covers the page as iOS's form sheet does. */
+export async function closeInfo(page: Page) {
+  const info = infoSheet(page);
+  if (await info.isVisible()) await info.getByRole('button', { name: 'Stäng', exact: true }).first().click();
+  await expect(info).toHaveCount(0);
+}
+
+/**
+ * The info sheet in its edit mode, by its pen: the presentation's name, place, date, time, theme and description as
+ * fields that save as they change (a field when it is left), and the event's who does what.
+ */
+export async function editInfo(page: Page) {
+  const info = await openInfo(page);
+  const pen = info.getByRole('button', { name: 'Redigera', exact: true });
+  if (await pen.isVisible()) await pen.click();
+  await expect(info.getByTestId('info-edit')).toBeVisible();
+  return info;
+}
+
+/** A row of the info sheet chosen (Spara som mall, Noter och länkar, …): the sheet closes, and what the row opens opens. */
+export async function fromInfo(page: Page, row: string) {
+  await (await openInfo(page)).getByRole('button', { name: row, exact: true }).click();
+  // Gone before the next step: the sheet slides away for a moment after what the row opened is there (ui/Sheet.tsx).
+  await expect(infoSheet(page)).toHaveCount(0);
+}
+
+/** The live page's "Tillåt fjärrstyrning", in the info sheet while this window presents. */
+export async function remoteSwitch(page: Page) {
+  return (await openInfo(page)).getByLabel('Tillåt fjärrstyrning');
 }
 
 /** Avsluta in the live bar, and its question answered: the presentation stops. */
 export async function endPresentation(page: Page) {
-  await closeRemoteSheet(page);
+  await closeInfo(page);
   await page.getByTestId('presentation-bar').getByRole('button', { name: 'Avsluta presentation' }).click();
   await page.getByRole('dialog', { name: 'Avsluta presentation' }).getByRole('button', { name: 'Avsluta presentation' }).click();
 }
 
-/** Switches remote control on in the live page's Fjärrstyrning sheet, and closes the sheet. */
+/** Switches remote control on in the live page's info sheet, and closes the sheet. */
 export async function allowRemote(page: Page) {
   await (await remoteSwitch(page)).check();
-  await closeRemoteSheet(page);
+  await closeInfo(page);
 }
 
 /**

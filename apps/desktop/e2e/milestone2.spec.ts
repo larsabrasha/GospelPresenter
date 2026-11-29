@@ -2,7 +2,7 @@
 // the output window when the operator's database has no shared file.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, backToSong, createPresentation, createSong, dragTo, newPresentation, openAdmin, openArrangement, openPresentations, setUpHost, startRow, typePastLimit } from './flows.ts';
+import { addSongs, backToSong, closeInfo, createPresentation, createSong, dragTo, editInfo, fromInfo, newPresentation, openAdmin, openArrangement, openPresentations, setUpHost, startRow, typePastLimit } from './flows.ts';
 
 let host: Desktop | undefined;
 
@@ -226,12 +226,10 @@ test('a refused rename of a presentation says "Kunde inte spara"', async () => {
   const tooLong = 'x'.repeat(201);
 
   // A name is at most 200 characters; past the field's own limit, the write is refused.
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Redigera detaljer' }).click();
-  const details = page.getByRole('dialog', { name: 'Redigera detaljer' });
-  const name = details.getByLabel('Namn');
+  const info = await editInfo(page);
+  const name = info.getByLabel('Namn');
   await typePastLimit(name, tooLong);
-  await details.getByRole('button', { name: 'Spara' }).click();
+  await name.blur();
   await expect(failed).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Söndag' })).toBeVisible();
@@ -374,22 +372,21 @@ test('arrangements: made in the song, chosen per item, and shown live in their o
   await expect(tiles).toHaveText(['Pilgrimsfärd', 'Härlig är jorden', 'Pilgrimsfärd']);
 
   // The date, time, place and description change after create; the side menu and the start page show them.
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Redigera detaljer' }).click();
-  const details = page.getByRole('dialog', { name: 'Redigera detaljer' });
+  const info = await editInfo(page);
   // Years ahead, so it stays among the planned on the start page.
-  await details.getByLabel('Datum').fill('2036-11-08');
-  await details.getByLabel('Tid').fill('10:00');
-  await details.getByLabel('Plats').fill('Stora salen');
-  await details.getByRole('textbox', { name: 'Beskrivning' }).fill('Med nattvard');
-  await details.getByRole('button', { name: 'Spara' }).click();
+  await info.getByLabel('Datum', { exact: true }).fill('2036-11-08');
+  // Given a date it has its event, all day at first: its fields now, as on the event's page.
+  await info.getByRole('switch', { name: 'Hela dagen' }).click();
+  await info.getByLabel('Tid', { exact: true }).fill('10:00');
+  await info.getByLabel('Plats').fill('Stora salen');
+  await info.getByRole('textbox', { name: 'Beskrivning' }).fill('Med nattvard');
+  await info.getByRole('textbox', { name: 'Beskrivning' }).blur();
   await expect(page.getByTestId('schedule')).toHaveText('2036-11-08 10:00 · Stora salen');
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Redigera detaljer' }).click();
-  await expect(details.getByRole('textbox', { name: 'Beskrivning' })).toHaveValue('Med nattvard');
-  await details.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(info.getByRole('textbox', { name: 'Beskrivning' })).toHaveValue('Med nattvard');
+  await closeInfo(page);
   await openPresentations(page);
-  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toContainText('10:00 · Stora salen');
+  // Hela dagen turned off gave it an hour, as iOS does; the start time moved, the end with it.
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toContainText('10:00–11:00 · Stora salen');
   await (await startRow(page, 'Gudstjänst')).click();
 
   // Live, the item shows Kort's order on the output.
@@ -438,8 +435,7 @@ test('trash: a song in use is flagged and restored from the presentation; presen
   await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
   await openPresentations(page);
   await (await startRow(page, 'Kväll')).click();
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Radera presentation' }).click();
+  await fromInfo(page, 'Radera presentation');
   // Every deletion asks first (Lars, 2026-11-03), saying it goes to the trash.
   await expect(page.getByRole('dialog', { name: 'Radera' })).toContainText('Vill du flytta Kväll till papperskorgen?');
   await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();

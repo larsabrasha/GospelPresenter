@@ -41,14 +41,12 @@ function CreatePresentationDialog({ template, onClose }: { template: Presentatio
   const trySave = useTrySave();
   return (
     <PresentationDetailsDialog
-      isNew
       initial={{
         name: template?.name ?? t('presentations.defaultName'),
         date: template ? nextDate(template) : '',
         time: template?.time ?? '',
         location: template?.location ?? '',
         description: '',
-        themeId: '',
       }}
       onSave={async (d) => {
         const id = newId();

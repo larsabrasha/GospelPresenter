@@ -3,7 +3,7 @@
 // Played by Playwright's Chromium beside the desktop app.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, createPresentation, createSong, endPresentation, openAdmin, pickItem, setUpHost } from './flows.ts';
+import { addSongs, createPresentation, createSong, endPresentation, fromInfo, openAdmin, pickItem, setUpHost } from './flows.ts';
 import { solidPng } from './png.ts';
 
 let host: Desktop | undefined;
@@ -120,7 +120,7 @@ test('a TV shows a code; typed in "Anslut tillfällig utgång" it shows the sess
   const code = (await pin.textContent())!;
   await expect(screen.getByText('Ange denna kod i Gospel Presenter för att ansluta denna skärm')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Anslut tillfällig utgång' }).click();
+  await fromInfo(page, 'Anslut tillfällig utgång');
   const dialog = page.getByRole('dialog', { name: 'Anslut tillfällig utgång' });
   await expect(dialog.getByLabel('Adress för skärmen')).toHaveText(`${origin}/display`);
   // A wrong code: the message, and empty boxes.
@@ -158,7 +158,7 @@ test('a temporary screen opened with ?name= shows its name above the code (Displ
 
 test('a TV that opens the QR link pairs at once, and its address becomes /display (LIVE-A18)', async () => {
   const page = await presenting();
-  await page.getByRole('button', { name: 'Anslut tillfällig utgång' }).click();
+  await fromInfo(page, 'Anslut tillfällig utgång');
   const dialog = page.getByRole('dialog', { name: 'Anslut tillfällig utgång' });
   const qr = dialog.getByRole('img', { name: 'QR-kod för att ansluta en skärm' });
   await expect(qr).toHaveAttribute('data-value', /\/display\?token=[A-Za-z0-9_-]{43}$/);
@@ -194,7 +194,7 @@ test("a paired screen draws the projector's canvas, as the output window: the 19
   await pickItem(page, 'Sång A');
   await page.getByRole('button', { name: 'Sång A 1' }).click();
 
-  await page.getByRole('button', { name: 'Anslut tillfällig utgång' }).click();
+  await fromInfo(page, 'Anslut tillfällig utgång');
   const qr = page.getByRole('dialog', { name: 'Anslut tillfällig utgång' }).getByRole('img', { name: 'QR-kod för att ansluta en skärm' });
   const screen = await tv((await qr.getAttribute('data-value'))!);
   await expect(page.getByText('Skärmen är ansluten')).toBeVisible({ timeout: 10_000 });

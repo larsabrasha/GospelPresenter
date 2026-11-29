@@ -1,6 +1,7 @@
 import { can, type PresentationItem, type Role } from '@gp/core';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { useDataReading, useDb, useShownOverlay } from '../../db/react.tsx';
+import { useData, useDataReading, useDb, useShownOverlay } from '../../db/react.tsx';
+import { orgRemoteControl } from '../../db/queries.ts';
 import { presentationPage, PRESENTATION_PAGE_READS } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { slideOrderOf } from '../../live/presenting.ts';
@@ -23,7 +24,6 @@ import { PresentationBar } from '../live/PresentationBar.tsx';
 import { useWide } from '../../ui/useWide.ts';
 import { useWakeLock } from '../../ui/useWakeLock.ts';
 import { useEditorKeys } from './useEditorKeys.ts';
-import { FloatingAdd } from './FloatingAdd.tsx';
 import { BackToPresentations } from '../../TopBar.tsx';
 import { RunningOrder } from '../live/RunningOrder.tsx';
 import type { ItemMenuSource } from '../live/ItemContextMenu.tsx';
@@ -37,14 +37,12 @@ import { useToast } from '../../ui/Toast.tsx';
 import { playful, trashedText } from '../../ui/playful.ts';
 import { AddItemDialog, type AddChoice, type AddKind } from './AddItemDialog.tsx';
 import { useItemTexts } from './HeaderDialog.tsx';
-import { DetailsDialog } from './DetailsDialog.tsx';
-import { OfflineDialog } from './OfflineStatus.tsx';
 import { PresentationMaterials } from '../song-materials/PresentationMaterials.tsx';
 import { isHostWindow } from '../../hostWindow.ts';
 import { SaveAsTemplateDialog } from './SaveAsTemplateDialog.tsx';
 import { SideMenu } from './SideMenu.tsx';
-import { useSidePanels } from '../../ui/sidePanels.ts';
-import { FloatingPanelToggle } from '../../ui/PanelToggle.tsx';
+import { PresentationInfo } from './PresentationInfo.tsx';
+import { PairScreenDialog } from '../PairScreen.tsx';
 
 /** The item last selected in each presentation, for this window's life: opened again, it is selected again. */
 const lastSelected = new Map<string, string>();
@@ -123,8 +121,6 @@ export function PresentationEditor({
   const [ticking, setTicking] = useState(false);
   // The row Markera was chosen on from a heading's …, ticked first; and the picture item edited in place.
   const [tickFirst, setTickFirst] = useState<string | null>(null);
-  // The side columns on a computer, each folded away or out (ui/sidePanels.ts).
-  const panels = useSidePanels();
   const [editingImages, setEditingImages] = useState<string | null>(null);
   // The add dialog: the item "Lägg till efter" named (`after`), the kind + chose, and whether it adds pictures to the
   // selected image item (Lägg till bilder). The last item added is the one the next
@@ -150,7 +146,9 @@ export function PresentationEditor({
   const [details, setDetails] = useState(false);
   const [savingAsTemplate, setSavingAsTemplate] = useState(false);
   // Spara offline…: its dialog, from the menu or the line at the foot of the left column.
-  const [keepingOffline, setKeepingOffline] = useState(false);
+  // The info sheet from the bar's name (PresentationInfo), and Anslut tillfällig utgång from it.
+  const [info, setInfo] = useState(false);
+  const [pairing, setPairing] = useState(false);
   // Noter och länkar…: the songs' sheet music, recordings and links, for the band.
   const [showingMaterials, setShowingMaterials] = useState(false);
 
@@ -158,6 +156,8 @@ export function PresentationEditor({
 
   // Presenting: this window's own session, or none while controlling one elsewhere.
   const owner = presenting?.owner ?? null;
+  // Whether Fjärrstyrning may be turned on: the organisation's choice (spec 04 §9).
+  const remotePolicy = useData(orgRemoteControl, []);
   const wide = useWide();
   // An item chosen at the left on a computer scrolls the slides to it, each choice anew.
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
@@ -209,8 +209,6 @@ export function PresentationEditor({
       if (plus) plus.click();
       else setAdding({ after: null, kind: 'songs' });
     }
-    // A start always brings the live column out, folded or not before (Lars, 2026-11-03), so it slides in with the picture.
-    else if (c.type === 'start') panels.show('right');
     else if (c.type === 'end') runCommand('end');
   };
   const send = (event: Parameters<typeof page.send>[0]) => {
@@ -264,7 +262,6 @@ export function PresentationEditor({
   const showMaterials = !template ? () => setShowingMaterials(true) : undefined;
   const trashing = !presenting ? () => void trash() : undefined;
   // A host's own window keeps nothing (its server has it all), and a template is never presented.
-  const keepOffline = !template && !isHostWindow() ? () => setKeepingOffline(true) : undefined;
   // An item's menu, the same from its row at the left and its heading's … (ItemContextMenu).
   // Where an addition goes, the core's one rule for every layout (`addAfter`).
   const afterFor = (chosen: string | null) =>
@@ -290,8 +287,6 @@ export function PresentationEditor({
     onTick: (item) => {
       setTickFirst(item.id);
       setTicking(true);
-      // The ticks are in the running order: folded away, it opens to show them (Lars, 2026-11-04).
-      panels.show('left');
     },
     onRemove: (item) => void removeItem(item),
   };
@@ -307,10 +302,7 @@ export function PresentationEditor({
           owner={owner}
           canStart={startable}
           onStart={start}
-          onDetails={() => setDetails(true)}
-          onSaveAsTemplate={saveAsTemplate}
-          onMaterials={showMaterials}
-          onTrash={trashing}
+          onInfo={() => setInfo(true)}
         />
       )}
       {template && <div className="bg-sky-500 text-white text-center py-1.5 text-sm font-medium shrink-0">{t('templates.banner')}</div>}
@@ -359,16 +351,12 @@ export function PresentationEditor({
             page={page}
             canStart={startable}
             onStart={start}
-            onDetails={() => setDetails(true)}
-            onSaveAsTemplate={saveAsTemplate}
-            onKeepOffline={keepOffline}
-            onMaterials={showMaterials}
-            onTrash={trashing}
+            onInfo={() => setInfo(true)}
           />
         )}
         {!phone && (
           <>
-            <SideMenu presentation={presentation} media={!!presenting && !!owner} onOffline={() => setKeepingOffline(true)} open={panels.open.left} onFold={() => panels.toggle('left')} onEditDescription={can(role, 'ManagePresentations') ? () => setDetails(true) : undefined}>
+            <SideMenu presentation={presentation} media={!!presenting && !!owner}>
               <RunningOrder
                 items={items}
                 slides={slides}
@@ -412,13 +400,8 @@ export function PresentationEditor({
             />
           </>
         )}
-        {/* A folded column's way back, floating at the middle's foot (ui/PanelToggle.tsx); its way away is in its foot. */}
-        {!phone && !panels.open.left && <FloatingPanelToggle side="left" onShow={() => panels.toggle('left')} />}
-        {!phone && presenting && !panels.open.right && <FloatingPanelToggle side="right" onShow={() => panels.toggle('right')} />}
-        {!phone && !panels.open.left && !ticking && <FloatingAdd onChoose={(choice) => choose(null, choice)} liveColumn={!presenting ? 'none' : panels.open.right ? 'open' : 'folded'} />}
         {!phone && presenting && (
           <LivePanel
-            presentation={presentation}
             presenting={presenting}
             live={live}
             pointer={pointer}
@@ -426,8 +409,6 @@ export function PresentationEditor({
             overlay={overlay}
             theme={theme}
             overlays={overlays}
-            open={panels.open.right}
-            onFold={() => panels.toggle('right')}
           />
         )}
         {!phone && adding && (
@@ -446,14 +427,23 @@ export function PresentationEditor({
           />
         )}
         {texts.dialogs}
-        {details &&
-          (template ? (
-            <EditTemplateDialog template={presentation} onClose={() => setDetails(false)} />
-          ) : (
-            <DetailsDialog presentation={presentation} onClose={() => setDetails(false)} />
-          ))}
+        {details && template && <EditTemplateDialog template={presentation} onClose={() => setDetails(false)} />}
         {savingAsTemplate && <SaveAsTemplateDialog presentation={presentation} items={items} onClose={() => setSavingAsTemplate(false)} />}
-        {keepingOffline && <OfflineDialog presentation={presentation} onClose={() => setKeepingOffline(false)} />}
+        {info && (
+          <PresentationInfo
+            presentation={presentation}
+            manage={can(role, 'ManagePresentations')}
+            offline={!template && !isHostWindow()}
+            remote={owner && remotePolicy && remotePolicy !== 'never' ? { sessionId: owner.sessionId, always: remotePolicy === 'always' } : undefined}
+            onClose={() => setInfo(false)}
+            onDetails={template ? () => setDetails(true) : undefined}
+            onMaterials={showMaterials}
+            onSaveAsTemplate={saveAsTemplate}
+            onPairScreen={owner ? () => setPairing(true) : undefined}
+            onTrash={trashing}
+          />
+        )}
+        {pairing && owner && <PairScreenDialog sessionId={owner.sessionId} onClose={() => setPairing(false)} />}
         {showingMaterials && <PresentationMaterials items={items} onClose={() => setShowingMaterials(false)} />}
       </section>
     </div>

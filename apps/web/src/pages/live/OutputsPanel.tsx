@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import type { LiveLink } from '../../live/remote.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { CloseIcon, DesktopIcon, PlusIcon, QrCodeIcon } from '../../ui/icons.tsx';
+import { CloseIcon, DesktopIcon, QrCodeIcon } from '../../ui/icons.tsx';
 import { ToggleRow } from '../../ui/Toggle.tsx';
 import { viewersText } from '../Displays.tsx';
-import { PairScreenDialog } from '../PairScreen.tsx';
 import { GROUP_LIST, PanelGroup, SHEET_LIST } from './PanelGroup.tsx';
 import { useOutputs } from './useOutputs.ts';
 import { OUTPUT_WINDOW } from '../../live/outputWindow.ts';
@@ -16,13 +14,12 @@ import { SMALL_ACTION } from '../../ui/Group.tsx';
  * Utgångar (spec 04 §1) in the live column, a group as iOS's Settings has (Lars, 2026-11-02): this computer's own, one
  * row for each display the app's window is not on, named as the operating system names it (or one for a window of its
  * own); public outputs, each with how many watch; saved screens, which can be switched on only while their page is
- * open (LIVE-A21), an output gone saying so on its row; temporary screens paired from here, with ✕ to let one go; and
- * last "Anslut tillfällig skärm" as a row of its own. Taking an output from another presentation asks first
- * (LIVE-R23). Under this computer's own, Ljud: where the sound goes (SoundOutputRow), on a computer.
+ * open (LIVE-A21), an output gone saying so on its row; and temporary screens paired, with ✕ to let one go (Anslut
+ * tillfällig utgång is in the info sheet from the bar's name, PresentationInfo; Lars, 2026-11-29). Taking an output
+ * from another presentation asks first (LIVE-R23). Under this computer's own, Ljud: where the sound goes (SoundOutputRow), on a computer.
  */
 export function OutputsPanel({ link, sessionId, sheet }: { link: LiveLink; sessionId: string; sheet?: boolean }) {
   const { dialog, own, rows, temporary, askScreens } = useOutputs(link, sessionId);
-  const [pairing, setPairing] = useState(false);
   return (
     <>
       {dialog}
@@ -95,13 +92,7 @@ export function OutputsPanel({ link, sessionId, sheet }: { link: LiveLink; sessi
             </li>
           ))}
         </ul>
-        {/* A row at the foot of the group, in grey: seldom needed, so it stays out of the way (Lars, 2026-11-02). */}
-        <AppButton variant="plain" onClick={() => setPairing(true)} className={`w-full flex items-center text-left cursor-pointer ${sheet ? 'gap-3.5 min-h-12 px-4 text-[17px] text-sky-600 dark:text-sky-400' : 'gap-2 min-h-11 px-3 text-sm text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'} hover:bg-black/5 dark:hover:bg-white/5`}>
-          <PlusIcon className={`${sheet ? 'size-5' : 'size-4'} shrink-0`} />
-          {t('pairScreen.title')}
-        </AppButton>
       </PanelGroup>
-      {pairing && <PairScreenDialog sessionId={sessionId} onClose={() => setPairing(false)} />}
     </>
   );
 }

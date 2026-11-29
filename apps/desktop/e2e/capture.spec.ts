@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, backToSong, createOverlay, createPresentation, createSong, endPresentation, newSong, openAdmin, openArrangement, remoteSwitch, setUpHost, signOut } from './flows.ts';
+import { addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, endPresentation, fromInfo, newSong, openAdmin, openArrangement, openInfo, remoteSwitch, setUpHost, signOut } from './flows.ts';
 import { solidPng } from './png.ts';
 import { toneWav } from './wav.ts';
 
@@ -101,10 +101,10 @@ test('capture every page', async () => {
   await expect(page.getByRole('list', { name: 'Ljud' }).getByRole('listitem')).toHaveCount(1);
   await createPresentation(page, 'Utan datum');
   // A long description, for Tabell's Beskrivning cut short.
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Redigera detaljer' }).click();
-  await page.getByRole('textbox', { name: 'Beskrivning' }).fill('Julkonsert med kören och barnkören, och efter den kaffe och lussekatter i församlingshemmet');
-  await page.getByRole('dialog', { name: 'Redigera detaljer' }).getByRole('button', { name: 'Spara' }).click();
+  const details = await editInfo(page);
+  await details.getByRole('textbox', { name: 'Beskrivning' }).fill('Julkonsert med kören och barnkören, och efter den kaffe och lussekatter i församlingshemmet');
+  await details.getByRole('textbox', { name: 'Beskrivning' }).blur();
+  await closeInfo(page);
   for (const [name, offset, time] of [
     // Months back, so the start page has its Äldre row.
     ['Påskgudstjänst', -240, '11:00'],
@@ -230,7 +230,8 @@ test('capture every page', async () => {
     ['add-bible', presentation, (p) => openAdd(p, 'Bibeltext')],
     ['add-images', presentation, (p) => openAdd(p, 'Bild')],
     ['add-audio', presentation, (p) => openAdd(p, 'Ljud')],
-    ['presentation-menu', presentation, (p) => p.getByRole('button', { name: 'Alternativ' }).click()],
+    ['presentation-info', presentation, (p) => openInfo(p)],
+    ['presentation-info-edit', presentation, (p) => editInfo(p)],
     ['live', `/presentations/${id}`, goLive, stopLive],
     // Utgångsfönster switched on: the output window is open and the row is ringed.
     [
@@ -265,7 +266,7 @@ test('capture every page', async () => {
       },
       stopLive,
     ],
-    // Fjärrstyrning switched on: its dialog opens by itself; then the panel with the QR code button.
+    // Fjärrstyrning switched on in the info sheet: the sheet open with the QR code; then the page with it closed.
     ...(['live-remote', 'live-remote-on'] as const).map(
       (name) =>
         [
@@ -275,11 +276,11 @@ test('capture every page', async () => {
             await goLive(p);
             await (await remoteSwitch(p)).check();
             await p.getByRole('img', { name: 'QR-kod för fjärrstyrning' }).waitFor();
-            if (name === 'live-remote-on') await p.getByRole('dialog', { name: 'Fjärrstyrning', exact: true }).getByRole('button', { name: 'Stäng', exact: true }).first().click();
+            if (name === 'live-remote-on') await closeInfo(p);
           },
           async (p: Page) => {
             await (await remoteSwitch(p)).uncheck();
-            await p.getByRole('dialog', { name: 'Fjärrstyrning', exact: true }).getByRole('button', { name: 'Stäng', exact: true }).first().click();
+            await closeInfo(p);
             await stopLive(p);
           },
         ] as [string, string, (p: Page) => Promise<unknown>, (p: Page) => Promise<unknown>],
@@ -397,7 +398,7 @@ test('capture every page', async () => {
       `/presentations/${id}`,
       async (p) => {
         await goLive(p);
-        await p.getByRole('button', { name: 'Anslut tillfällig utgång' }).click();
+        await fromInfo(p, 'Anslut tillfällig utgång');
         await p.getByRole('img', { name: 'QR-kod för att ansluta en skärm' }).waitFor();
       },
       async (p) => {
@@ -410,7 +411,7 @@ test('capture every page', async () => {
       `/presentations/${id}`,
       async (p) => {
         await goLive(p);
-        await p.getByRole('button', { name: 'Anslut tillfällig utgång' }).click();
+        await fromInfo(p, 'Anslut tillfällig utgång');
         const tv = await beside(`${host!.base}/display`, 'dark', 1440, 900);
         const code = (await tv.getByTestId('display-pin').textContent())!;
         await tv.context().close();

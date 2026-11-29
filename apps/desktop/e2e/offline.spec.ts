@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { createPresentation, createUser, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { closeInfo, createPresentation, createUser, infoSheet, openAdmin, openInfo, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 import { solidPng } from './png.ts';
 
 let host: Desktop | undefined;
@@ -20,11 +20,11 @@ test.afterEach(async () => {
 
 const video = () => readFileSync(new URL('../../../packages/core/test/fixtures/h264.mp4', import.meta.url));
 
-/** Opens a presentation from the start page and gives its offline line. */
-async function offlineLine(page: Page, name: string) {
+/** Opens a presentation from the start page and its info sheet, and gives Spara offline in it (its state in data-state). */
+async function offlineGroup(page: Page, name: string) {
   await openPresentations(page);
   await (await startRow(page, name)).click();
-  return page.getByTestId('offline-status');
+  return (await openInfo(page)).getByTestId('offline-status');
 }
 
 /** Adds to the open presentation, through Lägg till, a picture or a video already in the library. */
@@ -37,7 +37,7 @@ async function addFromLibrary(page: Page, kind: string, name: string) {
   await picker.getByRole('button', { name: 'Stäng' }).click();
 }
 
-test('a presentation kept offline by its line has its pictures and its video whole on a computer when the host is gone', async () => {
+test('a presentation kept offline from its info sheet has its pictures and its video whole on a computer when the host is gone', async () => {
   host = await launch();
   await setUpHost(host);
   await createUser(host.page, 'Bo', 'bo@kyrkan.se');
@@ -54,17 +54,18 @@ test('a presentation kept offline by its line has its pictures and its video who
   await picker.getByRole('button', { name: 'Dop.mp4', exact: true }).click({ timeout: 15_000 });
   await picker.getByRole('button', { name: 'Lägg till Dop.mp4' }).click();
   await picker.getByRole('button', { name: 'Stäng' }).click();
-  // The host's own window keeps nothing (its server has it all): it shows no offline line.
-  await expect(host.page.getByTestId('offline-status')).toHaveCount(0);
+  // The host's own window keeps nothing (its server has it all): its info sheet has no Spara offline.
+  await openInfo(host.page);
+  await expect(infoSheet(host.page).getByTestId('offline-status')).toHaveCount(0);
+  await closeInfo(host.page);
 
-  // On the second computer the line says it is not kept; its dialog keeps it, and the line fills until all is there.
-  const line = await offlineLine(second.page, 'Konsert');
-  await expect(line).toHaveText('Inte sparad offline', { timeout: 5_000 });
-  await line.click();
-  await second.page.getByRole('dialog', { name: 'Spara offline' }).getByRole('checkbox', { name: 'Spara på den här enheten' }).check();
-  await second.page.getByRole('dialog', { name: 'Spara offline' }).getByRole('button', { name: 'Stäng' }).first().click();
-  await expect(line).toHaveAttribute('data-state', 'kept', { timeout: 15_000 });
-  await expect(line).toHaveText('Sparad offline');
+  // On the second computer it is not kept; the switch in the info sheet keeps it, and it fills until all is there.
+  const kept = await offlineGroup(second.page, 'Konsert');
+  await expect(kept).toHaveAttribute('data-state', 'none', { timeout: 5_000 });
+  await kept.getByRole('checkbox', { name: 'Spara på den här enheten' }).check();
+  await expect(kept).toHaveAttribute('data-state', 'kept', { timeout: 15_000 });
+  await expect(kept).toContainText('Allt finns på enheten');
+  await closeInfo(second.page);
   await openPresentations(second.page);
 
   // The host adds a picture to it while the second computer is elsewhere in the app.
@@ -83,19 +84,14 @@ test('a presentation kept offline by its line has its pictures and its video who
   host = undefined;
   await expect(second.page.getByTestId('status')).toContainText('Offline', { timeout: 10_000 });
   await (await startRow(second.page, 'Konsert')).click();
-  await expect(second.page.getByTestId('offline-status')).toHaveText('Sparad offline');
-  await second.page.getByTestId('offline-status').click();
-  const dialog = second.page.getByRole('dialog', { name: 'Spara offline' });
-  await expect(dialog.getByRole('checkbox', { name: 'Spara på den här enheten' })).toBeChecked();
-  await expect(dialog).toContainText('Allt finns på enheten');
-  await dialog.getByRole('button', { name: 'Stäng' }).first().click();
-  // On a phone the same line is at the foot of the list. The title opens the computer's menu, with no Spara offline.
+  const info = await openInfo(second.page);
+  await expect(info.getByRole('checkbox', { name: 'Spara på den här enheten' })).toBeChecked();
+  await expect(info.getByTestId('offline-status')).toContainText('Allt finns på enheten');
+  await closeInfo(second.page);
+  // On a phone the bar's name opens the same sheet.
   await second.page.setViewportSize({ width: 390, height: 844 });
-  const phone = second.page.getByTestId('phone-live');
-  await expect(second.page.getByTestId('phone-live').getByTestId('offline-status')).toHaveText('Sparad offline');
-  await phone.getByRole('button', { name: 'Alternativ' }).click();
-  await expect(phone.getByRole('menuitem')).toHaveText(['Redigera detaljer…', 'Noter och länkar', 'Radera presentation']);
-  await second.page.keyboard.press('Escape');
+  await expect((await openInfo(second.page)).getByTestId('offline-status')).toHaveAttribute('data-state', 'kept');
+  await closeInfo(second.page);
   await second.page.setViewportSize({ width: 1280, height: 800 });
   await pickItem(second.page, 'Affisch.png');
   const shown = second.page.getByRole('region', { name: 'Affisch.png' }).getByTestId('slide-image').first();
@@ -122,11 +118,11 @@ test('a presentation kept offline by its line has its pictures and its video who
   await expect(storage.getByTestId('storage-cache')).toHaveText('0 B');
   await expect(storage.getByTestId('storage-limit').locator('option:checked')).toHaveText('2 GB (standard)');
 
-  // In the presentation the line says it is not kept again.
-  await expect(await offlineLine(second.page, 'Konsert')).toHaveAttribute('data-state', 'none');
+  // In the presentation's info sheet it is not kept again.
+  await expect(await offlineGroup(second.page, 'Konsert')).toHaveAttribute('data-state', 'none');
 });
 
-test('"Spara kommande presentationer offline" keeps the coming seven days on a computer, shown by their lines, not later ones', async () => {
+test('"Spara kommande presentationer offline" keeps the coming seven days on a computer, shown in their info sheets, not later ones', async () => {
   host = await launch();
   await setUpHost(host);
   await createUser(host.page, 'Bo', 'bo@kyrkan.se');
@@ -144,11 +140,10 @@ test('"Spara kommande presentationer offline" keeps the coming seven days on a c
   await expect(second.page.getByText('De närmaste sju dagarna, även video.')).toBeVisible();
   await setting.check();
 
-  const soon = await offlineLine(second.page, 'Söndag');
+  const soon = await offlineGroup(second.page, 'Söndag');
   await expect(soon).toHaveAttribute('data-state', 'kept', { timeout: 10_000 });
-  await soon.click();
   // Undone under Lagring, not here.
-  await expect(second.page.getByRole('dialog', { name: 'Spara offline' }).getByRole('checkbox', { name: 'Spara på den här enheten' })).toBeDisabled();
-  await second.page.getByRole('dialog', { name: 'Spara offline' }).getByRole('button', { name: 'Stäng' }).first().click();
-  await expect(await offlineLine(second.page, 'Om en månad')).toHaveAttribute('data-state', 'none');
+  await expect(soon.getByRole('checkbox', { name: 'Spara på den här enheten' })).toBeDisabled();
+  await closeInfo(second.page);
+  await expect(await offlineGroup(second.page, 'Om en månad')).toHaveAttribute('data-state', 'none');
 });

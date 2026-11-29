@@ -11,7 +11,6 @@ import { useConfirm } from '../../ui/Dialog.tsx';
 import { ChevronDownIcon, ChevronLeftIcon, CogIcon, PlayIcon, StopIcon } from '../../ui/icons.tsx';
 import { backToTemplates, href } from '../../ui/router.ts';
 import { templateDetails } from '../templates.ts';
-import { PresentationMenu } from '../presentation-editor/PresentationMenu.tsx';
 import { markLiveStarting, playLiveLeaving } from './liveMotion.ts';
 import { SyncCloud } from '../../TopBar.tsx';
 import { GREEN_SHADOW, LIFTED, RED_SHADOW, ROUND_BACK } from '../../ui/glass.ts';
@@ -27,7 +26,8 @@ const FADE = 'max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:top-full
 /**
  * A presentation's bar, one on a computer and a phone, before and while it is presented (docs/layout-2-0.md; Lars,
  * 2026-11-02: one bar, told apart by width): a round ‹ at the left; in the middle its name, LIVE while following
- * another's session, and when and where, which open the presentation's menu; at the right Inställningar as a round
+ * another's session, and when and where, which open the presentation's info (PresentationInfo; Lars, 2026-11-29: a
+ * sheet, not a menu, and the one place for more about it); at the right Inställningar as a round
  * icon, and at the far right Starta presentation or Avsluta
  * presentation (which asks first), icon and words on a computer, the icon alone on a phone. A template has no Starta.
  */
@@ -38,10 +38,7 @@ export function PresentationBar({
   owner,
   canStart,
   onStart,
-  onDetails,
-  onSaveAsTemplate,
-  onMaterials,
-  onTrash,
+  onInfo,
 }: {
   presentation: Presentation;
   live: LiveControl;
@@ -50,11 +47,8 @@ export function PresentationBar({
   owner: { sessionId: string } | null;
   canStart: boolean;
   onStart: () => void;
-  onDetails: () => void;
-  onSaveAsTemplate?: () => void;
-  onMaterials?: () => void;
-  /** To the trash; none while the core offers it not (presented). */
-  onTrash?: () => void;
+  /** Opens the presentation's info (PresentationInfo). */
+  onInfo: () => void;
 }) {
   const { dialog, ask } = useConfirm();
   const wide = useWide();
@@ -106,39 +100,34 @@ export function PresentationBar({
       </div>
       {/* The page's heading, for screen readers; the button shows the name. */}
       <h1 className="sr-only">{presentation.name}</h1>
-      {/* The name opens the presentation's menu, as a title menu on iPadOS and macOS. */}
-      <PresentationMenu
-        presentation={presentation}
-        onEditDetails={onDetails}
-        onSaveAsTemplate={onSaveAsTemplate}
-        onMaterials={onMaterials}
-        onTrash={onTrash}
-        className="min-w-0 max-w-full justify-self-center"
-        menuClassName="left-1/2! right-auto! -translate-x-1/2"
-        button={{ className: 'min-w-0 max-w-full px-2 lg:px-4 py-1 h-11 lg:h-auto touch:min-h-11 justify-center rounded-full flex flex-col items-center cursor-pointer overflow-hidden lg:hover:bg-stone-200/60 lg:dark:hover:bg-raised-2 lg:aria-expanded:bg-stone-200/60 lg:dark:aria-expanded:bg-raised-2' }}
-        trigger={
-          <>
-            <span className="max-w-full flex items-center gap-1 lg:gap-2 whitespace-nowrap">
-              <span className="text-[17px]/[22px] lg:text-[15px] font-semibold truncate">{presentation.name}</span>
-              {/* LIVE only where this window has no ■ (following another's session): there the red ■ and the picture's
-                  red frame say it (Lars, 2026-11-02). Until the session ends, also while Släck has blacked the outputs. */}
-              {presenting && !owner && (
-                <span className="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide bg-red-500/15 text-red-500">
-                  <span className="size-1.5 rounded-full bg-red-500" />
-                  {t('live.badge')}
-                </span>
-              )}
-              <ChevronDownIcon className="size-3.5 lg:size-3 shrink-0 text-stone-500" />
+      {/* The name and the time open the presentation's info, a sheet (Lars, 2026-11-29). */}
+      <AppButton
+        variant="plain"
+        onClick={onInfo}
+        aria-haspopup="dialog"
+        title={t('presentation.info')}
+        className="min-w-0 max-w-full justify-self-center px-2 lg:px-4 py-1 h-11 lg:h-auto touch:min-h-11 justify-center rounded-full flex flex-col items-center cursor-pointer overflow-hidden lg:hover:bg-stone-200/60 lg:dark:hover:bg-raised-2"
+        data-testid="presentation-info"
+      >
+        <span className="max-w-full flex items-center gap-1 lg:gap-2 whitespace-nowrap">
+          <span className="text-[17px]/[22px] lg:text-[15px] font-semibold truncate">{presentation.name}</span>
+          {/* LIVE only where this window has no ■ (following another's session): there the red ■ and the picture's
+              red frame say it (Lars, 2026-11-02). Until the session ends, also while Släck has blacked the outputs. */}
+          {presenting && !owner && (
+            <span className="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide bg-red-500/15 text-red-500">
+              <span className="size-1.5 rounded-full bg-red-500" />
+              {t('live.badge')}
             </span>
-            {when && (
-              <span className="max-w-full truncate text-xs/4 text-stone-500 dark:text-stone-400" data-testid="schedule">
-                {date && <span className="max-lg:hidden">{rest ? `${date}${presentation.time ? ' ' : ' · '}` : date}</span>}
-                {rest}
-              </span>
-            )}
-          </>
-        }
-      />
+          )}
+          <ChevronDownIcon className="size-3.5 lg:size-3 shrink-0 text-stone-500" />
+        </span>
+        {when && (
+          <span className="max-w-full truncate text-xs/4 text-stone-500 dark:text-stone-400" data-testid="schedule">
+            {date && <span className="max-lg:hidden">{rest ? `${date}${presentation.time ? ' ' : ' · '}` : date}</span>}
+            {rest}
+          </span>
+        )}
+      </AppButton>
       <div className="justify-self-end flex items-center gap-3">
         {/* On a phone the search floats at the bottom left instead (PhoneLive), the bar has no room. */}
         {wide && <SearchButton className={`${BAR_BUTTON} ${ROUND} ${LIFTED}`} iconClassName="size-5" />}

@@ -44,12 +44,17 @@ async function editable(tx: Tx, eventId: string, ctx: MutatorCtx): Promise<Event
   return row;
 }
 
-/** The linked presentation takes the event's date, time and place (docs/planning.md, "One date"). */
+/**
+ * The linked presentation takes the event's date, time and place (docs/planning.md, "One date"), and its title and
+ * description (Lars, 2026-11-29: one name and one description): a blank title leaves the name it has, as a
+ * presentation needs one, and an event with no description leaves the presentation's, which the info sheet shows then.
+ */
 async function followPresentation(tx: Tx, row: EventRow, at: number) {
   if (!row.presentationId || row.isTemplate) return;
+  const named = row.title.trim();
   await tx
     .update(presentations)
-    .set({ eventDate: row.date, time: row.time, location: row.place, updatedAt: at })
+    .set({ eventDate: row.date, time: row.time, location: row.place, ...(named ? { name: named } : {}), ...(row.description ? { description: row.description } : {}), updatedAt: at })
     .where(and(eq(presentations.id, row.presentationId), eq(presentations.isTemplate, false)));
 }
 
@@ -152,7 +157,7 @@ export async function updateEvent(tx: Tx, a: z.output<typeof updateEventArgs>, c
     .update(events)
     .set({ ...set, updatedAt: at })
     .where(eq(events.id, eventId));
-  if (['date', 'time', 'place'].some((k) => k in set)) await followPresentation(tx, { ...row, ...set } as EventRow, at);
+  if (['date', 'time', 'place', 'title', 'description'].some((k) => k in set)) await followPresentation(tx, { ...row, ...set } as EventRow, at);
 }
 
 export const trashEventArgs = z.object({ id, at: z.number().int() });
@@ -290,7 +295,7 @@ export async function createEventFromPresentation(tx: Tx, a: z.output<typeof cre
   if (!p.eventDate) throw new MutationError('invalid-args', 'the presentation has no date');
   const [linked] = await tx.select({ id: events.id }).from(events).where(and(eq(events.presentationId, p.id), isNull(events.deletedAt)));
   if (linked || (await eventOf(tx, a.eventId))) return;
-  await createEvent(tx, { id: a.eventId, title: p.name.slice(0, EVENT_LIMITS.title), date: p.eventDate, time: p.time, place: p.location, at: a.at }, ctx);
+  await createEvent(tx, { id: a.eventId, title: p.name.slice(0, EVENT_LIMITS.title), date: p.eventDate, time: p.time, place: p.location, description: p.description, at: a.at }, ctx);
   // One in the trash lets it go, so restoring that one does not give the presentation two events.
   await tx.update(events).set({ presentationId: null }).where(eq(events.presentationId, p.id));
   await tx.update(events).set({ presentationId: p.id }).where(eq(events.id, a.eventId));

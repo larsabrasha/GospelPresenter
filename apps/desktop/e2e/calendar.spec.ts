@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeAdmin, createPresentation, createSong, openPresentations, setUpHost, startPage } from './flows.ts';
+import { addSongs, closeAdmin, closeInfo, createPresentation, createSong, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -79,8 +79,11 @@ test('an event from Ny händelse gets a member in a field and a presentation, wh
   await shot(page, 'event-all-day');
   await page.getByRole('button', { name: 'Skapa presentation' }).click();
 
-  await expect(page.getByRole('link', { name: /^I kalendern: Gudstjänst/ })).toBeVisible();
-  await page.getByRole('link', { name: /^I kalendern: Gudstjänst/ }).click();
+  // The event is in the presentation's info sheet, from the name in its bar: who does what as text.
+  const info = await openInfo(page);
+  await expect(info.getByTestId('event-info')).toContainText('Anna');
+  await closeInfo(page);
+  await page.goBack();
   await expect(page.getByRole('link', { name: /^Gudstjänst/ }).filter({ hasText: 'programpunkter' })).toBeVisible();
 });
 
@@ -145,14 +148,14 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await shot(page, 'start-filtered-phone');
 });
 
-test('Vem kan se händelsen? is a pop-up whose choice is told under it, and Upptaget asks for the word it shows', async () => {
+test('Synlighet is a pop-up whose choice is told under it, and Upptaget asks for the word it shows', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await openCalendar(page);
   await page.getByRole('button', { name: 'Ny händelse' }).first().click();
   await page.getByRole('button', { name: /^Gudstjänst/ }).click();
-  const who = page.getByRole('combobox', { name: 'Vem kan se händelsen?' });
+  const who = page.getByRole('combobox', { name: 'Synlighet' });
   await expect(who).toHaveValue('hidden');
 
   await who.selectOption({ label: 'Upptaget' });
@@ -165,7 +168,7 @@ test('Vem kan se händelsen? is a pop-up whose choice is told under it, and Uppt
     for (const theme of ['light', 'dark']) {
       await page.evaluate((t) => localStorage.setItem('theme', t), theme);
       await page.reload();
-      await page.getByRole('combobox', { name: 'Vem kan se händelsen?' }).scrollIntoViewIfNeeded();
+      await page.getByRole('combobox', { name: 'Synlighet' }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${process.env.GP_SHOTS}/event-who-${theme}.png` });
     }
   }

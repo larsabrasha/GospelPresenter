@@ -3,7 +3,7 @@
 // fetches it when it is opened.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, createPresentation, createSong, openAdmin, openMaterials, pair, setUpHost, createUser } from './flows.ts';
+import { addSongs, createPresentation, createSong, createUser, fromInfo, openAdmin, openMaterials, pair, setUpHost } from './flows.ts';
 
 let host: Desktop | undefined;
 let second: Desktop | undefined;
@@ -49,8 +49,7 @@ test('a song carries sheet music and links; the presentation gathers them for th
   // A presentation gathers its songs' material, in the running order.
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A']);
-  await page.getByTestId('presentation-bar').getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Noter och länkar' }).click();
+  await fromInfo(page, 'Noter och länkar');
   const gathered = page.getByTestId('presentation-materials');
   const song = gathered.getByRole('region', { name: 'Sång A' });
   await expect(song.getByRole('link', { name: /Spotify/ })).toBeVisible();

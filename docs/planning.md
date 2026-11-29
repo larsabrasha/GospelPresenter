@@ -54,9 +54,13 @@ en händelse." A row is a **händelse** (English: event).
   the same on every device. A presentation without a date has none: a draft, or one used again and again (a welcome
   picture); given a date, it gets its event then. The upgrade to schema 30 gave each presentation with a date, out of
   the trash, its event the same way.
-- **One date, changed from either side**: the date, time and place changed on the event reach its presentation, and
-  changed in the presentation's details dialog reach its event (`eventFollowsPresentation`), so a church that only
-  makes presentations never opens Kalender. A presentation's date taken away lets its event go; the event stays in
+- **One date, the event's**: a presentation has no time or place of its own (Lars, 2026-11-29): its info sheet shows
+  and edits its event's date, time and place, written on the event, which its presentation follows (it keeps a copy,
+  for its sorting and its bar). Skapa presentation with a date, and a date given in the info sheet to one without an
+  event, make the event (`eventFollowsPresentation`), so a church that only makes presentations never opens Kalender.
+  One name and one description (Lars, 2026-11-29): a linked presentation is named by its event's title (a blank title
+  leaves the name) and has its description; a presentation renamed gives the event its title. A presentation's date
+  taken away lets its event go; the event stays in
   the calendar, as an event has a date. An event has at most one presentation and a presentation at most one event.
 - **The link**, shown from both sides with the same icons. An event with a presentation shows a screen icon (a chip in
   Lista, a column right after the title in Tabell) and, on its page, the presentation as a row that opens it; one
@@ -78,7 +82,7 @@ en händelse." A row is a **händelse** (English: event).
   the change names the end too, or the end would pass midnight, when it stays), the end date with the date. No end is
   made up where there is none: the sheet has start times only.
 - **The description**: free text about the event, written for whoever comes ("Vi firar nattvard. Kyrkkaffe efteråt").
-- **Fields** (the tasks: "Vem gör vad"): an event's own list, each a name and what is in it, in an order. Any member
+- **Fields** (the tasks: "Medverkande", as a church's programme says it, the word everywhere a field is spoken of (Lars, 2026-11-29; "Vem gör vad" and "uppgift" before): an event's own list, each a name and what is in it, in an order. Any member
   adds a field to an event, renames it, moves it or removes it; nothing is shared between events but the names offered
   (the names other events' fields have). What is in a field is a list of entries, each either a **person** (a member of
   the organisation, a link) or **text** (anything typed: "Maria Ek m fl", "–", "spelar psalmerna"). Typing offers the
@@ -99,11 +103,11 @@ en händelse." A row is a **händelse** (English: event).
   tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯. While
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
   the device; no template is stored for a new organisation.
-- **Who may see it outside the church** (Vem kan se händelsen?, a pop-up at the end of one row below På skärmen, what
-  the choice shows told under it: seldom changed, so not three rows; Lars, 2026-11-29): one of Bara kyrkan (only the organisation's members), Upptaget (only the time and the place, with the
-  template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it is taken, not to whom), and Alla
+- **Who may see it outside the church** (Synlighet, a pop-up at the end of one row below På skärmen, what the choice
+  shows told under it: seldom changed, so not three rows; Lars, 2026-11-29, who named them Intern, Upptaget and Publik): one of Intern (only the organisation's members), Upptaget (only the time and the place, with the
+  template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it is taken, not to whom), and Publik
   (the title, the time, the place and the description). Fields are never shown outside the church. An event without a
-  template is Bara kyrkan. Step 1 stores it and offers it; nothing outside the church
+  template is Intern. Step 1 stores it and offers it; nothing outside the church
   shows it until the public calendar is built.
 - **Missing**: a field with nothing in it is a task that still needs someone, as Planning Center's and Elvanto's needed
   positions: Tabell shows its cell as "saknas", an event's page its row, and Lista "2 saknas" on the event's row. A
@@ -113,7 +117,7 @@ en händelse." A row is a **händelse** (English: event).
   the screen column, then a column per field name among the events shown, in the order they first come; a cell is
   edited in place, and greyed where the event has no field of that name, a click adding it). On a phone, Lista only.
   Past events behind "Tidigare händelser (n)", a quiet button where Lista or Tabell ends. An event's page: title, when, place, description, "Vem gör
-  vad" (a row per field, edited in place, Lägg till uppgift at its foot), who may see it, and "På skärmen" (the link
+  vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot), who may see it, and "På skärmen" (the link
   above).
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Sync and offline**: as everything else: the organisation's tables, mutators and views in `packages/core`.
@@ -124,7 +128,7 @@ en händelse." A row is a **händelse** (English: event).
   ("12-13/9") takes its neighbours' year. Read: "kl 11", "kl 11.00", "kl 15-18" (an end time),
   "Lö 3/1-Sö4/1 kl 11-11" and "12-13/9" (an end date). Anything else in the first column ("och 16", "pingst",
   "Sommarfest?") is kept in the description. A row with a date and nothing else is an event without a title. Imported
-  events are Bara kyrkan. Before anything is saved, the import shows how many events it read and the rows whose date it
+  events are Intern. Before anything is saved, the import shows how many events it read and the rows whose date it
   could not read, which it leaves out.
 
 ## Step 1

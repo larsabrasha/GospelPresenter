@@ -303,6 +303,44 @@ describe('the link to a presentation', () => {
     expect(await o.view('presentationEventView', { presentationId: 'p1' })).toMatchObject({ id: 'e1', title: 'Konsert', date: '2026-12-12', time: '18:00' });
   });
 
+  it('names the linked presentation by the event’s title and gives it the event’s description', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', sunday, user);
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Gudstjänst', at: 2 }, user);
+
+    await runMutation(o, 'updateEvent', { id: 'e1', title: 'Adventsgudstjänst', description: 'Med nattvard', at: 3 }, user);
+
+    expect(o.db0.prepare('SELECT name, description FROM presentations WHERE id = ?').get('p1')).toEqual({ name: 'Adventsgudstjänst', description: 'Med nattvard' });
+  });
+
+  it('keeps the presentation’s name when the event’s title is blanked', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', sunday, user);
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Gudstjänst', at: 2 }, user);
+
+    await runMutation(o, 'updateEvent', { id: 'e1', title: '', at: 3 }, user);
+
+    expect(o.db0.prepare('SELECT name FROM presentations WHERE id = ?').get('p1')).toEqual({ name: 'Gudstjänst' });
+  });
+
+  it('gives the event the presentation’s new name as its title', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', sunday, user);
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Gudstjänst', at: 2 }, user);
+
+    await runMutation(o, 'renamePresentation', { id: 'p1', name: 'Julotta' }, user);
+
+    expect(await o.view('eventView', { id: 'e1' })).toMatchObject({ title: 'Julotta' });
+  });
+
+  it('makes a presentation’s event with its description', async () => {
+    const o = org();
+
+    await runMutation(o, 'createPresentation', { id: 'p1', name: 'Konsert', eventDate: '2026-12-12', description: 'Kören sjunger' }, user);
+
+    expect(await o.view('eventView', { id: 'p1' })).toMatchObject({ title: 'Konsert', description: 'Kören sjunger' });
+  });
+
   it('takes a presentation from the event it was linked to when another links it', async () => {
     const o = org();
     await runMutation(o, 'createEvent', sunday, user);

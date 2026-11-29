@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, allowRemote, createPresentation, createSong, createUser, openAdmin, openPresentations, pair, pickItem, setUpHost } from './flows.ts';
+import { addSongs, allowRemote, createPresentation, createSong, createUser, fromInfo, openAdmin, openPresentations, pair, pickItem, setUpHost } from './flows.ts';
 
 let host: Desktop | undefined;
 let browser: Browser | undefined;
@@ -46,7 +46,7 @@ async function pairedScreen(page: Page): Promise<Page> {
   const screen = await browser.newPage();
   await screen.goto(`${origin}/display`);
   const code = (await screen.getByTestId('display-pin').textContent({ timeout: 10_000 }))!;
-  await page.getByRole('button', { name: 'Anslut tillfällig utgång' }).click();
+  await fromInfo(page, 'Anslut tillfällig utgång');
   const dialog = page.getByRole('dialog', { name: 'Anslut tillfällig utgång' });
   for (const [i, d] of [...code].entries()) await dialog.getByLabel(`Siffra ${i + 1}`).fill(d);
   await expect(dialog.getByText('Skärmen är ansluten')).toBeVisible();

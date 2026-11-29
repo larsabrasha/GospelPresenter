@@ -3,7 +3,7 @@
 // through the server, and losing the presenter freezes the session.
 import { chromium, expect, test } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, allowRemote, createPresentation, createSong, createUser, endPresentation, openAdmin, openPresentations, pair, pickItem, remoteSwitch, setUpHost, startPage, startRow } from './flows.ts';
+import { addSongs, allowRemote, closeInfo, createPresentation, createSong, createUser, endPresentation, infoSheet, openAdmin, openPresentations, pair, pickItem, remoteSwitch, setUpHost, startPage, startRow } from './flows.ts';
 import { solidPng } from './png.ts';
 
 let host: Desktop | undefined;
@@ -55,11 +55,10 @@ test('a second computer takes control of what the host presents (LIVE-A22, A23, 
   await expect(info.getByText('Skanna med kameran.')).toBeVisible();
   // The code is the link, which Kopiera länk puts on the clipboard.
   await expect(qr).toHaveAttribute('data-value', /\/presentations\/[\w-]+\?remote=true&session=[\w-]+$/);
-  const sheet = page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true });
+  const sheet = infoSheet(page);
   await sheet.getByRole('button', { name: 'Kopiera länk' }).click();
   await expect(sheet.getByRole('button', { name: 'Länk kopierad' })).toBeVisible();
-  await page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true }).getByRole('button', { name: 'Stäng', exact: true }).first().click();
-  await expect(page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true })).toHaveCount(0);
+  await closeInfo(page);
   const card = secondApp.page.getByRole('list', { name: 'Visas just nu' }).getByRole('listitem');
   await expect(card).toContainText('Söndag', { timeout: 5_000 });
   await card.getByRole('link', { name: 'Ta kontroll' }).click();
@@ -204,8 +203,7 @@ test('the organisation\'s remote control policy: "Alltid" needs no switch, "Aldr
   await expect(page.getByLabel('Tillåt fjärrstyrning')).toHaveCount(0);
   // Always on, so the QR code shows in the sheet at once.
   await expect(page.getByRole('img', { name: 'QR-kod för fjärrstyrning' })).toBeVisible();
-  await page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true }).getByRole('button', { name: 'Stäng', exact: true }).first().click();
-  await expect(page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true })).toHaveCount(0); // it fades out first
+  await closeInfo(page);
   await openPresentations(secondApp.page);
   const card = secondApp.page.getByRole('list', { name: 'Visas just nu' }).getByRole('listitem');
   await expect(card.getByRole('link', { name: 'Ta kontroll' })).toBeVisible({ timeout: 5_000 });
@@ -228,7 +226,7 @@ test('a phone controlling remotely sees each item as a row, the shown one open a
   await pickItem(page, 'Sång A');
   await page.getByRole('button', { name: 'Sång A 1' }).click();
   await (await remoteSwitch(page)).check();
-  await page.getByRole('dialog', { name: 'Fjärrstyrning', exact: true }).getByRole('button', { name: 'Stäng', exact: true }).first().click();
+  await closeInfo(page);
   const phone = secondApp.page;
   await phone.setViewportSize({ width: 390, height: 844 });
   await openPresentations(phone);

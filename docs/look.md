@@ -73,10 +73,10 @@ items, Esc lets it go, Space PageDown PageUp step at once, ⌘. ends, B and a cl
 editor's → and ↵ through the slides are not listed: the new editor has no such keys. Keys with ⌘ and ⌥ on a Mac,
 Ctrl+ and Alt+ elsewhere. Tested in `apps/web/test/shortcutHelp.test.ts` and `e2e/shortcuts.spec.ts`.
 
-Redigera detaljer and Ny presentation (`PresentationDetailsDialog.tsx`) are drawn as Calendar's "Redigera händelse"
-on iOS 27 (Lars, 2026-11-05): a round ✕ and a round ✓ (blue while it can save) at the top, no words, the name and
-the place in one card, the date and the time in one with their values in grey pills at the right, the theme a row
-with its value as a pop-up, and the description last. The picture editor has the same ✕ and ✓.
+Ny presentation (`PresentationDetailsDialog.tsx`) is drawn as Calendar's "Ny händelse" on iOS 27 (Lars, 2026-11-05):
+a round ✕ and a round ✓ (blue while it can save) at the top, no words, the name and the place in one card, the date
+and the time in one with their values in grey pills at the right, and the description last. A presentation there is
+changed in its info sheet's edit mode (`InfoEdit.tsx`), the same cards, the theme a row with its value as a pop-up. The picture editor has the same ✕ and ✓.
 
 The whole app by the keyboard (Lars, 2026-11-05): each page's controls are reached by Tab (gone through page by page
 that day; none answered only a pointer). A menu at a

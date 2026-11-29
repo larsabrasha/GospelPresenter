@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import type { Me } from '@gp/core';
 import { api } from './auth/api.ts';
 import { switchOrg } from './auth/orgs.ts';
@@ -58,14 +58,13 @@ function SyncStatus({ sync }: { sync: { problem: boolean; text: string } | null 
 
 /**
  * The sync's line at the foot of a presentation's column (on a phone, of its list), only while something waits or is
- * wrong, in amber, in the place of whether it is kept offline (`fallback`, OfflineStatus); silent while all is well, as
- * Notes is (Lars, 2026-11-02). Merely offline with nothing waiting, the fallback stays: then "Sparad offline" is what
- * matters, and the bar's cloud says offline. A click syncs now.
+ * wrong, in amber; silent while all is well, as Notes is (Lars, 2026-11-02), and merely offline with nothing waiting,
+ * which the bar's cloud says. A click syncs now.
  */
-export function SyncLine({ className = 'w-full', fallback = null }: { className?: string; fallback?: ReactNode }) {
+export function SyncLine({ className = 'w-full' }: { className?: string }) {
   const db = useDb();
   const sync = useSync();
-  if (!sync?.problem || (fallback && sync.text === t('status.offline'))) return fallback;
+  if (!sync?.problem || sync.text === t('status.offline')) return null;
   return (
     <AppButton
       variant="plain"

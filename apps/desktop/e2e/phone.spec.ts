@@ -3,7 +3,7 @@
 // the picture and Släck.
 import { expect, test, type Locator } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, createPresentation, createSong, dragTo, setUpHost } from './flows.ts';
+import { addSongs, closeInfo, createPresentation, createSong, dragTo, editInfo, openInfo, setUpHost } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -41,11 +41,10 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await createSong(page, 'Sång C', [['Verse 1', 'C ett']]);
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A']);
-  await page.getByRole('button', { name: 'Alternativ' }).click();
-  await page.getByRole('menuitem', { name: 'Redigera detaljer' }).click();
-  const details = page.getByRole('dialog', { name: 'Redigera detaljer' });
+  const details = await editInfo(page);
   await details.getByRole('textbox', { name: 'Beskrivning' }).fill('Med nattvard');
-  await details.getByRole('button', { name: 'Spara' }).click();
+  await details.getByRole('textbox', { name: 'Beskrivning' }).blur();
+  await closeInfo(page);
   await page.setViewportSize(PHONE);
   await page.reload();
 
@@ -58,8 +57,8 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await expect(liveOrder.getByText('A två')).toHaveCount(0);
   await liveOrder.getByRole('button', { name: 'Sång A', exact: true }).click();
   await expect(liveOrder.getByText('A två')).toBeVisible();
-  // With no side column, the description stands at the top of the list (Lars, 2026-11-03).
-  await expect(liveOrder.getByTestId('description')).toContainText('Med nattvard');
+  // The description is in the info sheet from the bar's name, not over the list (Lars, 2026-11-29).
+  await expect(liveOrder.getByTestId('description')).toHaveCount(0);
   await expect(picture).toHaveCount(0);
   await onScreen(start);
 
@@ -103,15 +102,12 @@ test('on a phone the presentation is one column before and while presenting; Lä
   // slides down to make room as the block with the picture comes (liveMotion.ts): an animation runs on it at once.
   await start.click();
   await expect.poll(() => liveOrder.evaluate((el) => el.getAnimations().length), { intervals: [0, 20, 40] }).toBeGreaterThan(0);
-  // Presenting, the description is behind the button left of Släck, in a sheet of its own.
-  await expect(liveOrder.getByTestId('description')).toHaveCount(0);
-  await live.getByRole('button', { name: 'Beskrivning' }).click();
-  await expect(page.getByTestId('description-sheet')).toHaveText('Med nattvard');
-  await page.getByRole('dialog', { name: 'Beskrivning' }).getByRole('button', { name: 'Stäng', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Beskrivning' })).toHaveCount(0);
+  // Presenting, the description is in the info sheet from the bar's name.
+  await expect((await openInfo(page)).getByTestId('description-sheet')).toHaveText('Med nattvard');
+  await closeInfo(page);
   await expect(live).toBeVisible();
   // The title sits in the middle of the room between the back button and the buttons at the right, never under them.
-  const title = (await live.getByRole('button', { name: 'Alternativ' }).boundingBox())!;
+  const title = (await live.getByTestId('presentation-info').boundingBox())!;
   const back = (await live.getByRole('link', { name: 'Tillbaka till presentationerna' }).boundingBox())!;
   const right = (await live.getByRole('link', { name: 'Inställningar', exact: true }).boundingBox())!;
   expect(title.x).toBeGreaterThanOrEqual(back.x + back.width);
@@ -140,7 +136,7 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await page.getByRole('button', { name: 'Släck' }).click();
   await expect(page.getByRole('button', { name: 'Släck', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Visa igen' })).toHaveCount(0);
-  await expect(live.getByRole('button', { name: 'Alternativ' })).not.toContainText('LIVE');
+  await expect(live.getByTestId('presentation-info')).not.toContainText('LIVE');
   await expect(live.getByRole('button', { name: 'Avsluta presentation' })).toBeVisible();
   await expect(liveOrder).not.toContainText('VISAS');
   await expect(liveOrder.getByLabel('LIVE')).toHaveCount(0);
