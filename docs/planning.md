@@ -103,7 +103,7 @@ en händelse." A row is a **händelse** (English: event).
   tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯. While
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
   the device; no template is stored for a new organisation.
-- **Who may see it outside the church** (Synlighet, a pop-up at the end of one row below På skärmen, what the choice
+- **Who may see it outside the church** (Synlighet, a pop-up at the end of one row below Presentation, what the choice
   shows told under it: seldom changed, so not three rows; Lars, 2026-11-29, who named them Dölj publikt, Visa som upptaget and Visa publikt, after Intern, Upptaget and Publik for a day): one of Dölj publikt (only the organisation's members), Visa som upptaget (only the time and the place, with the
   template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it is taken, not to whom), and Visa publikt
   (the title, the time, the place and the description). Fields are never shown outside the church. An event without a
@@ -125,7 +125,7 @@ en händelse." A row is a **händelse** (English: event).
   the screen column, then a column per field name among the events shown, in the order they first come; a cell is
   edited in place, and greyed where the event has no field of that name, a click adding it). On a phone, Lista only.
   Past events behind "Tidigare händelser (n)", a quiet button where Lista or Tabell ends. An event's page: title, when, place, description, "Vem gör
-  vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot), who may see it, and "På skärmen" (the link
+  vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot), who may see it, and "Presentation" ("På skärmen" until Lars, 2026-11-29; the link
   above).
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Sync and offline**: as everything else: the organisation's tables, mutators and views in `packages/core`.
