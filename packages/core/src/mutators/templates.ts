@@ -101,6 +101,34 @@ export const createFromTemplateArgs = z.object({
   /** When it was made: the template's "last used" (PRES-R30). */
   at: z.number().int(),
 });
+/** What a presentation made from a template takes besides its items. */
+type FromTemplate = { id: string; templateId: string; name: string; eventDate: string | null; time: string | null; location: string | null; description?: string | null; at: number };
+
+/** Template `templateId`, if it is there and out of the trash (PRES-R23). */
+async function usableTemplate(tx: Tx, templateId: string) {
+  const [template] = await tx
+    .select({ name: presentations.name, themeId: presentations.themeId, deletedAt: presentations.deletedAt })
+    .from(presentations)
+    .where(and(eq(presentations.id, templateId), eq(presentations.isTemplate, true)));
+  return template && template.deletedAt === null ? template : undefined;
+}
+
+/** The presentation, its items copied, and the template's "last used" (PRES-R30). */
+async function insertFromTemplate(tx: Tx, a: FromTemplate, themeId: string | null, items: z.output<typeof copiedItems>, ctx: MutatorCtx) {
+  await tx.insert(presentations).values({
+    id: a.id,
+    name: a.name,
+    eventDate: a.eventDate,
+    time: a.time,
+    location: a.location,
+    description: a.description ?? null,
+    themeId,
+    updatedAt: changedAt(ctx),
+  });
+  await copyItems(tx, a.templateId, a.id, items);
+  await tx.update(presentations).set({ lastUsedAt: a.at }).where(eq(presentations.id, a.templateId));
+}
+
 /**
  * A new presentation from a template (PRES-R30): its items, in order, and
  * its theme. A template in the trash cannot be used (PRES-R23).
@@ -109,24 +137,27 @@ export async function createFromTemplate(tx: Tx, a: z.output<typeof createFromTe
   requirePermission(ctx, 'ManagePresentations');
   requirePermission(ctx, 'ViewTemplates'); // PRES-R5
   if (await exists(tx, a.id)) return;
-  const [template] = await tx
-    .select({ themeId: presentations.themeId, deletedAt: presentations.deletedAt })
-    .from(presentations)
-    .where(and(eq(presentations.id, a.templateId), eq(presentations.isTemplate, true)));
-  if (!template || template.deletedAt !== null) throw new MutationError('not-found', 'Template not found.');
-  await tx.insert(presentations).values({
-    id: a.id,
-    name: a.name,
-    eventDate: a.eventDate ?? null,
-    time: a.time ?? null,
-    location: a.location ?? null,
-    description: a.description ?? null,
-    themeId: template.themeId,
-    updatedAt: changedAt(ctx),
-  });
-  await copyItems(tx, a.templateId, a.id, a.items);
-  await tx.update(presentations).set({ lastUsedAt: a.at }).where(eq(presentations.id, a.templateId));
+  const template = await usableTemplate(tx, a.templateId);
+  if (!template) throw new MutationError('not-found', 'Template not found.');
+  const fields = { ...a, eventDate: a.eventDate ?? null, time: a.time ?? null, location: a.location ?? null };
+  await insertFromTemplate(tx, fields, template.themeId, a.items, ctx);
   if (a.eventDate) await eventFollowsPresentation(tx, a.id, changedAt(ctx));
+}
+
+/**
+ * An event's presentation from a template (docs/planning.md, "Templates"): every item it has, each copy's id
+ * `{id}~{item id}`, the same on every device; named `name`, or the template's name when that is blank. False, and
+ * nothing made, when the template is gone or in the trash or the id is taken. The caller links it to its event.
+ */
+export async function copyTemplate(tx: Tx, a: FromTemplate, ctx: MutatorCtx): Promise<boolean> {
+  requirePermission(ctx, 'ManagePresentations');
+  requirePermission(ctx, 'ViewTemplates');
+  const template = await usableTemplate(tx, a.templateId);
+  if (!template || (await exists(tx, a.id))) return false;
+  const items = await tx.select({ id: presentationItems.id }).from(presentationItems).where(eq(presentationItems.presentationId, a.templateId));
+  const copies = items.map((item) => ({ from: item.id, id: `${a.id}~${item.id}` }));
+  await insertFromTemplate(tx, { ...a, name: a.name.trim() || template.name }, template.themeId, copies, ctx);
+  return true;
 }
 
 export const trashTemplateArgs = z.object({ id, at: z.number().int() });

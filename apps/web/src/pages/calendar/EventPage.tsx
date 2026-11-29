@@ -7,17 +7,18 @@ import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
-import { CAPTION, DANGER_ROW, Group, GROUP_ROW, SwitchRow, TEXT_ACTION } from '../../ui/Group.tsx';
+import { CAPTION, DANGER_ROW, Group, GROUP_ROW, PopUp, SwitchRow, TEXT_ACTION } from '../../ui/Group.tsx';
 import { DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
 import { RowChevron, ROW_HOVER } from '../../ui/List.tsx';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
 import { DetailHeader, PageContainer } from '../../ui/PageContainer.tsx';
 import { loadingText } from '../../ui/playful.ts';
-import { Segmented } from '../../ui/Segmented.tsx';
 import { href, navigate } from '../../ui/router.ts';
 import { CALENDAR_READS, eventPage, eventSuggestions, usePeople, type EventField, type EventPage as Page } from './data.ts';
 import { FieldEntries } from './FieldEntries.tsx';
+import { useNewPresentationFor } from './NewPresentationFor.tsx';
+import { TemplatePresentation } from './TemplatePresentation.tsx';
 
 // An event's page, or a template's (docs/planning.md): when and where, the description, who does what, who may see
 // it outside the church, and the presentation on the screen. Every field saves as it is changed.
@@ -94,8 +95,8 @@ export function EventPage({ id }: { id: string }) {
         <AutoSaveField bare multiline rows={3} label={t('event.description')} value={page.description ?? ''} maxChars={5000} onSave={(v) => save({ description: v })} />
       </Group>
       <Fields page={page} />
+      {page.isTemplate ? <TemplatePresentation page={page} /> : <OnScreen page={page} />}
       <Visibility page={page} onSave={save} />
-      {!page.isTemplate && <OnScreen page={page} />}
       <Group>
         <AppButton variant="plain" className={DANGER_ROW} onClick={remove}>
           {page.isTemplate ? t('event.deleteTemplate') : t('event.delete')}
@@ -177,22 +178,29 @@ function Fields({ page }: { page: Page }) {
   );
 }
 
-/** Who may see the event outside the church; the word a busy one is shown with. */
+/**
+ * Who may see the event outside the church: a pop-up at the end of one row, as it is seldom changed (Lars, 2026-11-29:
+ * three rows were more than it needs), what the choice shows in the footer. Then the word a busy one is shown with.
+ */
 function Visibility({ page, onSave }: { page: Page; onSave: (a: Record<string, unknown>) => Promise<boolean> }) {
+  const choices: { key: Visibility; label: string; hint: string }[] = [
+    { key: 'hidden', label: t('event.visibility.hidden'), hint: t('event.visibility.hidden.hint') },
+    { key: 'busy', label: t('event.visibility.busy'), hint: t('event.visibility.busy.hint') },
+    { key: 'shown', label: t('event.visibility.shown'), hint: t('event.visibility.shown.hint') },
+  ];
+  const chosen = choices.find((c) => c.key === page.visibility);
   return (
-    <Group title={t('event.visibility')} footer={t('event.visibilityHint')}>
-      <div className="px-3 py-2">
-        <Segmented<Visibility>
-          label={t('event.visibility')}
-          options={[
-            { key: 'hidden', label: t('event.visibility.hidden') },
-            { key: 'busy', label: t('event.visibility.busy') },
-            { key: 'shown', label: t('event.visibility.shown') },
-          ]}
-          value={page.visibility}
-          onChange={(v) => void onSave({ visibility: v })}
-        />
-      </div>
+    <Group footer={`${chosen?.hint ?? ''} ${t('event.visibilityHint')}`.trim()}>
+      <label className={GROUP_ROW}>
+        <span>{t('event.visibility')}</span>
+        <PopUp value={page.visibility} onChange={(e) => void onSave({ visibility: e.target.value })}>
+          {choices.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.label}
+            </option>
+          ))}
+        </PopUp>
+      </label>
       {page.visibility === 'busy' && (
         <AutoSaveField bare showLabel label={t('event.busyWord')} value={page.busyWord ?? ''} maxChars={EVENT_LIMITS.busyWord} onSave={(v) => onSave({ busyWord: v })} />
       )}
@@ -202,14 +210,8 @@ function Visibility({ page, onSave }: { page: Page; onSave: (a: Record<string, u
 
 /** På skärmen: the presentation linked, as a row that opens it, or Skapa presentation. */
 function OnScreen({ page }: { page: Page }) {
-  const db = useDb();
-  const trySave = useTrySave();
+  const { start, picker } = useNewPresentationFor(page);
   const p = page.presentation;
-  const create = async () => {
-    const presentationId = newId();
-    const name = page.title.trim() || t('presentations.defaultName');
-    if (await trySave(db.mutate('createPresentationForEvent', { eventId: page.id, presentationId, name, at: Date.now() }))) navigate({ page: 'presentation', id: presentationId });
-  };
   return (
     <Group title={t('event.screen')} footer={p ? t('event.presentationAlsoThere') : undefined}>
       {p ? (
@@ -226,10 +228,11 @@ function OnScreen({ page }: { page: Page }) {
       ) : (
         <div className="px-4 py-3 space-y-3">
           <p className="text-sm text-stone-500 dark:text-stone-400">{t('event.noPresentation')}</p>
-          <AppButton onClick={() => void create()}>
+          <AppButton onClick={start}>
             <DesktopIcon className="size-4" />
             {t('event.createPresentation')}
           </AppButton>
+          {picker}
         </div>
       )}
     </Group>

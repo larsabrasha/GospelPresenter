@@ -48,9 +48,9 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await page.getByRole('button', { name: 'Alternativ' }).click();
   await expect(page.getByRole('menuitem', { name: 'Spara som mall' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  // ‹ goes back to Mallar, where the template was opened from, and Mallar's ‹ to the start page.
-  await page.getByRole('link', { name: 'Tillbaka till mallarna' }).click();
-  await expect(page.getByRole('list', { name: 'Mallar' }).getByRole('listitem')).toHaveText([/^Söndag/]);
+  // ‹ goes back to Presentationsmallar, where the template was opened from, and its ‹ to the start page.
+  await page.getByRole('link', { name: 'Tillbaka till presentationsmallarna' }).click();
+  await expect(page.getByRole('list', { name: 'Presentationsmallar' }).getByRole('listitem')).toHaveText([/^Söndag/]);
   await page.getByRole('link', { name: 'Tillbaka till presentationerna' }).click();
   await expect(startPage(page)).toBeVisible();
 
@@ -83,7 +83,7 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await openPresentations(page);
   await newPresentation(page);
   await page.getByRole('dialog', { name: 'Skapa presentation' }).getByRole('link', { name: 'Hantera mallar' }).click();
-  const list = page.getByRole('list', { name: 'Mallar' });
+  const list = page.getByRole('list', { name: 'Presentationsmallar' });
   await expect(list.getByRole('listitem')).toHaveText([/^Påsk/, /^Söndag/]);
 
   // The copy has the song; deleting it goes to the templates' own trash.
@@ -95,5 +95,5 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await expect(page.getByRole('status').getByText('Påsk flyttad till papperskorgen')).toBeVisible();
   await expect(list.getByRole('listitem')).toHaveText([/^Söndag/]);
   await openAdmin(page, 'Papperskorg');
-  await expect(page.getByRole('listitem', { name: 'Påsk' })).toContainText('Mall · 30 dagar kvar');
+  await expect(page.getByRole('listitem', { name: 'Påsk' })).toContainText('Presentationsmall · 30 dagar kvar');
 });

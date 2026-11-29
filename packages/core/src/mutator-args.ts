@@ -27,7 +27,7 @@ export const MUTATOR_VERSIONS = {
   createOverlay: 1, updateOverlay: 1, deleteOverlay: 1, createDisplay: 1, newDisplayCode: 1, deleteDisplay: 1,
   createEvent: 1, updateEvent: 1, trashEvent: 1, restoreEvent: 1, purgeEvent: 1,
   addEventField: 1, updateEventField: 1, moveEventField: 1, removeEventField: 1,
-  linkEventPresentation: 1, createPresentationForEvent: 1, createEventFromPresentation: 1, importEvents: 1,
+  linkEventPresentation: 1, createPresentationForEvent: 1, setTemplatePresentation: 1, createEventFromPresentation: 1, importEvents: 1,
   probeWriteThenThrow: 1,
 } as const;
 
@@ -155,7 +155,7 @@ interface AllMutatorArgs {
   createDisplay: { id: string; name: string; code: string; kind: 'public' | 'screen' };
   newDisplayCode: { id: string; code: string };
   deleteDisplay: { id: string };
-  createEvent: CalendarDetails & { id: string; title: string; date: string | null; isTemplate?: boolean; template?: string; at: number };
+  createEvent: CalendarDetails & { id: string; title: string; date: string | null; isTemplate?: boolean; template?: string; presentationId?: string; at: number };
   updateEvent: CalendarDetails & { id: string; date?: string; at: number };
   trashEvent: { id: string; at: number };
   restoreEvent: { id: string };
@@ -165,7 +165,8 @@ interface AllMutatorArgs {
   moveEventField: { id: string; to: number };
   removeEventField: { id: string };
   linkEventPresentation: { eventId: string; presentationId: string | null; at: number };
-  createPresentationForEvent: { eventId: string; presentationId: string; name: string; at: number };
+  createPresentationForEvent: { eventId: string; presentationId: string; name: string; template?: string; at: number };
+  setTemplatePresentation: { id: string; presentationId: string | null; at: number };
   createEventFromPresentation: { presentationId: string; eventId: string; at: number };
   importEvents: { events: ImportedEventArgs[]; at: number };
   probeWriteThenThrow: { songId: string };

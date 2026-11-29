@@ -2,12 +2,12 @@ import { t } from '../i18n.ts';
 import { ROUND_ADD } from '../ui/AddButton.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
 import { Dropdown, MENU_ITEM } from '../ui/Dropdown.tsx';
-import { ArrowDownTrayIcon, CalendarIcon, DesktopIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, TableCellsIcon } from '../ui/icons.tsx';
+import { ArrowDownTrayIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, TableCellsIcon } from '../ui/icons.tsx';
 import { href } from '../ui/router.ts';
 import { IconSegmented } from '../ui/ViewPicker.tsx';
 
 // The start page's heading row (docs/planning.md, "One list"; Lars, 2026-11-28): Lista and Tabell as icons (Kalender is
-// a filter), ⋯ for what is done seldom, and + for Ny presentation or Ny händelse.
+// a filter), ⋯ for what is done seldom, and + for Ny händelse.
 
 export type StartView = 'list' | 'table';
 export const START_VIEWS: StartView[] = ['list', 'table'];
@@ -53,18 +53,14 @@ export function StartMore({ onImport, manageTemplates }: { onImport: () => void;
   );
 }
 
-/** +: Ny presentation (which makes its event when it has a date) or Ny händelse, one without a presentation. */
-export function StartNew({ onPresentation, onEvent }: { onPresentation: () => void; onEvent: () => void }) {
+/**
+ * +: Ny händelse, its templates the choice (Lars, 2026-11-29: no menu of presentation or event before it; a template
+ * gives the event its presentation, and Bara en presentation is the dialog's last row).
+ */
+export function StartNew({ onClick }: { onClick: () => void }) {
   return (
-    <Dropdown menuClassName="min-w-56" button={{ className: ROUND_ADD, 'aria-label': t('start.new'), title: t('start.new'), 'data-new': '' } as never} trigger={<PlusIcon className="size-5" strokeWidth={2.25} />}>
-      <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onPresentation}>
-        <DesktopIcon className="size-4" />
-        {t('presentations.new')}
-      </AppButton>
-      <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onEvent}>
-        <CalendarIcon className="size-4" />
-        {t('calendar.new')}
-      </AppButton>
-    </Dropdown>
+    <AppButton variant="plain" className={ROUND_ADD} aria-label={t('start.new')} title={t('calendar.new')} data-new="" onClick={onClick}>
+      <PlusIcon className="size-5" strokeWidth={2.25} />
+    </AppButton>
   );
 }

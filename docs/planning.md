@@ -35,18 +35,19 @@ The model in one sentence: "Startsidan visar det som händer i kyrkan. En presen
 en händelse." A row is a **händelse** (English: event).
 
 - **The start page** has the church's name as its title, and at its right Lista and Tabell as two icons (Tabell not
-  on a phone), ⋯ (Importera från Excel; for an Admin Mallar för presentationer and Mallar för händelser) and + (Ny
-  presentation, Ny händelse). A row opens its event; the button at its end, "Presentation", opens its presentation,
-  and "+ Presentation" makes one with the event's title and opens it, so a Sunday is one tap (Lars, 2026-11-28; the
-  same button is Tabell's column Skärm). Presentations without a date fold into one row at the top of Lista. An
+  on a phone), ⋯ (Importera från Excel; for an Admin Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
+  opens Ny händelse at once: no menu of presentation or event before it (Lars, 2026-11-29: fewer choices; a
+  presentation without an event is rare), the template being the one choice, and Bara en presentation its last row.
+  `n` does the same. A row opens its event; the button at its end, "Presentation", opens its presentation, and
+  "+ Presentation" makes one with the event's title, from a presentation template picked when there are any, and opens
+  it (Lars, 2026-11-28; the same button is Tabell's column Skärm). Presentations without a date fold into one row at the top of Lista. An
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
 - **Search and quick filters**, under the title, each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Välj dag**, a month above the list or the
   table, which then shows that month, or a day tapped in it, the past too; **Med presentation**, what the start page
   showed before; **Saknar folk**, events with a field missing someone; **Mina**, events with the signed-in member in a
   field as a person. The quick filters are this device's, as the view is; the search is not kept.
-- **Empty**, it explains itself: "Planera det som händer", what it holds, Skapa en presentation, Ny händelse and
-  Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
+- **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and
   the date is the event's. Ny presentation with a date (from a template too) makes the event with it: the
   presentation's name, date, time and place, seen only inside the church, no fields; its id is the presentation's,
@@ -89,16 +90,20 @@ en händelse." A row is a **händelse** (English: event).
   `GET /api/people` (any member: ids and names, no address or role), kept on the device for when it is offline. The app
   keeps no pictures of its members, so the person's view shows their initials. A member who leaves stays a chip with
   their name; their view then says they are no longer in the church.
-- **Templates** (Mallar, as the presentations' templates): a title, a time, a place, a description, the fields (with
+- **Templates** (Händelsemallar, beside the Presentationsmallar): a title, a time, a place, a description, the fields (with
   what is in them, when the template fills one in), and who may see the event outside the church. Ny händelse asks
   which template (or none: an event with no fields); the event is a copy, changed afterwards on its own, and nothing
-  links it to the template. An Admin makes and edits the templates, as the presentations', under Kalender's Mallar. While
+  links it to the template. A template may name a presentation template (Presentation on its page; Lars, 2026-11-29:
+  Gudstjänst holds the usual tasks and makes the presentation): an event made from it gets a presentation from that
+  template, named for the event, linked, so Ny händelse from Gudstjänst gives the tasks and the running order in one
+  tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯. While
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
   the device; no template is stored for a new organisation.
-- **Who may see it outside the church**: one of Visas inte (only the organisation's members), Visas som upptagen (only
-  the time and the place, with the template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it
-  is taken, not to whom), and Visas (the title, the time, the place and the description). Fields are never shown outside
-  the church. An event without a template is Visas inte. Step 1 stores it and offers it; nothing outside the church
+- **Who may see it outside the church** (Vem kan se händelsen?, a pop-up at the end of one row below På skärmen, what
+  the choice shows told under it: seldom changed, so not three rows; Lars, 2026-11-29): one of Bara kyrkan (only the organisation's members), Upptaget (only the time and the place, with the
+  template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it is taken, not to whom), and Alla
+  (the title, the time, the place and the description). Fields are never shown outside the church. An event without a
+  template is Bara kyrkan. Step 1 stores it and offers it; nothing outside the church
   shows it until the public calendar is built.
 - **Missing**: a field with nothing in it is a task that still needs someone, as Planning Center's and Elvanto's needed
   positions: Tabell shows its cell as "saknas", an event's page its row, and Lista "2 saknas" on the event's row. A
@@ -119,7 +124,7 @@ en händelse." A row is a **händelse** (English: event).
   ("12-13/9") takes its neighbours' year. Read: "kl 11", "kl 11.00", "kl 15-18" (an end time),
   "Lö 3/1-Sö4/1 kl 11-11" and "12-13/9" (an end date). Anything else in the first column ("och 16", "pingst",
   "Sommarfest?") is kept in the description. A row with a date and nothing else is an event without a title. Imported
-  events are Visas inte. Before anything is saved, the import shows how many events it read and the rows whose date it
+  events are Bara kyrkan. Before anything is saved, the import shows how many events it read and the rows whose date it
   could not read, which it leaves out.
 
 ## Step 1
@@ -143,7 +148,6 @@ Admin, who may see an event (stored and offered), a presentation with a date alw
 - **A month view** in Kalender, as the start page's.
 - **Renting out rooms**: the church's rooms as a list rather than a place typed in, two events in one room at once shown,
   the tenant and how to reach them, perhaps a price.
-- **A template's presentation**: an event template naming a presentation template, which Skapa presentation starts from.
 - **Reminders** by e-mail a few days before (the server sends e-mail already: docs/sign-in-and-pairing.md, "E-mail"),
   to the persons in an event's fields.
 - **Linking what exists**: offering to link an imported event and a presentation with the same date and time. Step 1

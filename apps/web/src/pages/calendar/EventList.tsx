@@ -1,17 +1,15 @@
 import type { HTMLAttributes } from 'react';
-import { useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
-import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { useTrySave } from '../../ui/AutoSave.tsx';
 import { SMALL_ACTION } from '../../ui/Group.tsx';
 import { DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
 import { ListLinkRow, ListSection } from '../../ui/List.tsx';
 import { useRovingList } from '../../ui/listNav.ts';
-import { href, navigate } from '../../ui/router.ts';
+import { href } from '../../ui/router.ts';
 import { fullDate, monthTitle } from '../dashboard.ts';
 import { DateTile } from '../StartRows.tsx';
 import { whenText, type ListRow } from './data.ts';
+import { useNewPresentationFor } from './NewPresentationFor.tsx';
 
 // The start page's rows (docs/planning.md, "One list"): each an event, its tile, its title, when and where and the
 // first filled fields, how many are missing. A tap opens the event; the button at its end goes straight to its
@@ -19,11 +17,11 @@ import { whenText, type ListRow } from './data.ts';
 
 /**
  * The way from an event to its presentation: Presentation when it has one, + Presentation to make one with the event's
- * title and open it. The word only from a tablet's width; on a phone the icon, named for screen readers.
+ * title, from a template picked when there are any, and open it. The word only from a tablet's width; on a phone the
+ * icon, named for screen readers.
  */
 export function PresentationButton({ e }: { e: Pick<ListRow, 'id' | 'title' | 'presentation'> }) {
-  const db = useDb();
-  const trySave = useTrySave();
+  const { start, picker } = useNewPresentationFor(e);
   const p = e.presentation;
   if (p)
     return (
@@ -32,16 +30,14 @@ export function PresentationButton({ e }: { e: Pick<ListRow, 'id' | 'title' | 'p
         <span className="max-sm:hidden">{t('start.presentation')}</span>
       </AppButton>
     );
-  const create = async () => {
-    const presentationId = newId();
-    const name = e.title.trim() || t('presentations.defaultName');
-    if (await trySave(db.mutate('createPresentationForEvent', { eventId: e.id, presentationId, name, at: Date.now() }))) navigate({ page: 'presentation', id: presentationId });
-  };
   return (
-    <AppButton variant="plain" aria-label={t('start.createFor', { title: e.title || t('calendar.untitled') })} title={t('event.createPresentation')} className={`${SMALL_ACTION} opacity-70 hover:opacity-100`} onClick={() => void create()}>
-      <PlusIcon className="size-3.5" />
-      <span className="max-sm:hidden">{t('start.presentation')}</span>
-    </AppButton>
+    <>
+      <AppButton variant="plain" aria-label={t('start.createFor', { title: e.title || t('calendar.untitled') })} title={t('event.createPresentation')} className={`${SMALL_ACTION} opacity-70 hover:opacity-100`} onClick={start}>
+        <PlusIcon className="size-3.5" />
+        <span className="max-sm:hidden">{t('start.presentation')}</span>
+      </AppButton>
+      {picker}
+    </>
   );
 }
 

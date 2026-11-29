@@ -128,11 +128,14 @@ export async function eventView(args: unknown, sql: RunSql) {
   return { ...e, presentation: e.presentation ? { ...e.presentation, items } : null, isTemplate: Boolean(r[13]), deletedAt: r[14] ?? null, fields };
 }
 
-/** `eventTemplatesView`: the templates out of the trash, by title, each with its fields' names, for Ny händelse and Mallar. */
+/**
+ * `eventTemplatesView`: the templates out of the trash, by title, each with its fields' names and the presentation
+ * template its events get their presentation from (when there and out of the trash), for Ny händelse and Mallar.
+ */
 export async function eventTemplatesView(args: unknown, sql: RunSql) {
   argsOf(args);
   const where = 'e.is_template = 1 AND e.deleted_at IS NULL';
-  const rows = (await sql(`SELECT ${EVENT_COLUMNS}, NULL FROM events e WHERE ${where} ORDER BY e.title, e.id`, [])).map(eventRow);
+  const rows = (await sql(`SELECT ${EVENT_COLUMNS}, ${PRESENTATION_NAME} FROM events e WHERE ${where} ORDER BY e.title, e.id`, [])).map(eventRow);
   const byEvent = byEventId(await fieldsOf(sql, where, []), (f) => f.eventId);
   return rows.map((e) => ({ ...e, fields: (byEvent.get(String(e.id)) ?? []).map((f) => f.name) }));
 }

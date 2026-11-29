@@ -173,6 +173,16 @@ describe('events', () => {
   });
 });
 
+/** An event template Gudstjänst (t1) at 11 naming the presentation template Söndag (pt1), whose one item is a heading. */
+async function withServiceTemplates() {
+  const o = org();
+  await runMutation(o, 'createTemplate', { id: 'pt1', name: 'Söndag' }, admin);
+  await runMutation(o, 'addHeaderToPresentation', { itemId: 'h1', presentationId: 'pt1', title: 'Lovsång' }, admin);
+  await runMutation(o, 'createEvent', { id: 't1', title: 'Gudstjänst', date: null, isTemplate: true, time: '11:00', at: 1 }, admin);
+  await runMutation(o, 'setTemplatePresentation', { id: 't1', presentationId: 'pt1', at: 1 }, admin);
+  return o;
+}
+
 describe('templates', () => {
   it('copies a template’s fields and details into a new event', async () => {
     const o = org();
@@ -200,6 +210,36 @@ describe('templates', () => {
     expect(await o.view<Row[]>('calendarListView', { today })).toEqual([]);
   });
 
+  it('gives an event from a template its presentation, from the template’s presentation template', async () => {
+    const o = await withServiceTemplates();
+
+    await runMutation(o, 'createEvent', { id: 'e1', title: 'Gudstjänst', date: '2026-12-06', template: 't1', presentationId: 'p1', at: 2 }, user);
+
+    const p = o.db0.prepare('SELECT name, event_date, time FROM presentations WHERE id = ?').get('p1');
+    const items = o.db0.prepare('SELECT id, title FROM presentation_items WHERE presentation_id = ?').all('p1');
+    expect([p, items, (await o.view<{ presentation: { id: string } }>('eventView', { id: 'e1' })).presentation.id]).toEqual([
+      { name: 'Gudstjänst', event_date: '2026-12-06', time: '11:00' },
+      [{ id: 'p1~h1', title: 'Lovsång' }],
+      'p1',
+    ]);
+  });
+
+  it('makes an event without a presentation when its template’s presentation template is in the trash', async () => {
+    const o = await withServiceTemplates();
+    await runMutation(o, 'trashTemplate', { id: 'pt1', at: 2 }, admin);
+
+    await runMutation(o, 'createEvent', { id: 'e1', title: 'Gudstjänst', date: '2026-12-06', template: 't1', presentationId: 'p1', at: 3 }, user);
+
+    expect(await o.view('eventView', { id: 'e1' })).toMatchObject({ presentation: null });
+  });
+
+  it('lets an event template name only a presentation template', async () => {
+    const o = await withServiceTemplates();
+    await runMutation(o, 'createPresentation', { id: 'p9', name: 'Konsert' }, user);
+
+    await expect(runMutation(o, 'setTemplatePresentation', { id: 't1', presentationId: 'p9', at: 2 }, admin)).rejects.toMatchObject({ code: 'presentation-missing' });
+  });
+
   it('makes an event without a template hidden outside the church', async () => {
     const o = org();
 
@@ -221,6 +261,15 @@ describe('the link to a presentation', () => {
       { name: 'Gudstjänst', event_date: '2026-11-29', time: '11:00' },
       { id: 'p1', name: 'Gudstjänst' },
     ]);
+  });
+
+  it('makes an event’s presentation from the presentation template named', async () => {
+    const o = await withServiceTemplates();
+    await runMutation(o, 'createEvent', sunday, user);
+
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Gudstjänst', template: 'pt1', at: 2 }, user);
+
+    expect(o.db0.prepare('SELECT title FROM presentation_items WHERE presentation_id = ?').all('p1')).toEqual([{ title: 'Lovsång' }]);
   });
 
   it('makes a new presentation for an event whose presentation is in the trash', async () => {

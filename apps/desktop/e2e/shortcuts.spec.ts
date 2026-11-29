@@ -30,7 +30,7 @@ test('? lists the keys of the page or the dialog on screen, and closes again', a
   let help = await openHelp(page);
   await expect(help.getByText('Kortkommandon fungerar när du inte skriver i ett textfält.')).toBeVisible();
   await expect(help.getByRole('heading')).toHaveText(['Kortkommandon', 'Startsidan', 'Överallt']);
-  await expect(help.getByRole('listitem').filter({ hasText: 'Ny presentation' }).locator('kbd')).toHaveText('N');
+  await expect(help.getByRole('listitem').filter({ hasText: 'Ny händelse' }).locator('kbd')).toHaveText('N');
   await expect(help.getByRole('listitem').filter({ hasText: 'Visa kortkommandon' }).locator('kbd')).toHaveText('?');
   await page.keyboard.press('?');
   await expect(help).toHaveCount(0);

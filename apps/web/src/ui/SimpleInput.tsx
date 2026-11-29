@@ -18,7 +18,8 @@ export function SimpleInput({ icon, className, type = 'text', maxChars, onChange
         {...rest}
         onChange={withMaxChars(maxChars, onChange)}
         type={type}
-        className={`min-w-0 bg-transparent dark:scheme-dark text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none${type === 'date' || type === 'time' ? ' native-picker-hidden' : ''}`}
+        // flex-1: the field fills the pill, so a tap anywhere on a wide pill (the start page's search) lands in it.
+        className={`min-w-0 flex-1 bg-transparent dark:scheme-dark text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none${type === 'date' || type === 'time' ? ' native-picker-hidden' : ''}`}
       />
     </div>
   );

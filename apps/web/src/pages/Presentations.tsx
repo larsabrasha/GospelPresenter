@@ -134,7 +134,7 @@ function LiveNow({ link, ownSessionId }: { link: LiveLink; ownSessionId: string 
 const KEYS: ShortcutGroup = {
   title: t('shortcuts.group.dashboard'),
   lines: [
-    { keys: ['n'], text: t('shortcuts.newPresentation') },
+    { keys: ['n'], text: t('shortcuts.newEvent') },
     { keys: ['ArrowDown'], text: t('shortcuts.moveThroughList') },
     { keys: ['Enter'], text: t('shortcuts.openPresentation') },
   ],
@@ -143,8 +143,8 @@ const KEYS: ShortcutGroup = {
 /**
  * The start page (docs/planning.md, "One list"; Lars, 2026-11-28): what happens in the church, under the church's
  * name, as Lista or Tabell, each row an event, its presentation a button away; a search and quick filters narrow it,
- * Kalender among them, a month above the list. Presentations without a date fold into one row at the top. `n` starts Ny
- * presentation; + offers it and Ny händelse.
+ * Kalender among them, a month above the list. Presentations without a date fold into one row at the top. + and `n`
+ * start Ny händelse, whose last row is Bara en presentation (Lars, 2026-11-29).
  */
 export function Presentations({ link, ownSessionId, manageTemplates, orgName, userId }: { link: LiveLink; ownSessionId: string; manageTemplates: boolean; orgName: string; userId: string }) {
   const today = localToday();
@@ -186,9 +186,9 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const startCreating = () => (templates?.length ? setPicking(true) : setCreating({ template: null }));
   useShortcutGroup(KEYS);
   usePageKeys((e) => {
-    if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !picking && !creating) {
+    if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !picking && !creating && !newEvent) {
       e.preventDefault();
-      startCreating();
+      setNewEvent(true);
     }
   });
 
@@ -200,7 +200,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         <span className="flex items-center gap-2 max-sm:gap-1.5">
           {!empty && !phone && <StartViews value={view} onChange={setView} />}
           <StartMore onImport={() => setImporting(true)} manageTemplates={manageTemplates} />
-          <StartNew onPresentation={startCreating} onEvent={() => setNewEvent(true)} />
+          <StartNew onClick={() => setNewEvent(true)} />
         </span>
       </PageHeader>
       {ownLive && <OwnLive p={ownLive} />}
@@ -217,7 +217,16 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         />
       )}
       {creating && <CreatePresentationDialog template={creating.template} onClose={() => setCreating(null)} />}
-      {newEvent && <NewEventDialog today={today} onClose={() => setNewEvent(false)} />}
+      {newEvent && (
+        <NewEventDialog
+          today={today}
+          onClose={() => setNewEvent(false)}
+          onPresentation={() => {
+            setNewEvent(false);
+            startCreating();
+          }}
+        />
+      )}
       {importing && <ImportDialog today={today} onClose={() => setImporting(false)} />}
       {(!page || !counts) && (
         <div className={CARD}>
@@ -227,10 +236,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       {empty && (
         <EmptyPicture picture={<PresentationsPicture />} title={funPick(t('calendar.emptyTitle'), [t('fun.presentationsEmpty1'), t('fun.presentationsEmpty2')])} text={t('calendar.emptyText')}>
           <div className="flex flex-wrap justify-center gap-2">
-            <AppButton onClick={startCreating}>{t('presentations.emptyNew')}</AppButton>
-            <AppButton variant="secondary" onClick={() => setNewEvent(true)}>
-              {t('calendar.new')}
-            </AppButton>
+            <AppButton onClick={() => setNewEvent(true)}>{t('calendar.new')}</AppButton>
             <AppButton variant="secondary" onClick={() => setImporting(true)}>
               {t('calendar.import')}
             </AppButton>

@@ -4,6 +4,7 @@ import { EVENT_LIMITS, VISIBILITIES } from '../calendar.ts';
 import { eventFields, events, presentations } from '../schema.ts';
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 import { eventDescription, eventLocation, eventTime } from './presentations.ts';
+import { copyTemplate } from './templates.ts';
 
 // ------------------------------------------------------------------ the calendar (docs/planning.md)
 
@@ -58,11 +59,12 @@ async function nextSort(tx: Tx, eventId: string): Promise<{ n: number; sort: num
 }
 
 export const createEventArgs = z
-  .object({ id, ...details, title, date: isoDate.nullable(), isTemplate: z.boolean().optional(), template: id.optional(), at: z.number().int() })
+  .object({ id, ...details, title, date: isoDate.nullable(), isTemplate: z.boolean().optional(), template: id.optional(), presentationId: id.optional(), at: z.number().int() })
   .refine((a) => (a.isTemplate ? a.date === null : a.date !== null), 'an event has a date, a template none');
 /**
  * Ny händelse, or a new template: a template given is copied, its fields with it (ids `{id}~{field id}`, the same on
- * every device), and what the arguments name wins over it. Nothing links the event to its template afterwards.
+ * every device), and what the arguments name wins over it; a template naming a presentation template gives the event
+ * a presentation from it, `presentationId`, linked. Nothing links the event to its template afterwards.
  */
 export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, a.isTemplate ? 'ManageTemplates' : 'ManageEvents');
@@ -75,14 +77,13 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
   const from = a.template ? await eventOf(tx, a.template) : undefined;
   const t = from?.isTemplate && from.deletedAt === null ? from : undefined;
   const pick = <K extends keyof typeof details>(k: K) => (a[k] !== undefined ? a[k] : (t?.[k] ?? null));
+  const when = { date: a.date, time: pick('time'), place: pick('place') };
   await tx.insert(events).values({
     id: a.id,
     title: a.title,
-    date: a.date,
-    time: pick('time'),
+    ...when,
     endDate: a.endDate ?? null,
     endTime: pick('endTime'),
-    place: pick('place'),
     description: pick('description'),
     visibility: a.visibility ?? (t?.visibility as typeof a.visibility) ?? 'hidden',
     busyWord: pick('busyWord'),
@@ -94,6 +95,24 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
   if (!t) return;
   const fields = await tx.select().from(eventFields).where(eq(eventFields.eventId, t.id)).orderBy(asc(eventFields.sort));
   for (const f of fields) await tx.insert(eventFields).values({ ...f, id: `${a.id}~${f.id}`, eventId: a.id });
+  if (!a.presentationId || !t.presentationId) return;
+  const presentation = { id: a.presentationId, templateId: t.presentationId, name: a.title, eventDate: when.date, time: when.time, location: when.place, at: a.at };
+  if (await copyTemplate(tx, presentation, ctx)) await tx.update(events).set({ presentationId: a.presentationId }).where(eq(events.id, a.id));
+}
+
+export const setTemplatePresentationArgs = z.object({ id, presentationId: id.nullable(), at: z.number().int() });
+/**
+ * The presentation template an event template's events get their presentation from (docs/planning.md, "Templates"),
+ * kept in the template's `presentation_id`; null for none.
+ */
+export async function setTemplatePresentation(tx: Tx, a: z.output<typeof setTemplatePresentationArgs>, ctx: MutatorCtx) {
+  const row = await editable(tx, a.id, ctx);
+  if (!row?.isTemplate) return;
+  if (a.presentationId) {
+    const [p] = await tx.select({ id: presentations.id }).from(presentations).where(and(eq(presentations.id, a.presentationId), eq(presentations.isTemplate, true)));
+    if (!p) throw new MutationError('presentation-missing', 'no such presentation template');
+  }
+  await tx.update(events).set({ presentationId: a.presentationId, updatedAt: a.at }).where(eq(events.id, a.id));
 }
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -243,8 +262,11 @@ export async function linkEventPresentation(tx: Tx, a: z.output<typeof linkEvent
   else await link(tx, row, (await presentationOf(tx, a.presentationId)).id, a.at);
 }
 
-export const createPresentationForEventArgs = z.object({ eventId: id, presentationId: id, name, at: z.number().int() });
-/** Skapa presentation: a presentation named `name` (the event's title, or a word for one without), linked. */
+export const createPresentationForEventArgs = z.object({ eventId: id, presentationId: id, name, template: id.optional(), at: z.number().int() });
+/**
+ * Skapa presentation: a presentation named `name` (the event's title, or a word for one without), linked; from
+ * presentation template `template` when one is given and still there, else empty.
+ */
 export async function createPresentationForEvent(tx: Tx, a: z.output<typeof createPresentationForEventArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManagePresentations');
   const row = await editable(tx, a.eventId, ctx);
@@ -254,7 +276,9 @@ export async function createPresentationForEvent(tx: Tx, a: z.output<typeof crea
     const [p] = await tx.select({ deletedAt: presentations.deletedAt }).from(presentations).where(eq(presentations.id, row.presentationId));
     if (p && p.deletedAt === null) return;
   }
-  await tx.insert(presentations).values({ id: a.presentationId, name: a.name, updatedAt: a.at }).onConflictDoNothing();
+  const from = { id: a.presentationId, name: a.name, eventDate: row.date, time: row.time, location: row.place, at: a.at };
+  const copied = a.template ? await copyTemplate(tx, { ...from, templateId: a.template }, ctx) : false;
+  if (!copied) await tx.insert(presentations).values({ id: a.presentationId, name: a.name, updatedAt: a.at }).onConflictDoNothing();
   await link(tx, row, a.presentationId, a.at);
 }
 

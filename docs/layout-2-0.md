@@ -152,8 +152,8 @@ overlay.
   and where, which open the presentation's menu (Redigera detaljer… and Noter och länkar, Spara som mall…, and to the trash
   when not presented, each group apart); at the right round icons for Fjärrstyrning (while presented) and Inställningar, no … (Lars,
   2026-11-01), and at the far right ▶ to start or ■ to end, which asks first. The cloud shows there while the
-  sync has a problem. A template has no ▶, and its ‹ goes back to Mallar.
-- **Mallar** (`/templates`) is a page of its own beside the start page, not in Inställningar (Lars, 2026-11-02: a
+  sync has a problem. A template has no ▶, and its ‹ goes back to Presentationsmallar.
+- **Presentationsmallar** (`/templates`; Mallar until 2026-11-29) is a page of its own beside the start page, not in Inställningar (Lars, 2026-11-02: a
   template opened from there left Inställningar for its editor, which felt out of place): reached by "Hantera mallar"
   beside the templates' caption in Skapa presentation, for who may change them; a round ‹ back to the start page, the
   templates as rows, + to make one. The first template is made with Spara som mall, since the picker shows only when
@@ -214,7 +214,7 @@ in a segmented control under the heading (Lars, 2026-11-27, spec 03 screen 1: a 
 Lista is what is planned by month, what has no date folded into one row at the top, no past; Kalender a month with
 dots, any month, the past too; Tabell a sheet with columns, the one place with columns (Lista keeps two lines at every
 width: Lars, 2026-11-02). Each row has a date tile at its start (weekday, day and month; today's red), its time and place
-under its name, and no number of items. Mallar is beside the + for who may change the templates. The bar has Inställningar's cog beside the picture, as a presentation's bar has it. There is one Papperskorg, a row in
+under its name, and no number of items. Presentationsmallar is beside the + for who may change the templates. The bar has Inställningar's cog beside the picture, as a presentation's bar has it. There is one Papperskorg, a row in
 Inställningar's list (Lars, 2026-11-02); no list or page has its own.
 
 ## Inställningar

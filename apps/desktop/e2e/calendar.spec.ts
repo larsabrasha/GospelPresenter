@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { createPresentation, openPresentations, setUpHost } from './flows.ts';
+import { addSongs, closeAdmin, createPresentation, createSong, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -84,6 +84,32 @@ test('an event from Ny händelse gets a member in a field and a presentation, wh
   await expect(page.getByRole('link', { name: /^Gudstjänst/ }).filter({ hasText: 'programpunkter' })).toBeVisible();
 });
 
+test('an event template naming a presentation template gives an event from + its tasks and its running order', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Härlig är jorden', [['Verse 1', 'Härlig är jorden']]);
+  await closeAdmin(page);
+  await page.goto(new URL('/templates', page.url()).href);
+  await page.getByRole('button', { name: 'Skapa', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Skapa mall' }).getByLabel('Namn').fill('Söndag');
+  await page.getByRole('dialog', { name: 'Skapa mall' }).getByRole('button', { name: 'Skapa', exact: true }).click();
+  await addSongs(page, ['Härlig är jorden']);
+  await page.goto(new URL('/calendar/templates', page.url()).href);
+  await page.getByRole('button', { name: 'Ny mall' }).click();
+  await page.getByLabel('Titel').fill('Gudstjänst');
+  await page.getByRole('combobox', { name: 'Presentation', exact: true }).selectOption({ label: 'Söndag' });
+  await expect(page.getByRole('combobox', { name: 'Presentation', exact: true })).toHaveValue(/.+/);
+  await openCalendar(page);
+
+  await startPage(page).click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst.*Presentation: Söndag/ }).click();
+
+  await expect(page.getByRole('combobox', { name: 'Predikan' })).toBeVisible();
+  await page.getByRole('link', { name: /^Gudstjänst/ }).filter({ hasText: '1 programpunkter' }).click();
+  await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveText([/Härlig är jorden/]);
+});
+
 test('a presentation made with a date is in Kalender, its event', async () => {
   host = await launch();
   const page = host.page;
@@ -102,7 +128,6 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await createPresentation(page, 'Advent', fromToday(7), '11:00');
   await openCalendar(page);
   await page.getByRole('button', { name: 'Ny', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Ny händelse' }).click();
   await page.getByRole('button', { name: /^Tom händelse/ }).click();
   await page.getByLabel('Titel').fill('Fredagscafé');
   await openCalendar(page);
@@ -118,4 +143,30 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await shot(page, 'start-filtered');
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, 'start-filtered-phone');
+});
+
+test('Vem kan se händelsen? is a pop-up whose choice is told under it, and Upptaget asks for the word it shows', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await page.getByRole('button', { name: 'Ny händelse' }).first().click();
+  await page.getByRole('button', { name: /^Gudstjänst/ }).click();
+  const who = page.getByRole('combobox', { name: 'Vem kan se händelsen?' });
+  await expect(who).toHaveValue('hidden');
+
+  await who.selectOption({ label: 'Upptaget' });
+
+  await expect(who).toHaveValue('busy');
+  await expect(page.getByText(/^Alla ser tid och plats med ett ord som "Uthyrd"/)).toBeVisible();
+  await expect(page.getByLabel('Ord för upptagen (till exempel Uthyrd)')).toBeVisible();
+  if (process.env.GP_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+      await page.reload();
+      await page.getByRole('combobox', { name: 'Vem kan se händelsen?' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.GP_SHOTS}/event-who-${theme}.png` });
+    }
+  }
 });

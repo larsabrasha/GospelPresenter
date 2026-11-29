@@ -48,8 +48,8 @@ test('Lista shows what is planned by month under the church’s name, folds what
   await page.getByRole('button', { name: 'Tidigare händelser (1)' }).click();
   await expect(page.getByRole('link', { name: /^Förra veckan/ })).toBeVisible();
   await page.getByRole('button', { name: 'Fler val' }).click();
-  await page.getByRole('menuitem', { name: 'Mallar för presentationer' }).click();
-  await expect(page.getByRole('heading', { name: 'Mallar', exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Presentationsmallar' }).click();
+  await expect(page.getByRole('heading', { name: 'Presentationsmallar', exact: true })).toBeVisible();
 });
 
 test('Välj dag, a filter, goes back to a past month, shows a day picked, and is still on after a reload', async () => {
@@ -93,4 +93,18 @@ test('the search finds an event by a name in its fields, past ones too', async (
 
   await expect(page.getByRole('link', { name: /^Förra veckan/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Nästa vecka/ })).toHaveCount(0);
+});
+
+test('the search field fills its grey pill, so a tap anywhere on it lands in the field', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Nästa vecka', fromToday(7));
+  await openPresentations(page);
+  const field = page.getByRole('searchbox', { name: 'Sök' });
+
+  const [fieldBox, pillBox] = await Promise.all([field.boundingBox(), field.locator('..').boundingBox()]);
+
+  // The pill's padding and icon take about 50 px; before, the field was only as wide as its placeholder.
+  expect(fieldBox!.width).toBeGreaterThan(pillBox!.width - 60);
 });

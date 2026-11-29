@@ -77,10 +77,10 @@ export async function openPresentations(page: Page) {
 /** The start page's + (docs/planning.md, "One list"): there is one only there, under the church's name. */
 export const startPage = (page: Page) => page.getByRole('button', { name: 'Ny', exact: true });
 
-/** + on the start page, then Ny presentation. */
+/** + on the start page, then Bara en presentation, Ny händelse's last row. */
 export async function newPresentation(page: Page) {
   await startPage(page).click();
-  await page.getByRole('menuitem', { name: 'Ny presentation' }).click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Bara en presentation/ }).click();
 }
 
 /** Logga ut, in the menu behind the user's picture in the bar. */
