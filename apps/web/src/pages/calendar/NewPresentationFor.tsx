@@ -10,10 +10,11 @@ import { TemplatePicker } from '../TemplatePicker.tsx';
 
 /**
  * Skapa presentation for an event (docs/planning.md, "The link"): the presentation templates to start from when there
- * are any, as Ny presentation offers them, else an empty one at once; named for the event, linked, then opened. The
- * templates are read on the tap, not by every row of a list.
+ * are any, as Ny presentation offers them, else an empty one at once; named for the event, linked, then opened (not
+ * with `open` false: the event's Program stays where it is). The templates are read on the tap, not by every row of a
+ * list.
  */
-export function useNewPresentationFor(e: { id: string; title: string }) {
+export function useNewPresentationFor(e: { id: string; title: string }, open = true) {
   const db = useDb();
   const trySave = useTrySave();
   const [templates, setTemplates] = useState<Presentation[] | null>(null);
@@ -22,7 +23,7 @@ export function useNewPresentationFor(e: { id: string; title: string }) {
     const presentationId = newId();
     const name = e.title.trim() || t('presentations.defaultName');
     const from = template ? { template: template.id } : {};
-    if (await trySave(db.mutate('createPresentationForEvent', { eventId: e.id, presentationId, name, ...from, at: Date.now() }))) navigate({ page: 'presentation', id: presentationId });
+    if ((await trySave(db.mutate('createPresentationForEvent', { eventId: e.id, presentationId, name, ...from, at: Date.now() }))) && open) navigate({ page: 'presentation', id: presentationId });
   };
   const start = async () => {
     const found = await recentTemplates(db);

@@ -63,9 +63,13 @@ en händelse." A row is a **händelse** (English: event).
   taken away lets its event go; the event stays in
   the calendar, as an event has a date. An event has at most one presentation and a presentation at most one event.
 - **The link**, shown from both sides with the same icons. An event with a presentation shows a screen icon (a chip in
-  Lista, a column right after the title in Tabell) and, on its page, the presentation as a row that opens it; one
-  without offers Skapa presentation, making a presentation with the event's title, linked. A presentation shows its
-  event as a row at the top of its column (calendar icon, title, date, time, place) that opens it. One with a date
+  Lista, a column right after the title in Tabell) and, on its page, its **Program** (Lars, 2026-11-29: planning writes
+  the order of the service, not slides for the wall): the presentation's items as a plain list, a song from the library
+  or a programme point added last, each with its comment, moved up or down or removed, and Öppna presentation under
+  them for the slides. It is the presentation's own running order, not a list of its own: the first item added makes
+  the presentation, with the event's title, linked; Från mall… starts it from a presentation template instead
+  (`EventProgram.tsx`). Arrangements, pictures, readings and the rest are added in the presentation. A presentation
+  shows its event in its info sheet. One with a date
   whose event went to the trash offers Lägg i kalendern, making a new one.
 
 ## The calendar
