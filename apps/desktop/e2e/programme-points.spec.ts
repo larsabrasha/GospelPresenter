@@ -34,6 +34,8 @@ test("a programme point from + and one from an item's Lägg till efter stand in 
   await named.getByRole('button', { name: 'Lägg till' }).click();
 
   await expect(rows).toHaveText([/Sång A/, /Predikan/, /Sång B/, /Kollekt/]);
+  // The last one added is the one selected.
+  await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('button', { name: 'Predikan', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('live-slides').getByRole('region', { name: 'Predikan' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Starta presentation' }).click();

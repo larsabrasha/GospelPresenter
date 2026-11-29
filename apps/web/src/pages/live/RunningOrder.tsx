@@ -241,7 +241,7 @@ export function RunningOrder({
         {ticking && ticked.size > 0 ? (
           <AppButton
             variant="plain"
-            className="text-sm text-center w-full bg-red-500 text-white px-4 h-9 touch:h-11 rounded-full hover:bg-red-600 cursor-pointer flex items-center justify-center gap-2"
+            className="text-sm text-center w-full max-w-sm bg-red-500 text-white px-4 h-9 touch:h-11 rounded-full hover:bg-red-600 cursor-pointer flex items-center justify-center gap-2"
             onClick={() => void removeTicked()}
           >
             <TrashIcon className="size-4" strokeWidth={1.5} />
@@ -250,9 +250,10 @@ export function RunningOrder({
         ) : ticking ? (
           <div className="text-sm text-center text-stone-400 dark:text-stone-500 py-2.5">{t('presentation.tickHint')}</div>
         ) : (
-          // A menu, as a phone's + (Lars, 2026-11-05): the kinds, then Rubrik.
+          // A menu, as a phone's + (Lars, 2026-11-05): the kinds, then Rubrik. No wider than a phone's (Lars, 2026-11-29:
+          // across an event's Program it was a bar).
           <Dropdown
-            className="w-full"
+            className="w-full max-w-sm"
             menuClassName="min-w-56 p-1.5 rounded-xl!"
             button={{ 'data-add-menu': true, className: `w-full flex items-center justify-center gap-2 h-9 touch:h-11 rounded-full text-sm cursor-pointer ${SKY_TINT}` }}
             trigger={

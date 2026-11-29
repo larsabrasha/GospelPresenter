@@ -1,28 +1,31 @@
 import { CLASSIC, type PresentationItem } from '@gp/core';
 import { useState } from 'react';
-import { itemsOf } from '../../db/queries.ts';
 import { useDataReading, useDb } from '../../db/react.tsx';
+import { presentationPage, PRESENTATION_PAGE_READS } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
+import { addAfter } from '../../live/liveList.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
-import { Group, TEXT_ACTION } from '../../ui/Group.tsx';
-import { ItemBadge, PlusIcon } from '../../ui/icons.tsx';
+import { CAPTION, TEXT_ACTION } from '../../ui/Group.tsx';
 import { RowChevron, ROW_HOVER } from '../../ui/List.tsx';
-import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { href } from '../../ui/router.ts';
-import { AddItemDialog } from '../presentation-editor/AddItemDialog.tsx';
+import type { ItemMenuSource } from '../live/ItemContextMenu.tsx';
+import { RunningOrder } from '../live/RunningOrder.tsx';
+import { songPage } from '../live/songPage.ts';
+import { AddItemDialog, type AddChoice, type AddKind } from '../presentation-editor/AddItemDialog.tsx';
 import { useItemTexts } from '../presentation-editor/HeaderDialog.tsx';
 import type { EventPage } from './data.ts';
 import { useNewPresentationFor } from './NewPresentationFor.tsx';
 
 /**
- * An event's Program (Lars, 2026-11-29: planning writes the order of the service, not slides for the wall): its
- * presentation's items as a plain list, a song or a programme point added last, each with its comment, moved up or down
- * or removed. It is the presentation's own running order, not a list of its own: the first item added makes the
+ * An event's Program (Lars, 2026-11-29: planning writes the order of the service, edited as in the presentation): its
+ * presentation's running order, the same list the presentation's page has (RunningOrder): Lägg till's every kind
+ * through the same dialogs, rows dragged into order, each row's … (Lägg till efter, Kommentar, Arrangemang, Markera,
+ * Ta bort). It is the presentation's own running order, not a list of its own: the first item added makes the
  * presentation, named for the event and linked; Från mall… starts it from a presentation template instead. Öppna
- * presentation goes on to its slides. The slides, arrangements, pictures and the rest stay the presentation's.
+ * presentation goes on to its slides, where a picture item's pictures are edited.
  */
 export function EventProgram({ page }: { page: EventPage }) {
   const db = useDb();
@@ -31,10 +34,19 @@ export function EventProgram({ page }: { page: EventPage }) {
   // The presentation made here a moment ago, before the event's page has read it.
   const [made, setMade] = useState<string | null>(null);
   const presentationId = page.presentation?.id ?? made;
-  const items = useDataReading((d) => (presentationId ? itemsOf(d, presentationId) : Promise.resolve([])), [presentationId ?? ''], ['presentations', 'presentation_items']);
-  const [addingSong, setAddingSong] = useState<string | null>(null);
-  const texts = useItemTexts(presentationId ?? '', () => {});
+  const data = useDataReading((d) => (presentationId ? presentationPage(d, presentationId) : Promise.resolve(null)), [presentationId ?? ''], PRESENTATION_PAGE_READS);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ticking, setTicking] = useState(false);
+  const [tickFirst, setTickFirst] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ presentationId: string; after: string | null; kind: AddKind } | null>(null);
+  // What is added is selected, so the next addition follows it, Lägg till efter's item too: several keep their order.
+  const added = (itemId: string) => {
+    setSelectedId(itemId);
+    setAdding((a) => a && { ...a, after: null });
+  };
+  const texts = useItemTexts(presentationId ?? '', added);
   const fromTemplate = useNewPresentationFor(page, false);
+  const items = data?.items ?? [];
   /** The presentation to add to: the event's, or a new one, named for the event and linked. */
   const ensure = async (): Promise<string | null> => {
     if (presentationId) return presentationId;
@@ -44,67 +56,85 @@ export function EventProgram({ page }: { page: EventPage }) {
     setMade(id);
     return id;
   };
-  const last = items?.at(-1)?.id ?? null;
-  const remove = (item: PresentationItem) =>
-    ask({
-      title: t('common.delete'),
-      text: t('presentation.removeConfirm', { title: item.title }),
-      bold: item.title,
-      confirm: t('common.delete'),
-      run: async () => void (await trySave(db.mutate('removeItem', { itemId: item.id }))),
-    });
+  // Where an addition goes (Lars, 2026-11-29): after the item Lägg till efter names, else after the selected one, else
+  // last; the core's rule with nothing presented and no last addition of its own to follow.
+  const afterFor = (chosen: string | null) => addAfter({ order: items.map((i) => i.id), shownId: null, lastAddedId: null, chosenId: chosen, selectedId });
+  /** A choice of Lägg till, or of a row's Lägg till efter: a heading is named at once, a kind opens its dialog. */
+  const choose = async (afterId: string | null, choice: AddChoice) => {
+    const id = await ensure();
+    if (!id) return;
+    if (choice === 'header') texts.addHeader({ afterItemId: afterFor(afterId) });
+    else setAdding({ presentationId: id, after: afterId, kind: choice });
+  };
+  const remove = async (item: PresentationItem) => {
+    const ok = await ask({ title: t('common.delete'), text: t('presentation.removeConfirm', { title: item.title }), bold: item.title, confirm: t('common.delete'), compact: true });
+    if (ok) await trySave(db.mutate('removeItem', { itemId: item.id }));
+  };
+  const menuSource: ItemMenuSource = {
+    songs: data?.songs ?? new Map(),
+    arrangements: data?.arrangements ?? [],
+    overlays: data?.overlays ?? [],
+    shownId: null,
+    editHref: (item) => {
+      const route = data && songPage(item, data.songs);
+      return route ? href(route) : undefined;
+    },
+    // A picture item's pictures are edited beside its slides, in the presentation.
+    onEditImages: () => presentationId && window.location.assign(href({ page: 'presentation', id: presentationId })),
+    onAddAfter: (item, choice) => void choose(item.id, choice),
+    ...texts.menu,
+    onTick: (item) => {
+      setTickFirst(item.id);
+      setTicking(true);
+    },
+    onRemove: (item) => void remove(item),
+  };
   return (
-    <Group title={t('event.program')}>
+    <section aria-label={t('event.program')} className="space-y-1.5">
       {dialog}
-      {items?.map((item, i) => (
-        <div key={item.id} className="flex items-center gap-3 pl-4 pr-1 min-h-11 py-1.5">
-          <ItemBadge type={item.type} />
-          <span className="flex-1 min-w-0">
-            <span className="block truncate">{item.title}</span>
-            {item.note && <span className="block text-xs text-stone-500 dark:text-stone-400 truncate">{item.note}</span>}
-          </span>
-          <MoreMenu
-            name={item.title}
-            choices={[
-              ...(item.type === 'header' ? [{ label: t('header.rename'), onChoose: () => texts.menu.onRename(item) }] : []),
-              { label: t('note.title'), onChoose: () => texts.menu.onNote(item) },
-              { label: t('event.moveUp'), disabled: i === 0, onChoose: () => void trySave(db.mutate('moveItem', { itemId: item.id, by: -1 })) },
-              { label: t('event.moveDown'), disabled: i === items.length - 1, onChoose: () => void trySave(db.mutate('moveItem', { itemId: item.id, by: 1 })) },
-              { label: t('event.removeField', { name: item.title }), danger: true, onChoose: () => remove(item) },
-            ]}
-          />
-        </div>
-      ))}
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-        <AppButton variant="plain" className={TEXT_ACTION} onClick={async () => setAddingSong(await ensure())}>
-          <PlusIcon className="size-4" />
-          {t('event.addSong')}
-        </AppButton>
-        <AppButton
-          variant="plain"
-          className={TEXT_ACTION}
-          onClick={async () => {
-            if (await ensure()) texts.addHeader({ afterItemId: last });
+      <h2 className={CAPTION}>{t('event.program')}</h2>
+      <div className="rounded-xl bg-sidebar border-[0.5px] border-separator overflow-hidden flex flex-col">
+        <RunningOrder
+          items={items}
+          slides={data?.slides ?? new Map()}
+          selectedId={selectedId}
+          shownId={null}
+          onSelect={setSelectedId}
+          onAdd={(choice) => void choose(null, choice)}
+          menuSource={menuSource}
+          ticking={ticking}
+          tickFirst={tickFirst}
+          onTicking={(on) => {
+            setTicking(on);
+            if (!on) setTickFirst(null);
           }}
-        >
-          <PlusIcon className="size-4" />
-          {t('header.kind')}
-        </AppButton>
+          overlays={data?.overlays ?? []}
+        />
         {!presentationId && (
-          <AppButton variant="plain" className={TEXT_ACTION} onClick={fromTemplate.start}>
+          <AppButton variant="plain" className={`${TEXT_ACTION} m-3 self-start`} onClick={fromTemplate.start}>
             {t('event.fromTemplate')}
           </AppButton>
         )}
+        {presentationId && (
+          <a href={href({ page: 'presentation', id: presentationId })} className={`flex items-center justify-between gap-3 px-4 min-h-11 border-t-[0.5px] border-separator no-underline text-sky-600 dark:text-sky-400 ${ROW_HOVER}`}>
+            {t('event.openPresentation')}
+            <RowChevron />
+          </a>
+        )}
       </div>
-      {presentationId && (
-        <a href={href({ page: 'presentation', id: presentationId })} className={`flex items-center justify-between gap-3 px-4 min-h-11 no-underline text-sky-600 dark:text-sky-400 ${ROW_HOVER}`}>
-          {t('event.openPresentation')}
-          <RowChevron />
-        </a>
-      )}
       {texts.dialogs}
       {fromTemplate.picker}
-      {addingSong && <AddItemDialog presentationId={addingSong} afterItemId={last} kind="songs" theme={CLASSIC} items={items ?? []} onAdded={() => {}} onClose={() => setAddingSong(null)} />}
-    </Group>
+      {adding && (
+        <AddItemDialog
+          presentationId={adding.presentationId}
+          afterItemId={afterFor(adding.after)}
+          kind={adding.kind}
+          theme={data?.theme ?? CLASSIC}
+          items={items}
+          onAdded={added}
+          onClose={() => setAdding(null)}
+        />
+      )}
+    </section>
   );
 }

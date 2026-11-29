@@ -64,11 +64,13 @@ en händelse." A row is a **händelse** (English: event).
   the calendar, as an event has a date. An event has at most one presentation and a presentation at most one event.
 - **The link**, shown from both sides with the same icons. An event with a presentation shows a screen icon (a chip in
   Lista, a column right after the title in Tabell) and, on its page, its **Program** (Lars, 2026-11-29: planning writes
-  the order of the service, not slides for the wall): the presentation's items as a plain list, a song from the library
-  or a programme point added last, each with its comment, moved up or down or removed, and Öppna presentation under
-  them for the slides. It is the presentation's own running order, not a list of its own: the first item added makes
-  the presentation, with the event's title, linked; Från mall… starts it from a presentation template instead
-  (`EventProgram.tsx`). Arrangements, pictures, readings and the rest are added in the presentation. A presentation
+  the order of the service, not slides for the wall): the presentation's running order, the same list and the same
+  editing as on the presentation's page (Lars, 2026-11-29): Lägg till's every kind through the same dialogs, rows
+  dragged into order, each row's menu (Lägg till efter, Kommentar, Arrangemang, Markera, Ta bort), what is added going
+  after the selected item, else last (what is added is selected, so several keep their order), and Öppna
+  presentation under them for the slides. It is the presentation's own running order, not a list of its own: the first
+  item added makes the presentation, with the event's title, linked; Från mall… starts it from a presentation template
+  instead (`EventProgram.tsx`). A picture item's pictures are edited in the presentation. A presentation
   shows its event in its info sheet. One with a date
   whose event went to the trash offers Lägg i kalendern, making a new one.
 

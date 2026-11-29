@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeAdmin, createPresentation, createSong, openAdmin, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
+import { addSongs, closeAdmin, dragTo, createPresentation, createSong, openAdmin, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -79,7 +79,8 @@ test('an event from Ny händelse gets a member in a field and a Program, whose p
   await shot(page, 'event-all-day');
   // The Program: a programme point added on the event makes its presentation, and its running order is the program.
   const program = page.getByRole('region', { name: 'Program' });
-  await program.getByRole('button', { name: 'Programpunkt', exact: true }).click();
+  await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Programpunkt' }).click();
   await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByLabel('Till exempel Kollekt eller Bön').fill('Predikan');
   await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByRole('button', { name: 'Lägg till' }).click();
   await expect(program).toContainText('Predikan');
@@ -243,7 +244,7 @@ test('Nollställ on an iPhone empties the end time: the field has no value attri
   await expect(page.getByRole('link', { name: /^Fika/ })).not.toContainText('12:00');
 });
 
-test('a song added to an event’s Program is its presentation’s, moved there', async () => {
+test('a song added to an event’s Program through Lägg till is its presentation’s, dragged into order there', async () => {
   // Arrange
   host = await launch();
   const page = host.page;
@@ -257,20 +258,58 @@ test('a song added to an event’s Program is its presentation’s, moved there'
   await page.getByLabel('Titel').blur();
   const program = page.getByRole('region', { name: 'Program' });
 
-  // Act: a song from the library, then a programme point after it, then the point moved up.
-  await program.getByRole('button', { name: 'Sång', exact: true }).click();
+  // Act: a song from the library, then a programme point after it, then the point dragged above it, as in the
+  // presentation's running order.
+  await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sång', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Lägg till' });
   await picker.getByLabel('Sök på titel, författare eller textrad').fill('Härlig');
   await picker.getByRole('button', { name: 'Lägg till Härlig är jorden' }).click();
   await picker.getByRole('button', { name: 'Stäng' }).click();
-  await program.getByRole('button', { name: 'Programpunkt', exact: true }).click();
+  await expect(program.getByRole('button', { name: 'Härlig är jorden', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Programpunkt' }).click();
   await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByLabel('Till exempel Kollekt eller Bön').fill('Välkomna');
   await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByRole('button', { name: 'Lägg till' }).click();
-  await expect(program).toContainText('Välkomna');
-  await program.getByRole('button', { name: 'Fler val för Välkomna' }).click();
-  await page.getByRole('menuitem', { name: 'Flytta upp' }).click();
+  const rows = program.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem');
+  await expect(rows).toHaveText([/Härlig är jorden/, /Välkomna/]);
+  await dragTo(page, rows.nth(1).getByText('Välkomna'), rows.nth(0), 'above');
+  await expect(rows).toHaveText([/Välkomna/, /Härlig är jorden/]);
 
   // Assert: the presentation has them in that order.
   await program.getByRole('link', { name: 'Öppna presentation' }).click();
   await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveText([/Välkomna/, /Härlig är jorden/]);
+});
+
+test('what is added to an event’s Program goes after the selected item, and last with none selected', async () => {
+  // Arrange: an event whose Program has Välkomna and Predikan, opened anew so nothing is selected.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await startPage(page).click();
+  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  await page.getByLabel('Titel').fill('Gudstjänst');
+  await page.getByLabel('Titel').blur();
+  const program = page.getByRole('region', { name: 'Program' });
+  const rows = program.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem');
+  const addPoint = async (name: string) => {
+    await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Programpunkt' }).click();
+    await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByLabel('Till exempel Kollekt eller Bön').fill(name);
+    await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByRole('button', { name: 'Lägg till' }).click();
+    await expect(program).toContainText(name);
+  };
+  await addPoint('Välkomna');
+  await addPoint('Predikan');
+  await page.reload();
+
+  // Act: one added with nothing selected, then one with Välkomna selected.
+  await addPoint('Välsignelse');
+  await program.getByRole('button', { name: 'Välkomna', exact: true }).click();
+  await addPoint('Bön');
+
+  // Assert: in place, and the last one added is the one selected.
+  await expect(rows).toHaveText([/Välkomna/, /Bön/, /Predikan/, /Välsignelse/]);
+  await expect(program.getByRole('button', { name: 'Bön', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
