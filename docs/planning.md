@@ -110,7 +110,9 @@ en händelse." A row is a **händelse** (English: event).
   template is Dölj publikt. Step 1 stores it and offers it; nothing outside the church
   shows it until the public calendar is built.
 - **Rooms** (Lokaler; Lars, 2026-11-29, schema 31): the church's rooms, a name each, kept by an Admin under Inställningar
-  (Organisationen, Lokaler). An event, or a template, takes one or several of them as chips in its form, beside its
+  (Organisationen, Lokaler). An event, or a template, takes one or several of them in its form, a row (Lokaler, the rooms taken or Ingen, ›)
+  that opens a sheet of the rooms with a tick on each taken, as Apple's Calendar has its Plats (chips until Lars,
+  2026-11-29: they looked chosen whether they were or not), beside its
   place as written ("Annan plats" once it has a room), for somewhere else or a word to add; where it is shows as the
   rooms by name and then that text, on the start page, in Tabell, the info sheet, the printouts and its presentation's
   place. An event made from a template takes its rooms. When another event, out of the trash, takes one of its rooms

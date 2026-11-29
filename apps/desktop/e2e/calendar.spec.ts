@@ -193,9 +193,15 @@ test('Lokaler: a room made under Inställningar is taken by an event, and anothe
     await page.getByLabel('Titel').blur();
 
     // Act
-    await page.getByRole('group', { name: 'Lokaler' }).getByRole('button', { name: 'Lillsalen' }).click();
+    await page.getByTestId('event-rooms').getByRole('button', { name: /^Lokaler/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Lokaler' });
+    await sheet.getByRole('menuitemcheckbox', { name: 'Lillsalen' }).click();
 
-    await expect(page.getByRole('group', { name: 'Lokaler' }).getByRole('button', { name: 'Lillsalen' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(sheet.getByRole('menuitemcheckbox', { name: 'Lillsalen' })).toHaveAttribute('aria-checked', 'true');
+    await shot(page, `event-rooms-sheet-${title}`);
+    await sheet.getByRole('button', { name: 'Stäng', exact: true }).first().click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId('event-rooms').getByRole('button', { name: /^Lokaler/ })).toContainText('Lillsalen');
   }
 
   // Assert: Bön is warned of Fika, saved all the same, and the start page says where each is.
