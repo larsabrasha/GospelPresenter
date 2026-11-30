@@ -186,13 +186,27 @@ async function withServiceTemplates() {
 describe('templates', () => {
   it('copies a template’s fields and details into a new event', async () => {
     const o = org();
-    await runMutation(o, 'createEvent', { id: 't1', title: 'Gudstjänst', date: null, isTemplate: true, time: '11:00', place: 'Kyrksalen', visibility: 'shown', at: 1 }, admin);
-    await runMutation(o, 'addEventField', { id: 'tf1', eventId: 't1', name: 'Predikan' }, admin);
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Uthyrning', date: null, isTemplate: true, time: '11:00', place: 'Kyrksalen', note: 'Nyckel hos vaktmästaren', visibility: 'shown', at: 1 }, admin);
+    await runMutation(o, 'addEventField', { id: 'tf1', eventId: 't1', name: 'Ansvarig' }, admin);
 
-    await runMutation(o, 'createEvent', { id: 'e1', title: 'Gudstjänst', date: '2026-12-06', template: 't1', at: 2 }, user);
+    await runMutation(o, 'createEvent', { id: 'e1', title: 'Uthyrning', date: '2026-12-06', template: 't1', at: 2 }, user);
 
-    const page = await o.view<{ time: string; place: string; visibility: string; fields: { id: string; name: string }[] }>('eventView', { id: 'e1' });
-    expect(page).toMatchObject({ time: '11:00', place: 'Kyrksalen', visibility: 'shown', fields: [{ id: 'e1~tf1', name: 'Predikan' }] });
+    const page = await o.view<{ time: string; place: string; note: string; visibility: string; fields: { id: string; name: string }[] }>('eventView', { id: 'e1' });
+    expect(page).toMatchObject({ time: '11:00', place: 'Kyrksalen', note: 'Nyckel hos vaktmästaren', visibility: 'shown', fields: [{ id: 'e1~tf1', name: 'Ansvarig' }] });
+  });
+
+  it('tells a template’s page from an event’s, and one in the trash', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Gudstjänst', date: null, isTemplate: true, at: 1 }, admin);
+    await runMutation(o, 'createEvent', sunday, user);
+
+    await runMutation(o, 'trashEvent', { id: 'e1', at: 2 }, user);
+
+    const page = (id: string) => o.view<{ isTemplate: boolean; deletedAt: number | null }>('eventView', { id });
+    expect([await page('t1'), await page('e1')]).toMatchObject([
+      { isTemplate: true, deletedAt: null },
+      { isTemplate: false, deletedAt: 2 },
+    ]);
   });
 
   it('lets only an admin change a template', async () => {
@@ -246,6 +260,50 @@ describe('templates', () => {
     await runMutation(o, 'createEvent', sunday, user);
 
     expect(await o.view<{ visibility: string }>('eventView', { id: 'e1' })).toMatchObject({ visibility: 'hidden' });
+  });
+
+  it('refuses an event shown as busy, which is no longer offered', async () => {
+    const o = org();
+
+    const made = runMutation(o, 'createEvent', { ...sunday, visibility: 'busy' }, user);
+
+    await expect(made).rejects.toMatchObject({ code: 'invalid-args' });
+  });
+});
+
+describe('the note', () => {
+  it('keeps what is written in an event’s note, and clears it when emptied', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', sunday, user);
+    await runMutation(o, 'updateEvent', { id: 'e1', note: '  Familjen Berg hyr  ', at: 2 }, user);
+    const written = (await o.view<{ note: string | null }>('eventView', { id: 'e1' })).note;
+
+    await runMutation(o, 'updateEvent', { id: 'e1', note: '', at: 3 }, user);
+
+    expect([written, (await o.view<{ note: string | null }>('eventView', { id: 'e1' })).note]).toEqual(['Familjen Berg hyr', null]);
+  });
+
+  it('finds an event by its note in the search', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', { ...sunday, note: 'Familjen Berg hyr' }, user);
+
+    const [row] = await o.view<(Row & { search: string })[]>('calendarListView', { today });
+
+    expect(row?.search).toContain('familjen berg');
+  });
+
+  it('hides an event shown as busy at the upgrade, its word with it, and keeps one shown', () => {
+    const o = org();
+    o.db0.exec(`INSERT INTO events (id, title, date, visibility, busy_word, is_template) VALUES
+      ('e1', 'Bröllop', '2026-12-05', 'busy', 'Uthyrd', 0), ('e2', 'Konsert', '2026-12-06', 'shown', NULL, 0)`);
+
+    // The column is there already in a database made new; the rest of the step is what is tried here.
+    for (const sql of orgMigrations[32]!.slice(1)) o.db0.exec(sql);
+
+    expect(o.db0.prepare('SELECT id, visibility, busy_word FROM events ORDER BY id').all()).toEqual([
+      { id: 'e1', visibility: 'hidden', busy_word: null },
+      { id: 'e2', visibility: 'shown', busy_word: null },
+    ]);
   });
 });
 

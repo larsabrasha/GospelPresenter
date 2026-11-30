@@ -93,8 +93,10 @@ export function EventProgram({ page }: { page: EventPage }) {
     <section aria-label={t('event.program')} className="space-y-1.5">
       {dialog}
       <h2 className={CAPTION}>{t('event.program')}</h2>
-      <div className="rounded-xl bg-sidebar border-[0.5px] border-separator overflow-hidden flex flex-col">
+      {/* Nothing here cuts what overflows: Lägg till's menu reaches past the card when the Program is short. */}
+      <div className="rounded-xl bg-sidebar border-[0.5px] border-separator flex flex-col">
         <RunningOrder
+          scrolls={false}
           items={items}
           slides={data?.slides ?? new Map()}
           selectedId={selectedId}
@@ -116,7 +118,7 @@ export function EventProgram({ page }: { page: EventPage }) {
           </AppButton>
         )}
         {presentationId && (
-          <a href={href({ page: 'presentation', id: presentationId })} className={`flex items-center justify-between gap-3 px-4 min-h-11 border-t-[0.5px] border-separator no-underline text-sky-600 dark:text-sky-400 ${ROW_HOVER}`}>
+          <a href={href({ page: 'presentation', id: presentationId })} className={`flex items-center justify-between gap-3 px-4 min-h-11 rounded-b-xl border-t-[0.5px] border-separator no-underline text-sky-600 dark:text-sky-400 ${ROW_HOVER}`}>
             {t('event.openPresentation')}
             <RowChevron />
           </a>

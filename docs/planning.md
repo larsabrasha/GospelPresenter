@@ -77,7 +77,7 @@ en händelse." A row is a **händelse** (English: event).
 ## The calendar
 
 - **An event**: a date, a start time, an end date and an end time when there are any, a title, a place, a description,
-  its fields, who may see it outside the church (below), and the presentation it is linked to, if any. Deleted, it goes
+  its fields, its note, whether it is shown outside the church (below), and the presentation it is linked to, if any. Deleted, it goes
   to the Papperskorg as a presentation does; its presentation stays.
 - **All day**, as iOS's Calendar (Lars, 2026-11-28): an event has times or is all day, and no time is all day (as an
   .ics event of a date only is); with an end date, all of several days. A switch Hela dagen hides the times; turned
@@ -101,7 +101,7 @@ en händelse." A row is a **händelse** (English: event).
   keeps no pictures of its members, so the person's view shows their initials. A member who leaves stays a chip with
   their name; their view then says they are no longer in the church.
 - **Templates** (Händelsemallar, beside the Presentationsmallar): a title, a time, a place, a description, the fields (with
-  what is in them, when the template fills one in), and who may see the event outside the church. Ny händelse asks
+  what is in them, when the template fills one in), Visa publikt, and the note. Ny händelse asks
   which template (or none: an event with no fields); the event is a copy, changed afterwards on its own, and nothing
   links it to the template. A template may name a presentation template (Presentation on its page; Lars, 2026-11-29:
   Gudstjänst holds the usual tasks and makes the presentation): an event made from it gets a presentation from that
@@ -109,12 +109,16 @@ en händelse." A row is a **händelse** (English: event).
   tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯. While
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
   the device; no template is stored for a new organisation.
-- **Who may see it outside the church** (Synlighet, a pop-up at the end of one row below Presentation, what the choice
-  shows told under it: seldom changed, so not three rows; Lars, 2026-11-29, who named them Dölj publikt, Visa som upptaget and Visa publikt, after Intern, Upptaget and Publik for a day): one of Dölj publikt (only the organisation's members), Visa som upptaget (only the time and the place, with the
-  template's word for it, "Uthyrd", or else "Upptagen": a room let out shows that it is taken, not to whom), and Visa publikt
-  (the title, the time, the place and the description). Fields are never shown outside the church. An event without a
-  template is Dölj publikt. Step 1 stores it and offers it; nothing outside the church
-  shows it until the public calendar is built.
+- **The note** (Anteckning, schema 32; Lars, 2026-11-30): free text for those in the church only, never shown outside
+  it, under the description and told so ("Syns bara här i appen, aldrig publikt"): who rents the hall, a key to fetch.
+  A template's is copied with the rest; the search finds it.
+- **Who may see it outside the church** (Visa publikt, a switch, the last row of the form's first group, told under it;
+  Lars, 2026-11-30): off, only the organisation's members; on, anyone sees its title, time, place and description once
+  the public calendar is built. Off on a new event and a new template; an event from a template takes the template's.
+  Synlighet before it, with Dölj publikt, Visa som upptaget and a word for it, was hard to explain and could go wrong:
+  schema 32 hid each event shown as busy and dropped its word (`busy_word` stays, always null). A rental is a template
+  (Uthyrning), its renter in the note; that its room is taken shows by the rooms. Fields are never shown outside the
+  church.
 - **Rooms** (Lokaler; Lars, 2026-11-29, schema 31): the church's rooms, a name each, kept by an Admin under Inställningar
   (Organisationen, Lokaler). An event, or a template, takes one or several of them in its form, a row (Lokaler, the rooms taken or Ingen, ›)
   that opens a sheet of the rooms with a tick on each taken, as Apple's Calendar has its Plats (chips until Lars,
@@ -152,7 +156,8 @@ en händelse." A row is a **händelse** (English: event).
 The calendar's tables (`events`, `event_fields`, schema 29; each dated presentation's event, schema 30), mutators and
 views in the core, and `GET /api/people`; the start page as one list of events (Lista, Kalender, Tabell, "Med
 presentation"), an event's page with its fields, persons and description, a person's view, the templates for an
-Admin, who may see an event (stored and offered), a presentation with a date always an event's, and the import. Its row in
+Admin, an event's note (schema 32), Visa publikt (stored and offered; nothing outside the church shows it until the
+public calendar is built), a presentation with a date always an event's, and the import. Its row in
 `docs/scenarios.md` and the e2e tests it names.
 
 ## Later
@@ -160,9 +165,7 @@ Admin, who may see an event (stored and offered), a presentation with a date alw
 - **Mine in the calendar feed**: the events where a field holds a member as a person (the start page's Mina) in their
   calendar subscription (spec 01, "Calendar subscription"), whose feed then carries events, not only presentations.
   Text that happens to be their name does not count.
-- **A public calendar**: a page and a feed a church links from its website, showing the events by who may see them.
-- **An internal note**: text on an event that only the organisation's members see, never shown outside the church,
-  beside the description that may be.
+- **A public calendar**: a page and a feed a church links from its website, showing the events with Visa publikt on.
 - **Repeating**: an event made again every week or every other week up to a date, as separate events changed one by one
   afterwards; no rule kept that edits all of them.
 - **A month view** in Kalender, as the start page's.

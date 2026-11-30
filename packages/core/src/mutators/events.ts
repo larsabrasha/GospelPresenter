@@ -12,7 +12,6 @@ import { copyTemplate } from './templates.ts';
 const isoDate = z.iso.date();
 const title = z.string().trim().max(EVENT_LIMITS.title);
 const visibility = z.enum(VISIBILITIES);
-const busyWord = optionalText(EVENT_LIMITS.busyWord);
 const fieldName = z.string().trim().min(1).max(EVENT_LIMITS.fieldName);
 const entryText = z.string().trim().min(1).max(EVENT_LIMITS.entry);
 /** A name in a field: text, or a member picked, with their name then. */
@@ -27,8 +26,8 @@ const details = {
   endTime: eventTime.optional(),
   place: eventLocation.optional(),
   description: eventDescription.optional(),
+  note: optionalText(EVENT_LIMITS.note).optional(),
   visibility: visibility.optional(),
-  busyWord: busyWord.optional(),
 };
 
 type EventRow = typeof events.$inferSelect;
@@ -103,8 +102,9 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
     endDate: a.endDate ?? null,
     endTime: pick('endTime'),
     description: pick('description'),
+    note: pick('note'),
     visibility: a.visibility ?? (t?.visibility as typeof a.visibility) ?? 'hidden',
-    busyWord: pick('busyWord'),
+    busyWord: null,
     presentationId: null,
     isTemplate: a.isTemplate ?? false,
     deletedAt: null,

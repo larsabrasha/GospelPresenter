@@ -45,7 +45,7 @@ type FromItem = { from: string; id: string };
 type EventFields = { eventDate?: string | null; time?: string | null; location?: string | null; description?: string | null };
 type CalendarDetails = {
   title?: string; time?: string | null; endDate?: string | null; endTime?: string | null; place?: string | null;
-  description?: string | null; visibility?: Visibility; busyWord?: string | null;
+  description?: string | null; note?: string | null; visibility?: Visibility;
 };
 export type ImportedEventArgs = {
   id: string; title: string; date: string; time: string | null; endDate: string | null; endTime: string | null;

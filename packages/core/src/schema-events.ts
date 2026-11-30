@@ -19,9 +19,9 @@ export const events = sqliteTable('events', {
   place: text('place'),
   /** Free text for whoever comes; the one text that may be shown outside the church. */
   description: text('description'),
-  /** Who may see it outside the church: `hidden`, `busy` (the time and the place only) or `shown`. */
+  /** Who may see it outside the church: `hidden`, or `shown` (Visa publikt: its title, time, place and description). */
   visibility: text('visibility').notNull(),
-  /** The word a `busy` event is shown with ("Uthyrd"); null says "Upptagen". */
+  /** Unused since schema 32, which dropped `busy` (the word such an event was shown with); always null. */
   busyWord: text('busy_word'),
   /** The presentation linked to it, at most one each way; its date, time and place follow the event's. */
   presentationId: text('presentation_id'),
@@ -29,6 +29,8 @@ export const events = sqliteTable('events', {
   /** Set while it is in the trash. */
   deletedAt: integer('deleted_at'),
   updatedAt: integer('updated_at'),
+  /** For those in the church only, never shown outside it: who rents the hall, a key to fetch. Last, as schema 32 added it. */
+  note: text('note'),
 });
 
 /**

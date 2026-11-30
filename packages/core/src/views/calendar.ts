@@ -8,7 +8,7 @@ import type { RunSql } from './sql.ts';
 /** An event's rooms (docs/planning.md, "Rooms"), by name, as a JSON array of {id, name}. */
 const ROOMS = `(SELECT json_group_array(json_object('id', id, 'name', name)) FROM (SELECT r.id, r.name FROM event_rooms er
   JOIN rooms r ON r.id = er.room_id WHERE er.event_id = e.id ORDER BY r.name, r.id))`;
-const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.visibility, e.busy_word, e.presentation_id, e.updated_at, ${ROOMS}`;
+const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.note, e.visibility, e.presentation_id, e.updated_at, ${ROOMS}`;
 /** The linked presentation's name, when it is there and out of the trash. */
 const PRESENTATION_NAME = '(SELECT p.name FROM presentations p WHERE p.id = e.presentation_id AND p.deleted_at IS NULL)';
 
@@ -27,11 +27,11 @@ function roomsOf(json: unknown): { id: string; name: string }[] {
  * written, the one text to show), and its presentation, if it is there.
  */
 function eventRow(r: unknown[]) {
-  const [id, title, date, time, endDate, endTime, place, description, visibility, busyWord, presentationId, updatedAt, roomsJson, presentationName] = r;
+  const [id, title, date, time, endDate, endTime, place, description, note, visibility, presentationId, updatedAt, roomsJson, presentationName] = r;
   const presentation = presentationId && typeof presentationName === 'string' ? { id: presentationId, name: presentationName } : null;
   const rooms = roomsOf(roomsJson);
   const where = [...rooms.map((x) => x.name), place].filter(Boolean).join(', ') || null;
-  return { id, title, date, time, endDate, endTime, place, rooms, where, description, visibility, busyWord, presentation, updatedAt };
+  return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt };
 }
 
 /** A field's entries as stored, those that do not read left out. */
@@ -95,12 +95,12 @@ async function eventsAndFields(sql: RunSql, args: unknown) {
 
 /**
  * What the start page's filters read (docs/planning.md, "One list"): the members in an event's fields, for Mina, and
- * its words, lower case, for the search: its title, place and description, and what its fields say.
+ * its words, lower case, for the search: its title, place, description and note, and what its fields say.
  */
 function facets(e: ReturnType<typeof eventRow>, fields: Field[]) {
   const entries = fields.flatMap((f) => f.entries);
   const persons = [...new Set(entries.flatMap((x) => ('person' in x ? [x.person] : [])))];
-  const words = [e.title, e.where, e.description, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
+  const words = [e.title, e.where, e.description, e.note, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
   return { persons, search: words.join(' ').toLocaleLowerCase('sv') };
 }
 
@@ -143,7 +143,9 @@ export async function eventView(args: unknown, sql: RunSql) {
   const e = eventRow(r);
   const fields = (await fieldsOf(sql, 'e.id = ?', [eventId])).map(({ id, name, entries }) => ({ id, name, entries }));
   const items = e.presentation ? Number((await sql('SELECT count(*) FROM presentation_items WHERE presentation_id = ?', [e.presentation.id]))[0]?.[0] ?? 0) : 0;
-  return { ...e, presentation: e.presentation ? { ...e.presentation, items } : null, isTemplate: Boolean(r[14]), deletedAt: r[15] ?? null, fields };
+  // The two columns after the event's and its presentation's name, the last of the row.
+  const [isTemplate, deletedAt] = r.slice(-2);
+  return { ...e, presentation: e.presentation ? { ...e.presentation, items } : null, isTemplate: Boolean(isTemplate), deletedAt: deletedAt ?? null, fields };
 }
 
 /**

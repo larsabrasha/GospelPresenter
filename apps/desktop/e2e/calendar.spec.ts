@@ -155,28 +155,52 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await shot(page, 'start-filtered-phone');
 });
 
-test('Synlighet is a pop-up whose choice is told under it, and Visa som upptaget asks for the word it shows', async () => {
+test('Visa publikt, off on a new event, is kept when turned on', async () => {
+  // Arrange: a new event from Gudstjänst.
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await openCalendar(page);
   await page.getByRole('button', { name: 'Ny händelse' }).first().click();
   await page.getByRole('button', { name: /^Gudstjänst/ }).click();
-  const who = page.getByRole('combobox', { name: 'Synlighet' });
-  await expect(who).toHaveValue('hidden');
+  const shown = page.getByRole('switch', { name: 'Visa publikt' });
+  await expect(shown).not.toBeChecked();
 
-  await who.selectOption({ label: 'Visa som upptaget' });
+  // Act: a click, as the switch turns once the change is saved (check() wants it turned at once).
+  await shown.click();
+  await expect(shown).toBeChecked();
+  await page.reload();
 
-  await expect(who).toHaveValue('busy');
-  await expect(page.getByText(/^Alla ser tid och plats med ett ord som "Uthyrd"/)).toBeVisible();
-  await expect(page.getByLabel('Ord för upptagen (till exempel Uthyrd)')).toBeVisible();
+  // Assert
+  await expect(page.getByRole('switch', { name: 'Visa publikt' })).toBeChecked();
+});
+
+test('an event’s Anteckning, told to be seen only in the app, is kept', async () => {
+  // Arrange: a new event from Gudstjänst.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await page.getByRole('button', { name: 'Ny händelse' }).first().click();
+  await page.getByRole('button', { name: /^Gudstjänst/ }).click();
+  const note = page.getByRole('textbox', { name: 'Anteckning' });
+
+  // Act
+  await note.fill('Nyckel hos vaktmästaren');
+  await note.blur();
+  await page.reload();
+
+  // Assert: the note is there, and nothing asks who may see the event outside the church.
+  await expect(note).toHaveValue('Nyckel hos vaktmästaren');
+  await expect(page.getByText('Syns bara här i appen, aldrig publikt.')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Synlighet' })).toHaveCount(0);
   if (process.env.GP_SHOTS) {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const theme of ['light', 'dark']) {
       await page.evaluate((t) => localStorage.setItem('theme', t), theme);
       await page.reload();
-      await page.getByRole('combobox', { name: 'Synlighet' }).scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `${process.env.GP_SHOTS}/event-who-${theme}.png` });
+      await note.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.GP_SHOTS}/event-note-${theme}.png` });
     }
   }
 });
@@ -312,4 +336,41 @@ test('what is added to an event’s Program goes after the selected item, and la
   // Assert: in place, and the last one added is the one selected.
   await expect(rows).toHaveText([/Välkomna/, /Bön/, /Predikan/, /Välsignelse/]);
   await expect(program.getByRole('button', { name: 'Bön', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Lägg till’s menu in an event’s Program is whole on a phone when the Program has one item', async () => {
+  // Arrange: an event whose Program has only Välkomna, on a phone.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCalendar(page);
+  await startPage(page).click();
+  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  await page.getByLabel('Titel').fill('Gudstjänst');
+  await page.getByLabel('Titel').blur();
+  const program = page.getByRole('region', { name: 'Program' });
+  await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Programpunkt' }).click();
+  await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByLabel('Till exempel Kollekt eller Bön').fill('Välkomna');
+  await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByRole('button', { name: 'Lägg till' }).click();
+  await expect(program).toContainText('Välkomna');
+
+  // Act
+  await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+
+  // Assert: every choice is seen whole, none cut off by the Program's card or scrolled away inside the menu.
+  const choices = page.getByRole('menu').getByRole('menuitem');
+  await expect(choices.first()).toBeVisible();
+  // What is under each choice's top and bottom edge is that choice: a box that cuts it off would leave something else.
+  const seen = await choices.evaluateAll((all) =>
+    all.every((el) => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      return [r.top + 1, r.bottom - 1].every((y) => el.contains(document.elementFromPoint(x, y)));
+    }),
+  );
+  expect(seen).toBe(true);
+  expect(await page.getByRole('menu').evaluate((m) => m.scrollHeight <= m.clientHeight)).toBe(true);
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/event-program-add-menu.png` });
 });

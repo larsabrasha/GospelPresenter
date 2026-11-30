@@ -20,7 +20,7 @@ export function EventTemplates() {
   const templates = useDataReading(eventTemplates, [], CALENDAR_READS);
   const create = async () => {
     const id = newId();
-    if (!(await trySave(db.mutate('createEvent', { id, title: t('eventTemplates.defaultName'), date: null, isTemplate: true, visibility: 'shown', ...NEW_HOUR, at: Date.now() })))) return;
+    if (!(await trySave(db.mutate('createEvent', { id, title: t('eventTemplates.defaultName'), date: null, isTemplate: true, ...NEW_HOUR, at: Date.now() })))) return;
     for (const name of DEFAULT_FIELDS) await trySave(db.mutate('addEventField', { id: newId(), eventId: id, name }));
     navigate({ page: 'event', id });
   };

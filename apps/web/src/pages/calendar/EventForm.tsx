@@ -1,11 +1,11 @@
-import { EVENT_LIMITS, FIELD_RULES, type FieldEntry, type Visibility } from '@gp/core';
+import { EVENT_LIMITS, FIELD_RULES, type FieldEntry } from '@gp/core';
 import { useState, type ReactNode } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
-import { CAPTION, FIELD_LABEL, Group, GROUP_ROW, PopUp, SwitchRow, TEXT_ACTION } from '../../ui/Group.tsx';
+import { CAPTION, FIELD_LABEL, Group, GROUP_ROW, SwitchRow, TEXT_ACTION } from '../../ui/Group.tsx';
 import { PlusIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
@@ -16,9 +16,9 @@ import { FieldEntries } from './FieldEntries.tsx';
 import { PickerInput } from '../../ui/PickerInput.tsx';
 
 // An event's fields (docs/planning.md), on its page and in its presentation's info sheet (Lars, 2026-11-29: what is
-// edited there is the event): its title, when and where, the description, who does what, and who may see it outside
-// the church; `children` between who does what and who may see it (the event page's presentation). Every field saves
-// as it is changed.
+// edited there is the event): its title, when and where, whether it is shown outside the church, the description, the
+// note for those in the church only, and who does what; `children` after that (the event page's presentation). A
+// rental is a template and its note (Lars, 2026-11-30). Every field saves as it is changed.
 
 /** A card whose rows may open a list over it (FieldEntries): CARD without its overflow-hidden. */
 const OPEN_CARD = 'bg-surface rounded-xl border-[0.5px] border-separator flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator';
@@ -30,7 +30,7 @@ export function EventForm({ page, children }: { page: Page; children?: ReactNode
   const allDay = !page.time;
   return (
     <>
-      <Group title={page.isTemplate ? t('event.template') : undefined}>
+      <Group title={page.isTemplate ? t('event.template') : undefined} footer={t('event.publicHint')}>
         <AutoSaveField bare label={t('event.title')} showLabel value={page.title} maxChars={EVENT_LIMITS.title} onSave={(v) => save({ title: v })} />
         {/* Hela dagen, as iOS's Calendar: an event has times or is all day; no time is all day (Lars, 2026-11-28). Turned
             off, it takes 11–12 to change, as iOS gives a new event an hour. */}
@@ -62,13 +62,17 @@ export function EventForm({ page, children }: { page: Page; children?: ReactNode
         {/* The church's rooms, then the place as written: somewhere else, or a word to add (Lars, 2026-11-29). */}
         <EventRooms page={page} />
         <AutoSaveField bare label={page.rooms.length ? t('event.otherPlace') : t('event.place')} showLabel value={page.place ?? ''} maxChars={FIELD_RULES.location.max} onSave={(v) => save({ place: v })} />
+        {/* Who may see it outside the church, last of the first group (Lars, 2026-11-30): a switch, off by default. */}
+        <SwitchRow quiet title={t('event.public')} checked={page.visibility === 'shown'} onChange={(on) => void save({ visibility: on ? 'shown' : 'hidden' })} />
       </Group>
       <Group title={t('event.description')}>
         <AutoSaveField bare multiline rows={3} label={t('event.description')} value={page.description ?? ''} maxChars={5000} onSave={(v) => save({ description: v })} />
       </Group>
+      <Group title={t('event.note')} footer={t('event.noteHint')}>
+        <AutoSaveField bare multiline rows={2} label={t('event.note')} value={page.note ?? ''} maxChars={EVENT_LIMITS.note} onSave={(v) => save({ note: v })} />
+      </Group>
       <Fields page={page} />
       {children}
-      <Visibility page={page} onSave={save} />
     </>
   );
 }
@@ -144,34 +148,3 @@ function Fields({ page }: { page: Page }) {
     </section>
   );
 }
-
-/**
- * Who may see the event outside the church: a pop-up at the end of one row, as it is seldom changed (Lars, 2026-11-29:
- * three rows were more than it needs), what the choice shows in the footer. Then the word a busy one is shown with.
- */
-function Visibility({ page, onSave }: { page: Page; onSave: (a: Record<string, unknown>) => Promise<boolean> }) {
-  const choices: { key: Visibility; label: string; hint: string }[] = [
-    { key: 'hidden', label: t('event.visibility.hidden'), hint: t('event.visibility.hidden.hint') },
-    { key: 'busy', label: t('event.visibility.busy'), hint: t('event.visibility.busy.hint') },
-    { key: 'shown', label: t('event.visibility.shown'), hint: t('event.visibility.shown.hint') },
-  ];
-  const chosen = choices.find((c) => c.key === page.visibility);
-  return (
-    <Group footer={`${chosen?.hint ?? ''} ${t('event.visibilityHint')}`.trim()}>
-      <label className={GROUP_ROW}>
-        <span className={FIELD_LABEL}>{t('event.visibility')}</span>
-        <PopUp value={page.visibility} onChange={(e) => void onSave({ visibility: e.target.value })}>
-          {choices.map((c) => (
-            <option key={c.key} value={c.key}>
-              {c.label}
-            </option>
-          ))}
-        </PopUp>
-      </label>
-      {page.visibility === 'busy' && (
-        <AutoSaveField bare showLabel label={t('event.busyWord')} value={page.busyWord ?? ''} maxChars={EVENT_LIMITS.busyWord} onSave={(v) => onSave({ busyWord: v })} />
-      )}
-    </Group>
-  );
-}
-

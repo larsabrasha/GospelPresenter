@@ -41,6 +41,7 @@ export function RunningOrder({
   onTicking,
   overlays = [],
   lit,
+  scrolls = true,
 }: {
   items: PresentationItem[];
   slides: Map<string, ItemSlides>;
@@ -59,6 +60,11 @@ export function RunningOrder({
   overlays?: Overlay[];
   /** Items just added: they light up where they landed, as the add dialog closes. */
   lit?: ReadonlySet<string>;
+  /**
+   * A column of its own that scrolls, Lägg till kept at its foot; false where the page scrolls instead (an event's
+   * Program): no box of its own that would cut Lägg till's menu off when there are few rows (Lars, 2026-11-30).
+   */
+  scrolls?: boolean;
 }) {
   const db = useDb();
   const saveFailed = useSaveFailed();
@@ -124,7 +130,7 @@ export function RunningOrder({
 
   // The scrollbar keeps its room at the right, the padding there making up the rest of 20px (app.css `--beside-scrollbar`).
   return (
-    <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto">
+    <div ref={scroller} className={scrolls ? 'flex-1 min-h-0 overflow-y-auto' : undefined}>
       {dialog}
       {ticking && (
         <div className="flex items-center justify-between pl-5 pr-(--beside-scrollbar) pb-2">
@@ -237,7 +243,7 @@ export function RunningOrder({
           );
         })}
       </ol>
-      <div className="sticky bottom-0 pl-5 pr-(--beside-scrollbar) py-3 bg-ground lg:bg-sidebar">
+      <div className={`${scrolls ? 'sticky bottom-0' : ''} pl-5 pr-(--beside-scrollbar) py-3 bg-ground lg:bg-sidebar`}>
         {ticking && ticked.size > 0 ? (
           <AppButton
             variant="plain"

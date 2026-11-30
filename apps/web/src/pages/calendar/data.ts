@@ -23,8 +23,9 @@ export interface EventRow {
   /** Where it is, as one text: the rooms by name, then the place as written. */
   where: string | null;
   description: string | null;
+  /** For those in the church only. */
+  note: string | null;
   visibility: Visibility;
-  busyWord: string | null;
   presentation: { id: string; name: string } | null;
 }
 /** What the start page's filters read of a row: its members, its words. */
