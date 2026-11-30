@@ -166,7 +166,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Vecka's week, a month's events under Kalender, every event while searching, else the coming or the past.
   const scope: Scope = view === 'week' ? { week } : pickingDay ? { month } : searching ? { all: true } : { today, past };
   const filter = { presentation: flags.presentation, mine: flags.mine, query, day: pickingDay ? day : null };
-  const keep = passes(filter, userId);
+  // Vecka has no search and no filters (Lars, 2026-11-30: the calendar first, on a phone); it shows every event.
+  const keep = passes(view === 'week' ? { presentation: false, mine: false, query: '', day: null } : filter, userId);
   const rows = useDataReading((db) => calendarList(db, scope), [JSON.stringify(scope)], CALENDAR_READS);
   // The days with an event the filters other than the day let through, in the month Datum's dropdown shows, read whether
   // Datum is on or not: its dots.
@@ -277,6 +278,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       )}
       {page && counts && !empty && (
         <div className="space-y-4">
+          {view !== 'week' && (
           <div className={`${column} mx-auto space-y-4`}>
             <StartFilters
               flags={flags}
@@ -284,7 +286,6 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
               query={query}
               onQuery={setQuery}
               date={
-                view !== 'week' && (
                   <DateChip
                     on={flags.calendar}
                     text={day ? dateLabel(day, today, false) : monthTitle(month, today)}
@@ -305,10 +306,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
                       setFlags({ ...flags, calendar: false });
                     }}
                   />
-                )
               }
             />
           </div>
+          )}
           {view === 'list' && plain && !past && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && !shown.length && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}

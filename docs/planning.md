@@ -52,12 +52,14 @@ en händelse." A row is a **händelse** (English: event).
   missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
 - **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
   the hours 08–22 (wider when an event begins earlier or ends later), each room a calendar of its own colour, ticked
-  in a list beside the week (chips where there is no room for the list), the events without a room a grey calendar of
+  in a list in a dropdown, under a chip that says which are shown, Alla lokaler, one room's name or how many (Lars,
+  2026-11-30, as iPhone's Calendar; the week the whole width), the events without a room a grey calendar of
   their own; what is hidden is this device's. An event in two rooms is a block in each; blocks that overlap stand side
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
   hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
-  and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. ‹ Idag ›
-  move by week; Datum is not offered there, the other filters are. A phone shows the week as a strip of days, a dot
+  and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. The week's
+  number, its days under it, and ‹ Idag › at its right are one row; no search and no filters stand over Vecka, which
+  shows every event (Lars, 2026-11-30: the calendar first on a phone). A phone shows the week as a strip of days, a dot
   in each room's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and

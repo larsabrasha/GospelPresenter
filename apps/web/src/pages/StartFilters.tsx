@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { CheckIcon, DesktopIcon, SearchIcon, UserIcon } from '../ui/icons.tsx';
-import { CHIP, CHIP_OFF, CHIP_ON } from './DateChip.tsx';
+import { CHIP, CHIP_OFF, CHIP_ON } from '../ui/filterChip.ts';
 import { SimpleInput } from '../ui/SimpleInput.tsx';
 
 // The start page's filters (docs/planning.md, "One list"; Lars, 2026-11-28): a search, and quick filters that add up:
@@ -50,8 +50,8 @@ function Chip({ on, icon, onClick, children }: { on: boolean; icon: ReactNode; o
   );
 }
 
-/** `date`: Datum, its chip and its dropdown (DateChip); none where the view has its days already (Vecka). */
-export function StartFilters({ flags, onFlags, query, onQuery, date }: { flags: StartFlags; onFlags: (f: StartFlags) => void; query: string; onQuery: (q: string) => void; date?: ReactNode }) {
+/** `date`: Datum, its chip and its dropdown (DateChip). Not over Vecka, which has its days and rooms instead. */
+export function StartFilters({ flags, onFlags, query, onQuery, date }: { flags: StartFlags; onFlags: (f: StartFlags) => void; query: string; onQuery: (q: string) => void; date: ReactNode }) {
   const flip = (k: keyof StartFlags) => onFlags({ ...flags, [k]: !flags[k] });
   // Always shown (Lars, 2026-11-28): three are few enough, and Mina is worth seeing; a button to show them would cost a
   // tap and hide them from whoever has not found it.
@@ -79,7 +79,7 @@ export function StartFilters({ flags, onFlags, query, onQuery, date }: { flags: 
           {t('start.mine')}
         </Chip>
         {/* Rensa while one is on, so it shows the list is narrowed, and the way back to all (Lars, 2026-11-30). */}
-        {((!!date && flags.calendar) || flags.presentation || flags.mine) && (
+        {(flags.calendar || flags.presentation || flags.mine) && (
           <AppButton variant="plain" className="shrink-0 h-8 touch:h-9 px-2 text-sm cursor-pointer text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300" onClick={() => onFlags({ calendar: false, presentation: false, mine: false })}>
             {t('start.clearFilters')}
           </AppButton>

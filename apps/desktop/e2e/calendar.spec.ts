@@ -330,9 +330,10 @@ test('a room unticked in Vecka hides its events, and ticked again shows them', a
   const page = host.page;
   await setUpHost(host);
   await weekWithFika(page);
-  const lillsalen = page.getByRole('checkbox', { name: 'Lillsalen' });
+  const lillsalen = page.getByRole('dialog', { name: 'Lokaler' }).getByRole('checkbox', { name: 'Lillsalen' });
 
   // Act
+  await page.getByRole('button', { name: /^Lokaler:/ }).click();
   await lillsalen.uncheck();
   const hidden = await page.getByRole('link', { name: /^Fika/ }).count();
   await lillsalen.check();
@@ -340,6 +341,27 @@ test('a room unticked in Vecka hides its events, and ticked again shows them', a
   // Assert
   expect(hidden).toBe(0);
   await expect(page.getByRole('link', { name: /^Fika/ })).toBeVisible();
+});
+
+test('Vecka on a phone has no search or filters, and its rooms in a dropdown that hides a room unticked', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const chip = page.getByRole('button', { name: /^Lokaler:/ });
+
+  // Act
+  await chip.click();
+  await shot(page, 'week-phone-rooms');
+  await page.getByRole('dialog', { name: 'Lokaler' }).getByRole('checkbox', { name: 'Lillsalen' }).uncheck();
+  await page.keyboard.press('Escape');
+
+  // Assert: the search is gone, Fika with Lillsalen, and the chip says what is left.
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Fika/ })).toHaveCount(0);
+  await expect(chip).toContainText('Utan lokal');
 });
 
 test('Nollställ on an iPhone empties the end time: the field has no value attribute to go back to', async () => {
