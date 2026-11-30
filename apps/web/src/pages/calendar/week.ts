@@ -1,0 +1,101 @@
+import type { EventRow } from './data.ts';
+
+// Vecka on the start page (docs/planning.md, "Vecka"; Lars, 2026-11-30): the week's days, and each day's events laid
+// out as a calendar lays them, each room a calendar of its own: an event in two rooms is a block in each, blocks that
+// overlap stand side by side, and a room taken twice at once is a clash.
+
+/** The key of the calendar of events without a room. */
+export const NO_ROOM = '';
+
+const DAY_MS = 86_400_000;
+const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / DAY_MS;
+const isoOf = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+
+export const addDays = (iso: string, days: number): string => isoOf(dayNumber(iso) + days);
+
+/** The Monday of the week `iso` is in. */
+export function mondayOf(iso: string): string {
+  const n = dayNumber(iso);
+  // 1970-01-01 was a Thursday: day 0 is Thursday, so Monday is 4 days on.
+  return isoOf(n - ((n + 3) % 7));
+}
+
+/** The seven days from `monday`. */
+export const weekDays = (monday: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+
+/** The week's number as Sweden counts them (ISO 8601): the week that holds the year's first Thursday is week 1. */
+export function weekNumber(monday: string): number {
+  const thursday = dayNumber(monday) + 3;
+  const yearStart = dayNumber(`${isoOf(thursday).slice(0, 4)}-01-01`);
+  return Math.floor((thursday - yearStart) / 7) + 1;
+}
+
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+/** An event's block on one day, in one room's calendar: from and to in minutes of the day, its lane among those beside it. */
+export interface Block {
+  event: EventRow;
+  /** The room's id, or NO_ROOM. */
+  room: string;
+  from: number;
+  to: number;
+  lane: number;
+  lanes: number;
+  /** Another block of the same room overlaps it. */
+  clash: boolean;
+}
+
+/** What day `date` holds of the events shown: those without a time (all day), and the blocks of the rest. */
+export interface Day {
+  allDay: { event: EventRow; room: string }[];
+  blocks: Block[];
+}
+
+const roomsOf = (e: EventRow) => (e.rooms.length ? e.rooms.map((r) => r.id) : [NO_ROOM]);
+
+/**
+ * Day `date` of `events`, the rooms in `hidden` left out. An event without an end lasts an hour; one that goes on to
+ * another day runs to midnight, and from midnight on the days after.
+ */
+export function dayOf(events: EventRow[], date: string, hidden: ReadonlySet<string>): Day {
+  const on = events.filter((e) => e.date && e.date <= date && date <= (e.endDate ?? e.date));
+  const allDay = on.filter((e) => !e.time).flatMap((event) => roomsOf(event).filter((room) => !hidden.has(room)).map((room) => ({ event, room })));
+  const blocks: Block[] = [];
+  for (const event of on.filter((e) => e.time)) {
+    const last = (event.endDate ?? event.date) === date;
+    const from = event.date === date ? minutes(event.time!) : 0;
+    const end = event.endTime ? minutes(event.endTime) : -1;
+    const to = !last ? 24 * 60 : event.endTime && (end > from || event.date !== date) ? end : Math.min(from + 60, 24 * 60);
+    for (const room of roomsOf(event)) if (!hidden.has(room)) blocks.push({ event, room, from, to, lane: 0, lanes: 1, clash: false });
+  }
+  blocks.sort((a, b) => a.from - b.from || b.to - a.to);
+  // Lanes within each run of blocks that overlap, as a calendar puts them side by side.
+  let run: Block[] = [];
+  let runEnd = -1;
+  let laneEnds: number[] = [];
+  const close = () => run.forEach((b) => (b.lanes = laneEnds.length));
+  for (const b of blocks) {
+    if (b.from >= runEnd) {
+      close();
+      run = [];
+      laneEnds = [];
+    }
+    let lane = laneEnds.findIndex((end) => end <= b.from);
+    if (lane < 0) lane = laneEnds.push(0) - 1;
+    laneEnds[lane] = b.to;
+    b.lane = lane;
+    run.push(b);
+    runEnd = Math.max(runEnd, b.to);
+  }
+  close();
+  for (const b of blocks) b.clash = b.room !== NO_ROOM && blocks.some((o) => o !== b && o.room === b.room && o.from < b.to && b.from < o.to);
+  return { allDay, blocks };
+}
+
+/** The hours a week shows: 08–22, wider when an event begins earlier or ends later. */
+export function hoursOf(days: Day[]): { start: number; end: number } {
+  const blocks = days.flatMap((d) => d.blocks);
+  const start = Math.min(8, ...blocks.map((b) => Math.floor(b.from / 60)));
+  const end = Math.max(22, ...blocks.map((b) => Math.ceil(b.to / 60)));
+  return { start, end };
+}

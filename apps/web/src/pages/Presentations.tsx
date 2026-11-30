@@ -23,6 +23,8 @@ import { calendarList, calendarTable, CALENDAR_READS, passes, type Scope } from 
 import { EventList } from './calendar/EventList.tsx';
 import { ImportDialog } from './calendar/ImportDialog.tsx';
 import { NewEventDialog } from './calendar/NewEventDialog.tsx';
+import { mondayOf, weekNumber } from './calendar/week.ts';
+import { WeekView, type SlotAt } from './calendar/WeekView.tsx';
 import { EventsPrint } from './calendar/EventsPrint.tsx';
 import { usePrint } from '../ui/print.tsx';
 import { localToday, monthTitle } from './dashboard.ts';
@@ -149,18 +151,21 @@ const KEYS: ShortcutGroup = {
 export function Presentations({ link, ownSessionId, manageTemplates, orgName, userId }: { link: LiveLink; ownSessionId: string; manageTemplates: boolean; orgName: string; userId: string }) {
   const today = localToday();
   const phone = usePhone();
-  // Lista or Tabell, this device's, as a library's view (Lars, 2026-11-27); Tabell not on a phone.
+  // Lista, Tabell or Vecka, this device's, as a library's view (Lars, 2026-11-27); Tabell not on a phone.
   const [stored, setView] = useStoredChoice('presentations-view', START_VIEWS);
-  const view: StartView = phone ? 'list' : (stored as StartView);
+  const view: StartView = phone && stored === 'table' ? 'list' : (stored as StartView);
   const [flags, setFlags] = useStartFlags();
   const [query, setQuery] = useState('');
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState<string | null>(null);
+  const [week, setWeek] = useState(mondayOf(today));
   const [past, setPast] = useState(false);
   const searching = query.trim() !== '';
-  // A month's events under Kalender, every event while searching, else the coming or the past.
-  const scope: Scope = flags.calendar ? { month } : searching ? { all: true } : { today, past };
-  const filter = { presentation: flags.presentation, mine: flags.mine, query, day: flags.calendar ? day : null };
+  // Kalender has no say in Vecka, which has its own days.
+  const pickingDay = flags.calendar && view !== 'week';
+  // Vecka's week, a month's events under Kalender, every event while searching, else the coming or the past.
+  const scope: Scope = view === 'week' ? { week } : pickingDay ? { month } : searching ? { all: true } : { today, past };
+  const filter = { presentation: flags.presentation, mine: flags.mine, query, day: pickingDay ? day : null };
   const keep = passes(filter, userId);
   const rows = useDataReading((db) => calendarList(db, scope), [JSON.stringify(scope)], CALENDAR_READS);
   // The days with an event the filters other than the day let through: Kalender's dots.
@@ -174,14 +179,15 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const [picking, setPicking] = useState(false);
   // Skapa: the details dialog, blank (null) or from a template; first the picker when there are templates.
   const [creating, setCreating] = useState<{ template: Presentation | null } | null>(null);
-  const [newEvent, setNewEvent] = useState(false);
+  // Ny händelse: from + or `n` (true), or from a free hour in Vecka, with its day, time and room.
+  const [newEvent, setNewEvent] = useState<boolean | SlotAt>(false);
   const [importing, setImporting] = useState(false);
   const { print, printing } = usePrint();
   const store = useDb();
   // Skriv ut…: what the list shows, its filters and month too, as the church's sheet (EventsPrint).
   const printList = async () => {
     const all = await calendarTable(store, scope);
-    const what = flags.calendar ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : past ? t('print.past') : t('print.coming');
+    const what = view === 'week' ? t('week.title', { n: weekNumber(week) }) : pickingDay ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : past ? t('print.past') : t('print.coming');
     print(<EventsPrint title={`${orgName} · ${what}`} today={today} data={{ columns: all.columns, rows: all.rows.filter(keep) }} />);
   };
   const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId;
@@ -189,8 +195,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const ownLive = useData((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation])?.find((p) => p.id === livePresentation);
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
   // The plain coming list: the undated row at its top and Tidigare at its end; a filter or a search shows what it finds.
-  const plain = !flags.calendar && !searching && !flags.mine;
-  const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : flags.calendar && !searching && !flags.presentation && !flags.mine ? t('presentations.noneThen') : t('start.noMatch');
+  const plain = !pickingDay && !searching && !flags.mine && view !== 'week';
+  const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : pickingDay && !searching && !flags.presentation && !flags.mine ? t('presentations.noneThen') : t('start.noMatch');
   const startCreating = () => (templates?.length ? setPicking(true) : setCreating({ template: null }));
   useShortcutGroup(KEYS);
   usePageKeys((e) => {
@@ -203,10 +209,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   return (
     // Tabell takes the window's width, up to a wide screen's, so many columns show without scrolling sideways (Lars,
     // 2026-11-28); Lista keeps the reading column.
-    <PageContainer maxWidthClass={view === 'table' && !empty ? 'sm:w-full max-w-[1600px]' : undefined}>
+    <PageContainer maxWidthClass={view !== 'list' && !empty ? 'sm:w-full max-w-[1600px]' : undefined}>
       <PageHeader title={orgName} large>
         <span className="flex items-center gap-2 max-sm:gap-1.5">
-          {!empty && !phone && <StartViews value={view} onChange={setView} />}
+          {!empty && <StartViews value={view} onChange={setView} phone={phone} />}
           <StartMore onImport={() => setImporting(true)} onPrint={() => void printList()} manageTemplates={manageTemplates} />
           <StartNew onClick={() => setNewEvent(true)} />
         </span>
@@ -228,6 +234,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       {newEvent && (
         <NewEventDialog
           today={today}
+          at={typeof newEvent === 'object' ? newEvent : undefined}
           onClose={() => setNewEvent(false)}
           onPresentation={() => {
             setNewEvent(false);
@@ -254,12 +261,13 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       )}
       {page && counts && !empty && (
         <div className="space-y-4">
-          <StartFilters flags={flags} onFlags={setFlags} query={query} onQuery={setQuery} />
-          {flags.calendar && <MonthFilter month={month} onMonth={setMonth} day={day} onDay={setDay} today={today} days={days} />}
+          <StartFilters flags={flags} onFlags={setFlags} query={query} onQuery={setQuery} pickDay={view !== 'week'} />
+          {pickingDay && <MonthFilter month={month} onMonth={setMonth} day={day} onDay={setDay} today={today} days={days} />}
           {view === 'list' && plain && !past && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && !shown.length && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}
           {view === 'table' && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} />}
+          {view === 'week' && shown && <WeekView rows={shown} week={week} onWeek={setWeek} today={today} onSlot={setNewEvent} />}
           {/* The past where the list ends, a quiet button, not a link at the top (Lars, 2026-11-28). */}
           {plain && (past || counts.past > 0) && (
             <div className="flex justify-center">

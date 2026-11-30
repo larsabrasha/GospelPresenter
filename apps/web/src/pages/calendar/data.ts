@@ -33,8 +33,8 @@ export type Facets = { persons: string[]; search: string };
 export type ListRow = EventRow & Facets & { filled: { name: string; text: string }[] };
 type Cell = { id: string; entries: FieldEntry[] };
 export type TableData = { columns: string[]; rows: (EventRow & Facets & { cells: Record<string, Cell> })[] };
-/** Which events a view reads: the coming or the past, a month's, or all of them (a search). */
-export type Scope = { today: string; past: boolean } | { month: string } | { all: true };
+/** Which events a view reads: the coming or the past, a month's, a week's from its Monday (Vecka), or all of them (a search). */
+export type Scope = { today: string; past: boolean } | { month: string } | { week: string } | { all: true };
 export type EventField = { id: string; name: string; entries: FieldEntry[] };
 export type EventPage = Omit<EventRow, 'presentation'> & {
   presentation: { id: string; name: string; items: number } | null;

@@ -70,6 +70,15 @@ function when(a: Obj): When {
     if (!/^\d{4}-\d{2}$/.test(a.month)) throw new MutationError('invalid-args', 'month');
     return { where: "e.is_template = 0 AND e.deleted_at IS NULL AND substr(e.date, 1, 7) = ?", order: "e.date, COALESCE(e.time, ''), e.title", params: [a.month] };
   }
+  // A week from its Monday, `YYYY-MM-DD`: the start page's Vecka, each event that has a day in it (Lars, 2026-11-30).
+  if (typeof a.week === 'string') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.week)) throw new MutationError('invalid-args', 'week');
+    return {
+      where: "e.is_template = 0 AND e.deleted_at IS NULL AND e.date <= date(?, '+6 days') AND COALESCE(e.end_date, e.date) >= ?",
+      order: "e.date, COALESCE(e.time, ''), e.title",
+      params: [a.week, a.week],
+    };
+  }
   // Every event, past or coming, oldest first: what a search on the start page looks through.
   if (a.all === true) return { where: 'e.is_template = 0 AND e.deleted_at IS NULL', order: "e.date, COALESCE(e.time, ''), e.title", params: [] };
   const today = a.today;
@@ -105,7 +114,7 @@ function facets(e: ReturnType<typeof eventRow>, fields: Field[]) {
 }
 
 /**
- * `calendarListView` {today, past?}, {month} or {all}: Lista, Kalender's month or a search's (the start page's,
+ * `calendarListView` {today, past?}, {month}, {week} or {all}: Lista, Kalender's month, Vecka or a search's (the start page's,
  * docs/planning.md): each event with the first two fields that hold something (their name and what they say), how many
  * are missing someone, its members and its words for the filters.
  */

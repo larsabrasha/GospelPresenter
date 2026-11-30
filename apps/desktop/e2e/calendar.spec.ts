@@ -242,6 +242,76 @@ test('Lokaler: a room made under Inställningar is taken by an event, and anothe
   await expect(page.getByRole('link', { name: /^Bön/ })).toContainText('Lillsalen');
 });
 
+/** Lillsalen, and Fika in it today 11–12, as Vecka on the start page shows it at a desktop's width. */
+async function weekWithFika(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAdmin(page, 'Lokaler');
+  await page.getByRole('button', { name: 'Ny lokal' }).click();
+  await page.getByRole('dialog', { name: 'Ny lokal' }).getByLabel('Namn').fill('Lillsalen');
+  await page.getByRole('dialog', { name: 'Ny lokal' }).getByLabel('Namn').press('Enter');
+  await closeAdmin(page);
+  await openCalendar(page);
+  await startPage(page).click();
+  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  await page.getByLabel('Titel').fill('Fika');
+  await page.getByLabel('Titel').blur();
+  await page.getByTestId('event-rooms').getByRole('button', { name: /^Lokaler/ }).click();
+  await page.getByRole('dialog', { name: 'Lokaler' }).getByRole('menuitemcheckbox', { name: 'Lillsalen' }).click();
+  await page.getByRole('dialog', { name: 'Lokaler' }).getByRole('button', { name: 'Stäng', exact: true }).first().click();
+  await openCalendar(page);
+  await page.getByRole('radio', { name: 'Vecka' }).click();
+  await expect(page.getByRole('link', { name: /^Fika/ })).toBeVisible();
+}
+
+test('a free hour tapped in Vecka books it: the event takes that hour and the room picked', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+
+  // Act: 14:00 on the week's first day, Lillsalen, the built-in Gudstjänst.
+  await page.getByRole('button', { name: /kl 14:00$/ }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Ny händelse' });
+  await expect(dialog.getByLabel('Tid')).toHaveValue('14:00');
+  await dialog.getByRole('button', { name: 'Lillsalen' }).click();
+  await dialog.getByRole('button', { name: /^Gudstjänst/ }).click();
+
+  // Assert: the event is 14–15 in Lillsalen, and Vecka shows it.
+  await expect(page.getByLabel('Tid').first()).toHaveValue('14:00');
+  await expect(page.getByTestId('event-rooms').getByRole('button', { name: /^Lokaler/ })).toContainText('Lillsalen');
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toContainText('14:00 · Lillsalen');
+  await shot(page, 'week');
+  if (process.env.GP_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+      await page.reload();
+      await page.getByRole('group', { name: 'Veckans dagar' }).getByRole('button').first().click();
+      await shot(page, `week-phone-${theme}`);
+    }
+  }
+});
+
+test('a room unticked in Vecka hides its events, and ticked again shows them', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  const lillsalen = page.getByRole('checkbox', { name: 'Lillsalen' });
+
+  // Act
+  await lillsalen.uncheck();
+  const hidden = await page.getByRole('link', { name: /^Fika/ }).count();
+  await lillsalen.check();
+
+  // Assert
+  expect(hidden).toBe(0);
+  await expect(page.getByRole('link', { name: /^Fika/ })).toBeVisible();
+});
+
 test('Nollställ on an iPhone empties the end time: the field has no value attribute to go back to', async () => {
   // Arrange: an event 11–12.
   host = await launch();

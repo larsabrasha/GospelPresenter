@@ -34,7 +34,7 @@ Sundays with a date only. What it tells the design:
 The model in one sentence: "Startsidan visar det som händer i kyrkan. En presentation är det som visas på skärmen vid
 en händelse." A row is a **händelse** (English: event).
 
-- **The start page** has the church's name as its title, and at its right Lista and Tabell as two icons (Tabell not
+- **The start page** has the church's name as its title, and at its right Lista, Tabell and Vecka as icons (Tabell not
   on a phone), ⋯ (Importera från Excel; for an Admin Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
   opens Ny händelse at once: no menu of presentation or event before it (Lars, 2026-11-29: fewer choices; a
   presentation without an event is rare), the template being the one choice, and Bara en presentation its last row.
@@ -47,6 +47,15 @@ en händelse." A row is a **händelse** (English: event).
   table, which then shows that month, or a day tapped in it, the past too; **Med presentation**, what the start page
   showed before; **Mina**, events with the signed-in member in a field as a person (Saknar folk, events with a field
   missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
+- **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
+  the hours 08–22 (wider when an event begins earlier or ends later), each room a calendar of its own colour, ticked
+  in a list beside the week (chips where there is no room for the list), the events without a room a grey calendar of
+  their own; what is hidden is this device's. An event in two rooms is a block in each; blocks that overlap stand side
+  by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
+  hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
+  and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. ‹ Idag ›
+  move by week; Välj dag is not offered there, the other filters are. A phone shows the week as a strip of days, a dot
+  in each room's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and
   the date is the event's. Ny presentation with a date (from a template too) makes the event with it: the

@@ -49,7 +49,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-export function StartFilters({ flags, onFlags, query, onQuery }: { flags: StartFlags; onFlags: (f: StartFlags) => void; query: string; onQuery: (q: string) => void }) {
+/** `pickDay` false: no Välj dag, where the view has its days already (Vecka). */
+export function StartFilters({ flags, onFlags, query, onQuery, pickDay = true }: { flags: StartFlags; onFlags: (f: StartFlags) => void; query: string; onQuery: (q: string) => void; pickDay?: boolean }) {
   const flip = (k: keyof StartFlags) => onFlags({ ...flags, [k]: !flags[k] });
   // Always shown (Lars, 2026-11-28): three are few enough, and Mina is worth seeing; a button to show them would cost a
   // tap and hide them from whoever has not found it.
@@ -69,10 +70,12 @@ export function StartFilters({ flags, onFlags, query, onQuery }: { flags: StartF
           row's 8 px): the chips start in line with the search and run to the edge, with room after the last. */}
       <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:pl-5 max-sm:after:content-[''] max-sm:after:w-3 max-sm:after:shrink-0">
         {/* Each with its icon, so the row reads as one set of filters (Lars, 2026-11-28). */}
-        <Chip on={flags.calendar} onClick={() => flip('calendar')}>
-          <CalendarIcon className="size-4" />
-          {t('start.pickDay')}
-        </Chip>
+        {pickDay && (
+          <Chip on={flags.calendar} onClick={() => flip('calendar')}>
+            <CalendarIcon className="size-4" />
+            {t('start.pickDay')}
+          </Chip>
+        )}
         <Chip on={flags.presentation} onClick={() => flip('presentation')}>
           <DesktopIcon className="size-4" />
           {t('start.withPresentation')}

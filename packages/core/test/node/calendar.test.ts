@@ -100,6 +100,19 @@ describe('events', () => {
     expect(rows.map((e) => e.id)).toEqual(['e1']);
   });
 
+  it('lists a week’s events for Vecka, one begun the week before and still going among them', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', { ...sunday, id: 'before', date: '2026-11-29' }, user);
+    await runMutation(o, 'createEvent', { ...sunday, id: 'camp', date: '2026-11-28', endDate: '2026-12-01' }, user);
+    await runMutation(o, 'createEvent', { ...sunday, id: 'monday', date: '2026-11-30' }, user);
+    await runMutation(o, 'createEvent', { ...sunday, id: 'sunday', date: '2026-12-06' }, user);
+    await runMutation(o, 'createEvent', { ...sunday, id: 'after', date: '2026-12-07' }, user);
+
+    const rows = await o.view<Row[]>('calendarListView', { week: '2026-11-30' });
+
+    expect(rows.map((e) => e.id)).toEqual(['camp', 'monday', 'sunday']);
+  });
+
   it('gives each event its members and its words, for the start page’s filters', async () => {
     const o = org();
     await runMutation(o, 'createEvent', { ...sunday, place: 'Kyrksalen' }, user);

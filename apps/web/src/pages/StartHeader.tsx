@@ -2,25 +2,25 @@ import { t } from '../i18n.ts';
 import { ROUND_ADD } from '../ui/AddButton.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
 import { Dropdown, MENU_ITEM } from '../ui/Dropdown.tsx';
-import { ArrowDownTrayIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, PrinterIcon, TableCellsIcon } from '../ui/icons.tsx';
+import { ArrowDownTrayIcon, CalendarIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, PrinterIcon, TableCellsIcon } from '../ui/icons.tsx';
 import { href } from '../ui/router.ts';
 import { IconSegmented } from '../ui/ViewPicker.tsx';
 
-// The start page's heading row (docs/planning.md, "One list"; Lars, 2026-11-28): Lista and Tabell as icons (Kalender is
-// a filter), ⋯ for what is done seldom, and + for Ny händelse.
+// The start page's heading row (docs/planning.md, "One list"; Lars, 2026-11-28): Lista, Tabell and Vecka as icons
+// (Kalender is a filter), ⋯ for what is done seldom, and + for Ny händelse.
 
-export type StartView = 'list' | 'table';
-export const START_VIEWS: StartView[] = ['list', 'table'];
+export type StartView = 'list' | 'table' | 'week';
+export const START_VIEWS: StartView[] = ['list', 'table', 'week'];
 
-/** The two views as icons, from a tablet's width: a phone has no room for Tabell's columns, so only Lista. */
-export function StartViews({ value, onChange }: { value: StartView; onChange: (v: StartView) => void }) {
+/** The views as icons; a phone has no room for Tabell's columns, so Lista and Vecka there. */
+export function StartViews({ value, onChange, phone }: { value: StartView; onChange: (v: StartView) => void; phone: boolean }) {
+  const list = { key: 'list' as const, label: t('presentations.viewList'), icon: <ListBulletIcon className="size-4" /> };
+  const table = { key: 'table' as const, label: t('presentations.viewTable'), icon: <TableCellsIcon className="size-4" /> };
+  const week = { key: 'week' as const, label: t('presentations.viewWeek'), icon: <CalendarIcon className="size-4" /> };
   return (
     <IconSegmented
       label={t('presentations.viewAs')}
-      options={[
-        { key: 'list', label: t('presentations.viewList'), icon: <ListBulletIcon className="size-4" /> },
-        { key: 'table', label: t('presentations.viewTable'), icon: <TableCellsIcon className="size-4" /> },
-      ]}
+      options={phone ? [list, week] : [list, table, week]}
       value={value}
       onChange={onChange}
     />

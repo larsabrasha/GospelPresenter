@@ -9,7 +9,8 @@ import { GROUP_ROW } from '../../ui/Group.tsx';
 import { CARD, ROW_HOVER, RowChevron } from '../../ui/List.tsx';
 import { navigate } from '../../ui/router.ts';
 import { PickerInput } from '../../ui/PickerInput.tsx';
-import { DEFAULT_FIELDS, eventTemplates } from './data.ts';
+import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView } from './data.ts';
+import type { SlotAt } from './WeekView.tsx';
 
 // Ny händelse (docs/planning.md, "Templates"): its date, and which template it starts from, or none; a template naming
 // a presentation template gives the event its presentation too. While the organisation has no template, Gudstjänst
@@ -22,11 +23,24 @@ export const NEW_HOUR = { time: '11:00', endTime: '12:00' };
 /** When a change is made, as the mutators take it. */
 const stamp = () => Date.now();
 
-export function NewEventDialog({ today, onClose, onPresentation }: { today: string; onClose: () => void; onPresentation: () => void }) {
+/** An hour after `time`, `HH:MM`, at most a minute before midnight. */
+function hourAfter(time: string): string {
+  const m = Math.min(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + 60, 23 * 60 + 59);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/**
+ * `at`: a free hour tapped in Vecka (docs/planning.md, "Vecka"): its day and time over the template's, an hour long, and
+ * the rooms to take, offered as chips.
+ */
+export function NewEventDialog({ today, at, onClose, onPresentation }: { today: string; at?: SlotAt; onClose: () => void; onPresentation: () => void }) {
   const db = useDb();
   const trySave = useTrySave();
   const templates = useData(eventTemplates, []);
-  const [date, setDate] = useState(today);
+  const allRooms = useData(roomsView, []);
+  const [date, setDate] = useState(at?.date ?? today);
+  const [time, setTime] = useState(at?.time ?? '');
+  const [roomIds, setRoomIds] = useState<string[]>(at?.roomIds ?? []);
   const [busy, setBusy] = useState(false);
 
   /**
@@ -38,8 +52,10 @@ export function NewEventDialog({ today, onClose, onPresentation }: { today: stri
     setBusy(true);
     const id = newId();
     const from = template ? { template, ...(presentation ? { presentationId: newId() } : {}) } : NEW_HOUR;
-    const ok = await trySave(db.mutate('createEvent', { id, title, date, ...from, at: stamp() }));
+    const when = at && time ? { time, endTime: hourAfter(time) } : {};
+    const ok = await trySave(db.mutate('createEvent', { id, title, date, ...from, ...when, at: stamp() }));
     for (const name of ok ? fields : []) await trySave(db.mutate('addEventField', { id: newId(), eventId: id, name }));
+    if (ok && at && roomIds.length) await trySave(db.mutate('setEventRooms', { eventId: id, roomIds, at: stamp() }));
     setBusy(false);
     if (ok) navigate({ page: 'event', id });
   };
@@ -59,6 +75,25 @@ export function NewEventDialog({ today, onClose, onPresentation }: { today: stri
         <span>{t('event.date')}</span>
         <PickerInput type="date" required aria-label={t('event.date')} value={date} onValue={setDate} />
       </label>
+      {at && (
+        <label className={`${GROUP_ROW} px-0`}>
+          <span>{t('event.time')}</span>
+          <PickerInput type="time" aria-label={t('event.time')} value={time} onValue={setTime} />
+        </label>
+      )}
+      {at && !!allRooms?.length && (
+        <div role="group" aria-label={t('event.rooms')} className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1">{t('event.rooms')}</span>
+          {allRooms.map((r) => {
+            const on = roomIds.includes(r.id);
+            return (
+              <AppButton key={r.id} variant="plain" aria-pressed={on} className={`h-8 px-3 rounded-full text-sm cursor-pointer ${on ? 'bg-sky-500 text-white' : 'bg-stone-200/80 dark:bg-raised text-stone-700 dark:text-stone-200'}`} onClick={() => setRoomIds(on ? roomIds.filter((x) => x !== r.id) : [...roomIds, r.id])}>
+                {r.name}
+              </AppButton>
+            );
+          })}
+        </div>
+      )}
       <p className="text-sm text-stone-500 dark:text-stone-400">{t('calendar.pickTemplate')}</p>
       <ul className={CARD} aria-label={t('calendar.pickTemplate')}>
         {[

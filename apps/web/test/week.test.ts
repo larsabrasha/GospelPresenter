@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import type { EventRow } from '../src/pages/calendar/data.ts';
+import { dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber } from '../src/pages/calendar/week.ts';
+
+// Vecka's days and blocks (docs/planning.md, "Vecka"); the week's events are the core's `calendarListView` {week},
+// tested in packages/core/test/node/calendar.test.ts.
+
+const NONE = new Set<string>();
+
+/** An event on Sunday 6 December, 11–12, in no room, changed by `over`. */
+function event(over: Partial<EventRow>): EventRow {
+  return {
+    id: 'e', title: 'Gudstjänst', date: '2026-12-06', time: '11:00', endDate: null, endTime: '12:00', place: null, rooms: [],
+    where: null, description: null, note: null, visibility: 'hidden', presentation: null, ...over,
+  };
+}
+const kyrksalen = { id: 'k', name: 'Kyrksalen' };
+const lillsalen = { id: 'l', name: 'Lillsalen' };
+
+describe('the week', () => {
+  it('starts on the Monday, from any day of it', () => {
+    expect([mondayOf('2026-11-30'), mondayOf('2026-12-03'), mondayOf('2026-12-06')]).toEqual(['2026-11-30', '2026-11-30', '2026-11-30']);
+  });
+
+  it('has seven days, across a month’s end', () => {
+    expect(weekDays('2026-11-30')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  });
+
+  it('numbers the weeks as Sweden does, week 1 the one with the year’s first Thursday', () => {
+    expect([weekNumber('2026-11-30'), weekNumber('2026-12-28'), weekNumber('2027-01-04'), weekNumber('2020-12-28')]).toEqual([49, 53, 1, 53]);
+  });
+});
+
+describe('a day of the week', () => {
+  it('gives an event in two rooms a block in each', () => {
+    const day = dayOf([event({ rooms: [kyrksalen, lillsalen] })], '2026-12-06', NONE);
+
+    expect(day.blocks.map((b) => b.room)).toEqual(['k', 'l']);
+  });
+
+  it('leaves a hidden room’s blocks out, and the events without a room under their own key', () => {
+    const day = dayOf([event({ id: 'a', rooms: [kyrksalen] }), event({ id: 'b' })], '2026-12-06', new Set(['k']));
+
+    expect(day.blocks.map((b) => [b.event.id, b.room])).toEqual([['b', NO_ROOM]]);
+  });
+
+  it('puts blocks that overlap side by side, and one after them across the whole width', () => {
+    const day = dayOf([event({ id: 'a', rooms: [kyrksalen] }), event({ id: 'b', rooms: [lillsalen], time: '11:30' }), event({ id: 'c', time: '13:00', endTime: '14:00' })], '2026-12-06', NONE);
+
+    expect(day.blocks.map((b) => [b.event.id, b.lane, b.lanes])).toEqual([['a', 0, 2], ['b', 1, 2], ['c', 0, 1]]);
+  });
+
+  it('marks a clash only where one room is taken twice at once', () => {
+    const day = dayOf([event({ id: 'a', rooms: [kyrksalen] }), event({ id: 'b', rooms: [kyrksalen], time: '11:30' }), event({ id: 'c', rooms: [lillsalen] })], '2026-12-06', NONE);
+
+    expect(day.blocks.map((b) => [b.event.id, b.clash])).toEqual([['a', true], ['c', false], ['b', true]]);
+  });
+
+  it('gives an event without an end an hour', () => {
+    const [block] = dayOf([event({ endTime: null })], '2026-12-06', NONE).blocks;
+
+    expect([block?.from, block?.to]).toEqual([11 * 60, 12 * 60]);
+  });
+
+  it('runs an event over the night to midnight, and on from midnight the day after', () => {
+    const camp = event({ time: '18:00', endDate: '2026-12-07', endTime: '10:00' });
+
+    const days = [dayOf([camp], '2026-12-06', NONE), dayOf([camp], '2026-12-07', NONE)];
+
+    expect(days.map((d) => d.blocks.map((b) => [b.from, b.to]))).toEqual([[[18 * 60, 24 * 60]], [[0, 10 * 60]]]);
+  });
+
+  it('keeps an event without a time out of the hours, as all day', () => {
+    const day = dayOf([event({ time: null, endTime: null })], '2026-12-06', NONE);
+
+    expect([day.blocks.length, day.allDay.map((a) => a.event.id)]).toEqual([0, ['e']]);
+  });
+
+  it('shows 08–22, and earlier or later when an event is', () => {
+    const early = dayOf([event({ time: '06:30', endTime: '07:30' })], '2026-12-06', NONE);
+
+    expect([hoursOf([dayOf([event({})], '2026-12-06', NONE)]), hoursOf([early])]).toEqual([{ start: 8, end: 22 }, { start: 6, end: 22 }]);
+  });
+});
