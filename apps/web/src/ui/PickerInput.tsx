@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type InputHTMLAttributes } from 'react';
 
 /** A date's or a time's value at the right of its row, in a grey pill, as Calendar shows one. */
-const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 tabular-nums outline-none focus:ring-2 focus:ring-sky-500 dark:scheme-dark';
+// A row's size, as the field's name beside it (Lars, 2026-11-30).
+const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 text-row tabular-nums outline-none focus:ring-2 focus:ring-sky-500 dark:scheme-dark';
 
 /**
  * A date or a time in its pill, its value set as the field's property and never as its attribute (Lars, 2026-11-29):

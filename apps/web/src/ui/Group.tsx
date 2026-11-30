@@ -10,7 +10,7 @@ import { SWITCH } from './Toggle.tsx';
 // around a single choice.
 
 /** A row of a group: its name at the left, its value or control at the right. */
-export const GROUP_ROW = 'flex items-center justify-between gap-3 px-4 min-h-11 py-2 text-sm';
+export const GROUP_ROW = 'flex items-center justify-between gap-3 px-4 min-h-11 py-2 text-row';
 
 /** An action as a row of a group, in sky, as iOS's ("Rensa cache", "Skapa inbjudningslänk"). */
 export const ACTION_ROW = `${GROUP_ROW} w-full text-left text-sky-600 dark:text-sky-400 cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06] disabled:text-stone-400 dark:disabled:text-stone-500 disabled:cursor-default disabled:hover:bg-transparent`;
@@ -46,7 +46,7 @@ export function Group({ title, footer, children }: { title?: string; footer?: Re
       {title && <h2 className={CAPTION}>{title}</h2>}
       {/* A group of only a red action has no card where that action is a button of its own (DANGER_ROW). */}
       <div className={`${CARD} flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator sm:has-[>.danger-row:only-child]:bg-transparent sm:has-[>.danger-row:only-child]:border-0 sm:has-[>.danger-row:only-child]:overflow-visible`}>{children}</div>
-      {footer && <div className="px-4 text-xs text-stone-500 dark:text-stone-400">{footer}</div>}
+      {footer && <div className="px-4 text-secondary text-stone-500 dark:text-stone-400">{footer}</div>}
     </section>
   );
 }

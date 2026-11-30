@@ -41,11 +41,13 @@ en händelse." A row is a **händelse** (English: event).
   presentation without an event is rare), the template being the one choice, and Bara en presentation its last row.
   `n` does the same. A row opens its event; the button at its end, "Presentation", opens its presentation, and
   "+ Presentation" makes one with the event's title, from a presentation template picked when there are any, and opens
-  it (Lars, 2026-11-28; the same button is Tabell's column Skärm). Presentations without a date fold into one row at the top of Lista. An
+  it (Lars, 2026-11-28; the same button is Tabell's column Presentation; Lars, 2026-11-30: not Skärm). Presentations without a date fold into one row at the top of Lista. An
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
 - **Search and quick filters**, under the title, each with its icon, adding up: a search through the titles, places, descriptions and what
-  the fields say (all of it, past events too, while something is typed); **Välj dag**, a month above the list or the
-  table, which then shows that month, or a day tapped in it, the past too; **Med presentation**, what the start page
+  the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
+  variant A of a mockup), a month above the list or the table, which then shows that month, or a day tapped in it, the
+  past too, the chip showing what it has chosen ("December", "Idag", "tors 5 november") with ✕ while it is on; filters
+  are white with a hairline, ✓ and light blue while on, and Rensa after them turns them all off; **Med presentation**, what the start page
   showed before; **Mina**, events with the signed-in member in a field as a person (Saknar folk, events with a field
   missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
 - **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
@@ -55,7 +57,7 @@ en händelse." A row is a **händelse** (English: event).
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
   hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
   and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. ‹ Idag ›
-  move by week; Välj dag is not offered there, the other filters are. A phone shows the week as a strip of days, a dot
+  move by week; Datum is not offered there, the other filters are. A phone shows the week as a strip of days, a dot
   in each room's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and
@@ -78,7 +80,9 @@ en händelse." A row is a **händelse** (English: event).
   editing as on the presentation's page (Lars, 2026-11-29): Lägg till's every kind through the same dialogs, rows
   dragged into order, each row's menu (Lägg till efter, Kommentar, Arrangemang, Markera, Ta bort), what is added going
   after the selected item, else last (what is added is selected, so several keep their order), and Öppna
-  presentation under them for the slides. It is the presentation's own running order, not a list of its own: the first
+  presentation › by the heading for the slides, as iOS puts "Visa alla" (Lars, 2026-11-30, variant E of a mockup). It is
+  drawn as Medverkande is: a white card, rows edge to edge with hairlines, the selected one light blue, Lägg till its
+  last row. It is the presentation's own running order, not a list of its own: the first
   item added makes the presentation, with the event's title, linked; Börja från en mall… starts it from a presentation template
   instead (`EventProgram.tsx`). Empty, it says so as iOS shows an empty list (Lars, 2026-11-30, from a mockup): an
   icon, Inget program än, what belongs there in a sentence, Lägg till filled, and Börja från en mall… quieter under it

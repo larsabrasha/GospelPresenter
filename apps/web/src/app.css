@@ -54,6 +54,15 @@
  * lifts what floats: its own colour, its rows one step above it.
  */
 @theme {
+  /*
+   * The text's sizes by role, as Apple's text styles (Lars, 2026-11-30: one size for one kind of text all over): a row's
+   * text, a field's name, its value and its placeholder `text-row`; what stands under a row or a group, the time under a
+   * title, a group's hint, `text-secondary`.
+   */
+  --text-row: 15px;
+  --text-row--line-height: 1.375rem;
+  --text-secondary: 13px;
+  --text-secondary--line-height: 1.125rem;
   /* stone-100, not 50: white cards stand out from it, as on iOS's grouped grey (Lars, 2026-11-02: too little contrast). */
   --color-ground: var(--color-stone-100);
   --color-surface: #ffffff;

@@ -47,7 +47,7 @@ test('Kalender says what it is for; a sheet imported becomes events, and a cell 
 
   const table = page.getByRole('table');
   await expect(table.getByRole('link', { name: 'Gudstjänst' })).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveText(['Datum och tid', 'Händelse', 'Skärm', 'Predikan']);
+  await expect(table.getByRole('columnheader')).toHaveText(['Datum och tid', 'Händelse', 'Presentation', 'Predikan']);
   await table.getByRole('button', { name: 'Lägg till Predikan på Fredagscafé' }).click();
   const cell = table.getByRole('combobox', { name: 'Predikan, Fredagscafé' });
   await cell.fill('Erik Holm');
@@ -153,6 +153,26 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await shot(page, 'start-filtered');
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, 'start-filtered-phone');
+});
+
+test('Rensa shows while a filter is on, and turns every filter off', async () => {
+  // Arrange: Med presentation and Mina on.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Advent', fromToday(7), '11:00');
+  await openCalendar(page);
+  await expect(page.getByRole('button', { name: 'Rensa' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Med presentation' }).click();
+  await page.getByRole('button', { name: 'Mina' }).click();
+
+  // Act
+  await page.getByRole('button', { name: 'Rensa' }).click();
+
+  // Assert
+  await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Mina' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Rensa' })).toHaveCount(0);
 });
 
 test('the pill by an event’s title, Intern on a new event, is kept when Publik is chosen, and Lista shows a globe', async () => {
@@ -504,6 +524,16 @@ test('a presentation opened from its event’s Program goes back to the event by
   // Assert
   await expect(page).toHaveURL(event);
   await expect(page.getByRole('region', { name: 'Program' })).toContainText('Välkomna');
+  if (process.env.GP_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+      await page.reload();
+      await page.getByRole('region', { name: 'Program' }).getByRole('button', { name: 'Välkomna', exact: true }).click();
+      await page.getByRole('region', { name: 'Program' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.GP_SHOTS}/program-filled-${theme}.png` });
+    }
+  }
 });
 
 test('Lägg till’s menu in an event’s Program is whole on a phone when the Program has one item', async () => {

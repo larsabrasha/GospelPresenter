@@ -62,7 +62,8 @@ export function CalendarTable({ scope, keep, today, emptyText }: { scope: Scope;
                     {e.title || <span className="text-stone-400 font-normal">{t('calendar.untitled')}</span>}
                   </a>
                 </td>
-                <td className={`${TD} text-center px-1`}>
+                {/* At the column's start, under its heading, as the fields' chips are (Lars, 2026-11-30). */}
+                <td className={`${TD} px-2`}>
                   <PresentationButton e={e} />
                 </td>
                 {data.columns.map((c) => {

@@ -11,7 +11,7 @@ import type { Person } from './data.ts';
 // anything else as text, and a field to type the next one in, offering the members first and then what was written
 // before in fields of this name. Enter or a comma adds what is typed; Backspace in an empty field takes the last back.
 
-const CHIP = 'inline-flex items-center gap-0.5 max-w-full rounded-full pl-2.5 pr-1 py-0.5 text-sm';
+const CHIP = 'inline-flex items-center gap-0.5 max-w-full rounded-full pl-2.5 pr-1 py-0.5';
 
 type Offer = { kind: 'person'; person: Person } | { kind: 'text'; text: string };
 
@@ -82,7 +82,8 @@ export function FieldEntries({
   };
 
   return (
-    <div className={`relative flex-1 flex flex-wrap items-center gap-1 min-w-0 ${compact ? 'py-1' : 'py-1.5'}`}>
+    // A row's size in a form, a table's denser 14 px in Tabell (Lars, 2026-11-30).
+    <div className={`relative flex-1 flex flex-wrap items-center gap-1 min-w-0 ${compact ? 'py-1 text-sm' : 'py-1.5 text-row'}`}>
       {entries.map((e, i) => (
         <span key={i} className={`${CHIP} ${'person' in e ? 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200' : 'bg-stone-100 dark:bg-white/10'}`}>
           {'person' in e ? (
@@ -110,7 +111,9 @@ export function FieldEntries({
           aria-controls={listId}
           aria-autocomplete="list"
           value={query}
-          placeholder={entries.length ? '' : t('calendar.missingCell')}
+          // Empty, it says what goes in, as iOS's forms do (Lars, 2026-11-30: a dash did not say one could write there);
+          // a cell of Tabell keeps the dash, as a word in every empty cell would fill the table.
+          placeholder={entries.length ? '' : compact ? t('calendar.missingCell') : t('event.addName')}
           onChange={withMaxChars(EVENT_LIMITS.entry, (e) => {
             setQuery(e.target.value);
             setAt(0);
@@ -119,6 +122,7 @@ export function FieldEntries({
           })}
           onKeyDown={onKey}
           onBlur={addTyped}
+          // The size of the field's name beside it and of the chips (Lars, 2026-11-30: as a form's label and value are).
           className="flex-1 min-w-24 bg-transparent outline-none py-1 placeholder:text-stone-400 dark:placeholder:text-stone-500"
         />
       )}

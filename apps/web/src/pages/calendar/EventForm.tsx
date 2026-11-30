@@ -104,7 +104,7 @@ function Fields({ page }: { page: Page }) {
       <div className={OPEN_CARD}>
         {page.fields.map((f, i) => (
           <div key={f.id} className="flex items-center gap-3 pl-4 pr-1 min-h-11">
-            <span className="w-28 sm:w-36 shrink-0 text-sm text-stone-500 dark:text-stone-400 truncate" title={f.name}>
+            <span className="w-28 sm:w-36 shrink-0 text-row text-stone-500 dark:text-stone-400 truncate" title={f.name}>
               {f.name}
             </span>
             <FieldEntries label={f.name} entries={f.entries} people={people} texts={suggestions?.texts[f.name] ?? []} onChange={(e) => setEntries(f, e)} />
@@ -128,7 +128,7 @@ function Fields({ page }: { page: Page }) {
               list={`names-${page.id}`}
               value={adding}
               onChange={withMaxChars(EVENT_LIMITS.fieldName, (e) => setAdding(e.target.value))}
-              className="flex-1 bg-transparent outline-none text-sm py-2 placeholder:text-sky-600 dark:placeholder:text-sky-400"
+              className="flex-1 bg-transparent outline-none text-row py-2 placeholder:text-sky-600 dark:placeholder:text-sky-400"
             />
             <datalist id={`names-${page.id}`}>{(suggestions?.fieldNames ?? []).filter((n) => !page.fields.some((f) => f.name === n)).map((n) => <option key={n} value={n} />)}</datalist>
             {adding.trim() && (

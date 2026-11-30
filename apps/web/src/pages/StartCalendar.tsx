@@ -7,9 +7,9 @@ import { addMonths, calendarDays, fullDate, monthTitle, tileOf } from './dashboa
 const ROUND = 'size-9 touch:size-11 rounded-full flex items-center justify-center cursor-pointer text-sky-600 dark:text-sky-400 hover:bg-raised-2';
 
 /**
- * Välj dag, a filter of the start page (docs/planning.md, "One list"; Lars, 2026-11-28): a month at a time, Monday
- * first, ‹ › to any month, the past too; a dot under a day with events (those the other filters let through), blue ahead
- * and grey behind. The list or table under it shows the month; a tap on a day shows that day, a second the month again.
+ * Datum, a filter of the start page (docs/planning.md, "One list"; Lars, 2026-11-28), in its chip's dropdown (Lars,
+ * 2026-11-30): a month at a time, Monday first, ‹ › to any month, the past too; a dot under a day with events (those the
+ * other filters let through), blue ahead and grey behind. A tap on a day chooses that day, a second the month again.
  */
 export function MonthFilter({
   month,
@@ -27,10 +27,8 @@ export function MonthFilter({
   /** The days that have events shown. */
   days: ReadonlySet<string>;
 }) {
-  const go = (next: string) => {
-    onMonth(next);
-    onDay(null);
-  };
+  // A month moved to: the page clears the day (Presentations), so moving in the dropdown does not count as a choice.
+  const go = (next: string) => onMonth(next);
   return (
     // As wide as a month reads well, not the page's width (Lars, 2026-11-28): days near square, at the left as the filters are.
     <div className="space-y-2 w-full max-w-sm">

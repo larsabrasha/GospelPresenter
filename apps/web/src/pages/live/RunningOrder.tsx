@@ -42,6 +42,7 @@ export function RunningOrder({
   overlays = [],
   lit,
   scrolls = true,
+  inCard = false,
 }: {
   items: PresentationItem[];
   slides: Map<string, ItemSlides>;
@@ -65,6 +66,11 @@ export function RunningOrder({
    * Program): no box of its own that would cut Lägg till's menu off when there are few rows (Lars, 2026-11-30).
    */
   scrolls?: boolean;
+  /**
+   * In a white card among a form's (an event's Program; Lars, 2026-11-30, variant E of a mockup): rows edge to edge with
+   * hairlines between, the chosen one a light blue rather than blue, and Lägg till its last row, as Medverkande's.
+   */
+  inCard?: boolean;
 }) {
   const db = useDb();
   const saveFailed = useSaveFailed();
@@ -150,7 +156,7 @@ export function RunningOrder({
         </div>
       )}
       {/* As wide as the description's box above; the live dot sits in the room at the left, outside the row. */}
-      <ol ref={listRef} className="pb-8 pl-5 pr-(--beside-scrollbar) select-none" aria-label={t('presentation.items')}>
+      <ol ref={listRef} className={`select-none ${inCard ? '' : 'pb-8 pl-5 pr-(--beside-scrollbar)'}`} aria-label={t('presentation.items')}>
         {items.map((item, i) => {
           const problem = slides.get(item.id)?.problem;
           const shown = item.id === shownId;
@@ -171,18 +177,19 @@ export function RunningOrder({
               // The row is the hover's room, edge to edge with the next; its pill is drawn 2 px in from top and bottom, so
               // the rows stand apart and the pointer still never falls between them (Lars, 2026-11-02): the row's button
               // reaches over those 2 px (its `before`), and the pointer is a hand all the way.
-              className="group relative py-0.5 text-sm scroll-mb-16 cursor-pointer"
+              className={`group relative scroll-mb-16 cursor-pointer ${inCard ? 'text-row border-t-[0.5px] border-separator first:border-t-0 [&:first-child>div]:rounded-t-xl' : 'text-sm py-0.5'}`}
             >
               {/* Centred in the 20px room left of the row. */}
               {shown && <span className="absolute -left-3.5 top-1/2 -translate-y-1/2 size-2 rounded-full bg-red-500" data-testid="live-dot" />}
               <div
                 // A pill on one line; with a comment or an overlay under the name, the same corners on a taller row, not an
                 // oval (Lars, 2026-11-25): half a one-line row's height, 36 px or 44 by touch.
-                className={`flex items-center pl-1 pr-1.5 touch:pr-0 rounded-[18px] touch:rounded-[22px] ${
-                  // Chosen as Inställningar's list marks its row (Lars, 2026-11-02): blue, its words white. While ticking, as
-                  // iOS's lists in edit mode, only the ticks and a light tint mark rows (Lars, 2026-11-03: the blue hid the tick).
+                className={`flex items-center ${inCard ? 'pl-2.5 pr-2 touch:pr-0.5 py-1' : 'pl-1 pr-1.5 touch:pr-0 rounded-[18px] touch:rounded-[22px]'} ${
+                  // Chosen as Inställningar's list marks its row (Lars, 2026-11-02): blue, its words white; in a card a light
+                  // blue. While ticking, as iOS's lists in edit mode, only the ticks and a light tint mark rows (Lars,
+                  // 2026-11-03: the blue hid the tick).
                   ticking ? (ticked.has(item.id) ? 'bg-sky-500/12 dark:bg-sky-400/18' : 'group-hover:bg-black/5 dark:group-hover:bg-white/10')
-                  : selected ? 'bg-sky-500 text-white [&_*]:text-white!' : shown ? 'bg-red-500/12 dark:bg-red-500/18' : 'group-hover:bg-black/5 dark:group-hover:bg-white/10'
+                  : selected ? (inCard ? 'bg-sky-500/10 dark:bg-sky-400/15' : 'bg-sky-500 text-white [&_*]:text-white!') : shown ? 'bg-red-500/12 dark:bg-red-500/18' : inCard ? 'group-hover:bg-black/[0.03] dark:group-hover:bg-white/[0.04]' : 'group-hover:bg-black/5 dark:group-hover:bg-white/10'
                 } ${lit?.has(item.id) ? 'added-glow' : ''} ${dragging === i ? `shadow-lg ${selected && !ticking ? '' : 'bg-surface dark:bg-raised'}` : ''} ${menu?.item.id === item.id ? 'ring-2 ring-inset ring-sky-500' : ''} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-sky-500`}
               >
                 {ticking ? (
@@ -243,7 +250,7 @@ export function RunningOrder({
           );
         })}
       </ol>
-      <div className={`${scrolls ? 'sticky bottom-0' : ''} pl-5 pr-(--beside-scrollbar) py-3 bg-ground lg:bg-sidebar`}>
+      <div className={inCard ? `border-separator ${items.length ? 'border-t-[0.5px]' : ''} ${ticking ? 'px-4 py-3' : ''}` : `${scrolls ? 'sticky bottom-0' : ''} pl-5 pr-(--beside-scrollbar) py-3 bg-ground lg:bg-sidebar`}>
         {ticking && ticked.size > 0 ? (
           <AppButton
             variant="plain"
@@ -259,9 +266,15 @@ export function RunningOrder({
           // A menu, as a phone's + (Lars, 2026-11-05): the kinds, then Rubrik. No wider than a phone's (Lars, 2026-11-29:
           // across an event's Program it was a bar).
           <Dropdown
-            className="w-full max-w-sm"
+            className={inCard ? 'w-full' : 'w-full max-w-sm'}
             menuClassName="min-w-56 p-1.5 rounded-xl!"
-            button={{ 'data-add-menu': true, className: `w-full flex items-center justify-center gap-2 h-9 touch:h-11 rounded-full text-sm cursor-pointer ${SKY_TINT}` }}
+            button={{
+              'data-add-menu': true,
+              // In a card, a row as Lägg till medverkande is (Lars, 2026-11-30); else a pill.
+              className: inCard
+                ? 'w-full flex items-center gap-2.5 px-4 min-h-12 rounded-b-xl text-row text-left cursor-pointer text-sky-600 dark:text-sky-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                : `w-full flex items-center justify-center gap-2 h-9 touch:h-11 rounded-full text-sm cursor-pointer ${SKY_TINT}`,
+            }}
             trigger={
               <>
                 <PlusIcon className="size-4" />

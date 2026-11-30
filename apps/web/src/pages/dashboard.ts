@@ -51,10 +51,15 @@ export function cellDate(date: string, today: string): string {
   return dateOf(date).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(other ? { year: 'numeric' } : {}) }).replace('.', '');
 }
 
+/** A month's name in a sentence, `YYYY-MM`, as the language writes it ("november", "November"), with the year as monthTitle. */
+export function monthName(month: string, today: string, withYear = false): string {
+  const year = withYear || month.slice(0, 4) !== today.slice(0, 4);
+  return dateOf(`${month}-01`).toLocaleDateString(locale(), { month: 'long', ...(year ? { year: 'numeric' } : {}) });
+}
+
 /** A month's caption, `YYYY-MM`: "November", with the year when it is not today's ("December 2025") or `withYear`. */
 export function monthTitle(month: string, today: string, withYear = false): string {
-  const year = withYear || month.slice(0, 4) !== today.slice(0, 4);
-  const name = dateOf(`${month}-01`).toLocaleDateString(locale(), { month: 'long', ...(year ? { year: 'numeric' } : {}) });
+  const name = monthName(month, today, withYear);
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

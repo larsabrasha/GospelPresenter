@@ -1,5 +1,5 @@
 // The start page (docs/planning.md, "One list"): under the church's name, what happens as Lista or Tabell, each row an
-// event; Lista by month with presentations without a date folded and the past behind a button where it ends; Välj dag,
+// event; Lista by month with presentations without a date folded and the past behind a button where it ends; Datum,
 // a filter, a month above it, the past too; Tabell as a sheet; a search; the view and the filters are this device's.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
@@ -52,22 +52,37 @@ test('Lista shows what is planned by month under the church’s name, folds what
   await expect(page.getByRole('heading', { name: 'Presentationsmallar', exact: true })).toBeVisible();
 });
 
-test('Välj dag, a filter, goes back to a past month, shows a day picked, and is still on after a reload', async () => {
+test('Datum, a filter in a dropdown, chooses a past month or a day in it, says which, and is still on after a reload', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await threePresentations(page);
   const lastWeek = fromToday(-7);
+  const datum = page.getByRole('button', { name: 'Datum', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Datum' });
 
-  await page.getByRole('button', { name: 'Välj dag', exact: true }).click();
-  if (lastWeek.slice(0, 7) !== fromToday(0).slice(0, 7)) await page.getByRole('button', { name: 'Föregående månad' }).click();
+  // The whole month of last week: the dropdown closes, and the chip says the month by its name.
+  await datum.click();
+  if (lastWeek.slice(0, 7) !== fromToday(0).slice(0, 7)) await picker.getByRole('button', { name: 'Föregående månad' }).click();
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/start-date-dropdown.png` });
+  await picker.getByRole('button', { name: /^Hela / }).click();
+  await expect(picker).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Förra veckan/ })).toBeVisible();
+  const month = new Date(`${lastWeek}T12:00`).toLocaleDateString('sv', { month: 'long' });
+  await expect(datum).toContainText(month.charAt(0).toUpperCase() + month.slice(1));
+
+  // Then a day in it: only that day's.
+  await datum.click();
   const day = new Date(`${lastWeek}T12:00`).toLocaleDateString('sv', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  await page.getByRole('button', { name: day, exact: true }).click();
+  await picker.getByRole('button', { name: day, exact: true }).click();
   await expect(page.getByRole('link', { name: /^(Förra veckan|Nästa vecka)/ })).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Välj dag', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(datum).toHaveAttribute('aria-pressed', 'true');
   if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/start-month.png` });
+
+  // ✕ takes the date away.
+  await page.getByRole('button', { name: 'Ta bort datum' }).click();
+  await expect(datum).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('Tabell is the sheet of what is planned, and takes the past in when asked', async () => {

@@ -27,8 +27,8 @@ import { mondayOf, weekNumber } from './calendar/week.ts';
 import { WeekView, type SlotAt } from './calendar/WeekView.tsx';
 import { EventsPrint } from './calendar/EventsPrint.tsx';
 import { usePrint } from '../ui/print.tsx';
-import { localToday, monthTitle } from './dashboard.ts';
-import { MonthFilter } from './StartCalendar.tsx';
+import { dateLabel, localToday, monthTitle } from './dashboard.ts';
+import { DateChip } from './DateChip.tsx';
 import { StartFilters, useStartFlags } from './StartFilters.tsx';
 import { START_VIEWS, StartMore, StartNew, StartViews, type StartView } from './StartHeader.tsx';
 import { UndatedRows } from './StartRows.tsx';
@@ -168,8 +168,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const filter = { presentation: flags.presentation, mine: flags.mine, query, day: pickingDay ? day : null };
   const keep = passes(filter, userId);
   const rows = useDataReading((db) => calendarList(db, scope), [JSON.stringify(scope)], CALENDAR_READS);
-  // The days with an event the filters other than the day let through: Kalender's dots.
-  const days = new Set((rows ?? []).filter(passes({ ...filter, day: null }, userId)).map((e) => e.date ?? ''));
+  // The days with an event the filters other than the day let through, in the month Datum's dropdown shows, read whether
+  // Datum is on or not: its dots.
+  const monthRows = useDataReading((db) => calendarList(db, { month }), [month], CALENDAR_READS);
+  const days = new Set((monthRows ?? []).filter(passes({ ...filter, day: null }, userId)).map((e) => e.date ?? ''));
   const shown = rows?.filter(keep);
   // The presentations without a date, as the core groups them (docs/view-models.md); how many events there are.
   const page = useData((db) => startPage(db, today), [today]);
@@ -276,8 +278,36 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       {page && counts && !empty && (
         <div className="space-y-4">
           <div className={`${column} mx-auto space-y-4`}>
-            <StartFilters flags={flags} onFlags={setFlags} query={query} onQuery={setQuery} pickDay={view !== 'week'} />
-            {pickingDay && <MonthFilter month={month} onMonth={setMonth} day={day} onDay={setDay} today={today} days={days} />}
+            <StartFilters
+              flags={flags}
+              onFlags={setFlags}
+              query={query}
+              onQuery={setQuery}
+              date={
+                view !== 'week' && (
+                  <DateChip
+                    on={flags.calendar}
+                    text={day ? dateLabel(day, today, false) : monthTitle(month, today)}
+                    month={month}
+                    onMonth={(m) => {
+                      setMonth(m);
+                      setDay(null);
+                    }}
+                    day={day}
+                    today={today}
+                    days={days}
+                    onPick={(d) => {
+                      setDay(d);
+                      if (!flags.calendar) setFlags({ ...flags, calendar: true });
+                    }}
+                    onClear={() => {
+                      setDay(null);
+                      setFlags({ ...flags, calendar: false });
+                    }}
+                  />
+                )
+              }
+            />
           </div>
           {view === 'list' && plain && !past && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} />}

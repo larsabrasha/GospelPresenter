@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { Dropdown } from '../../ui/Dropdown.tsx';
@@ -10,10 +9,8 @@ import type { AddChoice } from '../presentation-editor/AddItemDialog.tsx';
 // An event's Program with nothing in it (Lars, 2026-11-30, variant A of a mockup): as iOS shows an empty list, an icon,
 // what belongs here in a sentence, Lägg till filled as the one thing to do, and Börja från en mall… quieter beside it
 // (only before there is a presentation, which the template makes, and while there is a presentation template to pick).
-// `after` is what the card ends with (Öppna
-// presentation, when there is one).
 
-export function ProgramEmpty({ onAdd, onTemplate, after }: { onAdd: (choice: AddChoice) => void; onTemplate: (() => void) | null; after?: ReactNode }) {
+export function ProgramEmpty({ onAdd, onTemplate }: { onAdd: (choice: AddChoice) => void; onTemplate: (() => void) | null }) {
   return (
     // CARD without its overflow-hidden: Lägg till's menu reaches past the card, not cut by it (Lars, 2026-11-30).
     <div className={CARD.replace('overflow-hidden', '')}>
@@ -43,7 +40,6 @@ export function ProgramEmpty({ onAdd, onTemplate, after }: { onAdd: (choice: Add
           )}
         </div>
       </div>
-      {after}
     </div>
   );
 }

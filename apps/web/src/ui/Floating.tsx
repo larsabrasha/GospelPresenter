@@ -44,10 +44,11 @@ export function FloatingInput({
         id={inputId}
         placeholder={hideLabel ? (placeholder ?? label) : ' '}
         aria-label={hideLabel ? label : undefined}
-        className={`peer w-full h-12 px-4 ${hideLabel ? 'py-0' : 'pt-4 pb-0 placeholder-transparent'} ${box} disabled:opacity-50 disabled:cursor-default ${inputClassName ?? ''}`}
+        className={`peer w-full h-12 px-4 ${hideLabel ? 'py-0' : 'pt-4 pb-0 placeholder-transparent'} ${box} ${bare ? 'text-row' : ''} disabled:opacity-50 disabled:cursor-default ${inputClassName ?? ''}`}
       />
       {!hideLabel && (
-        <label htmlFor={inputId} className={LABEL}>
+        // Bare, in a card's row, the empty field's name is a row's size, as the rows beside it (Lars, 2026-11-30).
+        <label htmlFor={inputId} className={bare ? LABEL.replace('peer-placeholder-shown:text-sm', 'peer-placeholder-shown:text-row') : LABEL}>
           {label}
         </label>
       )}
@@ -115,7 +116,7 @@ export function FloatingTextarea({
         style={bare ? { minHeight: `calc(${rows}lh + 1.5rem)` } : undefined}
         className={
           bare
-            ? 'block w-full px-4 py-3 bg-transparent border-0 outline-none resize-none [field-sizing:content] overflow-hidden text-[15px]/6 text-stone-900 dark:text-stone-100'
+            ? 'block w-full px-4 py-3 bg-transparent border-0 outline-none resize-none [field-sizing:content] overflow-hidden text-row/6 text-stone-900 dark:text-stone-100'
             : `peer w-full pt-5 px-4 pb-2 ${BOX} border-stone-200 dark:border-stone-600 placeholder-transparent resize-y`
         }
       />

@@ -212,9 +212,9 @@ test('capture every page', async () => {
     }
   };
   const pages: [string, string, ((p: Page) => Promise<unknown>)?, ((p: Page) => Promise<unknown>)?][] = [
-    // The start page's two views and Välj dag, a filter; Lista chosen and Välj dag off again after, as both are kept.
+    // The start page's views and Datum, a filter with its dropdown open; Lista chosen, and the dropdown closed after.
     ['home', '/', (p) => p.getByRole('radio', { name: 'Lista' }).click()],
-    ['home-calendar', '/', (p) => p.getByRole('button', { name: 'Välj dag', exact: true }).click(), (p) => p.getByRole('button', { name: 'Välj dag', exact: true }).click()],
+    ['home-calendar', '/', (p) => p.getByRole('button', { name: 'Datum', exact: true }).click(), (p) => p.keyboard.press('Escape')],
     ['home-table', '/', (p) => p.getByRole('radio', { name: 'Tabell' }).click(), (p) => p.getByRole('radio', { name: 'Lista' }).click()],
     ['presentation', presentation],
     ['presentation-item', presentation, pickItem],

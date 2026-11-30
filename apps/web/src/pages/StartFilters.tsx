@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
-import { CalendarIcon, DesktopIcon, SearchIcon, UserIcon } from '../ui/icons.tsx';
+import { CheckIcon, DesktopIcon, SearchIcon, UserIcon } from '../ui/icons.tsx';
+import { CHIP, CHIP_OFF, CHIP_ON } from './DateChip.tsx';
 import { SimpleInput } from '../ui/SimpleInput.tsx';
 
 // The start page's filters (docs/planning.md, "One list"; Lars, 2026-11-28): a search, and quick filters that add up:
-// Välj dag (a month above the list), Med presentation and Mina (Saknar folk went, Lars 2026-11-29: what is missing is
+// Datum (a month in a dropdown, DateChip; Välj dag before), Med presentation and Mina (Saknar folk went, Lars 2026-11-29: what is missing is
 // not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
 
 export interface StartFlags {
@@ -36,21 +37,21 @@ export function useStartFlags(): [StartFlags, (f: StartFlags) => void] {
   return [flags, set];
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+/**
+ * A filter as Gmail's and Material's filter chips (Lars, 2026-11-30): off, white with a hairline, not grey as the app's
+ * buttons; on, a light blue with a tick in place of its icon, a choice that is on rather than a button pressed.
+ */
+function Chip({ on, icon, onClick, children }: { on: boolean; icon: ReactNode; onClick: () => void; children: ReactNode }) {
   return (
-    <AppButton
-      variant="plain"
-      aria-pressed={on}
-      className={`shrink-0 h-8 touch:h-9 px-3.5 rounded-full text-sm inline-flex items-center gap-1.5 cursor-pointer ${on ? 'bg-sky-500 text-white' : 'bg-stone-200/80 dark:bg-raised text-stone-600 dark:text-stone-300 hover:bg-stone-300/70 dark:hover:bg-raised-2'}`}
-      onClick={onClick}
-    >
+    <AppButton variant="plain" aria-pressed={on} className={`${CHIP} px-3.5 ${on ? CHIP_ON : CHIP_OFF}`} onClick={onClick}>
+      {on ? <CheckIcon className="size-4" /> : icon}
       {children}
     </AppButton>
   );
 }
 
-/** `pickDay` false: no Välj dag, where the view has its days already (Vecka). */
-export function StartFilters({ flags, onFlags, query, onQuery, pickDay = true }: { flags: StartFlags; onFlags: (f: StartFlags) => void; query: string; onQuery: (q: string) => void; pickDay?: boolean }) {
+/** `date`: Datum, its chip and its dropdown (DateChip); none where the view has its days already (Vecka). */
+export function StartFilters({ flags, onFlags, query, onQuery, date }: { flags: StartFlags; onFlags: (f: StartFlags) => void; query: string; onQuery: (q: string) => void; date?: ReactNode }) {
   const flip = (k: keyof StartFlags) => onFlags({ ...flags, [k]: !flags[k] });
   // Always shown (Lars, 2026-11-28): three are few enough, and Mina is worth seeing; a button to show them would cost a
   // tap and hide them from whoever has not found it.
@@ -70,20 +71,19 @@ export function StartFilters({ flags, onFlags, query, onQuery, pickDay = true }:
           row's 8 px): the chips start in line with the search and run to the edge, with room after the last. */}
       <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:pl-5 max-sm:after:content-[''] max-sm:after:w-3 max-sm:after:shrink-0">
         {/* Each with its icon, so the row reads as one set of filters (Lars, 2026-11-28). */}
-        {pickDay && (
-          <Chip on={flags.calendar} onClick={() => flip('calendar')}>
-            <CalendarIcon className="size-4" />
-            {t('start.pickDay')}
-          </Chip>
-        )}
-        <Chip on={flags.presentation} onClick={() => flip('presentation')}>
-          <DesktopIcon className="size-4" />
+        {date}
+        <Chip on={flags.presentation} icon={<DesktopIcon className="size-4" />} onClick={() => flip('presentation')}>
           {t('start.withPresentation')}
         </Chip>
-        <Chip on={flags.mine} onClick={() => flip('mine')}>
-          <UserIcon className="size-4" />
+        <Chip on={flags.mine} icon={<UserIcon className="size-4" />} onClick={() => flip('mine')}>
           {t('start.mine')}
         </Chip>
+        {/* Rensa while one is on, so it shows the list is narrowed, and the way back to all (Lars, 2026-11-30). */}
+        {((!!date && flags.calendar) || flags.presentation || flags.mine) && (
+          <AppButton variant="plain" className="shrink-0 h-8 touch:h-9 px-2 text-sm cursor-pointer text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300" onClick={() => onFlags({ calendar: false, presentation: false, mine: false })}>
+            {t('start.clearFilters')}
+          </AppButton>
+        )}
       </div>
     </div>
   );

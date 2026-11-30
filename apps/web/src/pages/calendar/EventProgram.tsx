@@ -9,7 +9,7 @@ import { addAfter } from '../../live/liveList.ts';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { CAPTION } from '../../ui/Group.tsx';
-import { RowChevron, ROW_HOVER } from '../../ui/List.tsx';
+import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { href } from '../../ui/router.ts';
 import type { ItemMenuSource } from '../live/ItemContextMenu.tsx';
 import { RunningOrder } from '../live/RunningOrder.tsx';
@@ -20,11 +20,14 @@ import type { EventPage } from './data.ts';
 import { useNewPresentationFor } from './NewPresentationFor.tsx';
 import { ProgramEmpty } from './ProgramEmpty.tsx';
 
-/** Öppna presentation, the row a Program's card ends with: on to the slides. */
+/**
+ * Öppna presentation ›, on to the slides: by the Program's heading, as iOS puts "Visa alla" (Lars, 2026-11-30, variant
+ * E of a mockup), a way on rather than a row of the list.
+ */
 const openPresentation = (id: string) => (
-  <a href={href({ page: 'presentation', id })} className={`flex items-center justify-between gap-3 px-4 min-h-11 rounded-b-xl border-t-[0.5px] border-separator no-underline text-sky-600 dark:text-sky-400 ${ROW_HOVER}`}>
+  <a href={href({ page: 'presentation', id })} className="inline-flex items-center gap-1 text-sm no-underline text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300">
     {t('event.openPresentation')}
-    <RowChevron />
+    <ChevronRightIcon className="size-3.5" />
   </a>
 );
 
@@ -106,13 +109,17 @@ export function EventProgram({ page }: { page: EventPage }) {
   return (
     <section aria-label={t('event.program')} className="space-y-1.5">
       {dialog}
-      <h2 className={CAPTION}>{t('event.program')}</h2>
-      {empty && <ProgramEmpty onAdd={(choice) => void choose(null, choice)} onTemplate={presentationId || !hasTemplates ? null : fromTemplate.start} after={presentationId && openPresentation(presentationId)} />}
-      {/* Nothing here cuts what overflows: Lägg till's menu reaches past the card when the Program is short. */}
+      <div className="flex items-baseline justify-between pr-4">
+        <h2 className={CAPTION}>{t('event.program')}</h2>
+        {presentationId && openPresentation(presentationId)}
+      </div>
+      {empty && <ProgramEmpty onAdd={(choice) => void choose(null, choice)} onTemplate={presentationId || !hasTemplates ? null : fromTemplate.start} />}
+      {/* A white card as Medverkande's; nothing here cuts what overflows: Lägg till's menu reaches past it when it is short. */}
       {!empty && (
-      <div className="rounded-xl bg-sidebar border-[0.5px] border-separator flex flex-col">
+      <div className="rounded-xl bg-surface border-[0.5px] border-separator flex flex-col">
         <RunningOrder
           scrolls={false}
+          inCard
           items={items}
           slides={data?.slides ?? new Map()}
           selectedId={selectedId}
@@ -128,7 +135,6 @@ export function EventProgram({ page }: { page: EventPage }) {
           }}
           overlays={data?.overlays ?? []}
         />
-        {presentationId && openPresentation(presentationId)}
       </div>
       )}
       {texts.dialogs}
