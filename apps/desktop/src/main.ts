@@ -15,7 +15,7 @@ import { statfs } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import type { GoogleConfig } from '@gp/server';
 import { mailConfigFrom, type RunningServer } from '@gp/server/node';
 import { answers, CLOUD, savedLan, saveLan, savedServer, saveServer, serverUrl } from './connection.ts';
@@ -318,6 +318,8 @@ app.whenReady().then(async () => {
     height: 800,
     title: 'Gospel Presenter',
     show: !hidden,
+    // The page's ground (app.css `--color-ground`, stone-100 or stone-950) until the page paints, not white.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0c0a09' : '#f5f5f4',
     webPreferences,
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 18, y: 19 } } : {}),
   });

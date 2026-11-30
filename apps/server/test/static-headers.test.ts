@@ -1,5 +1,6 @@
 // The static app's headers on Cloudflare (web/public/_headers, set without the Worker) are the Node server's
 // (src/static.ts): the same CSP and the rest on every file, `no-cache` outside /assets/, and hashed files kept.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { staticHeaders } from '../src/static.ts';
@@ -30,5 +31,17 @@ describe('the _headers file', () => {
     const { 'cache-control': cache, ...rest } = { ...file.get('/*'), ...file.get('/assets/*') };
     expect(rest).toEqual(staticHeaders('/assets/index-abc.js'));
     expect(cache).toContain('immutable');
+  });
+});
+
+describe('the CSP', () => {
+  it("allows index.html's inline theme script by its hash", () => {
+    const page = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+    const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? '';
+    const hash = `'sha256-${createHash('sha256').update(script).digest('base64')}'`;
+
+    const csp = staticHeaders('/')['content-security-policy'];
+
+    expect(csp).toContain(hash);
   });
 });

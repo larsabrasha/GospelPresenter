@@ -3,11 +3,12 @@
  * strict CSP (ADR 0007, decision 6). wa-sqlite compiles WebAssembly, React
  * sets inline style attributes, and pictures and sounds play from this
  * device's own copies as blob: URLs. `worker-src 'self'` covers the database
- * worker and the service worker (`/sw.js`).
+ * worker and the service worker (`/sw.js`). The hash is index.html's one inline
+ * script, which sets the theme before the first paint.
  */
 const STATIC_HEADERS = {
   'content-security-policy':
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; " +
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-z89DRbn8s0Nmga5llMSdNMTMZcd4IgJoKP+kA6c0I7g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; " +
     "connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',

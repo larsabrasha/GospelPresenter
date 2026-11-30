@@ -97,6 +97,8 @@
 
   /* The shell: the page never scrolls, its content does (Layout/MainLayout.razor). */
   html { @apply h-dvh overscroll-none overflow-hidden bg-ground text-stone-900 dark:text-stone-100; }
+  /* Light unless dark: index.html's `color-scheme: light dark` is only for the moment before this sheet. */
+  html { color-scheme: light; }
   html.dark { color-scheme: dark; }
   body { @apply flex flex-col h-full px-safe-top; }
   #root { @apply flex flex-col flex-1 min-h-0 overflow-auto; }

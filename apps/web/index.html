@@ -3,7 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <title>Gospel Presenter</title>
+    <!-- The theme before the first paint, as ui/theme.ts sets it, so a dark page never shows white while the app loads.
+         Allowed by its hash in the CSP (apps/server/src/static.ts, public/_headers), which a server test checks. -->
+    <script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches),h=document.documentElement;h.classList.toggle('dark',d);h.dataset.theme=d?'dark':'light'})()</script>
   </head>
   <body>
     <div id="root"></div>
