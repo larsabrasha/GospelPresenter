@@ -20,7 +20,7 @@ export function EventInfo({ presentation: p, manage, editing = false }: { presen
   const page = useDataReading((d) => (event ? eventPage(d, event.id) : Promise.resolve(null)), [event?.id ?? ''], CALENDAR_READS);
   if (event === undefined) return null;
   if (!event) return editing ? null : <AddToCalendar presentation={p} manage={manage} />;
-  if (editing) return page ? <EventForm page={page} /> : null;
+  if (editing) return page ? <EventForm page={page} pill /> : null;
   const when = [event.date ? fullDate(event.date, false) : '', whenText(event)].filter(Boolean).join(' · ');
   const description = event.description && event.description !== p.description ? event.description : null;
   return (

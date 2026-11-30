@@ -14,23 +14,31 @@ import { eventSuggestions, usePeople, type EventField, type EventPage as Page } 
 import { EventRooms } from './EventRooms.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
 import { PickerInput } from '../../ui/PickerInput.tsx';
+import { VisibilityPill } from './VisibilityPill.tsx';
 
 // An event's fields (docs/planning.md), on its page and in its presentation's info sheet (Lars, 2026-11-29: what is
-// edited there is the event): its title, when and where, whether it is shown outside the church, the description, the
-// note for those in the church only, and who does what; `children` after that (the event page's presentation). A
-// rental is a template and its note (Lars, 2026-11-30). Every field saves as it is changed.
+// edited there is the event): its title, when and where, the description, the note for those in the church only, and
+// who does what; `children` after that (the event page's presentation). Who may see it outside the church is the
+// pill by the page's title (VisibilityPill); `pill` puts it over the form where the page has no title of the event's
+// (the presentation's info sheet). A rental is a template and its note (Lars, 2026-11-30). Every field saves as it is
+// changed.
 
 /** A card whose rows may open a list over it (FieldEntries): CARD without its overflow-hidden. */
 const OPEN_CARD = 'bg-surface rounded-xl border-[0.5px] border-separator flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator';
 
-export function EventForm({ page, children }: { page: Page; children?: ReactNode }) {
+export function EventForm({ page, pill = false, children }: { page: Page; pill?: boolean; children?: ReactNode }) {
   const db = useDb();
   const trySave = useTrySave();
   const save = (args: Record<string, unknown>) => trySave(db.mutate('updateEvent', { id: page.id, ...args, at: Date.now() }));
   const allDay = !page.time;
   return (
     <>
-      <Group title={page.isTemplate ? t('event.template') : undefined} footer={t('event.publicHint')}>
+      {pill && (
+        <div className="flex justify-end">
+          <VisibilityPill eventId={page.id} visibility={page.visibility} />
+        </div>
+      )}
+      <Group title={page.isTemplate ? t('event.template') : undefined}>
         <AutoSaveField bare label={t('event.title')} showLabel value={page.title} maxChars={EVENT_LIMITS.title} onSave={(v) => save({ title: v })} />
         {/* Hela dagen, as iOS's Calendar: an event has times or is all day; no time is all day (Lars, 2026-11-28). Turned
             off, it takes 11–12 to change, as iOS gives a new event an hour. */}
@@ -62,8 +70,6 @@ export function EventForm({ page, children }: { page: Page; children?: ReactNode
         {/* The church's rooms, then the place as written: somewhere else, or a word to add (Lars, 2026-11-29). */}
         <EventRooms page={page} />
         <AutoSaveField bare label={page.rooms.length ? t('event.otherPlace') : t('event.place')} showLabel value={page.place ?? ''} maxChars={FIELD_RULES.location.max} onSave={(v) => save({ place: v })} />
-        {/* Who may see it outside the church, last of the first group (Lars, 2026-11-30): a switch, off by default. */}
-        <SwitchRow quiet title={t('event.public')} checked={page.visibility === 'shown'} onChange={(on) => void save({ visibility: on ? 'shown' : 'hidden' })} />
       </Group>
       <Group title={t('event.description')}>
         <AutoSaveField bare multiline rows={3} label={t('event.description')} value={page.description ?? ''} maxChars={5000} onSave={(v) => save({ description: v })} />

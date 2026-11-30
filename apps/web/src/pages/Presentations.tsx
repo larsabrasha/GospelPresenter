@@ -206,19 +206,33 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
     }
   });
 
+  // Tabell and Vecka take the window's width, up to a wide screen's, so many columns show without scrolling sideways
+  // (Lars, 2026-11-28); Lista keeps the reading column, and so do the title and the filters over every view (Lars,
+  // 2026-11-30: the top stays as on Lista).
+  const wide = view !== 'list' && !empty;
+  const column = wide ? 'w-full sm:w-180 self-center' : '';
   return (
-    // Tabell takes the window's width, up to a wide screen's, so many columns show without scrolling sideways (Lars,
-    // 2026-11-28); Lista keeps the reading column.
-    <PageContainer maxWidthClass={view !== 'list' && !empty ? 'sm:w-full max-w-[1600px]' : undefined}>
-      <PageHeader title={orgName} large>
-        <span className="flex items-center gap-2 max-sm:gap-1.5">
-          {!empty && <StartViews value={view} onChange={setView} phone={phone} />}
-          <StartMore onImport={() => setImporting(true)} onPrint={() => void printList()} manageTemplates={manageTemplates} />
-          <StartNew onClick={() => setNewEvent(true)} />
-        </span>
-      </PageHeader>
-      {ownLive && <OwnLive p={ownLive} />}
-      <LiveNow link={link} ownSessionId={ownSessionId} />
+    <PageContainer maxWidthClass={wide ? 'sm:w-full max-w-[1600px]' : undefined}>
+      <div className={column}>
+        <PageHeader title={orgName} large>
+          {/* The views and ⋯ a group of their own, set apart from + (Lars, 2026-11-30), which does, not shows. */}
+          <span className="flex items-center gap-5 max-sm:gap-3">
+            <span className="flex items-center gap-2 max-sm:gap-1.5">
+              {!empty && <StartViews value={view} onChange={setView} phone={phone} />}
+              <StartMore onImport={() => setImporting(true)} onPrint={() => void printList()} manageTemplates={manageTemplates} />
+            </span>
+            <StartNew onClick={() => setNewEvent(true)} />
+          </span>
+        </PageHeader>
+      </div>
+      {ownLive && (
+        <div className={column}>
+          <OwnLive p={ownLive} />
+        </div>
+      )}
+      <div className={column}>
+        <LiveNow link={link} ownSessionId={ownSessionId} />
+      </div>
       {picking && templates && (
         <TemplatePicker
           templates={templates}
@@ -261,8 +275,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       )}
       {page && counts && !empty && (
         <div className="space-y-4">
-          <StartFilters flags={flags} onFlags={setFlags} query={query} onQuery={setQuery} pickDay={view !== 'week'} />
-          {pickingDay && <MonthFilter month={month} onMonth={setMonth} day={day} onDay={setDay} today={today} days={days} />}
+          <div className={`${column} mx-auto space-y-4`}>
+            <StartFilters flags={flags} onFlags={setFlags} query={query} onQuery={setQuery} pickDay={view !== 'week'} />
+            {pickingDay && <MonthFilter month={month} onMonth={setMonth} day={day} onDay={setDay} today={today} days={days} />}
+          </div>
           {view === 'list' && plain && !past && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && !shown.length && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}

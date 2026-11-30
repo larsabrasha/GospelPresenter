@@ -2,7 +2,7 @@ import type { HTMLAttributes } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { SMALL_ACTION } from '../../ui/Group.tsx';
-import { DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
+import { DesktopIcon, GlobeIcon, PlusIcon } from '../../ui/icons.tsx';
 import { ListLinkRow, ListSection } from '../../ui/List.tsx';
 import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
@@ -57,6 +57,12 @@ function EventRow({ e, today, liveId, nav }: { e: ListRow; today: string; liveId
         <span className="flex items-center gap-1.5 shrink-0">
           {/* A small red dot, as Music marks what plays in a list: the card "Visas just nu" above says it. */}
           {live && <span role="img" aria-label={t('presentations.live')} title={t('presentations.live')} className="size-2 rounded-full bg-red-500" />}
+          {/* A globe on what the public calendar shows (VisibilityPill); the internal ones, most, carry nothing. */}
+          {e.visibility === 'shown' && (
+            <span role="img" aria-label={t('event.publicShort')} title={t('event.publicShort')}>
+              <GlobeIcon className="size-4 text-stone-400 dark:text-stone-500" />
+            </span>
+          )}
         </span>
       }
       after={<PresentationButton e={e} />}

@@ -1,5 +1,6 @@
 import { locale, t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
+import { GlobeIcon } from '../../ui/icons.tsx';
 import { href } from '../../ui/router.ts';
 import type { Room } from './data.ts';
 import { NO_ROOM, type Block, type Day } from './week.ts';
@@ -59,7 +60,14 @@ function EventBlock({ block, rooms, top, height }: { block: Block; rooms: Room[]
       className={`absolute box-border rounded-md px-1.5 py-1 text-xs leading-snug overflow-hidden no-underline ${toneOf(rooms, block.room).block} ${block.clash ? 'ring-[1.5px] ring-inset ring-red-600 dark:ring-red-400' : ''}`}
       style={{ top: top + 1, height: Math.max(height - 2, 18), left: `calc(${(block.lane / block.lanes) * 100}% + 2px)`, width: `calc(${100 / block.lanes}% - 4px)` }}
     >
-      <span className="block font-semibold truncate">{event.title || t('calendar.untitled')}</span>
+      <span className="flex items-center gap-1 font-semibold min-w-0">
+        <span className="truncate">{event.title || t('calendar.untitled')}</span>
+        {event.visibility === 'shown' && (
+          <span role="img" aria-label={t('event.publicShort')} title={t('event.publicShort')} className="shrink-0">
+            <GlobeIcon className="size-3 opacity-70" />
+          </span>
+        )}
+      </span>
       <span className="block truncate opacity-80">{meta}</span>
       {block.clash && <span className="inline-block mt-0.5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold">{t('week.clash')}</span>}
     </a>

@@ -62,7 +62,7 @@ export function InfoEdit({ presentation: p }: { presentation: Presentation }) {
       </Group>
       {theme}
       <Group title={t('presentation.description')}>
-        <AutoSaveField bare multiline rows={4} label={t('presentation.description')} value={p.description ?? ''} maxChars={FIELD_RULES.description.max} onSave={(v) => save({ description: v.trim() || null })} />
+        <AutoSaveField bare multiline rows={3} label={t('presentation.description')} value={p.description ?? ''} maxChars={FIELD_RULES.description.max} onSave={(v) => save({ description: v.trim() || null })} />
       </Group>
     </>
   );

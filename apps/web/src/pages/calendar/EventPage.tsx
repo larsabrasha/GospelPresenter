@@ -11,6 +11,7 @@ import { CALENDAR_READS, eventPage } from './data.ts';
 import { EventForm } from './EventForm.tsx';
 import { EventProgram } from './EventProgram.tsx';
 import { TemplatePresentation } from './TemplatePresentation.tsx';
+import { VisibilityPill } from './VisibilityPill.tsx';
 
 // An event's page, or a template's (docs/planning.md): when and where, the description, who does what, who may see
 // it outside the church, and the presentation on the screen. Every field saves as it is changed.
@@ -46,7 +47,8 @@ export function EventPage({ id }: { id: string }) {
   return (
     <PageContainer maxWidthClass={NARROW}>
       {dialog}
-      <DetailHeader backHref={back} title={page.title || t('calendar.untitled')} />
+      {/* Who may see it outside the church, by its title, at the header's right (VisibilityPill). */}
+      <DetailHeader backHref={back} title={page.title || t('calendar.untitled')} saved={<span className="absolute right-0"><VisibilityPill eventId={page.id} visibility={page.visibility} /></span>} />
       <EventForm page={page}>{page.isTemplate ? <TemplatePresentation page={page} /> : <EventProgram page={page} />}</EventForm>
       <Group>
         <AppButton variant="plain" className={DANGER_ROW} onClick={remove}>

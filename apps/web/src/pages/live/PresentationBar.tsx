@@ -9,7 +9,7 @@ import { useAppCommand } from '../../ui/appKeys.ts';
 import { useWide } from '../../ui/useWide.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { ChevronDownIcon, ChevronLeftIcon, CogIcon, PlayIcon, StopIcon } from '../../ui/icons.tsx';
-import { backToTemplates, href } from '../../ui/router.ts';
+import { backToTemplates, cameFrom, href, parseRoute } from '../../ui/router.ts';
 import { templateDetails } from '../templates.ts';
 import { markLiveStarting, playLiveLeaving } from './liveMotion.ts';
 import { SyncCloud } from '../../TopBar.tsx';
@@ -56,6 +56,12 @@ export function PresentationBar({
   const date = presentation.isTemplate ? null : presentation.eventDate;
   const rest = presentation.isTemplate ? templateDetails(presentation) : [presentation.time, presentation.location].filter(Boolean).join(' · ');
   const when = date || rest;
+  // ‹ leads where the presentation was opened from (Lars, 2026-11-30: an event's Program, back to the event), a link
+  // there; opened from the start page, or not from a page of the app, to the start page as before.
+  const from = cameFrom();
+  const fromPage = from ? parseRoute(new URL(from, location.href).pathname, new URL(from, location.href).search).page : null;
+  const back = from && fromPage !== 'presentations' && fromPage !== 'presentation' ? from : null;
+  const backLabel = presentation.isTemplate ? t('nav.backToTemplates') : back ? t('common.back') : t('nav.backToPresentations');
   const end = async () => {
     const ok = await ask({ title: funPick(t('live.end'), [t('fun.endTitle1'), t('fun.endTitle2'), t('fun.endTitle3')]), text: t('live.endText'), confirm: fun(t('live.end'), t('fun.endConfirm')), compact: true });
     if (!ok) return;
@@ -80,18 +86,18 @@ export function PresentationBar({
     >
       {dialog}
       {/* Back as iOS 27's: a round ‹ alone (Lars, 2026-11-02). */}
-      {/* A template's goes back to Mallar, where templates are kept. The sync's cloud beside it, when there is one:
+      {/* A template's goes back to Mallar, where templates are kept; a presentation's where it was opened from. The sync's cloud beside it, when there is one:
           the left was empty and the right full (Lars, 2026-11-05). */}
       <div className="justify-self-start flex items-center gap-3">
       <a
-        href={href({ page: presentation.isTemplate ? 'templates' : 'presentations' })}
+        href={presentation.isTemplate ? href({ page: 'templates' }) : (back ?? href({ page: 'presentations' }))}
         onClick={(e) => {
           if (!presentation.isTemplate) return;
           e.preventDefault();
           backToTemplates();
         }}
-        aria-label={t(presentation.isTemplate ? 'nav.backToTemplates' : 'nav.backToPresentations')}
-        title={t(presentation.isTemplate ? 'nav.backToTemplates' : 'nav.backToPresentations')}
+        aria-label={backLabel}
+        title={backLabel}
         className={ROUND_BACK}
       >
         <ChevronLeftIcon className="size-5" />

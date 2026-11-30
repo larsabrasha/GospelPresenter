@@ -109,11 +109,13 @@ export function FloatingTextarea({
         onChange={withMaxChars(maxChars, onChange)}
         ref={area}
         id={areaId}
-        rows={bare ? 3 : rows}
+        rows={rows}
         placeholder=" "
+        // Bare, it grows with what is written, from `rows` lines: fewer for what matters less (Lars, 2026-11-30: Anteckning).
+        style={bare ? { minHeight: `calc(${rows}lh + 1.5rem)` } : undefined}
         className={
           bare
-            ? 'block w-full px-4 py-3 bg-transparent border-0 outline-none resize-none [field-sizing:content] min-h-[calc(3lh+1.5rem)] overflow-hidden text-[15px]/6 text-stone-900 dark:text-stone-100'
+            ? 'block w-full px-4 py-3 bg-transparent border-0 outline-none resize-none [field-sizing:content] overflow-hidden text-[15px]/6 text-stone-900 dark:text-stone-100'
             : `peer w-full pt-5 px-4 pb-2 ${BOX} border-stone-200 dark:border-stone-600 placeholder-transparent resize-y`
         }
       />

@@ -324,10 +324,21 @@ interface EntryState {
   adminBack?: number;
   /** A template's editor opened from Mallar, which is one entry back. */
   fromTemplates?: boolean;
+  /** The page of the app this one was opened from, path and query: where its ‹ leads (Lars, 2026-11-30). */
+  from?: string;
 }
 
-/** A new entry for `url`, counting the admin pages opened since the page under them. */
+/**
+ * The page of the app this one was opened from, path and query, or null when it was not opened from one (the address
+ * bar, a reload of the first page). A link there, not a step back in the history.
+ */
+export function cameFrom(): string | null {
+  return (history.state as EntryState | null)?.from ?? null;
+}
+
+/** A new entry for `url`, counting the admin pages opened since the page under them, and saying where it came from. */
 function push(url: string) {
+  const from = location.pathname + location.search;
   const to = new URL(url, location.href);
   let state: EntryState | null = null;
   if (isAdminPage(parseRoute(to.pathname, to.search, to.hash))) {
@@ -337,7 +348,7 @@ function push(url: string) {
       if (back) state = { adminBack: back + 1 };
     }
   } else if (parseRoute(to.pathname).page === 'template' && currentRoute().page === 'templates') state = { fromTemplates: true };
-  history.pushState(state, '', url);
+  history.pushState({ ...state, from }, '', url);
   dispatchEvent(new Event(NAVIGATED));
   movedPage(); // a newer build waiting follows with a reload (newBuild.ts)
 }

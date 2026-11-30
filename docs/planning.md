@@ -35,7 +35,8 @@ The model in one sentence: "Startsidan visar det som händer i kyrkan. En presen
 en händelse." A row is a **händelse** (English: event).
 
 - **The start page** has the church's name as its title, and at its right Lista, Tabell and Vecka as icons (Tabell not
-  on a phone), ⋯ (Importera från Excel; for an Admin Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
+  on a phone) and ⋯, set apart from + (Lars, 2026-11-30); the title and the filters keep Lista's column in every view,
+  only Tabell's and Vecka's own content as wide as the window. ⋯ (Importera från Excel; for an Admin Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
   opens Ny händelse at once: no menu of presentation or event before it (Lars, 2026-11-29: fewer choices; a
   presentation without an event is rare), the template being the one choice, and Bara en presentation its last row.
   `n` does the same. A row opens its event; the button at its end, "Presentation", opens its presentation, and
@@ -78,8 +79,10 @@ en händelse." A row is a **händelse** (English: event).
   dragged into order, each row's menu (Lägg till efter, Kommentar, Arrangemang, Markera, Ta bort), what is added going
   after the selected item, else last (what is added is selected, so several keep their order), and Öppna
   presentation under them for the slides. It is the presentation's own running order, not a list of its own: the first
-  item added makes the presentation, with the event's title, linked; Från mall… starts it from a presentation template
-  instead (`EventProgram.tsx`). A picture item's pictures are edited in the presentation. A presentation
+  item added makes the presentation, with the event's title, linked; Börja från en mall… starts it from a presentation template
+  instead (`EventProgram.tsx`). Empty, it says so as iOS shows an empty list (Lars, 2026-11-30, from a mockup): an
+  icon, Inget program än, what belongs there in a sentence, Lägg till filled, and Börja från en mall… quieter under it
+  (`ProgramEmpty.tsx`). A picture item's pictures are edited in the presentation. A presentation
   shows its event in its info sheet. One with a date
   whose event went to the trash offers Lägg i kalendern, making a new one.
 
@@ -110,7 +113,7 @@ en händelse." A row is a **händelse** (English: event).
   keeps no pictures of its members, so the person's view shows their initials. A member who leaves stays a chip with
   their name; their view then says they are no longer in the church.
 - **Templates** (Händelsemallar, beside the Presentationsmallar): a title, a time, a place, a description, the fields (with
-  what is in them, when the template fills one in), Visa publikt, and the note. Ny händelse asks
+  what is in them, when the template fills one in), Intern or Publik, and the note. Ny händelse asks
   which template (or none: an event with no fields); the event is a copy, changed afterwards on its own, and nothing
   links it to the template. A template may name a presentation template (Presentation on its page; Lars, 2026-11-29:
   Gudstjänst holds the usual tasks and makes the presentation): an event made from it gets a presentation from that
@@ -121,9 +124,13 @@ en händelse." A row is a **händelse** (English: event).
 - **The note** (Anteckning, schema 32; Lars, 2026-11-30): free text for those in the church only, never shown outside
   it, under the description and told so ("Syns bara här i appen, aldrig publikt"): who rents the hall, a key to fetch.
   A template's is copied with the rest; the search finds it.
-- **Who may see it outside the church** (Visa publikt, a switch, the last row of the form's first group, told under it;
-  Lars, 2026-11-30): off, only the organisation's members; on, anyone sees its title, time, place and description once
-  the public calendar is built. Off on a new event and a new template; an event from a template takes the template's.
+- **Who may see it outside the church** (Lars, 2026-11-30): a pill by the title in the event's (and the template's)
+  header, Intern with a lock or Publik with a globe (on a phone the icon alone), always in sight, as a document's
+  sharing is; a tap opens the two, each told under its name. Not a row of the form, as it is seldom changed; in a
+  presentation's info sheet, which has no title of the event's, it stands over the form. Intern, only the
+  organisation's members; Publik, anyone sees its title, time, place and description once the public calendar is
+  built, and Lista and Vecka mark it with a globe. Intern on a new event and a new template; an event from a template
+  takes the template's.
   Synlighet before it, with Dölj publikt, Visa som upptaget and a word for it, was hard to explain and could go wrong:
   schema 32 hid each event shown as busy and dropped its word (`busy_word` stays, always null). A rental is a template
   (Uthyrning), its renter in the note; that its room is taken shows by the rooms. Fields are never shown outside the
@@ -165,7 +172,7 @@ en händelse." A row is a **händelse** (English: event).
 The calendar's tables (`events`, `event_fields`, schema 29; each dated presentation's event, schema 30), mutators and
 views in the core, and `GET /api/people`; the start page as one list of events (Lista, Kalender, Tabell, "Med
 presentation"), an event's page with its fields, persons and description, a person's view, the templates for an
-Admin, an event's note (schema 32), Visa publikt (stored and offered; nothing outside the church shows it until the
+Admin, an event's note (schema 32), Intern or Publik (stored and offered; nothing outside the church shows it until the
 public calendar is built), a presentation with a date always an event's, and the import. Its row in
 `docs/scenarios.md` and the e2e tests it names.
 
@@ -174,7 +181,7 @@ public calendar is built), a presentation with a date always an event's, and the
 - **Mine in the calendar feed**: the events where a field holds a member as a person (the start page's Mina) in their
   calendar subscription (spec 01, "Calendar subscription"), whose feed then carries events, not only presentations.
   Text that happens to be their name does not count.
-- **A public calendar**: a page and a feed a church links from its website, showing the events with Visa publikt on.
+- **A public calendar**: a page and a feed a church links from its website, showing the events that are Publik.
 - **Repeating**: an event made again every week or every other week up to a date, as separate events changed one by one
   afterwards; no rule kept that edits all of them.
 - **A month view** in Kalender, as the start page's.

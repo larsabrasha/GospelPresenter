@@ -1,14 +1,14 @@
 import { CLASSIC, type PresentationItem } from '@gp/core';
 import { useState } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
+import { listTemplates } from '../../db/queries.ts';
 import { presentationPage, PRESENTATION_PAGE_READS } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { addAfter } from '../../live/liveList.ts';
-import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
-import { CAPTION, TEXT_ACTION } from '../../ui/Group.tsx';
+import { CAPTION } from '../../ui/Group.tsx';
 import { RowChevron, ROW_HOVER } from '../../ui/List.tsx';
 import { href } from '../../ui/router.ts';
 import type { ItemMenuSource } from '../live/ItemContextMenu.tsx';
@@ -18,14 +18,24 @@ import { AddItemDialog, type AddChoice, type AddKind } from '../presentation-edi
 import { useItemTexts } from '../presentation-editor/HeaderDialog.tsx';
 import type { EventPage } from './data.ts';
 import { useNewPresentationFor } from './NewPresentationFor.tsx';
+import { ProgramEmpty } from './ProgramEmpty.tsx';
+
+/** Öppna presentation, the row a Program's card ends with: on to the slides. */
+const openPresentation = (id: string) => (
+  <a href={href({ page: 'presentation', id })} className={`flex items-center justify-between gap-3 px-4 min-h-11 rounded-b-xl border-t-[0.5px] border-separator no-underline text-sky-600 dark:text-sky-400 ${ROW_HOVER}`}>
+    {t('event.openPresentation')}
+    <RowChevron />
+  </a>
+);
 
 /**
  * An event's Program (Lars, 2026-11-29: planning writes the order of the service, edited as in the presentation): its
  * presentation's running order, the same list the presentation's page has (RunningOrder): Lägg till's every kind
  * through the same dialogs, rows dragged into order, each row's … (Lägg till efter, Kommentar, Arrangemang, Markera,
  * Ta bort). It is the presentation's own running order, not a list of its own: the first item added makes the
- * presentation, named for the event and linked; Från mall… starts it from a presentation template instead. Öppna
- * presentation goes on to its slides, where a picture item's pictures are edited.
+ * presentation, named for the event and linked; Börja från en mall… starts it from a presentation template instead.
+ * Öppna presentation goes on to its slides, where a picture item's pictures are edited. Empty, it says what belongs
+ * here (ProgramEmpty).
  */
 export function EventProgram({ page }: { page: EventPage }) {
   const db = useDb();
@@ -46,6 +56,8 @@ export function EventProgram({ page }: { page: EventPage }) {
   };
   const texts = useItemTexts(presentationId ?? '', added);
   const fromTemplate = useNewPresentationFor(page, false);
+  // Börja från en mall… only where there is one to pick: without, it made an empty presentation and seemed to do nothing.
+  const hasTemplates = !!useDataReading(listTemplates, [], ['presentations'])?.length;
   const items = data?.items ?? [];
   /** The presentation to add to: the event's, or a new one, named for the event and linked. */
   const ensure = async (): Promise<string | null> => {
@@ -89,11 +101,15 @@ export function EventProgram({ page }: { page: EventPage }) {
     },
     onRemove: (item) => void remove(item),
   };
+  // Nothing in it yet, once read: the empty Program (ProgramEmpty).
+  const empty = items.length === 0 && (!presentationId || data !== undefined);
   return (
     <section aria-label={t('event.program')} className="space-y-1.5">
       {dialog}
       <h2 className={CAPTION}>{t('event.program')}</h2>
+      {empty && <ProgramEmpty onAdd={(choice) => void choose(null, choice)} onTemplate={presentationId || !hasTemplates ? null : fromTemplate.start} after={presentationId && openPresentation(presentationId)} />}
       {/* Nothing here cuts what overflows: Lägg till's menu reaches past the card when the Program is short. */}
+      {!empty && (
       <div className="rounded-xl bg-sidebar border-[0.5px] border-separator flex flex-col">
         <RunningOrder
           scrolls={false}
@@ -112,18 +128,9 @@ export function EventProgram({ page }: { page: EventPage }) {
           }}
           overlays={data?.overlays ?? []}
         />
-        {!presentationId && (
-          <AppButton variant="plain" className={`${TEXT_ACTION} m-3 self-start`} onClick={fromTemplate.start}>
-            {t('event.fromTemplate')}
-          </AppButton>
-        )}
-        {presentationId && (
-          <a href={href({ page: 'presentation', id: presentationId })} className={`flex items-center justify-between gap-3 px-4 min-h-11 rounded-b-xl border-t-[0.5px] border-separator no-underline text-sky-600 dark:text-sky-400 ${ROW_HOVER}`}>
-            {t('event.openPresentation')}
-            <RowChevron />
-          </a>
-        )}
+        {presentationId && openPresentation(presentationId)}
       </div>
+      )}
       {texts.dialogs}
       {fromTemplate.picker}
       {adding && (

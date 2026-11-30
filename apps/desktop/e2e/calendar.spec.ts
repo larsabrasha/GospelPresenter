@@ -155,7 +155,7 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await shot(page, 'start-filtered-phone');
 });
 
-test('Visa publikt, off on a new event, is kept when turned on', async () => {
+test('the pill by an event’s title, Intern on a new event, is kept when Publik is chosen, and Lista shows a globe', async () => {
   // Arrange: a new event from Gudstjänst.
   host = await launch();
   const page = host.page;
@@ -163,16 +163,23 @@ test('Visa publikt, off on a new event, is kept when turned on', async () => {
   await openCalendar(page);
   await page.getByRole('button', { name: 'Ny händelse' }).first().click();
   await page.getByRole('button', { name: /^Gudstjänst/ }).click();
-  const shown = page.getByRole('switch', { name: 'Visa publikt' });
-  await expect(shown).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Vem som ser händelsen: Intern' })).toBeVisible();
 
-  // Act: a click, as the switch turns once the change is saved (check() wants it turned at once).
-  await shown.click();
-  await expect(shown).toBeChecked();
+  // Act
+  await page.getByRole('button', { name: 'Vem som ser händelsen: Intern' }).click();
+  await shot(page, 'event-pill-menu');
+  await page.getByRole('menuitemradio', { name: /^Publik/ }).click();
   await page.reload();
 
   // Assert
-  await expect(page.getByRole('switch', { name: 'Visa publikt' })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Vem som ser händelsen: Publik' })).toBeVisible();
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ }).getByRole('img', { name: 'Publik' })).toBeVisible();
+  if (process.env.GP_SHOTS) {
+    await page.getByRole('link', { name: /^Gudstjänst/ }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, 'event-pill-phone');
+  }
 });
 
 test('an event’s Anteckning, told to be seen only in the app, is kept', async () => {
@@ -406,6 +413,94 @@ test('what is added to an event’s Program goes after the selected item, and la
   // Assert: in place, and the last one added is the one selected.
   await expect(rows).toHaveText([/Välkomna/, /Bön/, /Predikan/, /Välsignelse/]);
   await expect(program.getByRole('button', { name: 'Bön', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('an empty Program says what belongs there, and gives way to the list once something is added', async () => {
+  // Arrange: a new event without a template, so nothing in its Program.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await startPage(page).click();
+  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  const program = page.getByRole('region', { name: 'Program' });
+  await expect(program.getByRole('heading', { name: 'Inget program än' })).toBeVisible();
+  // No presentation template in a new church, so nothing to start from.
+  await expect(program.getByRole('button', { name: 'Börja från en mall…' })).toHaveCount(0);
+  if (process.env.GP_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+      await page.reload();
+      await page.getByRole('region', { name: 'Program' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.GP_SHOTS}/program-empty-${theme}.png` });
+    }
+  }
+
+  // Act
+  await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  const menuWhole = await page.getByRole('menu').evaluate((m) => m.scrollHeight <= m.clientHeight);
+  await page.getByRole('menuitem', { name: 'Programpunkt' }).click();
+  await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByLabel('Till exempel Kollekt eller Bön').fill('Välkomna');
+  await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByRole('button', { name: 'Lägg till' }).click();
+
+  // Assert: Lägg till's menu was whole, not cut to the card and scrolled, and the list took the empty card's place.
+  expect(menuWhole).toBe(true);
+  await expect(program.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveText([/Välkomna/]);
+  await expect(program.getByRole('heading', { name: 'Inget program än' })).toHaveCount(0);
+});
+
+test('Börja från en mall… in an empty Program opens the presentation templates, and the one picked fills the Program', async () => {
+  // Arrange: a presentation template Söndag with a song, and a new event without a template.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Härlig är jorden', [['Verse 1', 'Härlig är jorden']]);
+  await closeAdmin(page);
+  await page.goto(new URL('/templates', page.url()).href);
+  await page.getByRole('button', { name: 'Skapa', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Skapa mall' }).getByLabel('Namn').fill('Söndag');
+  await page.getByRole('dialog', { name: 'Skapa mall' }).getByRole('button', { name: 'Skapa', exact: true }).click();
+  await addSongs(page, ['Härlig är jorden']);
+  await page.goto(new URL('/', page.url()).href);
+  await startPage(page).click();
+  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  const program = page.getByRole('region', { name: 'Program' });
+
+  // Act
+  await program.getByRole('button', { name: 'Börja från en mall…' }).click();
+  await page.getByRole('dialog', { name: 'Skapa presentation' }).getByRole('button', { name: /Söndag/ }).click();
+
+  // Assert
+  await expect(program.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveText([/Härlig är jorden/]);
+});
+
+test('a presentation opened from its event’s Program goes back to the event by its ‹', async () => {
+  // Arrange: an event, Gudstjänst, whose Program has Välkomna.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await startPage(page).click();
+  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  await page.getByLabel('Titel').fill('Gudstjänst');
+  await page.getByLabel('Titel').blur();
+  const program = page.getByRole('region', { name: 'Program' });
+  await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Programpunkt' }).click();
+  await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByLabel('Till exempel Kollekt eller Bön').fill('Välkomna');
+  await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByRole('button', { name: 'Lägg till' }).click();
+  await expect(program).toContainText('Välkomna');
+  const event = page.url();
+
+  // Act
+  await program.getByRole('link', { name: 'Öppna presentation' }).click();
+  await expect(page.getByTestId('presentation-bar')).toBeVisible();
+  await page.getByTestId('presentation-bar').getByRole('link', { name: 'Tillbaka', exact: true }).click();
+
+  // Assert
+  await expect(page).toHaveURL(event);
+  await expect(page.getByRole('region', { name: 'Program' })).toContainText('Välkomna');
 });
 
 test('Lägg till’s menu in an event’s Program is whole on a phone when the Program has one item', async () => {
