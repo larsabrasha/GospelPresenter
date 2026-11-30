@@ -118,10 +118,12 @@ export function PageHeader({ title, large, children }: { title: string; large?: 
         {actions && <div className="relative flex items-center justify-end px-5 empty:hidden">{actions}</div>}
       </>
     );
+  // A large title on a phone stands under its actions, as iOS's large titles do (Lars, 2026-11-30: a long church name
+  // pushed + off the screen beside it).
   return (
-    <div className="relative flex items-center justify-between px-5">
-      <h1 className={`text-xl/7 font-bold dark:text-stone-100 ${large ? 'max-sm:text-[34px]/tight' : ''}`}>{title}</h1>
-      {actions}
+    <div className={`relative flex items-center justify-between gap-3 px-5 ${large ? 'max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-1' : ''}`}>
+      <h1 className={`min-w-0 text-xl/7 font-bold dark:text-stone-100 ${large ? 'max-sm:text-[34px]/tight break-words' : ''}`}>{title}</h1>
+      {actions && <div className={`flex items-center ${large ? 'max-sm:self-end' : ''}`}>{actions}</div>}
     </div>
   );
 }

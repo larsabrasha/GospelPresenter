@@ -7,7 +7,7 @@ import { ListLinkRow, ListSection } from '../../ui/List.tsx';
 import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, monthTitle } from '../dashboard.ts';
-import { DateTile } from '../StartRows.tsx';
+import { DateTile, withToday } from '../StartRows.tsx';
 import { whenText, type ListRow } from './data.ts';
 import { useNewPresentationFor } from './NewPresentationFor.tsx';
 
@@ -48,9 +48,9 @@ function EventRow({ e, today, liveId, nav }: { e: ListRow; today: string; liveId
   return (
     <ListLinkRow
       href={href({ page: 'event', id: e.id })}
-      start={<DateTile date={e.date} today={e.date === today} />}
+      start={<DateTile date={e.date} />}
       title={e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>}
-      subtitle={[whenText(e), e.where, who].filter(Boolean).join(' · ') || undefined}
+      subtitle={withToday(e.date === today, whenText(e), e.where, who)}
       subtitleTitle={e.date ? fullDate(e.date) : undefined}
       nav={nav}
       end={

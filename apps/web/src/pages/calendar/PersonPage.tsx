@@ -8,7 +8,7 @@ import { DetailHeader, PageContainer } from '../../ui/PageContainer.tsx';
 import { initials } from '../../ui/syncState.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, localToday } from '../dashboard.ts';
-import { DateTile } from '../StartRows.tsx';
+import { DateTile, withToday } from '../StartRows.tsx';
 import { CALENDAR_READS, personEvents, usePeople, whenText } from './data.ts';
 
 // A member as a field names them (docs/planning.md, "A person"): their name, their coming events with the fields they
@@ -50,9 +50,9 @@ export function PersonPage({ id, admin }: { id: string; admin: boolean }) {
               <ListLinkRow
                 key={e.id}
                 href={href({ page: 'event', id: e.id })}
-                start={<DateTile date={e.date} today={e.date === today} />}
+                start={<DateTile date={e.date} />}
                 title={e.title || t('calendar.untitled')}
-                subtitle={[whenText(e), e.fields.join(', ')].filter(Boolean).join(' · ')}
+                subtitle={withToday(e.date === today, whenText(e), e.fields.join(', '))}
                 subtitleTitle={e.date ? fullDate(e.date) : undefined}
               />
             ))}

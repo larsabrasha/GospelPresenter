@@ -1,5 +1,5 @@
 import type { Presentation } from '@gp/core';
-import { useState, type HTMLAttributes } from 'react';
+import { useState, type HTMLAttributes, type ReactNode } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { CalendarIcon, ChevronDownIcon, ChevronRightIcon } from '../ui/icons.tsx';
@@ -8,17 +8,34 @@ import { href } from '../ui/router.ts';
 import { fullDate, tileOf } from './dashboard.ts';
 
 // The start page's rows (Lars, 2026-11-27: as a calendar): each with its date in a tile at its start, a little wider
-// than tall and all grey, today's a darker grey (Lars, 2026-11-28: red read as a holiday), its time and place under its
-// name and no number of items; what has no date folded into one row.
+// than tall, as a sheet of Calendar's icon on an iPhone (Lars, 2026-11-30: known from there, and the grey made the page
+// grey; red was left on 2026-11-28 as it read as a holiday): white, the weekday in red capitals, today's as the rest;
+// its time and place under its name, "Idag" before them on today's (Lars, 2026-11-30: a tile all red, or a circle,
+// did not say it as plainly), and no number of items; what has no date folded into one row.
+
+/**
+ * The line under a row's name: "Idag" first on today's, darker and bolder than the time after it, not red (Lars,
+ * 2026-11-30: red is "Visas just nu"'s), then what is given.
+ */
+export function withToday(isToday: boolean, ...parts: (string | null | undefined | false)[]): ReactNode {
+  const rest = parts.filter(Boolean).join(' · ');
+  if (!isToday) return rest || undefined;
+  return (
+    <>
+      <span className="font-semibold text-stone-700 dark:text-stone-200">{t('presentations.today')}</span>
+      {rest && ` · ${rest}`}
+    </>
+  );
+}
 
 const TILE = 'w-12 shrink-0 rounded-lg flex flex-col items-center justify-center py-1';
-const GREY_TILE = `${TILE} bg-stone-100 dark:bg-white/10`;
+const SHEET = `${TILE} bg-white dark:bg-raised ring-1 ring-inset ring-stone-950/10 dark:ring-white/10`;
 
-/** A tile without a date: a calendar in grey, as tall as a dated one. */
-const EMPTY_TILE = `${GREY_TILE} h-14 text-stone-400 dark:text-stone-500`;
+/** A tile without a date: a calendar in grey on the sheet, as tall as a dated one. */
+const EMPTY_TILE = `${SHEET} h-14 text-stone-400 dark:text-stone-500`;
 
-/** The weekday, the day and the month, on grey; today's on a darker grey. A calendar for one without a date. */
-export function DateTile({ date, today }: { date: string | null | undefined; today: boolean }) {
+/** The weekday in red, the day and the month, on white. A calendar for one without a date. */
+export function DateTile({ date }: { date: string | null | undefined }) {
   if (!date)
     return (
       <span aria-hidden="true" className={EMPTY_TILE}>
@@ -27,33 +44,22 @@ export function DateTile({ date, today }: { date: string | null | undefined; tod
     );
   const { weekday, day, month } = tileOf(date);
   return (
-    <span aria-hidden="true" className={`${today ? `${TILE} bg-stone-300 dark:bg-white/25` : GREY_TILE} h-14`}>
-      <span className="text-[11px]/3.5 font-semibold text-stone-500 dark:text-stone-400">{weekday}</span>
+    <span aria-hidden="true" className={`${SHEET} h-14`}>
+      <span className="text-[10px]/3.5 font-bold uppercase tracking-wide text-red-600 dark:text-red-400">{weekday}</span>
       <span className="text-lg/5 font-semibold tabular-nums">{day}</span>
       <span className="text-[11px]/3.5 text-stone-500 dark:text-stone-400">{month}</span>
     </span>
   );
 }
 
-/** A presentation: its tile, its name (today's with "Idag" beside it), and under it its time and place. */
+/** A presentation: its tile, its name, and under it its time and place, "Idag" first on today's. */
 function PresentationRow({ p, today, live, nav }: { p: Presentation; today: string; live: boolean; nav?: HTMLAttributes<HTMLAnchorElement> }) {
-  const isToday = p.eventDate === today;
   return (
     <ListLinkRow
       href={href({ page: 'presentation', id: p.id })}
-      start={<DateTile date={p.eventDate} today={isToday} />}
-      title={
-        <>
-          {p.name}
-          {/* Hidden from the link's name, which stays the presentation's; the tile's red says it too. */}
-          {isToday && (
-            <span aria-hidden="true" className="ml-2 align-[2px] px-2 py-px rounded-full bg-red-500 text-white text-[11px] font-semibold">
-              {t('presentations.today')}
-            </span>
-          )}
-        </>
-      }
-      subtitle={[p.time, p.location].filter(Boolean).join(' · ') || undefined}
+      start={<DateTile date={p.eventDate} />}
+      title={p.name}
+      subtitle={withToday(p.eventDate === today, p.time, p.location)}
       subtitleTitle={p.eventDate ? fullDate(p.eventDate) : undefined}
       nav={nav}
       end={

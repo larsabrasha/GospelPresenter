@@ -297,6 +297,9 @@ test('a free hour tapped in Vecka books it: the event takes that hour and the ro
       await page.reload();
       await page.getByRole('group', { name: 'Veckans dagar' }).getByRole('button').first().click();
       await shot(page, `week-phone-${theme}`);
+      await page.getByRole('radio', { name: 'Lista' }).click();
+      await shot(page, `list-phone-${theme}`);
+      await page.getByRole('radio', { name: 'Vecka' }).click();
     }
   }
 });
