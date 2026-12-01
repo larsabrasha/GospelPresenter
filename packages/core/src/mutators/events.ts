@@ -5,6 +5,7 @@ import { FIELD_RULES } from '../mutation.ts';
 import { eventFields, eventRooms, events, presentations, rooms } from '../schema.ts';
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 import { eventDescription, eventLocation, eventTime } from './presentations.ts';
+import { requireRentalRight } from './rentals.ts';
 import { copyTemplate } from './templates.ts';
 
 // ------------------------------------------------------------------ the calendar (docs/planning.md)
@@ -37,10 +38,14 @@ async function eventOf(tx: Tx, eventId: string): Promise<EventRow | undefined> {
   return row;
 }
 
-/** The event to change, if there is one, by one who may: a template's by those who manage templates. */
+/**
+ * The event to change, if there is one, by one who may: a template's by those who manage templates, a rental's by an
+ * Admin while the church has rentals on (rentals.ts).
+ */
 export async function editable(tx: Tx, eventId: string, ctx: MutatorCtx): Promise<EventRow | undefined> {
   const row = await eventOf(tx, eventId);
   requirePermission(ctx, row?.isTemplate ? 'ManageTemplates' : 'ManageEvents');
+  await requireRentalRight(tx, row?.renter, ctx);
   return row;
 }
 
@@ -93,7 +98,9 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
   limit((n?.n ?? 0) >= (a.isTemplate ? EVENT_LIMITS.templates : EVENT_LIMITS.events), a.isTemplate ? 'templates' : 'events');
   const from = a.template ? await eventOf(tx, a.template) : undefined;
   const t = from?.isTemplate && from.deletedAt === null ? from : undefined;
-  const pick = <K extends keyof typeof details>(k: K) => (a[k] !== undefined ? a[k] : (t?.[k] ?? null));
+  // A rental's template makes a rental, and so an Admin's while the church has rentals on.
+  await requireRentalRight(tx, t?.renter, ctx);
+  const pick =<K extends keyof typeof details>(k: K) => (a[k] !== undefined ? a[k] : (t?.[k] ?? null));
   const when = { date: a.date, time: pick('time'), place: pick('place') };
   await tx.insert(events).values({
     id: a.id,
@@ -103,6 +110,8 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
     endTime: pick('endTime'),
     description: pick('description'),
     note: pick('note'),
+    renter: t?.renter ?? null,
+    renterContact: t?.renterContact ?? null,
     visibility: a.visibility ?? (t?.visibility as typeof a.visibility) ?? 'hidden',
     busyWord: null,
     presentationId: null,

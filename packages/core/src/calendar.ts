@@ -21,6 +21,8 @@ export const EVENT_LIMITS = {
   entry: 200,
   title: 200,
   note: 5000,
+  renter: 200,
+  renterContact: 1000,
   importAtOnce: 1000,
   rooms: 100,
   roomName: 100,

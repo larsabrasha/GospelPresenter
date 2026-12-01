@@ -10,6 +10,7 @@ import { fullDate, monthTitle } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
 import { whenText, type ListRow } from './data.ts';
 import { useNewPresentationFor } from './NewPresentationFor.tsx';
+import { useRentals } from './Rentals.tsx';
 
 // The start page's rows (docs/planning.md, "One list"): each an event, its tile, its title, when and where and the
 // first filled fields. A tap opens the event; the button at its end goes straight to its
@@ -42,8 +43,9 @@ export function PresentationButton({ e }: { e: Pick<ListRow, 'id' | 'title' | 'p
 }
 
 /** An event as a row of the start page's lists; `liveId` is the presentation this window presents. */
-function EventRow({ e, today, liveId, nav }: { e: ListRow; today: string; liveId?: string; nav?: HTMLAttributes<HTMLAnchorElement> }) {
-  const who = e.filled.map((f) => `${f.name}: ${f.text}`).join(' · ');
+function EventRow({ e, today, liveId, nav, rentals }: { e: ListRow; today: string; liveId?: string; nav?: HTMLAttributes<HTMLAnchorElement>; rentals: boolean }) {
+  // A rental's renter where another event has its first fields (Rentals.tsx), while the church has rentals on.
+  const who = rentals && e.renter !== null ? e.renter || t('rental.title') : e.filled.map((f) => `${f.name}: ${f.text}`).join(' · ');
   const live = !!e.presentation && e.presentation.id === liveId;
   return (
     <ListLinkRow
@@ -80,12 +82,13 @@ export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: str
   }
   const starts = months.map((_, i) => months.slice(0, i).reduce((n, m) => n + m.rows.length, 0));
   const list = useRovingList(rows.length);
+  const rentals = useRentals().on;
   return (
     <div className="space-y-5" onKeyDown={list.onKeyDown}>
       {months.map((m, mi) => (
         <ListSection key={m.month} title={monthTitle(m.month, today)}>
           {m.rows.map((e, i) => (
-            <EventRow key={e.id} e={e} today={today} liveId={liveId} nav={list.item(starts[mi]! + i)} />
+            <EventRow key={e.id} e={e} today={today} liveId={liveId} nav={list.item(starts[mi]! + i)} rentals={rentals} />
           ))}
         </ListSection>
       ))}

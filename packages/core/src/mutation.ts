@@ -54,6 +54,9 @@ export const DEFAULT_THEME_SETTING = 'defaultThemeId';
 
 export const REMOTE_CONTROL_SETTING = 'remoteControl';
 
+/** Uthyrning, an experiment a Superadmin turns on for one church (docs/planning.md, "Rentals"): `on` while it is. */
+export const RENTALS_SETTING = 'rentals';
+
 /**
  * Remote control for the whole organisation (TODO.md "Remote control for the
  * whole organisation"): never, the presenter's own toggle (LIVE-R39), or always.

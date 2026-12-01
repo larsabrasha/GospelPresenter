@@ -1,14 +1,14 @@
 // The calendar's views (docs/planning.md): Kalender's Lista and Tabell, an event's page, the templates, what typing in a
 // field offers, a person's coming events, and the event a presentation is linked to. Worked out once for every shell.
 import { entryText, isMissing, type FieldEntry } from '../calendar.ts';
-import { MutationError } from '../mutation.ts';
+import { MutationError, RENTALS_SETTING } from '../mutation.ts';
 import { argsOf, idOf, isObj, type Obj } from './serde.ts';
 import type { RunSql } from './sql.ts';
 
 /** An event's rooms (docs/planning.md, "Rooms"), by name, as a JSON array of {id, name}. */
 const ROOMS = `(SELECT json_group_array(json_object('id', id, 'name', name)) FROM (SELECT r.id, r.name FROM event_rooms er
   JOIN rooms r ON r.id = er.room_id WHERE er.event_id = e.id ORDER BY r.name, r.id))`;
-const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.note, e.visibility, e.presentation_id, e.updated_at, ${ROOMS}`;
+const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.note, e.visibility, e.presentation_id, e.updated_at, ${ROOMS}, e.renter, e.renter_contact`;
 /** The linked presentation's name, when it is there and out of the trash. */
 const PRESENTATION_NAME = '(SELECT p.name FROM presentations p WHERE p.id = e.presentation_id AND p.deleted_at IS NULL)';
 
@@ -24,14 +24,15 @@ function roomsOf(json: unknown): { id: string; name: string }[] {
 
 /**
  * An event's row: its fields as the shells name them, its rooms, `where` (the rooms' names and then its place as
- * written, the one text to show), and its presentation, if it is there.
+ * written, the one text to show), its presentation, if it is there, and its renter (a rental's; docs/planning.md,
+ * "Rentals"), which the shells show only while the church has rentals on.
  */
 function eventRow(r: unknown[]) {
-  const [id, title, date, time, endDate, endTime, place, description, note, visibility, presentationId, updatedAt, roomsJson, presentationName] = r;
+  const [id, title, date, time, endDate, endTime, place, description, note, visibility, presentationId, updatedAt, roomsJson, renter, renterContact, presentationName] = r;
   const presentation = presentationId && typeof presentationName === 'string' ? { id: presentationId, name: presentationName } : null;
   const rooms = roomsOf(roomsJson);
   const where = [...rooms.map((x) => x.name), place].filter(Boolean).join(', ') || null;
-  return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt };
+  return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt, renter: renter ?? null, renterContact: renterContact ?? null };
 }
 
 /** A field's entries as stored, those that do not read left out. */
@@ -109,7 +110,7 @@ async function eventsAndFields(sql: RunSql, args: unknown) {
 function facets(e: ReturnType<typeof eventRow>, fields: Field[]) {
   const entries = fields.flatMap((f) => f.entries);
   const persons = [...new Set(entries.flatMap((x) => ('person' in x ? [x.person] : [])))];
-  const words = [e.title, e.where, e.description, e.note, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
+  const words = [e.title, e.where, e.description, e.note, e.renter, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
   return { persons, search: words.join(' ').toLocaleLowerCase('sv') };
 }
 
@@ -211,6 +212,13 @@ export async function presentationEventView(args: unknown, sql: RunSql) {
   const presentationId = idOf(argsOf(args), 'presentationId');
   const [r] = await sql(`SELECT ${EVENT_COLUMNS}, NULL FROM events e WHERE e.presentation_id = ? AND e.is_template = 0 AND e.deleted_at IS NULL`, [presentationId]);
   return r ? eventRow(r) : null;
+}
+
+/** `rentalsView`: whether the church has Uthyrning on, the experiment a Superadmin turns on (docs/planning.md, "Rentals"). */
+export async function rentalsView(args: unknown, sql: RunSql) {
+  argsOf(args);
+  const [r] = await sql('SELECT value FROM org_settings WHERE id = ?', [RENTALS_SETTING]);
+  return r?.[0] === 'on';
 }
 
 /** `roomsView`: the church's rooms by name (docs/planning.md, "Rooms"), for Lokaler and an event's place. */

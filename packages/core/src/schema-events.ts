@@ -31,6 +31,13 @@ export const events = sqliteTable('events', {
   updatedAt: integer('updated_at'),
   /** For those in the church only, never shown outside it: who rents the hall, a key to fetch. Last, as schema 32 added it. */
   note: text('note'),
+  /**
+   * Who rents the room (docs/planning.md, "Rentals", schema 33): an event with a renter, empty while unnamed, is a
+   * rental; null for one that is not. Shown only while the experiment is on, and changed only by an Admin then.
+   */
+  renter: text('renter'),
+  /** How to reach the renter: free text, lines of a name, a phone number, an address; null for none. */
+  renterContact: text('renter_contact'),
 });
 
 /**

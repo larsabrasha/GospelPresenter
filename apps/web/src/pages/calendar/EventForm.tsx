@@ -14,14 +14,15 @@ import { eventSuggestions, usePeople, type EventField, type EventPage as Page } 
 import { EventRooms } from './EventRooms.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
 import { PickerInput } from '../../ui/PickerInput.tsx';
+import { RentalGroup } from './Rentals.tsx';
 import { VisibilityPill } from './VisibilityPill.tsx';
 
 // An event's fields (docs/planning.md), on its page and in its presentation's info sheet (Lars, 2026-11-29: what is
 // edited there is the event): its title, when and where, the description, the note for those in the church only, and
 // who does what; `children` after that (the event page's presentation). Who may see it outside the church is the
 // pill by the page's title (VisibilityPill); `pill` puts it over the form where the page has no title of the event's
-// (the presentation's info sheet). A rental is a template and its note (Lars, 2026-11-30). Every field saves as it is
-// changed.
+// (the presentation's info sheet). Uthyrning, an experiment, has a group of its own after the note (Rentals.tsx). Every
+// field saves as it is changed.
 
 /** A card whose rows may open a list over it (FieldEntries): CARD without its overflow-hidden. */
 const OPEN_CARD = 'bg-surface rounded-xl border-[0.5px] border-separator flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator';
@@ -77,6 +78,7 @@ export function EventForm({ page, pill = false, children }: { page: Page; pill?:
       <Group title={t('event.note')} footer={t('event.noteHint')}>
         <AutoSaveField bare multiline rows={2} label={t('event.note')} value={page.note ?? ''} maxChars={EVENT_LIMITS.note} onSave={(v) => save({ note: v })} />
       </Group>
+      <RentalGroup page={page} />
       <Fields page={page} />
       {children}
     </>

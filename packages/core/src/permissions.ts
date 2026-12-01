@@ -31,6 +31,7 @@ export type Permission =
   | 'ManageOverlays'
   | 'ViewEvents'
   | 'ManageEvents'
+  | 'ManageRentals'
   | 'ViewUsers'
   | 'ManageUsers'
   | 'ManageRemoteDisplays'
@@ -42,11 +43,13 @@ export type Permission =
 const everyone: Permission[] = ['ViewPresentations', 'ManagePresentations', 'ViewTemplates', 'ViewSongs', 'ManageSongs', 'ViewBibles', 'ViewThemes', 'ViewImages', 'ManageImages', 'ViewAudios', 'ManageAudios', 'ViewVideos', 'ManageVideos', 'ViewOverlays', 'ManageOverlays', 'ViewEvents', 'ManageEvents'];
 /**
  * Importing and deleting Bibles, and making and editing templates, is for admins (D24); everyone uses them.
- * The organisation's settings (remote control, CCLI collection) and the CCLI report are for admins too (SONG-R4, 02 Q11).
+ * The organisation's settings (remote control, CCLI collection) and the CCLI report are for admins too (SONG-R4, 02 Q11),
+ * and so are rentals while that experiment is on (docs/planning.md, "Rentals"; Lars, 2026-11-30).
  */
 const admin: Permission[] = [
   ...everyone,
   'ManageTemplates',
+  'ManageRentals',
   'ManageBibles',
   'ManageThemes',
   'ViewUsers',

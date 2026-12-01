@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { RemoteControlPolicy } from '@gp/core';
 import { orgRemoteControl } from '../db/queries.ts';
-import { useData, useDb } from '../db/react.tsx';
+import { useData, useDataReading, useDb } from '../db/react.tsx';
 import { t, type TextKey } from '../i18n.ts';
-import { GROUP_ROW, Group, PopUp } from '../ui/Group.tsx';
+import { useTrySave } from '../ui/AutoSave.tsx';
+import { GROUP_ROW, Group, PopUp, SwitchRow } from '../ui/Group.tsx';
+import { rentalsOn } from './calendar/data.ts';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
 import { useToast } from '../ui/Toast.tsx';
 import { LegacyImport } from './LegacyImport.tsx';
@@ -20,7 +22,7 @@ const POLICIES: { value: RemoteControlPolicy; label: TextKey; description: TextK
  * the whole organisation"): remote control, the export, and the import of an export (docs/import-from-1x.md). There is no such page in
  * the current app; it looks like "Mina inställningar" (Pages/Settings.razor).
  */
-export function OrgSettings({ orgName }: { orgName: string }) {
+export function OrgSettings({ orgName, experiments }: { orgName: string; experiments: boolean }) {
   const db = useDb();
   const toast = useToast();
   const saved = useData(orgRemoteControl, []);
@@ -67,9 +69,26 @@ export function OrgSettings({ orgName }: { orgName: string }) {
             </PopUp>
           </label>
         </Group>
+        {experiments && <Experiments />}
         <OrgExport orgName={orgName} />
         <LegacyImport />
       </div>
     </PageContainer>
+  );
+}
+
+/**
+ * Experiment: what a Superadmin, in superadminläge, turns on for this church alone (Lars, 2026-11-30): Uthyrning
+ * (docs/planning.md, "Rentals"). Nobody else sees the group.
+ */
+function Experiments() {
+  const db = useDb();
+  const trySave = useTrySave();
+  const on = useDataReading(rentalsOn, [], ['org_settings']);
+  if (on === undefined) return null;
+  return (
+    <Group title={t('orgSettings.experiments')} footer={t('orgSettings.rentalsHint')}>
+      <SwitchRow title={t('orgSettings.rentals')} checked={on} onChange={(v) => void trySave(db.mutate('setRentals', { on: v }))} />
+    </Group>
   );
 }

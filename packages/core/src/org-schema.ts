@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 32;
+export const SCHEMA_VERSION = 33;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -69,6 +69,9 @@ const eventsDdl = [
 /** An event's note, for those in the church only (docs/planning.md, schema 32); `eventsDdl` stays as schema 29 made it. */
 const eventNoteDdl = 'ALTER TABLE events ADD COLUMN note TEXT';
 
+/** Who rents the room an event takes, and how to reach them (docs/planning.md, "Rentals", schema 33). */
+const eventRenterDdl = ['ALTER TABLE events ADD COLUMN renter TEXT', 'ALTER TABLE events ADD COLUMN renter_contact TEXT'];
+
 /** The church's rooms and the events that take them (docs/planning.md, "Rooms", schema 31). */
 const roomsDdl = [
   'CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, updated_at INTEGER)',
@@ -129,6 +132,7 @@ export const orgDdl: string[] = [
   themesDdl,
   ...eventsDdl,
   eventNoteDdl,
+  ...eventRenterDdl,
   ...roomsDdl,
   ...orgIndexes,
 ];
@@ -257,6 +261,8 @@ export const orgMigrations: Record<number, string[]> = {
   // An event's note, for those in the church only; who may see an event outside the church is a switch, Visa publikt,
   // so one shown as busy is hidden and its word goes (Lars, 2026-11-30). The same on every device and the server.
   32: [eventNoteDdl, "UPDATE events SET visibility = 'hidden', busy_word = NULL WHERE visibility NOT IN ('hidden', 'shown') OR busy_word IS NOT NULL"],
+  // Uthyrning, an experiment: who rents the room and how to reach them (Lars, 2026-11-30).
+  33: eventRenterDdl,
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

@@ -211,6 +211,7 @@ import {
   importEvents,
 } from './events.ts';
 import { createRoom, createRoomArgs, deleteRoom, deleteRoomArgs, renameRoom, renameRoomArgs, setEventRooms, setEventRoomsArgs } from './rooms.ts';
+import { setEventRental, setEventRentalArgs, setRentals, setRentalsArgs } from './rentals.ts';
 import {
   setRemoteControlArgs,
   setRemoteControl,
@@ -363,6 +364,8 @@ export const mutators = {
   renameRoom: m(renameRoomArgs, renameRoom),
   deleteRoom: m(deleteRoomArgs, deleteRoom),
   setEventRooms: m(setEventRoomsArgs, setEventRooms),
+  setRentals: m(setRentalsArgs, setRentals),
+  setEventRental: m(setEventRentalArgs, setEventRental),
   createEventFromPresentation: m(createEventFromPresentationArgs, createEventFromPresentation),
   importEvents: m(importEventsArgs, importEvents),
   probeWriteThenThrow: m(probeArgs, probeWriteThenThrow),

@@ -162,6 +162,17 @@ en händelse." A row is a **händelse** (English: event).
   vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot), who may see it, and "Presentation" ("På skärmen" until Lars, 2026-11-29; the link
   above).
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
+- **Rentals** (Uthyrning; Lars, 2026-11-30, from a mockup; schema 33): an experiment, off for every church until a
+  Superadmin, in superadminläge, turns it on for one under Organisationen, Experiment (`org_settings` `rentals`). While
+  it is on, an event or a template has a group Uthyrning after its note: Lokalen hyrs ut, a switch, and then Hyresgäst
+  and Kontakt (free text, three lines); an event with a renter, empty while unnamed, is a rental. Its page has a violet
+  pill with a key and the renter by the title, Lista names the renter where other events have their first fields, and
+  Uthyrningar, a filter chip, shows only the rentals. Only an Admin (`ManageRentals`) makes a rental, changes it,
+  removes it or makes an event from a rental's template, which the others are not offered; the core refuses them, on
+  the server as on the device, and the event's page shows them a rental as text: when and where, the note, the renter,
+  and who changes it. Off, nothing of it shows and the core refuses a renter; what was written stays, and any member
+  edits such an event again. The contact is on every member's device, as all the church's data is (local-first): the
+  app hides it from no one who sees the event. A rental's template is a template with the switch on.
 - **Sync and offline**: as everything else: the organisation's tables, mutators and views in `packages/core`.
 - **Import**: a spreadsheet (xlsx or CSV; Google Sheets exported as either) with a header row: the first column is the
   date and time, the second the title, every other column a field, which an event gets where its cell is not empty. A

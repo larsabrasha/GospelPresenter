@@ -30,6 +30,7 @@ import { usePrint } from '../ui/print.tsx';
 import { dateLabel, localToday, monthTitle } from './dashboard.ts';
 import { DateChip } from './DateChip.tsx';
 import { StartFilters, useStartFlags } from './StartFilters.tsx';
+import { useRentals } from './calendar/Rentals.tsx';
 import { START_VIEWS, StartMore, StartNew, StartViews, type StartView } from './StartHeader.tsx';
 import { UndatedRows } from './StartRows.tsx';
 import { nextDate } from './templates.ts';
@@ -165,7 +166,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const pickingDay = flags.calendar && view !== 'week';
   // Vecka's week, a month's events under Kalender, every event while searching, else the coming or the past.
   const scope: Scope = view === 'week' ? { week } : pickingDay ? { month } : searching ? { all: true } : { today, past };
-  const filter = { presentation: flags.presentation, mine: flags.mine, query, day: pickingDay ? day : null };
+  // Uthyrningar counts only while the church has rentals on (calendar/Rentals.tsx).
+  const rentals = useRentals().on;
+  const onlyRentals = rentals && flags.rentals;
+  const filter = { presentation: flags.presentation, mine: flags.mine, rentals: onlyRentals, query, day: pickingDay ? day : null };
   // Vecka has no search and no filters (Lars, 2026-11-30: the calendar first, on a phone); it shows every event.
   const keep = passes(view === 'week' ? { presentation: false, mine: false, query: '', day: null } : filter, userId);
   const rows = useDataReading((db) => calendarList(db, scope), [JSON.stringify(scope)], CALENDAR_READS);
@@ -198,8 +202,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const ownLive = useData((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation])?.find((p) => p.id === livePresentation);
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
   // The plain coming list: the undated row at its top and Tidigare at its end; a filter or a search shows what it finds.
-  const plain = !pickingDay && !searching && !flags.mine && view !== 'week';
-  const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : pickingDay && !searching && !flags.presentation && !flags.mine ? t('presentations.noneThen') : t('start.noMatch');
+  const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && view !== 'week';
+  const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals ? t('presentations.noneThen') : t('start.noMatch');
   const startCreating = () => (templates?.length ? setPicking(true) : setCreating({ template: null }));
   useShortcutGroup(KEYS);
   usePageKeys((e) => {
@@ -281,6 +285,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
           {view !== 'week' && (
           <div className={`${column} mx-auto space-y-4`}>
             <StartFilters
+              rentals={rentals}
               flags={flags}
               onFlags={setFlags}
               query={query}

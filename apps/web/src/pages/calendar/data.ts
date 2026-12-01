@@ -27,6 +27,9 @@ export interface EventRow {
   note: string | null;
   visibility: Visibility;
   presentation: { id: string; name: string } | null;
+  /** A rental's renter, empty while unnamed; null for an event that is no rental (Rentals.tsx). */
+  renter: string | null;
+  renterContact: string | null;
 }
 /** What the start page's filters read of a row: its members, its words. */
 export type Facets = { persons: string[]; search: string };
@@ -51,6 +54,8 @@ export const calendarTable = (db: ReadDb, scope: Scope) => db.view<TableData>('c
 export interface StartFilter {
   presentation: boolean;
   mine: boolean;
+  /** Uthyrningar: only the rentals, while the church has them on. */
+  rentals?: boolean;
   /** What is typed in the search, every word to be found. */
   query: string;
   /** A day picked in Kalender, `YYYY-MM-DD`. */
@@ -63,6 +68,7 @@ export const passes = (f: StartFilter, userId: string) => (e: EventRow & Facets)
   return (
     (!f.presentation || !!e.presentation) &&
     (!f.mine || e.persons.includes(userId)) &&
+    (!f.rentals || e.renter !== null) &&
     words.every((w) => e.search.includes(w)) &&
     (!f.day || e.date === f.day)
   );
@@ -75,6 +81,8 @@ export const presentationEvent = (db: ReadDb, presentationId: string) => db.view
 /** A room of the church's (docs/planning.md, "Rooms"). */
 export type Room = { id: string; name: string };
 export const rooms = (db: ReadDb) => db.view<Room[]>('roomsView', {});
+/** Whether the church has Uthyrning on, the experiment a Superadmin turns on (Rentals.tsx). */
+export const rentalsOn = (db: ReadDb) => db.view<boolean>('rentalsView', {});
 /** Another event that takes one of an event's rooms while it does: the room's name, the event, its times. */
 export type RoomClash = { room: string; eventId: string; title: string } & Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'>;
 export const roomClashes = (db: ReadDb, eventId: string) => db.view<RoomClash[]>('roomClashesView', { eventId });

@@ -10,6 +10,7 @@ import { CARD, ROW_HOVER, RowChevron } from '../../ui/List.tsx';
 import { navigate } from '../../ui/router.ts';
 import { PickerInput } from '../../ui/PickerInput.tsx';
 import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView } from './data.ts';
+import { useRentals } from './Rentals.tsx';
 import type { SlotAt } from './WeekView.tsx';
 
 // Ny händelse (docs/planning.md, "Templates"): its date, and which template it starts from, or none; a template naming
@@ -36,7 +37,9 @@ function hourAfter(time: string): string {
 export function NewEventDialog({ today, at, onClose, onPresentation }: { today: string; at?: SlotAt; onClose: () => void; onPresentation: () => void }) {
   const db = useDb();
   const trySave = useTrySave();
-  const templates = useData(eventTemplates, []);
+  // A rental's template is an Admin's while the church has rentals on (Rentals.tsx): the others are not offered it.
+  const rentals = useRentals();
+  const templates = useData(eventTemplates, [])?.filter((tp) => !(rentals.on && !rentals.manage && tp.renter !== null));
   const allRooms = useData(roomsView, []);
   const [date, setDate] = useState(at?.date ?? today);
   const [time, setTime] = useState(at?.time ?? '');

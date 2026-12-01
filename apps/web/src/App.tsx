@@ -30,6 +30,7 @@ import { Output } from './pages/Output.tsx';
 import { PresentationEditor } from './pages/presentation-editor/index.ts';
 import { Presentations } from './pages/Presentations.tsx';
 import { EventPage } from './pages/calendar/EventPage.tsx';
+import { RentalRight } from './pages/calendar/Rentals.tsx';
 import { EventTemplates } from './pages/calendar/EventTemplates.tsx';
 import { PersonPage } from './pages/calendar/PersonPage.tsx';
 import { OrgSettings } from './pages/OrgSettings.tsx';
@@ -173,7 +174,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       {route.page === 'displays' && (can(me.role, 'ManageRemoteDisplays') ? <Displays link={link} /> : <Refused text={t('displays.forbidden')} />)}
       {route.page === 'about' && <About />}
       {route.page === 'trash' && <Trash key={route.kind ?? 'all'} kind={route.kind} role={me.role} />}
-      {route.page === 'orgSettings' && (can(me.role, 'ManageOrganizationSettings') ? <OrgSettings orgName={me.orgName} /> : <Refused text={t('orgSettings.forbidden')} />)}
+      {route.page === 'orgSettings' && (can(me.role, 'ManageOrganizationSettings') ? <OrgSettings orgName={me.orgName} experiments={can(me.role, 'ManageOrganizations')} /> : <Refused text={t('orgSettings.forbidden')} />)}
     </>
   );
   // Inställningar opens in a dialog over the page the user was on, which stays as it was (presenting goes
@@ -199,6 +200,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
         ) : (
           <TopBar me={me} warnings={!adminOpen} />
         )}
+        <RentalRight.Provider value={can(me.role, 'ManageRentals')}>
         {under.page === 'presentations' ? (
           <Presentations link={link} ownSessionId={sessionId} manageTemplates={can(me.role, 'ManageTemplates')} orgName={me.orgName} userId={me.userId} />
         ) : under.page === 'presentation' ? (
@@ -219,6 +221,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
             <Refused text={t('templates.forbidden')} />
           )
         ) : null}
+        </RentalRight.Provider>
       </div>
       {adminOpen && (
         <PageDialog
