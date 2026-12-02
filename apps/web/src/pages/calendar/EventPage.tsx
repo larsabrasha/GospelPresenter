@@ -8,16 +8,18 @@ import { DetailHeader, PageContainer } from '../../ui/PageContainer.tsx';
 import { loadingText } from '../../ui/playful.ts';
 import { href, navigate } from '../../ui/router.ts';
 import { CALENDAR_READS, eventPage } from './data.ts';
-import { EventForm } from './EventForm.tsx';
+import { EventBody } from './EventForm.tsx';
+import { EventHeader } from './EventHeader.tsx';
 import { EventProgram } from './EventProgram.tsx';
 import { LockedRental, RentalPill, useLockedRental } from './Rentals.tsx';
 import { TemplatePresentation } from './TemplatePresentation.tsx';
-import { VisibilityPill } from './VisibilityPill.tsx';
 
-// An event's page, or a template's (docs/planning.md): when and where, the description, who does what, who may see
-// it outside the church, and the presentation on the screen. Every field saves as it is changed.
+// An event's page, or a template's (docs/planning.md): the title, when, where and who may see it in its header
+// (EventHeader), then the description, the note, who does what, and the presentation on the screen, in the page's
+// column of 720 px (Lars, 2026-12-02: the narrow form left most of a computer's screen empty). Every field saves as
+// it is changed.
 
-/** A form's column on a computer: narrower than a list's, so a row's name and its value stay near (Lars, 2026-11-28). */
+/** A locked rental's column of text: narrower, so a row's name and its value stay near (Lars, 2026-11-28). */
 const NARROW = 'sm:w-140';
 
 export function EventPage({ id }: { id: string }) {
@@ -46,33 +48,25 @@ export function EventPage({ id }: { id: string }) {
       },
     });
 
-  return (
-    <PageContainer maxWidthClass={NARROW}>
-      {dialog}
-      {/* Who may see it outside the church, by its title, at the header's right (VisibilityPill), and a rental's renter
-          before it (Rentals.tsx). A rental the person may not change is text, without the pill's menu or Ta bort. */}
-      <DetailHeader
-        backHref={back}
-        title={page.title || t('calendar.untitled')}
-        saved={
-          <span className="absolute right-0 flex items-center gap-1.5">
-            <RentalPill renter={page.renter} />
-            {!locked && <VisibilityPill eventId={page.id} visibility={page.visibility} />}
-          </span>
-        }
-      />
-      {locked ? (
+  // A rental the person may not change is text, under its title and renter, without a chip's sheet or Ta bort.
+  if (locked)
+    return (
+      <PageContainer maxWidthClass={NARROW}>
+        <DetailHeader backHref={back} title={page.title || t('calendar.untitled')} saved={<span className="absolute right-0"><RentalPill renter={page.renter} /></span>} />
         <LockedRental page={page} />
-      ) : (
-        <>
-          <EventForm page={page}>{page.isTemplate ? <TemplatePresentation page={page} /> : <EventProgram page={page} />}</EventForm>
-          <Group>
-            <AppButton variant="plain" className={DANGER_ROW} onClick={remove}>
-              {page.isTemplate ? t('event.deleteTemplate') : t('event.delete')}
-            </AppButton>
-          </Group>
-        </>
-      )}
+      </PageContainer>
+    );
+  return (
+    <PageContainer>
+      {dialog}
+      <EventHeader page={page} backHref={back} />
+      {page.isTemplate && <p className="px-4 -mt-2 text-sm text-stone-500 dark:text-stone-400">{t('event.template')}</p>}
+      <EventBody page={page}>{page.isTemplate ? <TemplatePresentation page={page} /> : <EventProgram page={page} />}</EventBody>
+      <Group>
+        <AppButton variant="plain" className={DANGER_ROW} onClick={remove}>
+          {page.isTemplate ? t('event.deleteTemplate') : t('event.delete')}
+        </AppButton>
+      </Group>
     </PageContainer>
   );
 }

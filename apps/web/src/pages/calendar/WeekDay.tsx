@@ -49,10 +49,10 @@ export function HourLabels({ start, end, row }: { start: number; end: number; ro
   );
 }
 
-/** An event's block in one room's colour; it opens the event. A room taken twice at once is ringed in red. */
+/** An event's block in its first room's colour, naming its rooms; it opens the event. A room taken twice at once is ringed in red. */
 function EventBlock({ block, rooms, top, height }: { block: Block; rooms: Room[]; top: number; height: number }) {
   const { event } = block;
-  const meta = [event.time, roomName(rooms, block.room), event.note].filter(Boolean).join(' · ');
+  const meta = [event.time, block.rooms.map((id) => roomName(rooms, id)).join(', '), event.note].filter(Boolean).join(' · ');
   return (
     <a
       href={href({ page: 'event', id: event.id })}
@@ -91,7 +91,7 @@ export function DayColumn({ date, day, rooms, start, end, row, now, onSlot }: { 
         />
       ))}
       {day.blocks.map((b) => (
-        <EventBlock key={`${b.event.id}~${b.room}`} block={b} rooms={rooms} top={y(b.from)} height={y(b.to) - y(b.from)} />
+        <EventBlock key={b.event.id} block={b} rooms={rooms} top={y(b.from)} height={y(b.to) - y(b.from)} />
       ))}
       {now !== null && now >= start * 60 && now < end * 60 && (
         <div aria-hidden className="absolute inset-x-0 h-0 border-t-2 border-red-500 pointer-events-none" style={{ top: y(now) }}>
@@ -107,7 +107,7 @@ export function AllDay({ day, rooms }: { day: Day; rooms: Room[] }) {
   return (
     <div className="flex flex-col gap-0.5 p-0.5 min-w-0">
       {day.allDay.map(({ event, room }) => (
-        <a key={`${event.id}~${room}`} href={href({ page: 'event', id: event.id })} className={`block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${toneOf(rooms, room).block}`}>
+        <a key={event.id} href={href({ page: 'event', id: event.id })} className={`block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${toneOf(rooms, room).block}`}>
           {event.title || t('calendar.untitled')}
         </a>
       ))}

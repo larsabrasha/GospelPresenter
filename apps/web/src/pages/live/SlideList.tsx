@@ -3,7 +3,8 @@ import { slideMarks, slideOrderOf } from '../../live/presenting.ts';
 import { useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { CommentIcon, EllipsisIcon, EmptySlidesPicture } from '../../ui/icons.tsx';
+import { ROUND_DONE } from '../../ui/glass.ts';
+import { CheckIcon, CommentIcon, EllipsisIcon, EmptySlidesPicture } from '../../ui/icons.tsx';
 import { AudioMark, SlideMark } from '../../ui/SlideTile.tsx';
 import { BibleText, SlideView } from '../../ui/SlideView.tsx';
 import { useWide } from '../../ui/useWide.ts';
@@ -18,8 +19,6 @@ import { ItemRow, ToShownButton, useItemOverview, useKeepInPlace } from './phone
 
 /** A slide picked before presenting: outlined in blue, shown nowhere. */
 export type SlidePick = { itemId: string; partIndex: number };
-/** A small round button in a section's heading. */
-const HEADING_BUTTON = 'ml-1 h-7 px-2.5 rounded-full flex items-center gap-1 normal-case tracking-normal font-medium cursor-pointer';
 
 /**
  * A presentation's slides, the same before and while it is presented (docs/layout-2-0.md; Lars, 2026-11-02): on a
@@ -261,9 +260,9 @@ export function SlideList({
                 <span className="min-w-0 truncate">{item.title}</span>
               </span>
               {editing ? (
-                // While its pictures are edited, Klar ends it at once.
-                <AppButton variant="plain" onClick={() => setEditingImages(null)} className={`${HEADING_BUTTON} ml-auto bg-sky-500 text-white hover:bg-sky-600`}>
-                  {t('presentation.doneEditingImages')}
+                // While its pictures are edited, ✓ (Klar) ends it at once.
+                <AppButton variant="plain" aria-label={t('presentation.doneEditingImages')} title={t('presentation.doneEditingImages')} onClick={() => setEditingImages(null)} className={`ml-auto size-7 ${ROUND_DONE}`}>
+                  <CheckIcon className="size-4" />
                 </AppButton>
               ) : (
                 itemMenuButton(item)

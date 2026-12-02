@@ -5,33 +5,30 @@ import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
-import { CAPTION, FIELD_LABEL, Group, GROUP_ROW, SwitchRow, TEXT_ACTION } from '../../ui/Group.tsx';
+import { CAPTION, Group, TEXT_ACTION } from '../../ui/Group.tsx';
 import { PlusIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
 import { eventSuggestions, usePeople, type EventField, type EventPage as Page } from './data.ts';
 import { EventRooms } from './EventRooms.tsx';
+import { EventWhenRows, useEventSave } from './EventWhen.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
-import { PickerInput } from '../../ui/PickerInput.tsx';
 import { RentalGroup } from './Rentals.tsx';
 import { VisibilityPill } from './VisibilityPill.tsx';
 
-// An event's fields (docs/planning.md), on its page and in its presentation's info sheet (Lars, 2026-11-29: what is
-// edited there is the event): its title, when and where, the description, the note for those in the church only, and
-// who does what; `children` after that (the event page's presentation). Who may see it outside the church is the
-// pill by the page's title (VisibilityPill); `pill` puts it over the form where the page has no title of the event's
-// (the presentation's info sheet). Uthyrning, an experiment, has a group of its own after the note (Rentals.tsx). Every
-// field saves as it is changed.
+// An event's fields (docs/planning.md), in its presentation's info sheet (Lars, 2026-11-29: what is edited there is
+// the event): its title, when and where, the description, the note for those in the church only, and who does what.
+// The event's page has its title, when and where in its header instead (EventHeader), and the rest here (EventBody).
+// Who may see it outside the church is a pill (VisibilityPill); `pill` puts it over the form, where there is no
+// header of the event's. Uthyrning, an experiment, has a group of its own after the note (Rentals.tsx). Every field
+// saves as it is changed.
 
 /** A card whose rows may open a list over it (FieldEntries): CARD without its overflow-hidden. */
 const OPEN_CARD = 'bg-surface rounded-xl border-[0.5px] border-separator flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator';
 
 export function EventForm({ page, pill = false, children }: { page: Page; pill?: boolean; children?: ReactNode }) {
-  const db = useDb();
-  const trySave = useTrySave();
-  const save = (args: Record<string, unknown>) => trySave(db.mutate('updateEvent', { id: page.id, ...args, at: Date.now() }));
-  const allDay = !page.time;
+  const save = useEventSave(page.id);
   return (
     <>
       {pill && (
@@ -41,37 +38,30 @@ export function EventForm({ page, pill = false, children }: { page: Page; pill?:
       )}
       <Group title={page.isTemplate ? t('event.template') : undefined}>
         <AutoSaveField bare label={t('event.title')} showLabel value={page.title} maxChars={EVENT_LIMITS.title} onSave={(v) => save({ title: v })} />
-        {/* Hela dagen, as iOS's Calendar: an event has times or is all day; no time is all day (Lars, 2026-11-28). Turned
-            off, it takes 11–12 to change, as iOS gives a new event an hour. */}
-        <SwitchRow quiet title={t('event.allDay')} checked={allDay} onChange={(on) => void save(on ? { time: null, endTime: null } : { time: '11:00', endTime: '12:00' })} />
-        {/* Börjar and Slutar, each its date and time side by side, as Apple's Calendar (Lars, 2026-11-28). A template
-            all day has neither: no date and no time. */}
-        {!(page.isTemplate && allDay) && (
-          <>
-            <div className={GROUP_ROW}>
-              <span className={FIELD_LABEL}>{t('event.starts')}</span>
-              <span className="flex items-center gap-2">
-                {!page.isTemplate && (
-                  <PickerInput type="date" required aria-label={t('event.date')} value={page.date ?? ''} onValue={(v) => void save({ date: v })} />
-                )}
-                {!allDay && <PickerInput type="time" aria-label={t('event.time')} value={page.time ?? ''} onValue={(v) => void save({ time: v || null })} />}
-              </span>
-            </div>
-            <div className={GROUP_ROW}>
-              <span className={FIELD_LABEL}>{t('event.ends')}</span>
-              <span className="flex items-center gap-2">
-                {!page.isTemplate && (
-                  <PickerInput type="date" aria-label={t('event.endDate')} value={page.endDate ?? ''} onValue={(v) => void save({ endDate: v || null })} />
-                )}
-                {!allDay && <PickerInput type="time" aria-label={t('event.endTime')} value={page.endTime ?? ''} onValue={(v) => void save({ endTime: v || null })} />}
-              </span>
-            </div>
-          </>
-        )}
+        <EventWhenRows page={page} />
         {/* The church's rooms, then the place as written: somewhere else, or a word to add (Lars, 2026-11-29). */}
         <EventRooms page={page} />
-        <AutoSaveField bare label={page.rooms.length ? t('event.otherPlace') : t('event.place')} showLabel value={page.place ?? ''} maxChars={FIELD_RULES.location.max} onSave={(v) => save({ place: v })} />
+        <PlaceField page={page} />
       </Group>
+      <EventBody page={page}>{children}</EventBody>
+    </>
+  );
+}
+
+/** The place as written: "Annan plats" beside the church's rooms, "Plats" where it has none taken. */
+export function PlaceField({ page }: { page: Page }) {
+  const save = useEventSave(page.id);
+  return <AutoSaveField bare label={page.rooms.length ? t('event.otherPlace') : t('event.place')} showLabel value={page.place ?? ''} maxChars={FIELD_RULES.location.max} onSave={(v) => save({ place: v })} />;
+}
+
+/**
+ * What is written about the event, under its title and when and where: the description and the note first, what a
+ * rental has only (Lars, 2026-12-02), then a rental's renter, who does what, and `children` (the page's Program).
+ */
+export function EventBody({ page, children }: { page: Page; children?: ReactNode }) {
+  const save = useEventSave(page.id);
+  return (
+    <>
       <Group title={t('event.description')}>
         <AutoSaveField bare multiline rows={3} label={t('event.description')} value={page.description ?? ''} maxChars={5000} onSave={(v) => save({ description: v })} />
       </Group>

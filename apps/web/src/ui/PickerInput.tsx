@@ -10,7 +10,7 @@ const PILL = 'h-9 px-3 rounded-lg bg-raised dark:bg-raised-2 text-row tabular-nu
  * it changed nothing; with no attribute it empties the field, and `onValue` hears ''. A `required` field emptied so
  * takes its value back instead.
  */
-export function PickerInput({ value, onValue, className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange'> & { value: string; onValue: (v: string) => void }) {
+export function PickerInput({ value, onValue, className, muted, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange'> & { value: string; onValue: (v: string) => void; muted?: boolean }) {
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (field.current && field.current.value !== value) field.current.value = value;
@@ -19,7 +19,7 @@ export function PickerInput({ value, onValue, className, ...rest }: Omit<InputHT
     <input
       ref={field}
       {...rest}
-      className={className ?? PILL}
+      className={className ?? (muted ? `${PILL} text-stone-400 dark:text-stone-500` : PILL)}
       onChange={(e) => {
         if (!e.target.value && rest.required) e.target.value = value;
         else onValue(e.target.value);

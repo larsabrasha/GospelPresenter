@@ -30,6 +30,12 @@ export const SKY_TINT = 'text-sky-600 dark:text-sky-300 bg-sky-500/12 dark:bg-sk
 export const RED_TINT = 'text-red-600 dark:text-red-300 bg-red-500/10 dark:bg-red-400/15 hover:bg-red-500/16 dark:hover:bg-red-400/22';
 
 /**
+ * A round ✓ in the app's colour that ends a mode (choosing, ticking, editing), as iOS 26 has it in place of the word
+ * Klar (Lars, 2026-12-02: Klar is no longer used in iOS); its size is the caller's. Its name stays Klar.
+ */
+export const ROUND_DONE = 'shrink-0 rounded-full flex items-center justify-center cursor-pointer bg-sky-500 hover:bg-sky-600 text-white';
+
+/**
  * A shadow in a filled bar button's own colour, as a coloured tile casts on a light page (Lars, 2026-11-02): it lifts
  * ▶ and ■ as the bar's other buttons without a grey cloud under them.
  */

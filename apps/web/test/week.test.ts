@@ -32,10 +32,22 @@ describe('the week', () => {
 });
 
 describe('a day of the week', () => {
-  it('gives an event in two rooms a block in each', () => {
+  it('gives an event in two rooms one block, naming both', () => {
     const day = dayOf([event({ rooms: [kyrksalen, lillsalen] })], '2026-12-06', NONE);
 
-    expect(day.blocks.map((b) => b.room)).toEqual(['k', 'l']);
+    expect(day.blocks.map((b) => [b.room, b.rooms])).toEqual([['k', ['k', 'l']]]);
+  });
+
+  it('keeps an event in two rooms while one of them is shown, in the shown one’s colour', () => {
+    const day = dayOf([event({ rooms: [kyrksalen, lillsalen] })], '2026-12-06', new Set(['k']));
+
+    expect(day.blocks.map((b) => [b.room, b.rooms])).toEqual([['l', ['l']]]);
+  });
+
+  it('marks a clash where an event in two rooms overlaps another in one of them', () => {
+    const day = dayOf([event({ id: 'a', rooms: [kyrksalen, lillsalen] }), event({ id: 'b', rooms: [lillsalen], time: '11:30' })], '2026-12-06', NONE);
+
+    expect(day.blocks.map((b) => [b.event.id, b.clash])).toEqual([['a', true], ['b', true]]);
   });
 
   it('leaves a hidden room’s blocks out, and the events without a room under their own key', () => {

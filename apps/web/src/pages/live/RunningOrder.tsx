@@ -7,9 +7,9 @@ import { useSaveFailed } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { useToast } from '../../ui/Toast.tsx';
 import { afterWrite } from '../../ui/debounce.ts';
-import { CheckboxIcon, CommentIcon, EllipsisOutlineIcon, ItemBadge, MenuIcon, PlusIcon, SquaresOverlapIcon, TrashIcon, WarningIcon } from '../../ui/icons.tsx';
+import { CheckboxIcon, CheckIcon, CommentIcon, EllipsisOutlineIcon, ItemBadge, MenuIcon, PlusIcon, SquaresOverlapIcon, TrashIcon, WarningIcon } from '../../ui/icons.tsx';
 import { Dropdown } from '../../ui/Dropdown.tsx';
-import { SKY_TINT } from '../../ui/glass.ts';
+import { ROUND_DONE, SKY_TINT } from '../../ui/glass.ts';
 import { useSortable } from '../../ui/sortable.ts';
 import type { AddChoice } from '../presentation-editor/AddItemDialog.tsx';
 import { AddChoices } from './AddChoices.tsx';
@@ -150,8 +150,8 @@ export function RunningOrder({
             <CheckboxIcon checked={allTicked} filled className={allTicked ? 'size-5 text-sky-500' : 'size-5 text-stone-300 dark:text-stone-500'} />
             {t('presentation.tickAll')}
           </AppButton>
-          <AppButton variant="plain" className="px-2 py-1.5 rounded-full text-xs cursor-pointer bg-sky-500 text-white hover:bg-sky-600" onClick={() => onTicking(false)}>
-            {t('presentation.tickDone')}
+          <AppButton variant="plain" aria-label={t('presentation.tickDone')} title={t('presentation.tickDone')} className={`size-7 ${ROUND_DONE}`} onClick={() => onTicking(false)}>
+            <CheckIcon className="size-4" />
           </AppButton>
         </div>
       )}

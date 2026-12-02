@@ -95,6 +95,11 @@ export function whenText(e: Pick<EventRow, 'time' | 'endDate' | 'endTime'>): str
   return time;
 }
 
+/** Its day and its times as one line, "söndag 6 december · 11:00–12:30"; a template's times alone. */
+export function whenLine(e: Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'>): string {
+  return [e.date ? fullDate(e.date, false) : '', whenText(e)].filter(Boolean).join(' · ');
+}
+
 /** The fields Ny händelse gives when the organisation has no template yet (docs/planning.md, "Templates"). */
 export const DEFAULT_FIELDS = ['Mötesledning', 'Predikan', 'Musik', 'Ljud', 'Bild'];
 

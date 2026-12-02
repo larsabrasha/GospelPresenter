@@ -5,8 +5,7 @@ import { t } from '../../i18n.ts';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
 import { FIELD_LABEL, Group, GROUP_ROW, SwitchRow } from '../../ui/Group.tsx';
 import { KeyIcon } from '../../ui/icons.tsx';
-import { fullDate } from '../dashboard.ts';
-import { rentalsOn, whenText, type EventPage } from './data.ts';
+import { rentalsOn, whenLine, type EventPage } from './data.ts';
 
 // Uthyrning (docs/planning.md, "Rentals"; Lars, 2026-11-30, from a mockup): an experiment a Superadmin turns on for one
 // church. While it is on, an event may be a rental, its renter and how to reach them in a group of its own, a pill by
@@ -49,14 +48,14 @@ export function RentalGroup({ page }: { page: EventPage }) {
   );
 }
 
-/** A rental's pill by the title: a key, and the renter's name from a tablet's width. Nothing for an event that is no rental. */
+/** A rental's pill among the chips under the title: a key and the renter's name. Nothing for an event that is no rental. */
 export function RentalPill({ renter }: { renter: string | null }) {
   const { on } = useRentals();
   if (!on || renter === null) return null;
   return (
-    <span title={t('rental.title')} className="h-8 touch:h-9 px-2.5 sm:px-3 rounded-full text-sm inline-flex items-center gap-1.5 bg-violet-500/12 text-violet-800 dark:bg-violet-400/18 dark:text-violet-200">
+    <span title={t('rental.title')} className="h-8 touch:h-9 px-3 rounded-full text-sm inline-flex items-center gap-1.5 bg-violet-500/12 text-violet-800 dark:bg-violet-400/18 dark:text-violet-200">
       <KeyIcon className="size-4" />
-      <span className="max-sm:sr-only truncate max-w-48">{renter || t('rental.title')}</span>
+      <span className="truncate max-w-48">{renter || t('rental.title')}</span>
     </span>
   );
 }
@@ -73,7 +72,7 @@ export function LockedRental({ page }: { page: EventPage }) {
   return (
     <>
       <Group>
-        {row(t('event.date'), [page.date ? fullDate(page.date, false) : '', whenText(page)].filter(Boolean).join(' · '))}
+        {row(t('event.date'), whenLine(page))}
         {row(t('event.place'), page.where)}
       </Group>
       {page.description && <Group title={t('event.description')}>{row(t('event.description'), page.description)}</Group>}

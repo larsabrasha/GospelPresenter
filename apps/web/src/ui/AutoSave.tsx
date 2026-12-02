@@ -89,6 +89,8 @@ export function AutoSaveField({
   max,
   hasError,
   autoSelect,
+  placeholder,
+  inputClassName,
 }: {
   label: string;
   value: string;
@@ -113,6 +115,10 @@ export function AutoSaveField({
   hasError?: boolean;
   /** Focused with its text picked as it first shows, to type over: the name of what was just made. */
   autoSelect?: boolean;
+  /** A one-line field without its floating name, this text shown while it is empty (an event's title as its heading). */
+  placeholder?: string;
+  /** Classes for the input itself, after its own. */
+  inputClassName?: string;
 }) {
   // What the user has typed, shown in place of `value`; null shows `value`.
   const [draft, setDraft] = useState<string | null>(null);
@@ -230,6 +236,9 @@ export function AutoSaveField({
       max={max}
       maxChars={maxChars}
       hasError={hasError}
+      hideLabel={placeholder !== undefined}
+      placeholder={placeholder}
+      inputClassName={inputClassName}
       value={shown}
       ref={input}
       onFocus={onFocus}

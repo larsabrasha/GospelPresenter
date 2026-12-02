@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n.ts';
 import { AppButton } from './AppButton.tsx';
-import { LIFTED } from './glass.ts';
+import { LIFTED, ROUND_DONE } from './glass.ts';
 import { useHeaderFloat } from './headerFloat.ts';
 import { CheckIcon } from './icons.tsx';
 
@@ -59,22 +59,29 @@ export function useSelection() {
 
 export type Selection = ReturnType<typeof useSelection>;
 
-/** Välj, Klar and Markera alla: words in the app's colour, as iOS's bar buttons. */
+/** Välj and Markera alla: words in the app's colour, as iOS's bar buttons. */
 const HEADER_TEXT = 'h-11 px-3 rounded-full text-[15px] text-sky-600 dark:text-sky-400 cursor-pointer hover:bg-raised-2';
 
-/** Välj or Klar, and Markera alla (or Avmarkera alla) of `ids` while it is on. */
+/** Välj, or ✓ (Klar) and Markera alla (or Avmarkera alla) of `ids` while it is on. */
 export function SelectButtons({ selection, ids }: { selection: Selection; ids: readonly string[] }) {
   const all = ids.length > 0 && ids.every((id) => selection.picked.has(id));
   return (
+    // -mr-3 lets the words' own padding hang past the edge, so their text and the ✓ end where the page's fields do.
     <span className="flex items-center gap-1 -mr-3">
       {selection.selecting && (
         <AppButton variant="plain" className={HEADER_TEXT} onClick={() => selection.setPicked(all ? new Set() : new Set(ids))}>
           {t(all ? 'library.deselectAll' : 'library.selectAll')}
         </AppButton>
       )}
-      <AppButton variant="plain" className={`${HEADER_TEXT} font-semibold`} onClick={() => (selection.selecting ? selection.stop() : selection.start())}>
-        {t(selection.selecting ? 'library.done' : 'library.select')}
-      </AppButton>
+      {selection.selecting ? (
+        <AppButton variant="plain" aria-label={t('library.done')} title={t('library.done')} className={`size-9 touch:size-11 ${ROUND_DONE}`} onClick={() => selection.stop()}>
+          <CheckIcon className="size-4" />
+        </AppButton>
+      ) : (
+        <AppButton variant="plain" className={`${HEADER_TEXT} font-semibold`} onClick={() => selection.start()}>
+          {t('library.select')}
+        </AppButton>
+      )}
     </span>
   );
 }

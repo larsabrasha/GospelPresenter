@@ -54,7 +54,7 @@ en händelse." A row is a **händelse** (English: event).
   the hours 08–22 (wider when an event begins earlier or ends later), each room a calendar of its own colour, ticked
   in a list in a dropdown, under a chip that says which are shown, Alla lokaler, one room's name or how many (Lars,
   2026-11-30, as iPhone's Calendar; the week the whole width), the events without a room a grey calendar of
-  their own; what is hidden is this device's. An event in two rooms is a block in each; blocks that overlap stand side
+  their own; what is hidden is this device's. An event in two rooms is one block naming both, in the colour of its first room shown (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
   hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
   and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. The week's
@@ -130,8 +130,8 @@ en händelse." A row is a **händelse** (English: event).
 - **The note** (Anteckning, schema 32; Lars, 2026-11-30): free text for those in the church only, never shown outside
   it, under the description and told so ("Syns bara här i appen, aldrig publikt"): who rents the hall, a key to fetch.
   A template's is copied with the rest; the search finds it.
-- **Who may see it outside the church** (Lars, 2026-11-30): a pill by the title in the event's (and the template's)
-  header, Intern with a lock or Publik with a globe (on a phone the icon alone), always in sight, as a document's
+- **Who may see it outside the church** (Lars, 2026-11-30): a pill among the chips under the title in the event's (and
+  the template's) header, Intern with a lock or Publik with a globe (the word on a phone too since 2026-12-02), always in sight, as a document's
   sharing is; a tap opens the two, each told under its name. Not a row of the form, as it is seldom changed; in a
   presentation's info sheet, which has no title of the event's, it stands over the form. Intern, only the
   organisation's members; Publik, anyone sees its title, time, place and description once the public calendar is
@@ -142,8 +142,9 @@ en händelse." A row is a **händelse** (English: event).
   (Uthyrning), its renter in the note; that its room is taken shows by the rooms. Fields are never shown outside the
   church.
 - **Rooms** (Lokaler; Lars, 2026-11-29, schema 31): the church's rooms, a name each, kept by an Admin under Inställningar
-  (Organisationen, Lokaler). An event, or a template, takes one or several of them in its form, a row (Lokaler, the rooms taken or Ingen, ›)
-  that opens a sheet of the rooms with a tick on each taken, as Apple's Calendar has its Plats (chips until Lars,
+  (Organisationen, Lokaler). An event, or a template, takes one or several of them: on its page in the sheet its place
+  chip opens (Plats: the rooms, then Annan plats; Lars, 2026-12-02), in a presentation's info sheet a row
+  (Lokaler, the rooms taken or Ingen, ›) that opens a sheet of the rooms; a tick on each taken, as Apple's Calendar has its Plats (chips until Lars,
   2026-11-29: they looked chosen whether they were or not), beside its
   place as written ("Annan plats" once it has a room), for somewhere else or a word to add; where it is shows as the
   rooms by name and then that text, on the start page, in Tabell, the info sheet, the printouts and its presentation's
@@ -158,15 +159,23 @@ en händelse." A row is a **händelse** (English: event).
   the presentation button) and, from a tablet's width, Tabell (the window's width, up to 1600 px) (the sheet: date and time kept in view while it scrolls sideways, the title,
   the screen column, then a column per field name among the events shown, in the order they first come; a cell is
   edited in place, and greyed where the event has no field of that name, a click adding it). On a phone, Lista only.
-  Past events behind "Tidigare händelser (n)", a quiet button where Lista or Tabell ends. An event's page: title, when, place, description, "Vem gör
-  vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot), who may see it, and "Presentation" ("På skärmen" until Lars, 2026-11-29; the link
-  above).
+  Past events behind "Tidigare händelser (n)", a quiet button where Lista or Tabell ends. An event's page (Lars, 2026-12-02, from a mockup:
+  the narrow form left most of a computer's screen empty, and told the time and the place in a dozen rows), in the
+  page's column of 720 px: a header of the title, typed in where it stands as the heading ("Lägg till titel", focused,
+  while empty; on a phone under ‹), and under it a chip for each thing told of the event as a whole, which wrap: the
+  day and the times, which open a sheet Tid (Hela dagen, Börjar, Slutar), the place, which opens Plats (the rooms,
+  Annan plats), a rental's renter, and who may see it; the sheets save as they are changed, and ✕ closes them, as
+  every sheet's (Lars, 2026-12-02: not Klar).
+  A room taken by another event at the same time is warned of under the chips. Then, in one column read downwards:
+  the description and the note (first, as a rental has only them), Uthyrning, "Vem gör
+  vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot), and "Presentation" ("På skärmen" until Lars, 2026-11-29; the link
+  above). A presentation's info sheet keeps the form of rows.
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Rentals** (Uthyrning; Lars, 2026-11-30, from a mockup; schema 33): an experiment, off for every church until a
   Superadmin, in superadminläge, turns it on for one under Organisationen, Experiment (`org_settings` `rentals`). While
   it is on, an event or a template has a group Uthyrning after its note: Lokalen hyrs ut, a switch, and then Hyresgäst
   and Kontakt (free text, three lines); an event with a renter, empty while unnamed, is a rental. Its page has a violet
-  pill with a key and the renter by the title, Lista names the renter where other events have their first fields, and
+  pill with a key and the renter among the chips under the title, Lista names the renter where other events have their first fields, and
   Uthyrningar, a filter chip, shows only the rentals. Only an Admin (`ManageRentals`) makes a rental, changes it,
   removes it or makes an event from a rental's template, which the others are not offered; the core refuses them, on
   the server as on the device, and the event's page shows them a rental as text: when and where, the note, the renter,

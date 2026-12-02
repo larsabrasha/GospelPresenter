@@ -1,8 +1,8 @@
 import type { EventRow } from './data.ts';
 
 // Vecka on the start page (docs/planning.md, "Vecka"; Lars, 2026-11-30): the week's days, and each day's events laid
-// out as a calendar lays them, each room a calendar of its own: an event in two rooms is a block in each, blocks that
-// overlap stand side by side, and a room taken twice at once is a clash.
+// out as a calendar lays them, each room a calendar of its own: an event in two rooms is one block, in its first shown
+// room's colour (Lars, 2026-12-01), blocks that overlap stand side by side, and a room taken twice at once is a clash.
 
 /** The key of the calendar of events without a room. */
 export const NO_ROOM = '';
@@ -32,16 +32,18 @@ export function weekNumber(monday: string): number {
 
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
-/** An event's block on one day, in one room's calendar: from and to in minutes of the day, its lane among those beside it. */
+/** An event's block on one day: from and to in minutes of the day, its lane among those beside it. */
 export interface Block {
   event: EventRow;
-  /** The room's id, or NO_ROOM. */
+  /** The first of `rooms`, whose colour the block takes. */
   room: string;
+  /** The event's rooms that are shown, or [NO_ROOM]. */
+  rooms: string[];
   from: number;
   to: number;
   lane: number;
   lanes: number;
-  /** Another block of the same room overlaps it. */
+  /** Another block in one of its rooms overlaps it. */
   clash: boolean;
 }
 
@@ -51,7 +53,8 @@ export interface Day {
   blocks: Block[];
 }
 
-const roomsOf = (e: EventRow) => (e.rooms.length ? e.rooms.map((r) => r.id) : [NO_ROOM]);
+/** The event's rooms not hidden; an event shows while one of its rooms does. */
+const shownRooms = (e: EventRow, hidden: ReadonlySet<string>) => (e.rooms.length ? e.rooms.map((r) => r.id) : [NO_ROOM]).filter((r) => !hidden.has(r));
 
 /**
  * Day `date` of `events`, the rooms in `hidden` left out. An event without an end lasts an hour; one that goes on to
@@ -59,14 +62,16 @@ const roomsOf = (e: EventRow) => (e.rooms.length ? e.rooms.map((r) => r.id) : [N
  */
 export function dayOf(events: EventRow[], date: string, hidden: ReadonlySet<string>): Day {
   const on = events.filter((e) => e.date && e.date <= date && date <= (e.endDate ?? e.date));
-  const allDay = on.filter((e) => !e.time).flatMap((event) => roomsOf(event).filter((room) => !hidden.has(room)).map((room) => ({ event, room })));
+  const allDay = on.filter((e) => !e.time).flatMap((event) => shownRooms(event, hidden).slice(0, 1).map((room) => ({ event, room })));
   const blocks: Block[] = [];
   for (const event of on.filter((e) => e.time)) {
+    const rooms = shownRooms(event, hidden);
+    if (!rooms.length) continue;
     const last = (event.endDate ?? event.date) === date;
     const from = event.date === date ? minutes(event.time!) : 0;
     const end = event.endTime ? minutes(event.endTime) : -1;
     const to = !last ? 24 * 60 : event.endTime && (end > from || event.date !== date) ? end : Math.min(from + 60, 24 * 60);
-    for (const room of roomsOf(event)) if (!hidden.has(room)) blocks.push({ event, room, from, to, lane: 0, lanes: 1, clash: false });
+    blocks.push({ event, room: rooms[0]!, rooms, from, to, lane: 0, lanes: 1, clash: false });
   }
   blocks.sort((a, b) => a.from - b.from || b.to - a.to);
   // Lanes within each run of blocks that overlap, as a calendar puts them side by side.
@@ -88,7 +93,8 @@ export function dayOf(events: EventRow[], date: string, hidden: ReadonlySet<stri
     runEnd = Math.max(runEnd, b.to);
   }
   close();
-  for (const b of blocks) b.clash = b.room !== NO_ROOM && blocks.some((o) => o !== b && o.room === b.room && o.from < b.to && b.from < o.to);
+  const shares = (a: Block, b: Block) => a.rooms.some((r) => r !== NO_ROOM && b.rooms.includes(r));
+  for (const b of blocks) b.clash = blocks.some((o) => o !== b && shares(o, b) && o.from < b.to && b.from < o.to);
   return { allDay, blocks };
 }
 

@@ -7,7 +7,7 @@ import { useTrySave } from '../../ui/AutoSave.tsx';
 import { Dropdown, MENU_ITEM } from '../../ui/Dropdown.tsx';
 import { CheckIcon, ChevronDownIcon, GlobeIcon, LockClosedIcon } from '../../ui/icons.tsx';
 
-// Who may see an event outside the church (docs/planning.md; Lars, 2026-11-30): a pill by the event's title, Intern
+// Who may see an event outside the church (docs/planning.md; Lars, 2026-11-30): a pill under the event's title, Intern
 // with a lock or Publik with a globe, always in sight, as a document's sharing is; a tap opens the two, each told
 // under its name. Seldom changed, so not a row of the form.
 
@@ -32,8 +32,8 @@ export function VisibilityPill({ eventId, visibility }: { eventId: string; visib
       trigger={
         <>
           {chosen.icon('size-4')}
-          {/* The word from a tablet's width; on a phone the icon, beside a title that needs the room. */}
-          <span className="max-sm:hidden">{chosen.label()}</span>
+          {/* The word on a phone too: the chips under the title wrap, so none needs the room (Lars, 2026-12-02). */}
+          <span>{chosen.label()}</span>
           <ChevronDownIcon className="size-3.5 opacity-70" />
         </>
       }

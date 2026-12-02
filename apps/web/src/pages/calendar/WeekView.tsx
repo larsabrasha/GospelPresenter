@@ -219,7 +219,7 @@ export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow
 
 /** A dot in each colour of the rooms a day has events in, as iOS's Calendar marks a day. */
 function Dots({ day, rooms }: { day: Day; rooms: Room[] }) {
-  const ids = [...new Set([...day.allDay.map((a) => a.room), ...day.blocks.map((b) => b.room)])].slice(0, 4);
+  const ids = [...new Set([...day.allDay.map((a) => a.room), ...day.blocks.flatMap((b) => b.rooms)])].slice(0, 4);
   return (
     <span aria-hidden className="h-1.5 flex gap-0.5">
       {ids.map((id) => (

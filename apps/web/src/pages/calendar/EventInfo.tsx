@@ -2,9 +2,8 @@ import { entryText, type Presentation } from '@gp/core';
 import { useDataReading } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { CalendarIcon } from '../../ui/icons.tsx';
-import { fullDate } from '../dashboard.ts';
 import { AddToCalendar } from './AddToCalendar.tsx';
-import { CALENDAR_READS, eventPage, presentationEvent, whenText } from './data.ts';
+import { CALENDAR_READS, eventPage, presentationEvent, whenLine } from './data.ts';
 import { EventForm } from './EventForm.tsx';
 
 /**
@@ -21,7 +20,7 @@ export function EventInfo({ presentation: p, manage, editing = false }: { presen
   if (event === undefined) return null;
   if (!event) return editing ? null : <AddToCalendar presentation={p} manage={manage} />;
   if (editing) return page ? <EventForm page={page} pill /> : null;
-  const when = [event.date ? fullDate(event.date, false) : '', whenText(event)].filter(Boolean).join(' · ');
+  const when = whenLine(event);
   const description = event.description && event.description !== p.description ? event.description : null;
   return (
     <section aria-label={t('presentation.inCalendar')} className="rounded-[1.375rem] bg-sheet-cell px-4 py-3.5 flex flex-col gap-3 text-[15px]" data-testid="event-info">
