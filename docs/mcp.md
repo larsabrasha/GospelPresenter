@@ -92,7 +92,7 @@ found, no permission, a limit) or arguments that do not read come back as the to
 assistant reads; an unknown tool is JSON-RPC's -32602.
 
 Each tool's annotations say whether it only reads (`readOnlyHint`), removes what cannot be brought back
-(`destructiveHint`: `remove_item`, `delete_theme`, `delete_overlay`), or reaches the web (`openWorldHint`:
+(`destructiveHint`: `remove_item`, `delete_theme`, `delete_overlay`, `remove_event_field`), or reaches the web (`openWorldHint`:
 `add_picture_from_url`), so a client can run the reads without asking. A tool's reads and changes each run in the
 organisation's queue, one at a time, not the whole tool, so a picture fetched never holds up sync or a live service; a
 change made from what was just read (`update_theme`) reads and writes in one turn (`atomic`), so a device's save in
@@ -107,6 +107,16 @@ Bible text's and media's background and texts, each field kept that it leaves ou
 is; a built-in one is not changed. Themes need an Admin (`ManageThemes`), overlays any member. An overlay's elements are
 a slideshow page's (`docs/custom-slides.md`), on the 1920×1080 stage, written whole as the editor saves them; the tools'
 descriptions tell the assistant the 54 px the app keeps from the edges.
+
+The calendar is in `packages/core/src/mcp-tools-events.ts` (Lars, 2026-12-02: the tools had none of it, only the date,
+time and place of an event with a presentation). An event is read as its page reads it (`eventView`), with the other
+events that take one of its rooms at the same time; it is changed by the mutators its page runs, so a start moved moves
+its end, its presentation follows it, and a rental is changed only by an Admin while the church has Uthyrning on, whose
+renter is shown only then. An event template is `not-found`, as a presentation template is. A room or a template named
+that is not there is refused (`not-found`), where the mutator would pass over it. `list_events` takes the days from
+`from` (today, by the server's clock in UTC, when left out) to `to`, and a query searched as the start page's search is.
+Fields' entries are written whole: a member picked in the app is `{person, name}`, kept as `get_event` gives it; an
+assistant writes names as text, as there is no tool for the members yet.
 
 ## Pictures
 
@@ -179,8 +189,24 @@ overlay's picture element or a theme's background as a picture the editor chose 
 | `update_overlay` | An overlay's name, or its elements written whole |
 | `delete_overlay` | An overlay, for good; its description asks the assistant to ask first |
 | `add_picture_from_url` | A picture from the web, made as the app makes one and kept ("Pictures") |
+| `list_events` | The events with a day from a date (today) to a date, the earliest first, with their first two fields filled; a query keeps those that hold it |
+| `get_event` | An event as its page shows it: when, rooms and place, description, note, who may see it, its fields, its presentation, the room clashes, a rental's renter |
+| `list_rooms` | The rooms (Lokaler) |
+| `list_event_templates` | The templates a new event starts from |
+| `create_event` | An event, from a template or not, with its rooms |
+| `update_event` | Its title, day, times, place, description, note or who may see it; left out kept, null cleared |
+| `set_event_rooms` | The rooms an event takes, all of them |
+| `add_event_field`, `update_event_field` | A field of who does what, and who is in it, written whole |
+| `remove_event_field` | A field, for good; its description asks the assistant to ask first |
+| `set_event_rental` | A rental's renter and contact, or no rental: an Admin's, Uthyrning on |
+| `create_presentation_for_event` | The event's presentation, empty or from a template, linked |
+| `link_event_presentation` | The event linked to a presentation there, or unlinked |
+| `trash_event` | An event to the trash, restored there in the app; its description asks the assistant to ask first |
 
 ## Not yet
+
+- The calendar: its templates, the members to pick in a field, moving a field, restoring an event from the trash, and
+  Uthyrning turned on.
 
 - Songs and media (a song from pasted text, the media library's files and own slides into a presentation), then
   overviews (when a song was last sung) and the old app's `get_bible_books`, `get_bible_chapters` and `search_bible`

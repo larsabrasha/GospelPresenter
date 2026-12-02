@@ -1,6 +1,6 @@
 // What every MCP tool is made of (docs/mcp.md): the context it runs in, its shape, and the small readers the tools
-// share. The tools themselves are in mcp-tools.ts (presentations, songs, Bible texts) and mcp-tools-looks.ts (themes,
-// overlays and their pictures).
+// share. The tools themselves are in mcp-tools.ts (presentations, songs, Bible texts), mcp-tools-looks.ts (themes,
+// overlays and their pictures) and mcp-tools-events.ts (the calendar).
 import { z } from 'zod';
 import type { Picture } from './custom-slides.ts';
 import type { MutatorName } from './mutator-args.ts';

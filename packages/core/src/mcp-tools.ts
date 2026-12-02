@@ -7,6 +7,7 @@ import type { MutatorName } from './mutator-args.ts';
 import { prepareSong, rankSongs } from './search.ts';
 import { bibleItemTitle, type Verse } from './bible.ts';
 import { id, LOCALE, pick, tool, type McpToolContext, type McpToolInfo, type McpToolResult, type Row, type Tool } from './mcp-tool.ts';
+import { EVENT_TOOLS } from './mcp-tools-events.ts';
 import { LOOK_TOOLS } from './mcp-tools-looks.ts';
 import { bibleView, verseSearchPlanView } from './views/slides-bible.ts';
 import { biblesView } from './views/lists-settings.ts';
@@ -283,6 +284,7 @@ const TOOLS: Record<string, Tool<z.ZodType>> = {
     },
   }),
   ...LOOK_TOOLS,
+  ...EVENT_TOOLS,
 };
 
 /** Every tool, as `tools/list` answers. */
