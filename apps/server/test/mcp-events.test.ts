@@ -141,6 +141,15 @@ for (const adapter of adapters) {
       expect([made.value.event.fields.map((f) => f.name), made.value.event.where, made.value.event.time]).toEqual([['Predikant'], 'Kyrksalen', '11:00']);
     });
 
+    it("an event made from a template with a start of its own keeps the template's length", async () => {
+      const key = await keyOf('user');
+      await seed();
+
+      const made = await call<{ event: Event }>(key, 'create_event', { title: 'Kvällsgudstjänst', date: '2099-12-20', templateId: 'T', time: '18:00' });
+
+      expect([made.value.event.time, made.value.event.endTime]).toEqual(['18:00', '19:00']);
+    });
+
     it('create_event refuses a room that is not there, rather than leaving it out', async () => {
       const key = await keyOf('user');
       await seed();
@@ -214,6 +223,15 @@ for (const adapter of adapters) {
       const p = await call<{ name: string; eventDate: string }>(key, 'get_presentation', { presentationId: r.value.event.presentation!.id });
 
       expect([p.value.name, p.value.eventDate]).toEqual(['Konsert', '2099-12-06']);
+    });
+
+    it('create_presentation_for_event refuses a presentation template that is not there, rather than making an empty one', async () => {
+      const key = await keyOf('user');
+      await seed();
+
+      const r = await call<{ error: string }>(key, 'create_presentation_for_event', { eventId: 'E', templateId: 'NOPE' });
+
+      expect([r.isError, r.value.error]).toEqual([true, 'not-found']);
     });
 
     it('trash_event moves the event to the trash, where the tools no longer find it', async () => {

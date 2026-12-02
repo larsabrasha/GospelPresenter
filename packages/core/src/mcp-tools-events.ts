@@ -4,12 +4,13 @@
 // change the mutator the page runs, so it is refused where the app refuses it (a rental by anyone but an Admin). The
 // templates of events are an Admin's, and wait as the presentation templates do.
 import { z } from 'zod';
-import { id, pick, tool, type McpToolContext, type Row, type Tool } from './mcp-tool.ts';
+import { id, LOCALE, pick, tool, type McpToolContext, type Row, type Tool } from './mcp-tool.ts';
 import { MutationError } from './mutation.ts';
 import type { MutatorName } from './mutator-args.ts';
 import { addEventFieldArgs, updateEventArgs } from './mutators/events.ts';
 import { setEventRentalArgs } from './mutators/rentals.ts';
 import { calendarListView, eventTemplatesView, eventView, rentalsView, roomClashesView, roomsView } from './views/calendar.ts';
+import { templatesView } from './views/lists.ts';
 import type { RunSql } from './views/sql.ts';
 
 // The event's own fields, within the limits the mutators keep (they check them again).
@@ -65,6 +66,19 @@ async function fieldEvent(sql: RunSql, fieldId: string): Promise<string> {
   const [r] = await sql('SELECT event_id FROM event_fields WHERE id = ?', [fieldId]);
   if (!r) throw new MutationError('not-found', 'no such field');
   return String(r[0]);
+}
+
+const clock = (v: unknown) => (typeof v === 'string' ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) : null);
+
+/**
+ * The end of an event made from template `t` with a start of its own: the template's length kept, at most 23:59 as Ny
+ * händelse's hour after a start picked; none for an event all day or a template without an end.
+ */
+function endFrom(t: Row, startTime: string | null): string | null {
+  const [start, from, to] = [clock(startTime), clock(t.time), clock(t.endTime)];
+  if (start === null || from === null || to === null) return null;
+  const end = Math.min(Math.max(start + to - from, start), 23 * 60 + 59);
+  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
 }
 
 const details = {
@@ -124,7 +138,7 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
     kind: 'change',
     description:
       'Creates an event in the calendar, as Ny händelse does: from a template (list_event_templates) its fields, rooms and presentation come with it, ' +
-      'what is named here winning. Returns its id and the event.',
+      "what is named here winning; a start named without an end keeps the template's length. Returns its id and the event.",
     args: z.object({
       title: ev.title.unwrap().min(1),
       date,
@@ -134,10 +148,13 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
     }),
     run: async ({ templateId, roomIds, ...fields }, cx) => {
       if (roomIds) await requireRooms(cx.sql, roomIds);
+      const t = templateId ? ((await eventTemplatesView({}, cx.sql)) as Row[]).find((x) => x.id === templateId) : undefined;
       // The mutator passes over a template that is not there; an assistant is told.
-      if (templateId && !((await eventTemplatesView({}, cx.sql)) as Row[]).some((t) => t.id === templateId)) throw new MutationError('not-found', 'no such event template');
+      if (templateId && !t) throw new MutationError('not-found', 'no such event template');
       const eventId = cx.newId();
-      const from = templateId ? { template: templateId, presentationId: cx.newId() } : {};
+      // The template's end with a start of the event's own would end it before it begins (11–12 started at 18:00).
+      const end = t && fields.time !== undefined && fields.endTime === undefined ? { endTime: endFrom(t, fields.time) } : {};
+      const from = t ? { template: templateId, presentationId: cx.newId(), ...end } : {};
       await cx.mutate('createEvent', { id: eventId, ...fields, ...from, at: cx.now() });
       if (roomIds) await cx.mutate('setEventRooms', { eventId, roomIds, at: cx.now() });
       return { eventId, event: await event(cx.sql, eventId) };
@@ -204,6 +221,9 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
       const e = (await event(cx.sql, a.eventId)) as Row;
       const name = a.name ?? (String(e.title ?? '').trim() || null);
       if (!name) throw new MutationError('invalid-args', 'the event has no title: give the presentation a name');
+      // The mutator makes an empty one in place of a template that is not there; an assistant is told.
+      if (a.templateId && !((await templatesView(LOCALE, cx.sql)) as Row[]).some((p) => p.id === a.templateId))
+        throw new MutationError('not-found', 'no such presentation template (list_templates)');
       const from = a.templateId ? { template: a.templateId } : {};
       return change(cx, a.eventId, 'createPresentationForEvent', { eventId: a.eventId, presentationId: cx.newId(), name, ...from });
     },

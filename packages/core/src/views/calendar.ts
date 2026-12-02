@@ -97,20 +97,22 @@ async function eventsAndFields(sql: RunSql, args: unknown) {
   const rows = (await sql(`SELECT ${EVENT_COLUMNS}, ${PRESENTATION_NAME} FROM events e WHERE ${w.where} ORDER BY ${w.order}`, w.params)).map(eventRow);
   const fields = await fieldsOf(sql, w.where, w.params);
   const byEvent = byEventId(fields, (f) => f.eventId);
+  const rentals = await rentalsView({}, sql);
   return rows.map((e) => {
     const own = byEvent.get(String(e.id)) ?? [];
-    return { e: { ...e, ...facets(e, own) }, fields: own };
+    return { e: { ...e, ...facets(e, own, rentals) }, fields: own };
   });
 }
 
 /**
  * What the start page's filters read (docs/planning.md, "One list"): the members in an event's fields, for Mina, and
- * its words, lower case, for the search: its title, place, description and note, and what its fields say.
+ * its words, lower case, for the search: its title, place, description and note, what its fields say, and a rental's
+ * renter while the church has Uthyrning on (off, nothing of it shows).
  */
-function facets(e: ReturnType<typeof eventRow>, fields: Field[]) {
+function facets(e: ReturnType<typeof eventRow>, fields: Field[], rentals: boolean) {
   const entries = fields.flatMap((f) => f.entries);
   const persons = [...new Set(entries.flatMap((x) => ('person' in x ? [x.person] : [])))];
-  const words = [e.title, e.where, e.description, e.note, e.renter, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
+  const words = [e.title, e.where, e.description, e.note, rentals ? e.renter : null, ...entries.map(entryText)].filter((w) => typeof w === 'string' && w);
   return { persons, search: words.join(' ').toLocaleLowerCase('sv') };
 }
 

@@ -120,4 +120,13 @@ describe('rentals', () => {
 
     expect(rows[0]?.search).toContain('familjen berg');
   });
+
+  it('leaves the renter out of the search once the church has rentals off', async () => {
+    const o = await rentedParty();
+    await runMutation(o, 'setRentals', { on: false }, superAdmin);
+
+    const rows = await o.view<{ search: string }[]>('calendarListView', { all: true });
+
+    expect(rows[0]?.search).not.toContain('familjen berg');
+  });
 });
