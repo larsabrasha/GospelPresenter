@@ -604,6 +604,15 @@ describe.each(adapters)('%s adapter, a session that is no longer fresh', (adapte
 
     expect(r).toEqual({ status: 403, body: { error: 'reauth-required' } });
   });
+
+  it('making a calendar link needs a fresh sign-in: a stale session leaves no link behind (docs/planning.md, "Calendar feeds")', async () => {
+    const token = await setRole(h, 'stale-cal', 'org-stale-cal', 'user');
+    await new Promise((r) => setTimeout(r, 1200)); // past the harness's fresh sign-in time, on the server's own clock
+
+    const r = await api(h, 'POST', '/api/auth/calendar-feeds', { token, body: { name: 'Telefonen', scope: 'all' } });
+
+    expect(r).toEqual({ status: 403, body: { error: 'reauth-required' } });
+  });
 });
 
 describe.each(adapters)('%s adapter, Google not configured', (adapterName) => {

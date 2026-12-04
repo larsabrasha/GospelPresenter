@@ -24,6 +24,7 @@ import { threadPictureMaker } from './picture-thread.ts';
 import { Accounts, migrateGlobal, tooManyAttempts, type GlobalSql } from './global/index.ts';
 import { LiveHub, type LiveSocket } from './live-hub.ts';
 import { authenticateMcp, mcpRoutes } from './mcp.ts';
+import { calendarFeedServeRoutes } from './calendar-feed.ts';
 import { capBodies } from './body-cap.ts';
 import { logServerErrors } from './server-error.ts';
 import { endIfGone, LIVE_SESSION_CHECK_MS, liveTokenHash, recheckDue } from './live-session.ts';
@@ -361,6 +362,14 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     if (caller instanceof Response) return caller;
     return { caller, org: openOrg(caller.orgId) };
   };
+  // A calendar feed's secret names its organisation (docs/planning.md, "Calendar feeds").
+  app.route(
+    '/',
+    calendarFeedServeRoutes(async (_c, secret) => {
+      const feed = await accounts.calendarFeeds.resolve(secret);
+      return feed ? { org: openOrg(feed.orgId), feed } : null;
+    }, opts.mail?.appUrl),
+  );
   // An MCP key names its organisation as a session does (docs/mcp.md).
   app.route(
     '/',

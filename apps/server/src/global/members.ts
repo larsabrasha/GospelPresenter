@@ -289,6 +289,8 @@ export class MemberService {
       ['DELETE FROM invitations WHERE org_id = ?', [orgId]],
       ['DELETE FROM sessions WHERE org_id = ?', [orgId]],
       ['DELETE FROM mcp_keys WHERE org_id = ?', [orgId]],
+      ['DELETE FROM calendar_feeds WHERE org_id = ?', [orgId]],
+      ['DELETE FROM public_calendars WHERE org_id = ?', [orgId]],
       ['DELETE FROM pair_codes WHERE org_id = ?', [orgId]],
       ['DELETE FROM watch_codes WHERE org_id = ?', [orgId]],
       ['DELETE FROM screens WHERE org_id = ?', [orgId]],
@@ -449,6 +451,7 @@ export class MemberService {
       ? [
           ['DELETE FROM sessions WHERE user_id = ? AND org_id = ?', [userId, orgId]],
           ['DELETE FROM mcp_keys WHERE user_id = ? AND org_id = ?', [userId, orgId]],
+          ['DELETE FROM calendar_feeds WHERE user_id = ? AND org_id = ?', [userId, orgId]],
           ['DELETE FROM invites WHERE user_id = ? AND org_id = ?', [userId, orgId]],
           ['UPDATE users SET last_org_id = NULL WHERE id = ? AND last_org_id = ?', [userId, orgId]],
         ]
@@ -465,6 +468,7 @@ export class MemberService {
       ['DELETE FROM user_logins WHERE user_id = ?', [userId]],
       ['DELETE FROM sessions WHERE user_id = ?', [userId]],
       ['DELETE FROM mcp_keys WHERE user_id = ?', [userId]],
+      ['DELETE FROM calendar_feeds WHERE user_id = ?', [userId]],
       ['DELETE FROM host_owner WHERE user_id = ?', [userId]],
       ['DELETE FROM invites WHERE user_id = ?', [userId]],
       ['DELETE FROM email_links WHERE user_id = ?', [userId]],

@@ -116,6 +116,9 @@ see who is online and which presentations are live.
 - A user can have at most 10 keys.
 
 ### Calendar subscription
+
+2.0 differs (docs/planning.md, "Calendar feeds"): a link holds events, not presentations, all of them or only those the
+member takes part in, and an organisation has a public link too.
 - Plaintext form: `gpcal_` + 43 characters. Stored as a SHA-256 hash.
 - Fields: `Name` (≤ 200), `CreatedAt`, `LastAccessedAt`, `UserId`, `OrganizationId`
   (`GospelPresenter/GospelPresenter.Shared/Models/CalendarSubscription.cs:5-35`).

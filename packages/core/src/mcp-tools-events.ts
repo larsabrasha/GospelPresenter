@@ -9,7 +9,8 @@ import { MutationError } from './mutation.ts';
 import type { MutatorName } from './mutator-args.ts';
 import { addEventFieldArgs, updateEventArgs } from './mutators/events.ts';
 import { setEventRentalArgs } from './mutators/rentals.ts';
-import { calendarListView, eventTemplatesView, eventView, rentalsView, roomClashesView, roomsView } from './views/calendar.ts';
+import { dayIn } from './time-zone.ts';
+import { calendarListView, eventTemplatesView, eventView, rentalsView, roomClashesView, roomsView, timeZoneView } from './views/calendar.ts';
 import { templatesView } from './views/lists.ts';
 import type { RunSql } from './views/sql.ts';
 
@@ -23,8 +24,8 @@ const entries = addEventFieldArgs.shape.entries.describe(
 );
 const keeps = <T extends z.ZodType>(t: T, what: string) => t.describe(`${what}; left out keeps it, null clears it.`);
 
-/** Today as the server's clock has it, `YYYY-MM-DD` (UTC). */
-const today = (cx: McpToolContext) => new Date(cx.now()).toISOString().slice(0, 10);
+/** Today on the church's clock, `YYYY-MM-DD`: in its zone, not the server's (docs/planning.md, "Time zone"). */
+const today = async (cx: McpToolContext) => dayIn(await timeZoneView({}, cx.sql), cx.now());
 
 const rentalsOn = async (sql: RunSql) => (await rentalsView({}, sql)) === true;
 
@@ -105,7 +106,7 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
       limit: z.number().int().min(1).max(500).default(50).describe('At most this many (50 if left out).'),
     }),
     run: async (a, cx) => {
-      const from = a.from ?? today(cx);
+      const from = a.from ?? (await today(cx));
       const query = a.query?.toLocaleLowerCase('sv');
       const on = await rentalsOn(cx.sql);
       return ((await calendarListView({ all: true }, cx.sql)) as Row[])

@@ -19,7 +19,7 @@ export const MUTATOR_VERSIONS = {
   moveItem: 1, removeItem: 1, trashPresentation: 1, restorePresentation: 1, purgePresentation: 1,
   createTemplate: 1, updateTemplate: 1, saveAsTemplate: 1, createFromTemplate: 1, trashTemplate: 1, restoreTemplate: 1, purgeTemplate: 1,
   purgeExpiredTrash: 1, emptyTrash: 1, importBible: 1, deleteBible: 1, renameBible: 1,
-  setDefaultTheme: 1, createTheme: 1, updateTheme: 1, deleteTheme: 1, setRemoteControl: 1,
+  setDefaultTheme: 1, createTheme: 1, updateTheme: 1, deleteTheme: 1, setRemoteControl: 1, setTimeZone: 1,
   addImage: 1, editImage: 1, revertImage: 1, trashImage: 1, renameImage: 1, restoreImage: 1, purgeImage: 1,
   addAudio: 1, trashAudio: 1, renameAudio: 1, restoreAudio: 1, purgeAudio: 1,
   addVideo: 1, trashVideo: 1, renameVideo: 1, restoreVideo: 1, purgeVideo: 1,
@@ -124,6 +124,7 @@ interface AllMutatorArgs {
   updateTheme: { id: string; name?: string; definition?: ThemeDefinition; at: number };
   deleteTheme: { id: string };
   setRemoteControl: { policy: 'never' | 'presenter' | 'always' };
+  setTimeZone: { zone: string };
   addImage: { id: string; fileName: string; contentType: 'image/jpeg' | 'image/webp'; fullHash: string; thumbHash: string; width: number; height: number; createdAt: number };
   editImage: { id: string; fullHash: string; thumbHash: string; width: number; height: number; edit: ImageEdit };
   revertImage: { id: string };

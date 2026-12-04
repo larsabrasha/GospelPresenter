@@ -2,7 +2,8 @@
 
 **Cloudflare serves the web app, the Worker only the API** (Lars, 2026-11-02: the app cheap, the data guarded).
 `[assets]` in `wrangler.toml` points at `apps/web/dist`, so `pnpm build` comes before `wrangler deploy`, and
-`run_worker_first = ["/api/*"]` starts the Worker for the API alone. Every other request is Cloudflare's own asset
+`run_worker_first = ["/api/*", "/cal/*", "/.well-known/*"]` starts the Worker for the API alone (with a church's
+public calendar, `/cal/`, and MCP's OAuth metadata). Every other request is Cloudflare's own asset
 serving, which costs no Worker request: a path with no file gets `index.html` (`not_found_handling =
 "single-page-application"`), and `apps/web/public/_headers` gives every file the Node server's headers
 (`apps/server/src/static.ts`: the CSP, `no-cache` on everything outside `/assets/`), with the hashed files under

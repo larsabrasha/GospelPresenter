@@ -10,6 +10,8 @@ import { Accounts, migrateGlobal, tooManyAttempts, type GlobalSql, type Row } fr
 import { LiveHub, type LiveSocket } from './live-hub.ts';
 import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mcp.ts';
 import { capBodies } from './body-cap.ts';
+import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
+import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
 import { logServerErrors } from './server-error.ts';
 import { endIfGone, LIVE_SESSION_CHECK_MS, liveTokenHash, recheckDue } from './live-session.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
@@ -180,6 +182,14 @@ export class OrgDurableObject extends DurableObject<Env> {
     // A Worker reaches no private network, so its fetch needs no look-up of a host's addresses (picture-fetch.ts).
     const fetchPicture = webFetchPicture({ allowLoopback: TEST_ISSUER_BUILD && env.PICTURE_TEST_LOOPBACK === '1' });
     this.app.route('/', mcpRoutes(resolveCaller, log, { media, fetchPicture }));
+    // A calendar feed: the Worker found the secret in D1 and names the feed in a header.
+    this.app.route(
+      '/',
+      calendarFeedServeRoutes(async (c) => {
+        const feed = c.req.header('x-feed');
+        return feed ? { org: this.org, feed: JSON.parse(decodeURIComponent(feed)) as CalendarFeedTarget } : null;
+      }, env.APP_URL),
+    );
     // A picture the stateless Worker made for MCP and stored, recorded here (mcp.ts `answerPictureCall`). Only the
     // Worker reaches this object, and it hands it no request from outside on this path (`orgPaths`).
     this.app.post('/internal/mcp-blob', async (c) => {
@@ -322,7 +332,7 @@ function globals(env: Env) {
 }
 
 /** The headers the Worker tells an organisation's object who and what with: a request's own are never passed on. */
-const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-display', 'x-org-name', 'x-code'];
+const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-display', 'x-org-name', 'x-code', 'x-feed'];
 
 /** The request to organisation `orgId`'s object, with every trusted header the client sent removed and `trusted` set. */
 function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Record<string, string>): Promise<Response> {
@@ -393,6 +403,19 @@ worker.all('*', async (c, next) => {
   for (const [k, v] of Object.entries(staticHeaders(c.req.path))) out.headers.set(k, v);
   return out;
 });
+
+// A calendar feed (docs/planning.md, "Calendar feeds"): its secret, checked in D1, names the feed and its organisation,
+// whose object writes it.
+for (const [path, secretOf] of FEED_ROUTES) {
+  worker.get(path, async (c) => {
+    const { accounts } = await globals(c.env);
+    const secret = secretOf(c.req.param('file')!);
+    const feed = secret ? await accounts.calendarFeeds.resolve(secret) : null;
+    if (!feed) return c.json({ error: 'not-found' }, 404);
+    // Encoded, as `x-org-name` is: a header carries no character outside Latin-1, and a church's name may have one.
+    return toOrg(c, feed.orgId, { 'x-feed': encodeURIComponent(JSON.stringify(feed)) });
+  });
+}
 
 // MCP (docs/mcp.md): the key, checked in D1, names its maker and organisation, whose object answers.
 worker.all('/api/mcp', async (c) => {

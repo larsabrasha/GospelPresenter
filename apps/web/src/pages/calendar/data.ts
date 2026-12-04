@@ -83,6 +83,8 @@ export type Room = { id: string; name: string };
 export const rooms = (db: ReadDb) => db.view<Room[]>('roomsView', {});
 /** Whether the church has Uthyrning on, the experiment a Superadmin turns on (Rentals.tsx). */
 export const rentalsOn = (db: ReadDb) => db.view<boolean>('rentalsView', {});
+/** The church's IANA time zone, Stockholm while it has chosen none (docs/planning.md, "Time zone"). */
+export const orgTimeZone = (db: ReadDb) => db.view<string>('timeZoneView', {});
 /** Another event that takes one of an event's rooms while it does: the room's name, the event, its times. */
 export type RoomClash = { room: string; eventId: string; title: string } & Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'>;
 export const roomClashes = (db: ReadDb, eventId: string) => db.view<RoomClash[]>('roomClashesView', { eventId });

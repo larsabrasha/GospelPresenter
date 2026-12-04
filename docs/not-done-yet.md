@@ -8,8 +8,9 @@ built but not tried where it will run. Checked against the code that day.
 In this order (proposed; the first of Lars's list, a newer build taken at once, was built on 2026-11-08 as a quiet
 swap: [Updating](lan-https-and-addresses.md#starting-the-app-without-the-host)):
 
-1. **Calendar subscriptions** (spec 01 "Calendar subscription"): a personal secret link to an organisation's coming
-   presentations, an iCal feed on the server, made and removed under Mina inställningar.
+1. **Calendar subscriptions**: built on 2026-12-03 as calendar feeds of events ([planning.md](planning.md),
+   "Calendar feeds"): a member's own links under Mina inställningar, all events or the ones they take part in, and
+   the church's public link under Organisationen. Left: a public page of the events, and moving 1.x's links.
 2. **Monitoring for super admins**: one page, not the current app's three (Enheter, Aktiva sessioner, Inloggade
    just nu): every device token with its user, app version and when it was last seen, and above it the
    organisations presenting now. The rewrite's Enheter is the host's paired devices only, and the sync sends the

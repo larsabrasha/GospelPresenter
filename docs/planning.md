@@ -134,8 +134,8 @@ en händelse." A row is a **händelse** (English: event).
   the template's) header, Intern with a lock or Publik with a globe (the word on a phone too since 2026-12-02), always in sight, as a document's
   sharing is; a tap opens the two, each told under its name. Not a row of the form, as it is seldom changed; in a
   presentation's info sheet, which has no title of the event's, it stands over the form. Intern, only the
-  organisation's members; Publik, anyone sees its title, time, place and description once the public calendar is
-  built, and Lista and Vecka mark it with a globe. Intern on a new event and a new template; an event from a template
+  organisation's members; Publik, anyone sees its title, time, place and description in the public calendar (below,
+  "Calendar feeds"), and Lista and Vecka mark it with a globe. Intern on a new event and a new template; an event from a template
   takes the template's.
   Synlighet before it, with Dölj publikt, Visa som upptaget and a word for it, was hard to explain and could go wrong:
   schema 32 hid each event shown as busy and dropped its word (`busy_word` stays, always null). A rental is a template
@@ -204,10 +204,7 @@ public calendar is built), a presentation with a date always an event's, and the
 
 ## Later
 
-- **Mine in the calendar feed**: the events where a field holds a member as a person (the start page's Mina) in their
-  calendar subscription (spec 01, "Calendar subscription"), whose feed then carries events, not only presentations.
-  Text that happens to be their name does not count.
-- **A public calendar**: a page and a feed a church links from its website, showing the events that are Publik.
+- **A public calendar's page**: a web page of the events that are Publik, to link to or embed; the feed is built (below).
 - **Repeating**: an event made again every week or every other week up to a date, as separate events changed one by one
   afterwards; no rule kept that edits all of them.
 - **A month view** in Kalender, as the start page's.
@@ -217,6 +214,50 @@ public calendar is built), a presentation with a date always an event's, and the
   to the persons in an event's fields.
 - **Linking what exists**: offering to link an imported event and a presentation with the same date and time. Step 1
   links them only by hand.
+
+## Calendar feeds
+
+Built 2026-12-03 (Lars: the old app's calendar link, and one of only the events one takes part in). An iCal feed a
+calendar app (Google, Apple, Outlook) subscribes to, at `/api/calendar/{secret}.ics`, fetched with no session: the
+secret is its credential. The core writes it (`views/calendar-feed.ts`, `ics.ts`); the server finds which feed a
+secret is (`apps/server/src/global/calendar-feeds.ts`, global schema 14).
+
+- **A member's own link** (Kalenderlänkar, under Mina inställningar): a name and what it holds, Där jag medverkar
+  (the events where a field holds them as a person, the start page's Mina; text that happens to be their name does not
+  count) or Alla händelser (internal ones too). It shows what the member sees signed in (Lars, 2026-12-03): the
+  description, then Medverkande (each field and who is in it, "–" when no one), the running order (each item's mark
+  and title), the note, a rental's renter and contact while Uthyrning is on, and the event's address in the app. Its
+  secret (`gpcal_`) is shown once, kept as its hash (AUTH-R13); at most 10 a person; its words in the language the app
+  had when it was made. It holds the events of the organisation it was made in while its maker is a member there;
+  deleted with them, with the organisation, and by a link that replaces the person's logins. Any member makes one,
+  from a sign-in of the last ten minutes or a desktop host's own window, as an MCP key (Lars, 2026-12-03): the link
+  outlives the session and reads notes and renters' contacts, so a stolen session leaves none behind.
+- **The church's public link** (Publik kalender, under Organisationen, an Admin's): off until turned on; the events
+  that are Publik with their title, time, place (rooms and text) and description, never a field, a note, a renter or a
+  link into the app. Its address is short, to put on the church's website (Lars, 2026-12-03):
+  `/cal/{name}-{secret}.ics`, the church's name made plain (lower case, no accents) and a secret of 16 letters and
+  digits. The server finds it by the secret alone, so a church renamed keeps its address working. The secret is kept as
+  it is and shown to an Admin as often as asked; Byt adress gives a new one and the old one answers 404.
+- **What a feed holds**: the events out of the trash, not the templates, from 30 days back (AUTH-R15), oldest first.
+  Times in UTC, from the wall clock the church wrote in its zone ("Time zone" below), with `X-WR-TIMEZONE` naming it;
+  every calendar reads UTC alike and shows it in the reader's own zone. All day as dates, in no zone, the end the day
+  after the last; a start with no end an hour, with an end date and no end time to the end of that day, as a room's
+  clash counts it. An event's address in the app is under `APP_URL` (the Worker) or `GP_APP_URL` (Node) when set,
+  else under the address the calendar fetched from. The calendar app is
+  asked to fetch it again every hour; the server sends `no-store`, so a deleted link stops at once.
+- **On a desktop host** the address is the host's LAN address when it has one (as an output's), so only a calendar
+  on the church's network reaches it.
+
+## Time zone
+
+Built 2026-12-03 (Lars: the app is for anyone anywhere, and a church's zone is the level that fits). An event's times
+are the wall clock the church wrote; the church's zone, an IANA name such as `Europe/Stockholm` or `America/Chicago`,
+says where that clock hangs (`time-zone.ts`, the setting `timeZone` in `org_settings`, `setTimeZone`). An Admin
+chooses it under Organisationen → Tidszon, from the zones the device knows; until then it is `Europe/Stockholm`, the
+zone of every church before there was a choice. No guess from a browser: a Superadmin makes a church, often for
+someone elsewhere. Not per event and not per person: the app shows the church's clock, and a calendar link gives the
+instants, which a calendar shows in its reader's zone. What reads the zone so far: the calendar feeds. "Today" in the
+calendar's views is the device's own day.
 
 ## Left out
 

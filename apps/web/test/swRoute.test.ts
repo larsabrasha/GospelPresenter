@@ -10,6 +10,12 @@ describe('what the service worker does with a request', () => {
       for (const mode of ['cors', 'navigate', 'same-origin']) expect(get(path, mode), `${mode} ${path}`).toBe('pass');
   });
 
+  it("never answers a church's public calendar from a cache", () => {
+    const how = ['cors', 'navigate'].map((mode) => get('/cal/filadelfia-k7Qx9mP2aB4wZr1T.ics', mode));
+
+    expect(how).toEqual(['pass', 'pass']);
+  });
+
   it('leaves writes and other origins to the network', () => {
     expect(handling({ method: 'POST', mode: 'cors', url: `${origin}/assets/index-x.js` }, origin)).toBe('pass');
     expect(handling({ method: 'GET', mode: 'cors', url: 'https://example.com/assets/x.js' }, origin)).toBe('pass');

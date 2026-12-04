@@ -5,11 +5,12 @@ import { useData, useDataReading, useDb } from '../db/react.tsx';
 import { t, type TextKey } from '../i18n.ts';
 import { useTrySave } from '../ui/AutoSave.tsx';
 import { GROUP_ROW, Group, PopUp, SwitchRow } from '../ui/Group.tsx';
-import { rentalsOn } from './calendar/data.ts';
+import { orgTimeZone, rentalsOn } from './calendar/data.ts';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
 import { useToast } from '../ui/Toast.tsx';
 import { LegacyImport } from './LegacyImport.tsx';
 import { OrgExport } from './OrgExport.tsx';
+import { PublicCalendar } from './settings/PublicCalendar.tsx';
 
 const POLICIES: { value: RemoteControlPolicy; label: TextKey; description: TextKey }[] = [
   { value: 'never', label: 'orgSettings.remoteNever', description: 'orgSettings.remoteNeverDescription' },
@@ -19,7 +20,7 @@ const POLICIES: { value: RemoteControlPolicy; label: TextKey; description: TextK
 
 /**
  * The organisation's settings (`/admin/settings`, TODO.md "Remote control for
- * the whole organisation"): remote control, the export, and the import of an export (docs/import-from-1x.md). There is no such page in
+ * the whole organisation"): remote control, the public calendar, the export, and the import of an export (docs/import-from-1x.md). There is no such page in
  * the current app; it looks like "Mina inställningar" (Pages/Settings.razor).
  */
 export function OrgSettings({ orgName, experiments }: { orgName: string; experiments: boolean }) {
@@ -69,11 +70,44 @@ export function OrgSettings({ orgName, experiments }: { orgName: string; experim
             </PopUp>
           </label>
         </Group>
+        <TimeZone />
+        <PublicCalendar />
         {experiments && <Experiments />}
         <OrgExport orgName={orgName} />
         <LegacyImport />
       </div>
     </PageContainer>
+  );
+}
+
+/** The zones this platform knows, by IANA name; the chosen one too should this platform not list it. */
+const zones = (chosen: string) => {
+  const all = Intl.supportedValuesOf('timeZone');
+  return all.includes(chosen) ? all : [chosen, ...all];
+};
+
+/**
+ * Tidszon (docs/planning.md, "Time zone"): where the wall clock of the church's events hangs, which a calendar link
+ * needs to give each time as an instant. The zones by their IANA names, as a phone's or a computer's settings list them.
+ */
+function TimeZone() {
+  const db = useDb();
+  const trySave = useTrySave();
+  const zone = useDataReading(orgTimeZone, [], ['org_settings']);
+  if (zone === undefined) return null;
+  return (
+    <Group footer={t('orgSettings.timeZoneHint')}>
+      <label className={GROUP_ROW}>
+        <span>{t('orgSettings.timeZone')}</span>
+        <PopUp value={zone} onChange={(e) => void trySave(db.mutate('setTimeZone', { zone: e.target.value }))}>
+          {zones(zone).map((z) => (
+            <option key={z} value={z}>
+              {z.replaceAll('_', ' ')}
+            </option>
+          ))}
+        </PopUp>
+      </label>
+    </Group>
   );
 }
 

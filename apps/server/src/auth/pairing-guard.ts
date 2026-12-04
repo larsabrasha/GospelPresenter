@@ -24,9 +24,10 @@ export async function deviceOf(req: Request, accounts: Accounts, pairing: Pairin
 /**
  * The anonymous outputs (spec 04 §5, §6): public outputs, saved screens and temporary screens. And a video's
  * stream (`/api/play/{token}/…`), whose token, minted for a paired device's session, is its credential:
- * a `<video src>` cannot send the device's header.
+ * a `<video src>` cannot send the device's header. And a calendar feed (`/api/calendar/{secret}.ics`, a church's
+ * public one `/cal/{name}-{secret}.ics`), whose secret is its credential: a calendar app is no device that pairs.
  */
-const ANONYMOUS_PREFIXES = ['/api/watch/', '/api/display/', '/api/screen/', '/api/play/'];
+const ANONYMOUS_PREFIXES = ['/api/watch/', '/api/display/', '/api/screen/', '/api/play/', '/api/calendar/', '/cal/'];
 /** Paths an unpaired device may reach: the pairing itself. Everything outside the API is the static app. */
 const OPEN_PATHS = new Set(['/api/pair/status', '/api/pair/claim', '/api/pair/dev']);
 /**
@@ -50,9 +51,9 @@ const LOOPBACK_PATHS = new Set([
   '/api/auth/passkey/finish',
   '/api/auth/passkey.js',
 ]);
-/** Everything the server answers itself is under `/api/`; every other path is the web app. */
+/** Everything the server answers itself is under `/api/`, or `/cal/` for a church's public calendar; every other path is the web app. */
 export function isApiPath(path: string): boolean {
-  return path === '/api' || path.startsWith('/api/');
+  return path === '/api' || path.startsWith('/api/') || path.startsWith('/cal/');
 }
 
 /** Whether a socket address is this machine. */

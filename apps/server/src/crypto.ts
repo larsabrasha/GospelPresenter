@@ -22,6 +22,20 @@ export function newSecret(prefix: string): string {
   return prefix + b64url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
+const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+/**
+ * A secret short enough for an address on a website: 16 letters and digits, uniformly random (95 bits). For a link
+ * that is public by design, whose worst case is someone reading what a church already shows.
+ */
+export function newShortSecret(): string {
+  let s = '';
+  while (s.length < 16) {
+    for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && s.length < 16) s += ALNUM[b % 62]; // 248 = 4 × 62: no biased tail
+  }
+  return s;
+}
+
 /** A random id that names a row, never a secret. */
 export function newRowId(): string {
   return b64url(crypto.getRandomValues(new Uint8Array(16)));

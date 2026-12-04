@@ -134,4 +134,6 @@ the media cache.
 - Whether a real organisation's data holds something else the seed does not.
 - How the import behaves with a large zip: the rows go in one request and one transaction, which a Durable Object
   has to finish within its CPU limit. Not measured.
-- Calendar subscriptions: 2.0 has none yet, so a church using them loses the feed.
+- Calendar subscriptions: 2.0 has them (docs/planning.md, "Calendar feeds"), but the import does not bring the 1.x
+  links, so each member makes a new one. The secrets have the same form and hash (`gpcal_`, SHA-256) and the same
+  address, so moving them is possible; not done.

@@ -229,6 +229,8 @@ export class SignInService {
         [`UPDATE sessions SET revoked_at = ? WHERE user_id = ${used} AND revoked_at IS NULL`, [now, inviteHash, nonce]],
         // An MCP key acts as the user too: one a stolen session made must not outlast the reset.
         [`DELETE FROM mcp_keys WHERE user_id = ${used}`, [inviteHash, nonce]],
+        // So does a calendar link, which reads all the church's events.
+        [`DELETE FROM calendar_feeds WHERE user_id = ${used}`, [inviteHash, nonce]],
       ]);
     } catch (e) {
       if (/UNIQUE/i.test(String(e))) return 'login-taken'; // linked to someone else meanwhile; the batch rolled back

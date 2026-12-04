@@ -1,6 +1,7 @@
 // `Accounts`: the global tables' services, built in dependency order.
 import { ACCOUNT_LIMITS } from '@gp/core';
 import { BugReportService } from './bug-reports.ts';
+import { CalendarFeedService } from './calendar-feeds.ts';
 import { DebugService } from './debug.ts';
 import { EmailService } from './emails.ts';
 import { InvitationService } from './invitations.ts';
@@ -52,6 +53,8 @@ export class Accounts {
   readonly mcpKeys: McpKeyService;
   /** MCP's sign-in by OAuth: its clients, codes and tokens (docs/mcp.md, "OAuth"). */
   readonly oauth: OAuthService;
+  /** Calendar feeds: a member's own links and an organisation's public one (docs/planning.md, "Calendar feeds"). */
+  readonly calendarFeeds: CalendarFeedService;
   readonly desktopOwner: DesktopOwnerService;
   /** Debug servers and tests only. */
   readonly debug: DebugService;
@@ -73,6 +76,7 @@ export class Accounts {
     this.bugReports = new BugReportService(sql, now);
     this.mcpKeys = new McpKeyService(sql, now);
     this.oauth = new OAuthService(sql, now);
+    this.calendarFeeds = new CalendarFeedService(sql, now);
     this.desktopOwner = new DesktopOwnerService(sql, this.members);
     this.debug = new DebugService(sql, now, this.members);
   }

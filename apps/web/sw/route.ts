@@ -8,8 +8,8 @@ export function handling(request: { method: string; mode: string; url: string },
   if (request.method !== 'GET') return 'pass';
   const url = new URL(request.url);
   if (url.origin !== origin) return 'pass';
-  // Sync, sign-in, live sockets, media and public outputs: never from a cache.
-  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return 'pass';
+  // Sync, sign-in, live sockets, media, public outputs and a church's public calendar: never from a cache.
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname.startsWith('/cal/')) return 'pass';
   if (request.mode === 'navigate') return /\.[a-z0-9]+$/i.test(url.pathname) && url.pathname !== '/index.html' ? 'file' : 'page';
   return 'file';
 }

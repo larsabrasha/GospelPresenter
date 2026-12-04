@@ -2,6 +2,7 @@
 // field offers, a person's coming events, and the event a presentation is linked to. Worked out once for every shell.
 import { entryText, isMissing, type FieldEntry } from '../calendar.ts';
 import { MutationError, RENTALS_SETTING } from '../mutation.ts';
+import { TIME_ZONE_SETTING, timeZoneOf } from '../time-zone.ts';
 import { argsOf, idOf, isObj, type Obj } from './serde.ts';
 import type { RunSql } from './sql.ts';
 
@@ -92,7 +93,8 @@ function when(a: Obj): When {
   };
 }
 
-async function eventsAndFields(sql: RunSql, args: unknown) {
+/** The events `args` asks for (`when`), each with its fields in order and the facets the filters read. */
+export async function eventsAndFields(sql: RunSql, args: unknown) {
   const w = when(argsOf(args));
   const rows = (await sql(`SELECT ${EVENT_COLUMNS}, ${PRESENTATION_NAME} FROM events e WHERE ${w.where} ORDER BY ${w.order}`, w.params)).map(eventRow);
   const fields = await fieldsOf(sql, w.where, w.params);
@@ -221,6 +223,13 @@ export async function rentalsView(args: unknown, sql: RunSql) {
   argsOf(args);
   const [r] = await sql('SELECT value FROM org_settings WHERE id = ?', [RENTALS_SETTING]);
   return r?.[0] === 'on';
+}
+
+/** `timeZoneView`: the church's IANA zone, the default while it has chosen none (docs/planning.md, "Time zone"). */
+export async function timeZoneView(args: unknown, sql: RunSql) {
+  argsOf(args);
+  const [r] = await sql('SELECT value FROM org_settings WHERE id = ?', [TIME_ZONE_SETTING]);
+  return timeZoneOf(r?.[0]);
 }
 
 /** `roomsView`: the church's rooms by name (docs/planning.md, "Rooms"), for Lokaler and an event's place. */

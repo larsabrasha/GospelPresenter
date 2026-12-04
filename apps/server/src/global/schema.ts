@@ -4,7 +4,7 @@ import { schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 13;
+export const GLOBAL_SCHEMA_VERSION = 14;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -213,7 +213,20 @@ const oauthDdl = [
   `CREATE INDEX IF NOT EXISTS oauth_tokens_key ON oauth_tokens (key_id)`,
 ];
 
-const globalDdl = [membershipsDdl, ...accountDdl, watchCodesDdl, ...screensDdl, ...playTokensDdl, ...bugReportsDdl, ...mcpKeysDdl, hostOwnerDdl, ...oauthDdl];
+/**
+ * Version 14: calendar feeds (docs/planning.md, "Calendar feeds"). A member's own link is theirs, in one organisation,
+ * holding all its events or theirs (`scope`), its words in `language`; only its hash is stored, as for every secret,
+ * and it works while they are a member there. An organisation's public link is kept as it is: it is no one's secret,
+ * and an Admin is shown it again to put on the church's website.
+ */
+const calendarFeedsDdl = [
+  `CREATE TABLE IF NOT EXISTS calendar_feeds (id TEXT PRIMARY KEY NOT NULL, token_hash TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL,
+     org_id TEXT NOT NULL, name TEXT NOT NULL, scope TEXT NOT NULL, language TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS calendar_feeds_user ON calendar_feeds (user_id)`,
+  `CREATE TABLE IF NOT EXISTS public_calendars (org_id TEXT PRIMARY KEY NOT NULL, token TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)`,
+];
+
+const globalDdl = [membershipsDdl, ...accountDdl, watchCodesDdl, ...screensDdl, ...playTokensDdl, ...bugReportsDdl, ...mcpKeysDdl, hostOwnerDdl, ...oauthDdl, ...calendarFeedsDdl];
 
 const globalMigrations: Record<number, string[]> = {
   // Milestones 1 and 2 had memberships only, for placeholder user ids that
@@ -272,6 +285,8 @@ const globalMigrations: Record<number, string[]> = {
   12: [hostOwnerDdl],
   // MCP through OAuth, for claude.ai's and a phone's connectors.
   13: oauthDdl,
+  // Calendar feeds: a member's own links and the church's public one.
+  14: calendarFeedsDdl,
 };
 
 /**
