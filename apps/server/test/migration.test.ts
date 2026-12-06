@@ -415,6 +415,7 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('global database, %
     'passkey_flows',
     'play_tokens',
     'public_calendars',
+    'retired_watch_codes',
     'screen_tokens',
     'screens',
     'sessions',

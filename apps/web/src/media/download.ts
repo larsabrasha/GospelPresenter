@@ -18,22 +18,32 @@ export function saveBlob(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-/** The names in a zip made unique: a second "Bild.jpg" is "Bild (2).jpg". */
-function uniqueNames(files: DownloadFile[]): DownloadFile[] {
+/**
+ * A name as an entry of a zip: an item's name is anyone's text, so a path separator becomes `_`, as does each leading
+ * dot (no `..`, no hidden file), control characters are dropped, and a name with nothing left is `_`.
+ */
+function entryName(name: string): string {
+  const printable = [...name].filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join('');
+  return printable.replace(/[/\\]/g, '_').replace(/^\.+/, (dots) => '_'.repeat(dots.length)) || '_';
+}
+
+/** The names in a zip, safe and then made unique: a second "Bild.jpg" is "Bild (2).jpg". */
+export function zipEntryNames(names: string[]): string[] {
   const seen = new Map<string, number>();
-  return files.map((f) => {
-    const n = (seen.get(f.name) ?? 0) + 1;
-    seen.set(f.name, n);
-    if (n === 1) return f;
-    const dot = f.name.lastIndexOf('.');
-    return { ...f, name: dot > 0 ? `${f.name.slice(0, dot)} (${n})${f.name.slice(dot)}` : `${f.name} (${n})` };
+  return names.map(entryName).map((name) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    if (n === 1) return name;
+    const dot = name.lastIndexOf('.');
+    return dot > 0 ? `${name.slice(0, dot)} (${n})${name.slice(dot)}` : `${name} (${n})`;
   });
 }
 
 /** One file saved as itself; several as `zipName`.zip. */
 export function saveFiles(files: DownloadFile[], zipName: string) {
   if (files.length === 1) return saveBlob(files[0]!.name, new Blob([files[0]!.data as BlobPart], { type: files[0]!.type }));
-  if (files.length) saveBlob(`${zipName}.zip`, new Blob([makeZip(uniqueNames(files).map((f) => ({ name: f.name, data: f.data }))) as BlobPart], { type: 'application/zip' }));
+  const names = zipEntryNames(files.map((f) => f.name));
+  if (files.length) saveBlob(`${zipName}.zip`, new Blob([makeZip(files.map((f, i) => ({ name: names[i]!, data: f.data }))) as BlobPart], { type: 'application/zip' }));
 }
 
 /** A name whose extension says what the bytes are: a picture is kept as JPEG or WebP, whatever it was imported as. */

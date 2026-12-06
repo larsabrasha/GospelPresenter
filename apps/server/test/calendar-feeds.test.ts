@@ -198,5 +198,15 @@ for (const adapter of adapters) {
 
       expect(r.status).toBe(403);
     });
+
+    // Only the Worker has the Workers Rate Limiting binding (docs/cloudflare.md, "Floods").
+    it.runIf(adapter === 'workers')('answers 429 once one address fetched the same feed more than 30 times in a minute', async () => {
+      const path = await turnOn();
+      for (let i = 0; i < 30; i++) expect((await fetchPath(path)).status).toBe(200);
+
+      const flooded = await fetchPath(path);
+
+      expect(flooded.status).toBe(429);
+    });
   });
 }

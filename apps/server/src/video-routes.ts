@@ -35,6 +35,27 @@ const UPLOADS_DDL = `CREATE TABLE IF NOT EXISTS media_uploads (hash TEXT PRIMARY
 /** An upload left this long is given up: R2 drops an unfinished multipart upload after seven days. */
 const UPLOAD_KEPT_MS = 6 * 24 * 60 * 60 * 1000;
 
+/** The unfinished uploads an organisation holds at once, and their declared bytes in all, so a member cannot fill the disk. */
+const UPLOADS_HELD = { count: 10, bytes: 10 * 1024 * 1024 * 1024 };
+
+/**
+ * The uploads whose next part is being written, by store and hash, with when the write began. A second PUT of that
+ * part meanwhile is refused (409 `part-in-progress`, and the client asks again where the upload stands): two writes
+ * at one offset would leave the last one's bytes on disk while the first one's counted in the hash. In memory, as an
+ * organisation's requests all reach one process (its Durable Object, the Node server); a claim whose request died
+ * without letting go is taken over after `WRITING_MS`.
+ */
+const writing = new WeakMap<OrgStore, Map<string, { at: number }>>();
+const WRITING_MS = 2 * 60 * 1000;
+
+/** The uploads left `UPLOAD_KEPT_MS` given up; run in the queue, when an upload starts and when a part arrives. */
+async function sweepUploads(store: OrgStore, media: MediaStorage, orgId: string, now: number) {
+  for (const old of uploads(store).query('SELECT hash, upload_id FROM media_uploads WHERE updated_at < ?', [now - UPLOAD_KEPT_MS]) as { hash: string; upload_id: string }[]) {
+    await media.abortUpload(mediaKey(orgId, old.hash), old.upload_id);
+    store.query('DELETE FROM media_uploads WHERE hash = ?', [old.hash]);
+  }
+}
+
 interface UploadRow {
   upload_id: string;
   size: number;
@@ -152,10 +173,7 @@ export function videoRoutes(resolve: (c: Context) => Promise<{ caller: Caller; o
       const now = Date.now();
       // Known already: nothing to send, and the grace period of a blob nothing names yet starts over.
       if (store.query('UPDATE media_blobs SET received_at = ? WHERE hash = ? RETURNING hash', [now, u.hash]).length) return c.json({ done: true, partBytes, received: size });
-      for (const old of uploads(store).query('SELECT hash, upload_id FROM media_uploads WHERE updated_at < ?', [now - UPLOAD_KEPT_MS]) as { hash: string; upload_id: string }[]) {
-        await u.media.abortUpload(mediaKey(u.caller.orgId, old.hash), old.upload_id);
-        store.query('DELETE FROM media_uploads WHERE hash = ?', [old.hash]);
-      }
+      await sweepUploads(store, u.media, u.caller.orgId, now);
       let row = uploadOf(store, u.hash);
       // Another size for the same hash: one of the two is wrong, so it starts over.
       if (row && Number(row.size) !== size) {
@@ -164,6 +182,8 @@ export function videoRoutes(resolve: (c: Context) => Promise<{ caller: Caller; o
         row = undefined;
       }
       if (!row) {
+        const held = store.query('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM media_uploads')[0] as { n: number; bytes: number };
+        if (Number(held.n) >= UPLOADS_HELD.count || Number(held.bytes) + size > UPLOADS_HELD.bytes) return c.json({ error: 'too-many-uploads' }, 409);
         const uploadId = await u.media.startUpload(u.key);
         store.query('INSERT INTO media_uploads (hash, upload_id, size, next_part, parts, sha, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)', [
           u.hash,
@@ -187,7 +207,11 @@ export function videoRoutes(resolve: (c: Context) => Promise<{ caller: Caller; o
     if (!Number.isInteger(part) || part < 1) return c.json({ error: 'invalid-part' }, 400);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const store = u.org.store;
+    const claims = writing.get(store) ?? new Map<string, { at: number }>();
+    writing.set(store, claims);
+    const claim = { at: Date.now() };
     const before = await u.org.queue.run(async () => {
+      await sweepUploads(store, u.media, u.caller.orgId, claim.at);
       const row = uploadOf(store, u.hash);
       if (!row) return c.json({ error: 'no-upload' }, 404);
       const received = receivedOf(row, partBytes);
@@ -198,25 +222,33 @@ export function videoRoutes(resolve: (c: Context) => Promise<{ caller: Caller; o
       if (part > last || bytes.length !== expected) return c.json({ error: 'part-size', received }, 400);
       // The signature, not the type the client claims: a video starts with its `ftyp` box (MEDIA-A6).
       if (part === 1 && !sniffVideoContainer(bytes)) return c.json({ error: 'invalid-video', problem: 'container' }, 400);
+      const other = claims.get(u.hash);
+      if (other && claim.at - other.at < WRITING_MS) return c.json({ error: 'part-in-progress', received }, 409);
+      claims.set(u.hash, claim);
       return row;
     });
     if (before instanceof Response) return before;
-    const sha = Sha256.from(JSON.parse(before.sha) as Sha256State).update(bytes).state();
-    const token = await u.media.putPart(u.key, before.upload_id, part, (part - 1) * partBytes, bytes);
-    return u.org.queue.run(async () => {
-      // Only if no one else stored this part meanwhile: then theirs counts, and this one's bytes were the same.
-      store.query('UPDATE media_uploads SET next_part = ?, parts = ?, sha = ?, updated_at = ? WHERE hash = ? AND upload_id = ? AND next_part = ?', [
-        part + 1,
-        JSON.stringify([...(JSON.parse(before.parts) as string[]), token]),
-        JSON.stringify(sha),
-        Date.now(),
-        u.hash,
-        before.upload_id,
-        part,
-      ]);
-      const row = uploadOf(store, u.hash);
-      return c.json({ received: row ? receivedOf(row, partBytes) : Number(before.size) });
-    });
+    try {
+      const sha = Sha256.from(JSON.parse(before.sha) as Sha256State).update(bytes).state();
+      const token = await u.media.putPart(u.key, before.upload_id, part, (part - 1) * partBytes, bytes);
+      return await u.org.queue.run(async () => {
+        // Only if no one else stored this part meanwhile (one that took over a claim left too long): then theirs counts.
+        store.query('UPDATE media_uploads SET next_part = ?, parts = ?, sha = ?, updated_at = ? WHERE hash = ? AND upload_id = ? AND next_part = ?', [
+          part + 1,
+          JSON.stringify([...(JSON.parse(before.parts) as string[]), token]),
+          JSON.stringify(sha),
+          Date.now(),
+          u.hash,
+          before.upload_id,
+          part,
+        ]);
+        const row = uploadOf(store, u.hash);
+        return c.json({ received: row ? receivedOf(row, partBytes) : Number(before.size) });
+      });
+    } finally {
+      // Let go, stored or failed, unless another write took the claim over meanwhile.
+      if (claims.get(u.hash) === claim) claims.delete(u.hash);
+    }
   });
 
   // Every part is there: the hash is checked, the object made, and its codec read from it before it is kept.

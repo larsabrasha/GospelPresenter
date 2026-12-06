@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { privateAddress } from '../src/picture-fetch.ts';
 import { headerSize, makePicture, MAX_PIXELS, sourceKind } from '../src/picture-import.ts';
-import type { PictureCodecs } from '../src/picture-codecs.ts';
+import { pictureCodecs, type PictureCodecs } from '../src/picture-codecs.ts';
 
 const bytes = (...parts: (string | number[])[]) => new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
 const u32be = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -65,5 +65,14 @@ describe('a picture too large to hold', () => {
     const codecs = { decode: () => Promise.reject(new Error('decoded')) } as unknown as PictureCodecs;
 
     await expect(makePicture(pngHeader(side, side), codecs)).rejects.toMatchObject({ code: 'too-large' });
+  });
+
+  it('is refused for an SVG of extreme proportions, from its measured size, before it is drawn', async () => {
+    const svg = bytes('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="400000000"><rect width="1" height="400000000" fill="red"/></svg>');
+    const started = performance.now();
+
+    await expect(makePicture(svg, pictureCodecs)).rejects.toMatchObject({ code: 'too-large' });
+    // Drawn whole it takes about a minute and 4 GB; measured it takes milliseconds (the codecs' first start included).
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 });

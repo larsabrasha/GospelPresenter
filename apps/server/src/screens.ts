@@ -11,6 +11,9 @@ import type { GlobalSql } from './global/index.ts';
 /** A screen nobody paired is forgotten after a day; one that was paired, when its session lets it go. */
 const UNPAIRED_KEPT_MS = 24 * 60 * 60_000;
 
+/** How many codes one network (an IPv4 /24, an IPv6 /64) holds at once: no church waits with this many TVs unpaired. */
+export const PINS_PER_NETWORK = 20;
+
 export type ScreenStart = { id: string; pin: string; expiresAt: number } | { id: string; paired: true };
 
 const secret = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -24,13 +27,18 @@ export class ScreenRegistry {
   /**
    * A screen's state, for the TV: its code while unpaired (a new one once the
    * old has run out), or that it is paired. `id` is the one the tab kept; an
-   * unknown one gets a new screen. Null when no free code was found.
+   * unknown one gets a new screen. `network` is where it asks from
+   * (`addressPrefix` at /24): one holds at most PINS_PER_NETWORK codes.
+   * `issued` when a code was handed out (a new screen, or a new code for it);
+   * 'no-free-code' when none was found, 'too-many' when the network holds its share.
    */
-  async start(id: string | null): Promise<ScreenStart | null> {
+  async start(id: string | null, network: string): Promise<{ screen: ScreenStart; issued: boolean } | 'no-free-code' | 'too-many'> {
     const now = this.now();
     const [known] = id && SCREEN_ID.test(id) ? ((await this.sql.all('SELECT id, pin, pin_expires, org_id FROM screens WHERE id = ?', [id])) as unknown as Row[]) : [];
-    if (known?.org_id) return { id: known.id, paired: true };
-    if (known?.pin && Number(known.pin_expires) > now) return { id: known.id, pin: known.pin, expiresAt: Number(known.pin_expires) };
+    if (known?.org_id) return { screen: { id: known.id, paired: true }, issued: false };
+    if (known?.pin && Number(known.pin_expires) > now) return { screen: { id: known.id, pin: known.pin, expiresAt: Number(known.pin_expires) }, issued: false };
+    const [held] = await this.sql.all('SELECT count(*) AS n FROM screens WHERE network = ? AND pin_expires > ? AND org_id IS NULL', [network, now]);
+    if (Number(held?.n ?? 0) >= PINS_PER_NETWORK) return 'too-many';
     // Only when a code is handed out, not on every poll: old unpaired screens and expired tokens go; a used
     // token waits a day for its dialog to ask, then goes too.
     await this.sql.batch([
@@ -49,16 +57,16 @@ export class ScreenRegistry {
         await this.sql.batch([
           ['UPDATE screens SET pin = NULL, pin_expires = NULL WHERE pin = ? AND pin_expires <= ?', [pin, now]],
           [
-            'INSERT INTO screens (id, pin, pin_expires, org_id, created_at) VALUES (?, ?, ?, NULL, ?) ON CONFLICT (id) DO UPDATE SET pin = excluded.pin, pin_expires = excluded.pin_expires',
-            [screenId, pin, expiresAt, now],
+            'INSERT INTO screens (id, pin, pin_expires, org_id, created_at, network) VALUES (?, ?, ?, NULL, ?, ?) ON CONFLICT (id) DO UPDATE SET pin = excluded.pin, pin_expires = excluded.pin_expires, network = excluded.network',
+            [screenId, pin, expiresAt, now, network],
           ],
         ]);
       } catch {
         continue;
       }
-      return { id: screenId, pin, expiresAt };
+      return { screen: { id: screenId, pin, expiresAt }, issued: true };
     }
-    return null;
+    return 'no-free-code';
   }
 
   /** A TV that opened the operator's QR code: a new screen, paired at once. Null for an unknown, used or expired token. */

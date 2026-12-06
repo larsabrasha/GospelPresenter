@@ -53,7 +53,10 @@ never ends a session. An existing account is never made a member without accepti
 the same address; otherwise (a copied link) it is unconfirmed until the person confirms it from Mina inställningar.
 Where the server mails, the invitation's link therefore goes only by mail and is never answered to the Admin, who
 could otherwise open it with an account of their own and claim the address as confirmed.
-A new address is confirmed by a link to it before it replaces the old one. The addresses already here are not asked again
+A new address is confirmed by a link to it before it replaces the old one. Changing it asks for a sign-in of one's own
+from the last 10 minutes, as adding a login does, since the address is where recovery goes; once the new one is
+confirmed, a confirmed old one gets a mail, in Swedish and English, that the address was changed and what to do if it
+was not them (the review, 2026-12-05). The addresses already here are not asked again
 (Lars, 2026-11-08): one Google vouches for counts as confirmed, the rest are marked unconfirmed, with a reminder
 under Mina inställningar and no demand. "Glömt hur du loggar in?" mails only a
 confirmed address, and what it mails is a recovery link that replaces the person's logins, as an invite does today.
@@ -96,7 +99,8 @@ resets, and making and deleting organisations. A stolen session, or a computer l
 a Superadmin does not change another church by mistake.
 
 **A fresh sign-in for an Admin**, only for what is hard to undo or hands out power: making someone Admin (a role
-change or an invitation as Admin). A sign-in from the last 10 minutes, made by them (the rule for adding a login).
+change or an invitation as Admin), and a reset link for one's own account (making, mailing or withdrawing one; it
+replaces one's logins; the review, 2026-12-05). A sign-in from the last 10 minutes, made by them (the rule for adding a login).
 Deleting an organisation is a Superadmin's alone, so superadminläge's own fresh sign-in covers it.
 Everything else an Admin does (invites, removing a member, the songs, the presentations, the outputs) asks for
 nothing more. A paired device, such as the image computer, cannot give one; those things are done from one's own
@@ -111,8 +115,10 @@ membership is the host's organisation and who is no Superadmin; anyone else asks
 
 **The 1.x import** makes invitations for the users it brings, valid for 90 days, not accounts with linked Google ids.
 A Google id from the zip is kept on the invitation, and signing in with that Google account, with or without the link,
-makes the account and accepts it. A Superadmin's import still links them at once, and is logged; only to an account it
-makes, never to one that exists, whose address may be unconfirmed and which is the person's (the review, 2026-11-09). An
+makes the account and accepts it, but only when the Google account's verified address is the invitation's (the
+review, 2026-12-05: the zip may be anyone's). A Superadmin's import still links them at once, and is logged; only to an
+account it makes, never to one that exists, which is the person's (the review, 2026-11-09); and it makes an existing
+account a member only when that account confirmed the address, or is a member here already (the review, 2026-12-05). An
 Admin's import of users needs a fresh sign-in, never a paired device, as making an Admin does: its invitations may make
 Admins and carry Google ids, so a stolen session could otherwise leave an account of its own behind. A Superadmin's
 membership is removed only by a Superadmin, as removing someone's only membership deletes their account.

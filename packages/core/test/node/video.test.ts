@@ -65,6 +65,16 @@ describe('video files', () => {
     expect(read.read).toBeLessThanOrEqual(4 * 16);
   });
 
+  it('refuses a file of many small boxes before walking them all', async () => {
+    // An ftyp, then 10 000 empty 8-byte `free` boxes, then a moov: each header walked would be a read.
+    const box = (type: string) => [0, 0, 0, 8, ...new TextEncoder().encode(type)];
+    const boxes = new Uint8Array([...box('ftyp'), ...Array.from({ length: 10_000 }, () => box('free')).flat(), ...box('moov')]);
+    const read = reader(boxes);
+
+    expect(await findMoov(read, boxes.length)).toBeNull();
+    expect(read.read).toBeLessThanOrEqual(64 * 16);
+  });
+
   it('knows the container by its first bytes', () => {
     expect(sniffVideoContainer(fixture('h264.mp4'))).toBe('video/mp4');
     expect(sniffVideoContainer(fixture('h264.mov'))).toBe('video/quicktime');

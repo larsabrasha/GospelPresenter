@@ -67,7 +67,9 @@ identity, a client id that is an https address at claude.ai or claude.com), and 
   addresses for all its users; a client nothing was allowed for is dropped after a day.
 - **The tokens** (`POST /api/oauth/token`): a code is traded once, within ten minutes, with the PKCE verifier its
   challenge was made from; an access token (`gpoa_…`) lasts an hour, a refresh token (`gpor_…`) 90 days and is traded
-  once for new ones (rotation). Only their SHA-256 is kept (`oauth_clients`, `oauth_codes`, `oauth_tokens`, global
+  once for new ones (rotation). A spent refresh token that comes again was copied, so every token of that sign-in ends,
+  the new ones too, and the assistant signs in again (reuse detection, RFC 9700; the review, 2026-12-05); a spent one is
+  kept as `spent` until it would have run out. Only their SHA-256 is kept (`oauth_clients`, `oauth_codes`, `oauth_tokens`, global
   schema 13); a token whose key is gone opens nothing, and run-out ones are purged when tokens are issued.
 - **The Worker** answers `/.well-known/*` itself (`run_worker_first`), not the app's index.html. On a desktop host the
   pairing guard lets registration and tokens through, as `/api/mcp`: each brings its own credential. The addresses in
@@ -146,7 +148,9 @@ overlay's picture element or a theme's background as a picture the editor chose 
 - **An SVG** (Lars, 2026-11-26) is drawn by resvg as a PNG as large as fits 1920×1080, up or down, and then made as a
   PNG is: it is never kept as SVG, which would be served from the app's own address, where a script in it could run.
   Its transparency is kept. It is drawn without fonts (a Worker has none) and fetches nothing it links to, so letters
-  that are text, not shapes, do not show.
+  that are text, not shapes, do not show. Its drawn size is worked out from its own before it is drawn, and one that
+  would not fit 1920×1080 or 4096 × 4096 pixels (`width="1" height="400000000"`, drawn at least a pixel wide), or
+  has no size, is refused (`too-large`, `invalid-image`) without drawing it.
 - **The codecs** (`apps/server/src/picture-codecs.ts`): Squoosh's, built to WebAssembly by jSquash, and resvg's for SVG
   (`@resvg/resvg-wasm`), the same on Node,
   in the desktop host and in a Worker, loaded on the first picture. A Worker gets each `.wasm` as a compiled module

@@ -204,6 +204,7 @@ async function connect(server: string | null) {
       webRoot: process.env.GP_WEB_ROOT ?? join(here, '..', '..', 'web', 'dist'),
       port: hostPort,
       hostToken,
+      packaged: app.isPackaged,
       google: googleConfig(),
       // The system browser on this machine runs the ceremonies, at localhost: passkeys made here work only here.
       passkeys: { rpId: 'localhost', origins: [passkeyBase(`http://127.0.0.1:${hostPort}`)] },

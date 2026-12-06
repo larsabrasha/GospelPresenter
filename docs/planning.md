@@ -179,7 +179,9 @@ en händelse." A row is a **händelse** (English: event).
   Uthyrningar, a filter chip, shows only the rentals. Only an Admin (`ManageRentals`) makes a rental, changes it,
   removes it or makes an event from a rental's template, which the others are not offered; the core refuses them, on
   the server as on the device, and the event's page shows them a rental as text: when and where, the note, the renter,
-  and who changes it. Off, nothing of it shows and the core refuses a renter; what was written stays, and any member
+  and who changes it. Nor do they change it through its presentation: a rename, a new date, time or place of the
+  presentation, or linking the presentation to another event, is refused when it would write a rental, and emptying
+  the trash leaves a trashed rental there. Off, nothing of it shows and the core refuses a renter; what was written stays, and any member
   edits such an event again. The contact is on every member's device, as all the church's data is (local-first): the
   app hides it from no one who sees the event. A rental's template is a template with the switch on.
 - **Sync and offline**: as everything else: the organisation's tables, mutators and views in `packages/core`.
@@ -244,7 +246,8 @@ secret is (`apps/server/src/global/calendar-feeds.ts`, global schema 14).
   after the last; a start with no end an hour, with an end date and no end time to the end of that day, as a room's
   clash counts it. An event's address in the app is under `APP_URL` (the Worker) or `GP_APP_URL` (Node) when set,
   else under the address the calendar fetched from. The calendar app is
-  asked to fetch it again every hour; the server sends `no-store`, so a deleted link stops at once.
+  asked to fetch it again every hour; the server sends `no-store`, so a deleted link stops at once. On Cloudflare one
+  address fetching the same feed more than 30 times in a minute gets 429 (docs/cloudflare.md, "Floods").
 - **On a desktop host** the address is the host's LAN address when it has one (as an output's), so only a calendar
   on the church's network reaches it.
 

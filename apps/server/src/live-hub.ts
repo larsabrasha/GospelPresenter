@@ -351,11 +351,13 @@ export class LiveHub {
 
   /**
    * Registers a viewer (LIVE-R36): at most 500 per output, but one already
-   * known (a reload, a reconnect) replaces its old stream and is never refused.
-   * Sends the newest state at once. False when it was refused as one too many.
+   * known (a reload, a reconnect) replaces its old stream and is never refused
+   * (OutputViewers.add says who gives way when it is full; `address`, as
+   * addressPrefix counts it, is whose stream it is). Sends the newest state at
+   * once. False when it was refused as one too many.
    */
-  watch(displayId: string, code: string, viewerId: string, viewer: Viewer, meta: { orgName: string; outputName: string }, screen = false): boolean {
-    if (!this.viewers.add(displayId, viewerId, { viewer, code, screen })) return false;
+  watch(displayId: string, code: string, viewerId: string, viewer: Viewer, meta: { orgName: string; outputName: string }, screen = false, address = ''): boolean {
+    if (!this.viewers.add(displayId, viewerId, { viewer, code, screen, address })) return false;
     viewer.send({ type: 'meta', ...meta });
     viewer.send(this.shown(displayId, screen));
     this.viewers.changed();

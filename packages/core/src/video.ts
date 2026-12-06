@@ -73,10 +73,16 @@ function boxHeader(bytes: Uint8Array, rest: number): BoxHeader | null {
   return { type: ascii(bytes, 4, 4), size, headerSize };
 }
 
-/** Where the file's `moov` box is, walking the top-level boxes a header at a time; null if there is none. */
+/**
+ * The most top-level boxes walked to find `moov`: a real file has a handful (ftyp, free, mdat, moov, wide), and each
+ * header is a read, which on disk opens the file; a file of millions of 8-byte boxes is refused rather than walked.
+ */
+const MAX_TOP_BOXES = 64;
+
+/** Where the file's `moov` box is, walking the top-level boxes a header at a time; null if there is none or it is past `MAX_TOP_BOXES`. */
 export async function findMoov(read: RangeReader, fileSize: number): Promise<{ offset: number; size: number } | null> {
   let offset = 0;
-  while (offset + 8 <= fileSize) {
+  for (let walked = 0; walked < MAX_TOP_BOXES && offset + 8 <= fileSize; walked++) {
     const box = boxHeader(await read(offset, 16), fileSize - offset);
     if (!box) return null;
     if (box.type === 'moov') return { offset, size: box.size };

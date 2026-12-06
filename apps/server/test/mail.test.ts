@@ -31,13 +31,31 @@ async function server(opts: { mail?: boolean; failing?: boolean } = {}) {
   await sql.run('UPDATE users SET email_confirmed = 1 WHERE id = ?', [bo.id]);
   const nils = (await accounts.members.createLocalUser(setup.orgId, { name: 'Nils', email: null, role: 'user' })) as { id: string };
   const boSession = await accounts.members.createSession(bo.id, setup.orgId, 'test');
+  /** A sign-in older than a fresh one (ACCOUNT_LIMITS.freshSignInMs): what a stolen or left-open session is. */
+  const stale = Date.now() - ACCOUNT_LIMITS.freshSignInMs - 60_000;
+  const boStale = await accounts.members.createSession(bo.id, setup.orgId, 'test', null, stale);
+  const superStale = await accounts.members.createSession(setup.userId, setup.orgId, 'test', null, stale, Date.now() + ACCOUNT_LIMITS.superModeMs);
   const call = async (method: string, path: string, body?: unknown, token: string | null = admin.token) => {
     const res = await app.request(path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
   /** Lets the work after an answer finish (Node runs it unawaited). */
   const settle = () => new Promise((r) => setTimeout(r, 20));
-  return { accounts, sent, call, settle, bo: bo.id, nils: nils.id, superAdmin: superAdmin.token, boToken: boSession.token, orgId: setup.orgId, failNext: () => void (failNext = true) };
+  return {
+    accounts,
+    sent,
+    call,
+    settle,
+    anna: setup.userId,
+    bo: bo.id,
+    nils: nils.id,
+    superAdmin: superAdmin.token,
+    superStale: superStale.token,
+    boToken: boSession.token,
+    boStale: boStale.token,
+    orgId: setup.orgId,
+    failNext: () => void (failNext = true),
+  };
 }
 
 /** The token of the link in a mail, after `path#`. */
@@ -150,6 +168,15 @@ describe('a Superadmin mailing a reset link', () => {
 
     expect((await s.call('POST', `/api/users/${s.bo}/invites/email`, undefined, null)).status).toBe(401);
   });
+
+  it('asks for a fresh sign-in to mail a link for their own account, and mails nothing', async () => {
+    const s = await server();
+    await s.accounts.members.updateUser(s.anna, { email: 'anna@x.se' });
+
+    const r = await s.call('POST', `/api/users/${s.anna}/invites/email`, undefined, s.superStale);
+
+    expect([r, s.sent]).toEqual([{ status: 403, body: { error: 'reauth-required' } }, []]);
+  });
 });
 
 describe('Glömt hur du loggar in?', () => {
@@ -226,6 +253,40 @@ describe('a new address of your own', () => {
     for (let i = 0; i < THROTTLE.recover.free; i++) await s.call('POST', '/api/auth/email', { email: 'bo@ny.se' }, s.boToken);
 
     expect((await s.call('POST', '/api/auth/email', { email: 'bo@ny.se' }, s.boToken)).status).toBe(429);
+  });
+
+  it('asks for a fresh sign-in, and mails nothing', async () => {
+    const s = await server();
+
+    const r = await s.call('POST', '/api/auth/email', { email: 'eve@evil.se' }, s.boStale);
+    await s.settle();
+
+    expect([r, s.sent]).toEqual([{ status: 403, body: { error: 'reauth-required' } }, []]);
+  });
+
+  it('tells the old confirmed address, in Swedish and English, once the new one is confirmed', async () => {
+    const s = await server();
+    await s.call('POST', '/api/auth/email', { email: 'bo@ny.se' }, s.boToken);
+    await s.settle();
+
+    await s.call('POST', '/api/auth/email/confirm', { token: tokenIn(s.sent[0]!, 'confirm-email') }, null);
+    await s.settle();
+
+    expect(s.sent.slice(1).map((m) => [m.to, m.subject])).toEqual([['bo@x.se', 'Din e-postadress i Gospel Presenter har ändrats / Your email address in Gospel Presenter was changed']]);
+    expect(s.sent[1]!.text).toMatch(/Inloggningsmetoder[\s\S]*Sign-in methods/);
+  });
+
+  it('tells no one when the old address was not confirmed', async () => {
+    const s = await server();
+    await s.accounts.members.updateUser(s.nils, { email: 'nils@x.se' });
+    const nils = await s.accounts.members.createSession(s.nils, s.orgId, 'test');
+    await s.call('POST', '/api/auth/email', { email: 'nils@ny.se' }, nils.token);
+    await s.settle();
+
+    await s.call('POST', '/api/auth/email/confirm', { token: tokenIn(s.sent[0]!, 'confirm-email') }, null);
+    await s.settle();
+
+    expect(s.sent.map((m) => m.to)).toEqual(['nils@ny.se']);
   });
 
   it('refuses a link opened twice', async () => {

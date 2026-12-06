@@ -7,6 +7,8 @@ import { randomViewer, Viewer } from './sse-viewer.ts';
 import { storeMediaBlob } from '@gp/sync/client';
 import { device, setRole, startAdapter, tokenOf, type AdapterName, type Device, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
+import { Accounts, migrateGlobal } from '../src/global/index.ts';
+import { lookupThrottled, RETIRED_CODE_KEPT_MS, WatchRegistry } from '../src/watch.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',') as AdapterName[];
 
@@ -238,6 +240,57 @@ describe('the global index of codes', () => {
   });
 });
 
+describe('looking up a code', () => {
+  /** The global tables in memory with an organisation's output at `abcdefg`, on a clock the test moves. */
+  async function registry() {
+    const { nodeGlobalSql, openSqlite } = await import('@gp/server/node');
+    const clock = { now: 1_000_000 };
+    const sql = nodeGlobalSql(openSqlite(':memory:', 'node:sqlite'));
+    await migrateGlobal(sql);
+    const accounts = new Accounts(sql, { now: () => clock.now });
+    const watch = new WatchRegistry(sql, () => clock.now);
+    await watch.sync('church', [{ id: 'D1', code: 'abcdefg' }]);
+    /** How many failures `key` has. */
+    const failures = async (key: string) => Number((await sql.all('SELECT failures FROM auth_throttle WHERE key = ?', [key]))[0]?.failures ?? 0);
+    return { clock, accounts, watch, failures };
+  }
+
+  it('answers a code an output no longer has with nothing, without counting it as a guess', async () => {
+    const { accounts, watch, failures } = await registry();
+    await watch.sync('church', [{ id: 'D1', code: 'bcdefgh' }]); // Ny kod
+
+    const found = await lookupThrottled(watch, accounts, 'abcdefg', '192.0.2.1', 'watch');
+
+    expect([found, await failures('watch:192.0.2.1')]).toEqual([null, 0]);
+  });
+
+  it('counts a code an output gave up more than 30 days ago as a guess', async () => {
+    const { clock, accounts, watch, failures } = await registry();
+    await watch.sync('church', []); // the output deleted
+    clock.now += RETIRED_CODE_KEPT_MS + 1;
+
+    await lookupThrottled(watch, accounts, 'abcdefg', '192.0.2.1', 'watch');
+
+    expect(await failures('watch:192.0.2.1')).toBe(1);
+  });
+
+  it('refuses what is no code at all without counting it', async () => {
+    const { accounts, watch, failures } = await registry();
+
+    const found = await lookupThrottled(watch, accounts, 'ABC!', '192.0.2.1', 'watch');
+
+    expect([found, await failures('watch:192.0.2.1')]).toEqual([null, 0]);
+  });
+
+  it("counts a saved screen's unknown code apart from a public output's", async () => {
+    const { accounts, watch, failures } = await registry();
+
+    await lookupThrottled(watch, accounts, 'zzzzzzz', '192.0.2.1', 'watch');
+
+    expect([await failures('watch:192.0.2.1'), await failures('display:192.0.2.1')]).toEqual([1, 0]);
+  });
+});
+
 describe.each(adapters)('%s adapter: guessing codes', (adapterName) => {
   // A server of its own: the address this test locks is the one every other test uses.
   let h: Harness;
@@ -264,6 +317,51 @@ describe.each(adapters)('%s adapter: guessing codes', (adapterName) => {
       expect(locked.status).toBe(429);
       expect(Number(locked.headers.get('retry-after'))).toBeGreaterThan(800);
       expect((await fetch(`${h.url}/api/watch/qrstuvw/stream?v=0123456789abcdef`)).status).toBe(429);
+    } finally {
+      await admin.client.close();
+    }
+  });
+
+  it("an address locked out of public outputs for guessing still reaches a saved screen's code", async () => {
+    const org = `org-${crypto.randomUUID()}`;
+    await setRole(h, 'anna', org, 'admin');
+    const admin = await device(h, org, 'anna', 'admin');
+    try {
+      await admin.client.mutate('createDisplay', { id: 'K1', name: 'Kyrksal', code: 'rstuvwx', kind: 'screen' });
+      await admin.client.sync();
+      for (let i = 0; i < 20; i++) await fetch(`${h.url}/api/watch/yyyyy${DISPLAY_CODE_ALPHABET[i]}${DISPLAY_CODE_ALPHABET[i]}/exists`);
+      expect((await fetch(`${h.url}/api/watch/yyyyyyy/exists`)).status).toBe(429);
+
+      const screen = await fetch(`${h.url}/api/display/rstuvwx/exists`);
+
+      expect(screen.status).toBe(200);
+    } finally {
+      await admin.client.close();
+    }
+  });
+});
+
+describe.each(adapters.filter((a) => a === 'workers'))('%s adapter: floods', (adapterName) => {
+  let h: Harness;
+  beforeAll(async () => {
+    h = await startAdapter(adapterName);
+  }, 60_000);
+  afterAll(async () => {
+    await h?.close();
+  });
+
+  it("answers 429 once one address asked for an output's /exists more than 30 times in a minute", async () => {
+    const org = `org-${crypto.randomUUID()}`;
+    await setRole(h, 'anna', org, 'admin');
+    const admin = await device(h, org, 'anna', 'admin');
+    try {
+      await admin.client.mutate('createDisplay', { id: 'D1', name: 'Kyrkkaffet', code: 'stuvwxy', kind: 'public' });
+      await admin.client.sync();
+      for (let i = 0; i < 30; i++) expect((await fetch(`${h.url}/api/watch/stuvwxy/exists`)).status).toBe(200);
+
+      const flooded = await fetch(`${h.url}/api/watch/stuvwxy/exists`);
+
+      expect(flooded.status).toBe(429);
     } finally {
       await admin.client.close();
     }

@@ -307,6 +307,39 @@ describe.each(adapters)('%s adapter', (adapterName) => {
     expect((await api<UserRow[]>(h, 'GET', '/api/users', { token: eve })).body.map((u) => u.id)).not.toContain(victim.id);
   });
 
+  it("an app's sign-in link that carries an invitation asks first: opened by someone else, it makes no account join", async () => {
+    const eveOrg = `org-${crypto.randomUUID()}`;
+    const eve = await setRole(h, `eve-${crypto.randomUUID()}`, eveOrg, 'admin');
+    const inv = await invite(h, { token: eve });
+    const begun = await api<{ url: string }>(h, 'POST', '/api/auth/google/begin', { body: { invite: inv.token, app: { deviceName: 'iPhone', callbackScheme: 'gospelpresenter' } } });
+    const victim = await member('Vu', 'user');
+
+    fake.next(victim.google);
+    const end = await new TestBrowser().open(h.url + begun.body.url);
+
+    expect([end.status, end.html.includes(`Gå med i ${eveOrg}?`), appCallbackLink(end.html)]).toEqual([200, true, null]);
+    expect((await api<UserRow[]>(h, 'GET', '/api/users', { token: eve })).body.map((u) => u.id)).not.toContain(victim.id);
+  });
+
+  it("an app's sign-in with an invitation goes on once the person chose to join, in the browser that was asked", async () => {
+    const org = `org-${crypto.randomUUID()}`;
+    const adminThere = await setRole(h, `ad-${crypto.randomUUID()}`, org, 'admin');
+    const inv = await invite(h, { token: adminThere });
+    const begun = await api<{ url: string }>(h, 'POST', '/api/auth/google/begin', { body: { invite: inv.token, app: { deviceName: 'iPhone', callbackScheme: 'gospelpresenter' } } });
+    const browser = new TestBrowser();
+    const asked = await browser.open(h.url + begun.body.url);
+    const go = /id="join" href="([^"]+)"/.exec(asked.html)![1]!.replaceAll('&#38;', '&');
+    const someone = account('Ylva');
+
+    fake.next(someone);
+    const elsewhere = await new TestBrowser().open(h.url + go);
+    fake.next(someone);
+    const end = await browser.open(h.url + go);
+
+    expect(appCallbackLink(elsewhere.html)).toBeNull();
+    expect(new URLSearchParams(new URL(appCallbackLink(end.html)!).hash.slice(1)).get('organization_id')).toBe(org);
+  });
+
   it('an Admin cannot change a member\'s address, and a 1.x import links no Google id to an existing account', async () => {
     const eveOrg = `org-${crypto.randomUUID()}`;
     const eve = await setRole(h, `eve-${crypto.randomUUID()}`, eveOrg, 'admin');
@@ -316,13 +349,11 @@ describe.each(adapters)('%s adapter', (adapterName) => {
       body: { error: 'super-admin-only' },
     });
     expect((await api(h, 'PATCH', `/api/users/${admin.me.userId}`, { token: eve, body: { email: 'eve@evil.se' } })).status).toBe(404);
-    // The import invites Anna's address with Eve's Google id: signing in with it makes Eve a new account.
+    // The import invites Anna's address with Eve's Google id: Eve's Google account, not Anna's address, is not let in.
     const evesGoogle = account('Eve');
     const imported = await api(h, 'POST', '/api/import/users', { token: eve, body: [{ name: 'Anna', email: 'anna@gmail.com', role: 'admin', google: [evesGoogle.sub] }] });
     expect(imported.body).toEqual({ created: 0, member: 0, kept: 0, invited: 1, limit: 0 });
-    const r = await webSignIn(h, evesGoogle);
-    expect(r.session?.me.userId).not.toBe(admin.me.userId);
-    expect(r.session?.me).toMatchObject({ orgId: eveOrg, role: 'admin', email: 'eve@gmail.com' });
+    expect(await webSignIn(h, evesGoogle)).toEqual({ error: 'not-linked' });
     expect((await api<LoginMethod[]>(h, 'GET', '/api/auth/logins', as(admin))).body.map((l) => l.id)).not.toContain(evesGoogle.sub);
   });
 
@@ -590,6 +621,24 @@ describe.each(adapters)('%s adapter, a session that is no longer fresh', (adapte
     await new Promise((r) => setTimeout(r, 1200)); // past the harness's fresh sign-in time, on the server's own clock
 
     const r = await api(h, 'POST', '/api/import/users', { token, body: [{ name: 'Eve', email: 'eve@evil.se', role: 'admin', google: ['sub-eve'] }] });
+
+    expect(r).toEqual({ status: 403, body: { error: 'reauth-required' } });
+  });
+
+  it('a reset link for your own account needs a fresh sign-in, as making an Admin does: a stale session gets no link', async () => {
+    const token = await setRole(h, 'stale-self', 'org-stale-self', 'admin');
+    await new Promise((r) => setTimeout(r, 1200)); // past the harness's fresh sign-in time, on the server's own clock
+
+    const r = await api(h, 'POST', '/api/users/stale-self/invites', { token });
+
+    expect(r).toEqual({ status: 403, body: { error: 'reauth-required' } });
+  });
+
+  it('withdrawing the reset links of your own account needs a fresh sign-in too', async () => {
+    const token = await setRole(h, 'stale-withdraw', 'org-stale-withdraw', 'admin');
+    await new Promise((r) => setTimeout(r, 1200)); // past the harness's fresh sign-in time, on the server's own clock
+
+    const r = await api(h, 'DELETE', '/api/users/stale-withdraw/invites', { token });
 
     expect(r).toEqual({ status: 403, body: { error: 'reauth-required' } });
   });

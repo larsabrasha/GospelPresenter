@@ -40,8 +40,10 @@ Where the spec and ADR 0007 leave a choice open, the conservative one, written d
   reach the server kept: an edit made offline yesterday does not undo one made online this morning, and the device
   that made it is told ("En ändring du gjorde sparades inte, eftersom någon ändrat samma sak senare på en annan
   enhet."). Changes of different fields both land, whichever came first. `updated_at` only moves forward. As Figma,
-  Linear and the offline-first apps merge, field by field; it rests on the devices' clocks, so one far ahead wins
-  against others; a logical clock (HLC) in the same columns would end that. Presentations' fields and songs' parts
+  Linear and the offline-first apps merge, field by field; it rests on the devices' clocks, so one ahead wins against
+  others; a logical clock (HLC) in the same columns would end that. On the server a change's time is at most its own
+  clock and 10 minutes (`CLOCK_AHEAD_MS`, `changeTime`), so a device far ahead does not lock the row against every
+  later change; on the device its own time is kept until the server's row comes back. Presentations' fields and songs' parts
   follow the server's order still. No change is refused for its age alone.
 - **An item is named after what it shows** (Lars, 2026-11-17): a renamed song, slideshow, picture, sound or video
   renames its items in every presentation and template (`renameSongItems`, `rename_items` in the core's mutators),
@@ -50,6 +52,11 @@ Where the spec and ADR 0007 leave a choice open, the conservative one, written d
 - **Limits on the server**: 5 000 songs, 50 parts per song, 10 arrangements per song, 100 items per
   presentation (spec 02, 03), and 500 chips per arrangement (the spec limits the JSON to 5 000
   characters instead).
+- **Sync's own bounds**: a pull page is at most 5 000 changes and ends once its rows pass 4 MB of JSON, with at least
+  one row (`PULL_BYTES`); a device pushes at most 500 changes at a time (`PUSH_BATCH`), the rest in the next push of
+  the same sync, and the server applies at most 1 000 of one push (`PUSH_MAX`), so an older app, which sends its whole
+  queue, syncs it in parts, the rest at its next sync. A pull answers only the caller's own device's refused changes,
+  and drops those the device says it has seen.
 - **A save refused by the database says so** (02 Q10): a warning toast "Kunde inte spara", the amber
   kind the current app's toasts have. In the song editor, the field keeps what the user typed, so it
   can be put right and saved again; it shows the stored value again only when a sync moves it. A
@@ -447,10 +454,13 @@ Milestone 3 (sign-in, membership, pairing):
   token.
 - **Throttling** (the spec has none): twenty failures from one address (setup token, pairing code, unknown public
   output code)
-  lock that address for 15 minutes. At most 20 unfinished Google sign-ins, and 20 unfinished passkey
+  lock that address for 15 minutes; an IPv6 address counts as its /64, since one machine has a whole /64 to pick
+  from. At most 20 unfinished Google sign-ins, and 20 unfinished passkey
   ceremonies, per address at a time. Only failed guesses at a secret are limited in the app, never ordinary use: a
   church often shares one address, and a ceiling on all requests would hit its own members during a service. A
-  general limit against floods belongs to the platform (Cloudflare's rate limiting rules, or a reverse proxy). On
+  general limit against floods belongs to the platform (Cloudflare's rate limiting rules, or a reverse proxy); on
+  Cloudflare the Worker limits one address fetching the same public link again and again (docs/cloudflare.md,
+  "Floods"). On
   Node the address is the socket's, or behind a trusted proxy the one it names (see [Behind a reverse proxy](lan-https-and-addresses.md#behind-a-reverse-proxy)).
 - **The redirect URI comes from configuration, or from the request.** Without
   `GOOGLE_REDIRECT_BASE_URL` (or `redirectBaseUrl`), the origin of the request that starts the sign-in

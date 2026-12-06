@@ -2,13 +2,18 @@ import type { Role } from '@gp/core';
 import { sha256 } from './crypto.ts';
 import type { Accounts } from './global/index.ts';
 
-// A live socket's session, checked again after a message now and then (the security review, 2026-11-09): HTTP asks
+// A live socket's session, checked again now and then (the security reviews, 2026-11-09 and 2026-12-05): HTTP asks
 // for the session on every request, but a socket was let in once. Signing out, a revoked session, a removed member or a
-// new role ends the socket within this time of its next message. The check runs after the message, so a slide change
-// never waits for the database; at most one more message gets through.
+// new role ends the socket within this time: after its next message, or by a timer (Node) or an alarm (the Durable
+// Object) when it sends nothing or only pings, which the Worker's runtime answers without waking the object. The
+// check runs after a message, so a slide change never waits for the database; at most one more message gets through.
+// Signing out, removing a member and changing a role also check that user's sockets at once (`liveSessionsChanged`).
 
-/** How long a live socket's session is trusted before its next message checks it again. */
+/** How long a live socket's session is trusted before it is checked again. */
 export const LIVE_SESSION_CHECK_MS = 60_000;
+
+/** The shortest time between two timed checks, whatever the interval (tests shorten it to nothing). */
+export const LIVE_SWEEP_MIN_MS = 1000;
 
 /** The hash of the session token a socket was let in with, which is all it keeps. */
 export const liveTokenHash = (token: string | null) => (token ? sha256(token) : Promise.resolve(null));
@@ -24,7 +29,7 @@ export const recheckDue = (checkedAt: number, ms: number, now = Date.now()) => n
 
 /**
  * Closes the socket (`close`) when its session no longer holds, with the code a page reconnects on and is refused. A
- * check that fails (the database out of reach) leaves it open: the next message checks again.
+ * check that fails (the database out of reach) leaves it open: the next check tries again.
  */
 export async function endIfGone(accounts: Accounts, tokenHash: string | null, who: { userId: string; role: Role }, close: (code: number, reason: string) => void): Promise<void> {
   if (!(await liveSessionHolds(accounts, tokenHash, who).catch(() => true))) close(4401, 'session-ended');

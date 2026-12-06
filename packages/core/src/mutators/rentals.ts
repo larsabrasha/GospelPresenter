@@ -2,12 +2,13 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { EVENT_LIMITS } from '../calendar.ts';
 import { RENTALS_SETTING } from '../mutation.ts';
+import { can } from '../permissions.ts';
 import { events, orgSettings } from '../schema.ts';
 import { id, MutationError, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 
 // Uthyrning (docs/planning.md, "Rentals"; Lars, 2026-11-30): an experiment a Superadmin turns on for one church. While
 // it is on, an event with a renter is a rental, and only an Admin makes one or changes it (`editable` in events.ts asks
-// here); while it is off, nothing of it shows and nothing of it is changed, and what was written stays.
+// here, and so do a presentation's changes that reach its event, event-link.ts, and the trash's purge); while it is off, nothing of it shows and nothing of it is changed, and what was written stays.
 
 /** Whether the church has the experiment on. */
 async function rentalsOn(tx: Tx): Promise<boolean> {
@@ -15,9 +16,14 @@ async function rentalsOn(tx: Tx): Promise<boolean> {
   return row?.value === 'on';
 }
 
+/** Whether the caller may change an event of `renter`: a rental of a church with the experiment on only an Admin. */
+export async function mayChangeRental(tx: Tx, renter: string | null | undefined, ctx: MutatorCtx): Promise<boolean> {
+  return renter === null || renter === undefined || can(ctx.role, 'ManageRentals') || !(await rentalsOn(tx));
+}
+
 /** A rental of a church with the experiment on asks for an Admin; anything else, nothing more. */
 export async function requireRentalRight(tx: Tx, renter: string | null | undefined, ctx: MutatorCtx) {
-  if (renter !== null && renter !== undefined && (await rentalsOn(tx))) requirePermission(ctx, 'ManageRentals');
+  if (!(await mayChangeRental(tx, renter, ctx))) requirePermission(ctx, 'ManageRentals');
 }
 
 export const setRentalsArgs = z.object({ on: z.boolean() });

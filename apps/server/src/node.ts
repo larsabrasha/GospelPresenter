@@ -6,17 +6,15 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { serve, type HttpBindings, type ServerType } from '@hono/node-server';
 import { createServer as createHttpsServer } from 'node:https';
-import type { IncomingMessage } from 'node:http';
-import type { Duplex } from 'node:stream';
 import type BetterSqlite3 from 'better-sqlite3';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
-import { WebSocketServer, type WebSocket } from 'ws';
+import type { WebSocket } from 'ws';
 import { serverChangeBackfill, serverChangeTriggers, serverSyncDdl, type Poke } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import type { PptxPages } from './pptx-routes.ts';
 import { playRoutes } from './video-routes.ts';
-import { authenticate, authRoutes, credentials, deviceOf, pairingGuard, isApiPath, WS_PROTOCOL, type Pairing } from './auth/index.ts';
+import { authenticate, authRoutes, pairingGuard, isApiPath, type Pairing } from './auth/index.ts';
 import { newSecret } from './crypto.ts';
 import { GoogleOidc, TEST_ISSUER_BUILD, type GoogleConfig } from './google.ts';
 import { webFetchPicture } from './picture-fetch.ts';
@@ -27,7 +25,8 @@ import { authenticateMcp, mcpRoutes } from './mcp.ts';
 import { calendarFeedServeRoutes } from './calendar-feed.ts';
 import { capBodies } from './body-cap.ts';
 import { logServerErrors } from './server-error.ts';
-import { endIfGone, LIVE_SESSION_CHECK_MS, liveTokenHash, recheckDue } from './live-session.ts';
+import { LIVE_SESSION_CHECK_MS } from './live-session.ts';
+import { nodeSockets } from './node-sockets.ts';
 import type { MailConfig } from './mail.ts';
 import { diskStorage } from './media-disk.ts';
 import type { MediaStorage } from './media.ts';
@@ -214,7 +213,7 @@ export interface NodeServerOptions {
   passkeys?: PasskeyConfig;
   /** How young a session must be to add a login (tests shorten it). */
   freshSignInMs?: number;
-  /** How long a live socket's session is trusted before its next message checks it (`LIVE_SESSION_CHECK_MS`; tests shorten it). */
+  /** How long a live socket's session is trusted before it is checked again (`LIVE_SESSION_CHECK_MS`; tests shorten it). */
   liveSessionCheckMs?: number;
   /**
    * Also serve over https, with a certificate the operator provides (PEM),
@@ -299,6 +298,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     await media.deleteAll(`org/${orgId}/`);
   }
 
+  const sockets = nodeSockets({ accounts, pairing: opts.pairing, openOrg, checkMs: opts.liveSessionCheckMs ?? LIVE_SESSION_CHECK_MS });
   const google = opts.google ? new GoogleOidc(opts.google) : null;
   const passkeys = opts.passkeys ? new Passkeys(opts.passkeys) : null;
   const proxies = opts.trustedProxies?.length ? trustedProxies(opts.trustedProxies) : null;
@@ -322,6 +322,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
       freshSignInMs: opts.freshSignInMs,
       mail: opts.mail ?? null,
       dropOrgData: dropOrg,
+      liveSessionsChanged: sockets.recheckUser,
       pairing: opts.pairing,
       debug: opts.debug,
       log,
@@ -332,12 +333,12 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     app.route(
       '/',
       outputRoutes(kind, async (c, code) => {
-        const t = await lookupThrottled(watch, accounts, code, clientAddress(c));
+        const t = await lookupThrottled(watch, accounts, code, clientAddress(c), kind);
         if (t && 'lockedUntil' in t) return tooManyAttempts(t.lockedUntil, Date.now());
         if (!t) return null;
         const org = openOrg(t.orgId);
         return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: t.displayId, code };
-      }, media),
+      }, media, clientAddress),
     );
   }
   app.route(
@@ -347,7 +348,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
       if (!t) return null;
       const org = openOrg(t.orgId);
       return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: id, code: id };
-    }, media),
+    }, media, clientAddress),
   );
   // A video's `<video src>`: the token names the organisation and the blob (TODO.md "Video").
   app.route(
@@ -426,48 +427,8 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     : null;
   if (secure) await listening(secure);
 
-  // Credentials arrive as subprotocols (see `credentials`); the answer names only WS_PROTOCOL.
-  const wss = new WebSocketServer({ noServer: true, handleProtocols: (offered) => (offered.has(WS_PROTOCOL) ? WS_PROTOCOL : false) });
-  const onUpgrade = async (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const url = new URL(req.url ?? '/', 'http://local');
-    const headers = new Headers();
-    for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-    const request = new Request(url, { headers });
-    if (url.pathname !== '/api/sync/poke' && url.pathname !== '/api/live/socket') return void socket.destroy();
-    if (opts.pairing && !(await deviceOf(request, accounts, opts.pairing))) return void socket.destroy();
-    const caller = await authenticate(request, accounts);
-    if (caller instanceof Response) return void socket.destroy();
-    const org = openOrg(caller.orgId);
-    if (url.pathname === '/api/live/socket') {
-      // Live sessions (spec 04): every call runs in the organisation's queue, never inside a mutation.
-      const tokenHash = await liveTokenHash(credentials(request).token);
-      return void wss.handleUpgrade(req, socket, head, (ws) => {
-        const s: LiveSocket = { id: crypto.randomUUID(), userId: caller.ctx.userId, role: caller.ctx.role, owns: [], send: (m) => ws.send(m) };
-        org.liveSockets.set(ws, s);
-        // A failure here is a closing server: the socket is going with it.
-        const run = (fn: () => void) => void org.queue.run(fn).catch(() => undefined);
-        run(() => org.live.opened(s));
-        let checkedAt = Date.now();
-        ws.on('message', (data) => {
-          run(() => org.live.message(s, String(data)));
-          if (!recheckDue(checkedAt, opts.liveSessionCheckMs ?? LIVE_SESSION_CHECK_MS)) return;
-          checkedAt = Date.now();
-          void endIfGone(accounts, tokenHash, caller.ctx, (code, reason) => ws.close(code, reason));
-        });
-        ws.on('close', () => {
-          org.liveSockets.delete(ws);
-          run(() => org.live.closed(s));
-        });
-      });
-    }
-    const clientId = url.searchParams.get('clientId') ?? '';
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      org.sockets.set(ws, clientId);
-      ws.on('close', () => org.sockets.delete(ws));
-    });
-  };
-  server.on('upgrade', onUpgrade);
-  secure?.on('upgrade', onUpgrade);
+  server.on('upgrade', sockets.onUpgrade);
+  secure?.on('upgrade', sockets.onUpgrade);
 
   const port = (server.address() as AddressInfo).port;
   const local = (h: string | undefined) => (h && h !== '0.0.0.0' ? h : '127.0.0.1');
@@ -478,8 +439,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     tls: secure && tlsPort ? { port: tlsPort, url: `https://${local(opts.tls?.hostname)}:${tlsPort}` } : null,
     setupToken: (await accounts.members.setupDone()) ? null : setupToken,
     async close() {
-      for (const c of wss.clients) c.terminate();
-      wss.close();
+      sockets.close();
       for (const srv of secure ? [server, secure] : [server]) {
         (srv as { closeAllConnections?: () => void }).closeAllConnections?.();
         await new Promise<void>((r) => srv.close(() => r()));

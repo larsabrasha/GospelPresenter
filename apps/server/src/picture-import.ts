@@ -38,8 +38,9 @@ export function sourceKind(b: Uint8Array): SourceKind | 'svg' | null {
 async function drawn(bytes: Uint8Array, codecs: PictureCodecs): Promise<Uint8Array> {
   try {
     return await codecs.drawSvg(bytes, IMAGE_VARIANTS.full);
-  } catch {
-    throw new MutationError('invalid-image', 'the SVG does not read');
+  } catch (e) {
+    // Too large to draw, or without a size, as drawSvg says; anything else is an SVG that does not read.
+    throw e instanceof MutationError ? e : new MutationError('invalid-image', 'the SVG does not read');
   }
 }
 

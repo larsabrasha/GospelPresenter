@@ -6,7 +6,7 @@ import { inviteLink, inviteMail } from '../mail.ts';
 import { body, fail, type AuthKit } from './kit.ts';
 
 export function loginRoutes(app: Hono, kit: AuthKit) {
-  const { deps, accounts, withCaller, tooMany, inBackground } = kit;
+  const { deps, accounts, withCaller, tooMany, inBackground, liveSessionsChanged } = kit;
 
   // -------------------------------------------------------------- your own logins (never another user's: no user id is taken)
 
@@ -41,6 +41,7 @@ export function loginRoutes(app: Hono, kit: AuthKit) {
     '/api/auth/signout',
     withCaller(null, async (c, caller) => {
       await accounts.members.revokeSession(caller.sessionId);
+      liveSessionsChanged(c, caller.orgId, caller.ctx.userId);
       return c.json({ ok: true });
     }),
   );

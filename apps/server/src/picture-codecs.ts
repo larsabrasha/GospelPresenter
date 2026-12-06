@@ -8,6 +8,8 @@ import decodePng, { init as initPngDecode } from '@jsquash/png/decode.js';
 import decodeWebp, { init as initWebpDecode } from '@jsquash/webp/decode.js';
 import encodeWebp, { init as initWebpEncode } from '@jsquash/webp/encode.js';
 import resizePixels, { initResize } from '@jsquash/resize';
+import { MutationError } from '@gp/core';
+import { MAX_PIXELS } from './picture-import.ts';
 import { initWasm as initResvg, Resvg } from '@resvg/resvg-wasm';
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import jpegDecodeWasm from '@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm';
@@ -87,9 +89,15 @@ export const pictureCodecs: PictureCodecs = {
     // No fonts: a Worker has none to load, and a logo's letters are mostly shapes. Nothing it links to is fetched.
     const options = { font: { loadSystemFonts: false } };
     const measured = new Resvg(svg, options);
-    const scale = Math.min(within.width / measured.width, within.height / measured.height);
-    const width = Math.max(1, Math.floor(measured.width * scale));
+    const size = { width: measured.width, height: measured.height };
     measured.free();
+    if (!(Number.isFinite(size.width) && Number.isFinite(size.height) && size.width > 0 && size.height > 0)) throw new MutationError('invalid-image', 'the SVG has no size');
+    const scale = Math.min(within.width / size.width, within.height / size.height);
+    const width = Math.max(1, Math.floor(size.width * scale));
+    // Fitted to the width, at least one pixel wide: a 1×400000000 SVG would be drawn whole, 4e8 pixels, before the
+    // picture's own limit is read from the PNG. Its height is known before it is drawn, so it is refused here.
+    const height = Math.ceil((size.height * width) / size.width);
+    if (height > within.height + 1 || width * height > MAX_PIXELS) throw new MutationError('too-large', `the SVG would be drawn ${width}×${height} pixels`);
     const svgDrawn = new Resvg(svg, { ...options, fitTo: { mode: 'width', value: width } });
     const image = svgDrawn.render();
     const png = image.asPng();

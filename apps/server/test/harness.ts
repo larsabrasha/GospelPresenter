@@ -113,6 +113,8 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     d1Databases: { DB: 'gp-sync-spike-global' },
     r2Buckets: { MEDIA: 'gp-media' },
     durableObjects: { ORG: { className: 'OrgDurableObject', useSQLite: true } },
+    // As the wrangler configs' [[ratelimits]].
+    ratelimits: { PUBLIC_LIMIT: { namespace_id: '1001', simple: { limit: 30, period: 60 } } },
     bindings: {
       SPIKE_DEBUG: '1',
       POKE_WINDOW_MS: String(POKE_WINDOW_MS),

@@ -6,14 +6,15 @@ import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, credentials, isApiPath, WS_PROTOCOL } from './auth/index.ts';
 import { mailConfigFrom } from './mail.ts';
 import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
-import { Accounts, migrateGlobal, tooManyAttempts, type GlobalSql, type Row } from './global/index.ts';
-import { LiveHub, type LiveSocket } from './live-hub.ts';
+import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql, type Row } from './global/index.ts';
+import { LiveHub } from './live-hub.ts';
 import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mcp.ts';
 import { capBodies } from './body-cap.ts';
 import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
 import { logServerErrors } from './server-error.ts';
-import { endIfGone, LIVE_SESSION_CHECK_MS, liveTokenHash, recheckDue } from './live-session.ts';
+import { LIVE_SESSION_CHECK_MS, liveTokenHash } from './live-session.ts';
+import { armLiveCheck, liveSocket, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
 import { webFetchPicture } from './picture-fetch.ts';
 import { PlayTokens } from './play-tokens.ts';
@@ -67,6 +68,8 @@ interface Env {
   BACKUPS?: R2Bucket;
   /** How many files a backup run copies per organisation (default 15: the free plan's 50 reads and writes a run). */
   BACKUP_BUDGET?: string;
+  /** Workers Rate Limiting (wrangler.toml's [[ratelimits]]): one address fetching a valid public link again and again. Without it, no limit. */
+  PUBLIC_LIMIT?: RateLimit;
 }
 
 function passkeysOf(env: Env): Passkeys | null {
@@ -199,8 +202,10 @@ export class OrgDurableObject extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    if (request.headers.get('upgrade') === 'websocket') {
+    if (isUpgrade(request)) {
       const url = new URL(request.url);
+      // Only a caller the Worker signed in (`x-user`), and only the two sockets: anything else is refused unopened.
+      if (!request.headers.get('x-user') || !['/api/sync/poke', '/api/live/socket'].includes(url.pathname)) return Response.json({ error: 'not-found' }, { status: 404 });
       const pair = new WebSocketPair();
       if (url.pathname === '/api/live/socket') {
         // A live socket's ping is answered by the runtime: the object is not woken for it, so it can sleep between services.
@@ -216,6 +221,7 @@ export class OrgDurableObject extends DurableObject<Env> {
         } satisfies LiveAttachment);
         const s = liveSocket(pair[1]);
         void this.org.queue.run(() => this.live.opened(s));
+        await armLiveCheck(this.ctx, this.liveSessionCheckMs);
       } else this.ctx.acceptWebSocket(pair[1], ['poke', url.searchParams.get('clientId') ?? '']);
       // The client offered credentials as subprotocols too; the answer names only this one.
       return new Response(null, { status: 101, webSocket: pair[0], headers: { 'sec-websocket-protocol': WS_PROTOCOL } });
@@ -224,7 +230,15 @@ export class OrgDurableObject extends DurableObject<Env> {
     if (new URL(request.url).pathname === '/internal/drop' && request.method === 'POST') {
       for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'organisation deleted');
       this.live.dispose();
+      await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
+      return new Response(null, { status: 204 });
+    }
+    // A user was signed out, removed or given another role (`liveSessionsChanged`): their live sockets are checked now.
+    if (new URL(request.url).pathname === '/internal/live-recheck' && request.method === 'POST') {
+      const { userId } = (await request.json()) as { userId: string };
+      const theirs = this.ctx.getWebSockets('live').filter((ws) => liveSocket(ws).userId === userId);
+      await Promise.all(theirs.map((ws) => recheckLive(ws, this.accounts, this.liveSessionCheckMs, true)));
       return new Response(null, { status: 204 });
     }
     // The nightly backup (backup-r2.ts), started by the Worker's hourly trigger with the organisation's name and users.
@@ -240,11 +254,12 @@ export class OrgDurableObject extends DurableObject<Env> {
     if (this.ctx.getTags(ws)[0] !== 'live') return;
     await this.org.queue.run(() => this.live.message(liveSocket(ws), typeof message === 'string' ? message : new TextDecoder().decode(message)));
     // After the message, never before it (live-session.ts): the session is checked again now and then.
-    const a = ws.deserializeAttachment() as LiveAttachment;
-    // A socket let in before sockets kept their session has none to check: it goes on until it reconnects.
-    if (a.tokenHash === undefined || !recheckDue(a.checkedAt, this.liveSessionCheckMs)) return;
-    ws.serializeAttachment({ ...a, checkedAt: Date.now() } satisfies LiveAttachment);
-    await endIfGone(this.accounts, a.tokenHash, a, (code, reason) => ws.close(code, reason));
+    await recheckLive(ws, this.accounts, this.liveSessionCheckMs);
+  }
+  /** The live sockets due a check, whether or not they sent anything (worker-live.ts); then the next alarm. */
+  override async alarm() {
+    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, this.liveSessionCheckMs)));
+    await armLiveCheck(this.ctx, this.liveSessionCheckMs);
   }
   override async webSocketClose(ws: WebSocket, code: number) {
     if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
@@ -256,33 +271,8 @@ export class OrgDurableObject extends DurableObject<Env> {
   }
 }
 
-/** What a live socket carries through hibernation: who it is, the sessions it owns, and its session to check again. */
-interface LiveAttachment {
-  id: string;
-  userId: string;
-  role: Role;
-  owns: string[];
-  /** The hash of the session token it was let in with (live-session.ts), never the token. */
-  tokenHash: string | null;
-  checkedAt: number;
-}
-
-/** A hibernatable live socket as the hub sees it. */
-function liveSocket(ws: WebSocket): LiveSocket {
-  const get = () => ws.deserializeAttachment() as LiveAttachment;
-  return {
-    id: get().id,
-    userId: get().userId,
-    role: get().role,
-    get owns() {
-      return get().owns.slice();
-    },
-    set owns(owns: string[]) {
-      ws.serializeAttachment({ ...get(), owns } satisfies LiveAttachment);
-    },
-    send: (m) => ws.send(m),
-  };
-}
+/** Whether `request` asks for a websocket (the header's value is case-insensitive). */
+const isUpgrade = (request: Request) => request.headers.get('upgrade')?.toLowerCase() === 'websocket';
 
 function d1Sql(db: D1Database): GlobalSql {
   return {
@@ -319,6 +309,9 @@ function globals(env: Env) {
         await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/drop', { method: 'POST' });
         if (env.MEDIA) await r2Storage(env.MEDIA as unknown as R2Like).deleteAll(`org/${orgId}/`);
       },
+      liveSessionsChanged: async (orgId, userId) => {
+        await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/live-recheck', { method: 'POST', body: JSON.stringify({ userId }) });
+      },
       debug: env.SPIKE_DEBUG === '1',
       log,
     });
@@ -334,8 +327,13 @@ function globals(env: Env) {
 /** The headers the Worker tells an organisation's object who and what with: a request's own are never passed on. */
 const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-display', 'x-org-name', 'x-code', 'x-feed'];
 
-/** The request to organisation `orgId`'s object, with every trusted header the client sent removed and `trusted` set. */
-function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Record<string, string>): Promise<Response> {
+/**
+ * The request to organisation `orgId`'s object, with every trusted header the client sent removed and `trusted` set.
+ * A websocket is only a signed-in caller's (`x-user`): one on an anonymous address (an output, a screen, a video, a
+ * calendar feed) is refused here, never handed on (the security review, 2026-12-05).
+ */
+async function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Record<string, string>): Promise<Response> {
+  if (isUpgrade(c.req.raw) && !trusted['x-user']) return c.json({ error: 'not-found' }, 404);
   const headers = new Headers(c.req.raw.headers);
   for (const h of TRUSTED) headers.delete(h);
   for (const [h, v] of Object.entries(trusted)) headers.set(h, v);
@@ -359,15 +357,30 @@ worker.use('/api/debug/*', async (c, next) => (c.env.SPIKE_DEBUG === '1' ? next(
 const toOutput = (c: Context<{ Bindings: Env }>, target: { orgId: string; orgName: string; displayId: string }, key: string) => {
   return toOrg(c, target.orgId, { 'x-org': target.orgId, 'x-display': target.displayId, 'x-org-name': encodeURIComponent(target.orgName), 'x-code': key });
 };
-for (const kind of ['watch', 'display']) {
+for (const kind of ['watch', 'display'] as const) {
   worker.get(`/api/${kind}/:code/*`, async (c) => {
     const { accounts } = await globals(c.env); // the global tables are migrated before the first lookup
-    const target = await lookupThrottled(new WatchRegistry(d1Sql(c.env.DB)), accounts, c.req.param('code'), c.req.header('cf-connecting-ip') ?? 'unknown');
+    const target = await lookupThrottled(new WatchRegistry(d1Sql(c.env.DB)), accounts, c.req.param('code'), c.req.header('cf-connecting-ip') ?? 'unknown', kind);
     if (target && 'lockedUntil' in target) return tooManyAttempts(target.lockedUntil, Date.now());
     if (!target) return c.json({ error: 'not-found' }, 404);
+    // A page asks `/exists` only when its stream failed; a 429 is no 404 to it, so it goes on trying (watchStream.ts).
+    if (c.req.path.endsWith('/exists') && (await overLimit(c, `exists:${target.orgId}:${target.displayId}`))) return limited(c);
     return toOutput(c, target, c.req.param('code'));
   });
 }
+/**
+ * Whether one address (its /64 for IPv6) has fetched the public link `what` names past PUBLIC_LIMIT's share (the
+ * Workers Rate Limiting binding, wrangler.toml); never without the binding. Keyed by what the link names, never its secret.
+ */
+async function overLimit(c: Context<{ Bindings: Env }>, what: string): Promise<boolean> {
+  if (!c.env.PUBLIC_LIMIT) return false;
+  const { success } = await c.env.PUBLIC_LIMIT.limit({ key: `${what}:${addressPrefix(c.req.header('cf-connecting-ip') ?? 'unknown')}` });
+  return !success;
+}
+
+/** The answer past PUBLIC_LIMIT: its period is a minute. */
+const limited = (c: Context) => c.json({ error: 'too-many-requests' }, 429, { 'retry-after': '60' });
+
 // A temporary screen (spec 04 §5): its id, a secret, names the organisation it is paired with.
 worker.get('/api/screen/:id/*', async (c) => {
   await globals(c.env);
@@ -412,6 +425,8 @@ for (const [path, secretOf] of FEED_ROUTES) {
     const secret = secretOf(c.req.param('file')!);
     const feed = secret ? await accounts.calendarFeeds.resolve(secret) : null;
     if (!feed) return c.json({ error: 'not-found' }, 404);
+    // A calendar app fetches a feed every hour or so: a flood of one link would only fill the organisation's queue.
+    if (await overLimit(c, `calendar:${feed.orgId}:${feed.userId ?? ''}:${feed.scope}`)) return limited(c);
     // Encoded, as `x-org-name` is: a header carries no character outside Latin-1, and a church's name may have one.
     return toOrg(c, feed.orgId, { 'x-feed': encodeURIComponent(JSON.stringify(feed)) });
   });

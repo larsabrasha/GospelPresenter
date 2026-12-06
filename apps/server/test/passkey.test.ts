@@ -426,6 +426,24 @@ describe.each(adapters)('%s adapter, passkeys', (adapterName) => {
     expect((await logins(token)).map((l) => l.name)).toEqual(['Mac', 'Nyckel']);
   });
 
+  it("an app's ceremony that accepts an invitation asks first which organisation it joins, and does not start by itself", async () => {
+    const inv = await invite(h, admin);
+    const b = await begin(new TestBrowser(), { mode: 'signin', invite: inv.token, app: { deviceName: 'iPhone', callbackScheme: 'gospelpresenter' } });
+
+    const page = await new TestBrowser().open(h.url + (b.body as { url: string }).url);
+
+    expect([page.html.includes(`<h1>Gå med i ${admin.me.orgName}?</h1>`), page.html.includes('data-join="sv"')]).toEqual([true, true]);
+  });
+
+  it('asks it in English for a browser that prefers English', async () => {
+    const inv = await invite(h, admin);
+    const b = await begin(new TestBrowser(), { mode: 'signin', invite: inv.token, app: { deviceName: 'iPhone', callbackScheme: 'gospelpresenter' } });
+
+    const res = await new TestBrowser().fetch(h.url + (b.body as { url: string }).url, { headers: { 'accept-language': 'en-GB,en;q=0.9' } });
+
+    expect(await res.text()).toContain(`<h1>Join ${admin.me.orgName}?</h1>`);
+  });
+
   // ------------------------------------------------------------ throttling (runs last: it fills this address's quota)
 
   it('at most 20 unfinished ceremonies per address; then 429 with Retry-After', async () => {

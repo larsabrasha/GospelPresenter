@@ -104,10 +104,22 @@ for (const adapter of adapters) {
       const first = (await s.tokens()).body;
 
       const renewed = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+      const usable = (await mcp(renewed.body.access_token)).status;
       const again = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
 
-      expect((await mcp(renewed.body.access_token)).status).toBe(200);
+      expect(usable).toBe(200);
       expect(again.body.error).toBe('invalid_grant');
+    });
+
+    it('ends every token of the sign-in when a spent refresh token comes again, the renewed ones too: one of the two is a thief', async () => {
+      const s = await signIn(await member());
+      const first = (await s.tokens()).body;
+      const renewed = (await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).body;
+
+      await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+
+      expect((await mcp(renewed.access_token)).status).toBe(401);
+      expect((await token({ grant_type: 'refresh_token', refresh_token: renewed.refresh_token })).body.error).toBe('invalid_grant');
     });
 
     it('allows nothing for someone MCP is off for', async () => {

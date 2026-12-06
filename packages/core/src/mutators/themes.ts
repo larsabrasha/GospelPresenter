@@ -3,7 +3,7 @@ import { DEFAULT_THEME_SETTING } from '../mutation.ts';
 import { z } from 'zod';
 import { orgSettings, presentations, themes } from '../schema.ts';
 import { isBuiltInTheme, THEME_LIMITS, themeBlobs, themeDefinitionSchema } from '../themes.ts';
-import { id, limit, MutationError, requireBlobs, requirePermission, type MutatorCtx, type Tx, updateFields } from './base.ts';
+import { changeTime, id, limit, MutationError, requireBlobs, requirePermission, type MutatorCtx, type Tx, updateFields } from './base.ts';
 
 // ------------------------------------------------------------------ themes of the organisation's own (docs/themes.md)
 
@@ -32,7 +32,8 @@ export async function createTheme(tx: Tx, a: z.output<typeof createThemeArgs>, c
   const [n] = await tx.select({ n: count() }).from(themes);
   limit((n?.n ?? 0) >= THEME_LIMITS.themes, 'themes');
   await requireBlobs(tx, themeBlobs(a.definition));
-  await tx.insert(themes).values({ id: a.id, name: a.name, definition: JSON.stringify(a.definition), sort: a.at, updatedAt: a.at, nameAt: a.at, definitionAt: a.at });
+  const at = changeTime(a.at, ctx);
+  await tx.insert(themes).values({ id: a.id, name: a.name, definition: JSON.stringify(a.definition), sort: at, updatedAt: at, nameAt: at, definitionAt: at });
 }
 
 export const updateThemeArgs = z.object({ id, name: themeName.optional(), definition: themeDefinitionSchema.optional(), at: z.number().int() });
@@ -42,7 +43,7 @@ export async function updateTheme(tx: Tx, a: z.output<typeof updateThemeArgs>, c
   requireOwn(a.id);
   if (a.definition) await requireBlobs(tx, themeBlobs(a.definition));
   const fields = { ...(a.name !== undefined ? { name: a.name } : {}), ...(a.definition !== undefined ? { definition: JSON.stringify(a.definition) } : {}) };
-  await updateFields(tx, themes, a.id, fields, a.at);
+  await updateFields(tx, themes, a.id, fields, a.at, ctx);
 }
 
 export const deleteThemeArgs = z.object({ id });

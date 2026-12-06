@@ -3,7 +3,7 @@
 import type { Hono } from 'hono';
 import { ACCOUNT_LIMITS, changeEmailRequest, confirmEmailRequest, superModeRequest, updateMeRequest, type ChangeEmailResponse, type SuperModeResponse } from '@gp/core';
 import { THROTTLE } from '../global/index.ts';
-import { confirmEmailLink, emailMail } from '../mail.ts';
+import { confirmEmailLink, emailChangedMail, emailMail } from '../mail.ts';
 import { credentials } from './caller.ts';
 import { body, fail, type AuthKit } from './kit.ts';
 
@@ -24,7 +24,9 @@ export function accountRoutes(app: Hono, kit: AuthKit) {
   /**
    * A new address, or yours as it is to confirm it: a link goes to it, and the address becomes yours, confirmed, when
    * the link is opened. When another account has confirmed it, the mail says someone tried instead; the answer is the
-   * same, and comes before the mail goes. Without mail (a desktop host) the address is set at once, unconfirmed.
+   * same, and comes before the mail goes. Without mail (a desktop host) the address is set at once, unconfirmed. It asks
+   * for a sign-in of your own from the last few minutes, as adding a login does: the address is where "Glömt hur du
+   * loggar in?" sends a link that replaces the logins, so a stolen or left-open session must not move it.
    */
   app.post(
     '/api/auth/email',
@@ -32,6 +34,7 @@ export function accountRoutes(app: Hono, kit: AuthKit) {
       const a = await body(c, changeEmailRequest);
       if (!a) return fail(c, 400, 'invalid-request');
       if (caller.paired) return fail(c, 403, 'forbidden');
+      if (!fresh(caller)) return fail(c, 403, 'reauth-required');
       const mail = deps.mail;
       if (!mail) {
         await accounts.members.updateUser(caller.ctx.userId, { email: a.email });
@@ -49,13 +52,19 @@ export function accountRoutes(app: Hono, kit: AuthKit) {
     }),
   );
 
-  /** The confirming link's page sends its token here; it needs no session, since the link may be opened anywhere. */
+  /**
+   * The confirming link's page sends its token here; it needs no session, since the link may be opened anywhere. A
+   * confirmed address it replaces is told, after the answer, so its owner learns of a change they did not make.
+   */
   app.post('/api/auth/email/confirm', async (c) => {
     const a = await body(c, confirmEmailRequest);
     if (!a) return fail(c, 400, 'invalid-request');
     const r = await accounts.emails.confirm(a.token);
     if (r === 'invalid') return fail(c, 400, 'invite-invalid');
     if (r === 'email-taken') return fail(c, 409, 'email-taken');
+    const mail = deps.mail;
+    const previous = r.previous;
+    if (mail && previous) inBackground(c, () => mail.mailer.send(emailChangedMail({ to: previous, appUrl: mail.appUrl })));
     return c.json({ ok: true });
   });
 

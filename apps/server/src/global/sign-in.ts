@@ -88,17 +88,31 @@ export class SignInService {
   /**
    * The flow `state` names, for `browser` (its hash of a secret in that browser's cookie), with what the authorization
    * request needs: one no browser has yet (an app's, begun in the app) is bound to it now; one already bound (a page's
-   * own, bound when it began) only for that browser. Null for another browser, a used or an expired flow.
+   * own, bound when it began) only for that browser; with `bound`, only one bound to it already. Null for another
+   * browser, a used or an expired flow.
    */
-  async claimFlow(state: string, browser: string): Promise<{ nonce: string; verifier: string } | null> {
+  async claimFlow(state: string, browser: string, bound = false): Promise<{ nonce: string; verifier: string } | null> {
     const b = await sha256(browser);
     const [r] = await this.sql.all(
       `UPDATE login_flows SET browser_hash = coalesce(browser_hash, ?)
-       WHERE state_hash = ? AND (browser_hash IS NULL OR browser_hash = ?) AND used_at IS NULL AND expires_at > ?
+       WHERE state_hash = ? AND (browser_hash = ? OR (browser_hash IS NULL AND ? = 0)) AND used_at IS NULL AND expires_at > ?
        RETURNING nonce, verifier`,
-      [b, await sha256(state), b, this.now()],
+      [b, await sha256(state), b, bound ? 1 : 0, this.now()],
     );
     return r ? { nonce: String(r.nonce), verifier: String(r.verifier) } : null;
+  }
+
+  /**
+   * The organisation an app's sign-in would make its account join: the name of the invitation its flow carries, while
+   * the flow is usable. An app's flow is begun in the app and goes on in whichever browser opens it first, so the
+   * person there is asked before it accepts (docs/sign-in-and-pairing.md). Null for a flow without one, or a page's.
+   */
+  async appFlowJoining(state: string): Promise<string | null> {
+    const [r] = await this.sql.all(
+      'SELECT invite_hash FROM login_flows WHERE state_hash = ? AND callback_scheme IS NOT NULL AND invite_hash IS NOT NULL AND used_at IS NULL AND expires_at > ?',
+      [await sha256(state), this.now()],
+    );
+    return r ? this.invitations.joining(String(r.invite_hash)) : null;
   }
 
   /**
@@ -147,7 +161,7 @@ export class SignInService {
 
   /**
    * Who a verified Google identity signs in as (spec 01 callback rules). Without a link: the user its `sub` is linked
-   * to, else a new account from an invitation a 1.x import made for that `sub`, else no one (AUTH-R4: no
+   * to, else a new account from an invitation a 1.x import made for that `sub` and its address, else no one (AUTH-R4: no
    * self-registration, and never a match by email). With a reset link: its user, whose logins this one replaces
    * (`acceptInvite`). With an invitation: the account the `sub` is linked to gains the membership, or a new account is
    * made. Google vouches for its address each time (`EmailService.vouch`).
@@ -165,7 +179,7 @@ export class SignInService {
       await this.sql.run("UPDATE user_logins SET last_used_at = ? WHERE provider = 'google' AND subject = ?", [this.now(), id.sub]);
       who = await this.signedInAs(String(linked.user_id));
     } else {
-      const [imported] = await this.invitations.forGoogle(id.sub);
+      const [imported] = await this.invitations.forGoogle(id.sub, id.email);
       if (!imported) return 'not-linked';
       who = await this.invitations.createAccount(imported, { name: id.name, login, googleEmail: id.email });
     }

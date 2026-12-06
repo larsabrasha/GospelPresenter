@@ -4,7 +4,7 @@ import { schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 14;
+export const GLOBAL_SCHEMA_VERSION = 15;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -226,7 +226,30 @@ const calendarFeedsDdl = [
   `CREATE TABLE IF NOT EXISTS public_calendars (org_id TEXT PRIMARY KEY NOT NULL, token TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)`,
 ];
 
-const globalDdl = [membershipsDdl, ...accountDdl, watchCodesDdl, ...screensDdl, ...playTokensDdl, ...bugReportsDdl, ...mcpKeysDdl, hostOwnerDdl, ...oauthDdl, ...calendarFeedsDdl];
+/**
+ * Version 15: what the anonymous routes keep apart (docs/live.md). A code an output no longer has (Ny kod, a deleted
+ * output), for 30 days, so a phone or a TV still on the old link is answered 404 without counting as a guess
+ * (watch.ts); and the network an unpaired screen asked from, so one network holds only so many codes (screens.ts).
+ */
+const publicLimitsDdl = [
+  `CREATE TABLE IF NOT EXISTS retired_watch_codes (code TEXT PRIMARY KEY NOT NULL, retired_at INTEGER NOT NULL)`,
+  `ALTER TABLE screens ADD COLUMN network TEXT`,
+  `CREATE INDEX IF NOT EXISTS screens_network ON screens (network, pin_expires)`,
+];
+
+const globalDdl = [
+  membershipsDdl,
+  ...accountDdl,
+  watchCodesDdl,
+  ...screensDdl,
+  ...playTokensDdl,
+  ...bugReportsDdl,
+  ...mcpKeysDdl,
+  hostOwnerDdl,
+  ...oauthDdl,
+  ...calendarFeedsDdl,
+  ...publicLimitsDdl,
+];
 
 const globalMigrations: Record<number, string[]> = {
   // Milestones 1 and 2 had memberships only, for placeholder user ids that
@@ -287,6 +310,8 @@ const globalMigrations: Record<number, string[]> = {
   13: oauthDdl,
   // Calendar feeds: a member's own links and the church's public one.
   14: calendarFeedsDdl,
+  // Retired output codes, and the network of an unpaired screen.
+  15: publicLimitsDdl,
 };
 
 /**

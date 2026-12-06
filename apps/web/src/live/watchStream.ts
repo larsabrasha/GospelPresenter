@@ -27,17 +27,24 @@ export interface StreamDeps {
  */
 export const STREAM_SILENT_MS = 3 * STREAM_PING_MS;
 
+/** How long a screen told `full` waits before it asks again, the nth time (the last value from then on). */
+const FULL_RETRY_MS = [20_000, 40_000, 80_000, 160_000, 300_000];
 
 const CLOSED = 2;
 
+/**
+ * `retryWhenFull`: a paired screen told `full` (its place taken by a newer stream from its address) asks again after
+ * FULL_RETRY_MS, rather than stopping as a phone does, so a TV whose Wi-Fi blinked comes back without a reload.
+ */
 export function followStream(
   url: string,
-  on: { event: (e: WatchEvent) => void; notFound: () => void },
+  on: { event: (e: WatchEvent) => void; notFound: () => void; retryWhenFull?: boolean },
   deps: StreamDeps,
 ): () => void {
   let source: StreamSource | null = null;
   let stopped = false;
   let attempt = 0;
+  let fullAttempt = 0;
   const now = deps.now ?? Date.now;
   let heard = now();
   const hear = () => (heard = now());
@@ -59,7 +66,12 @@ export function followStream(
         hear();
         const m = JSON.parse(e.data) as WatchEvent;
         on.event(m);
-        if (m.type === 'full' || m.type === 'unpaired') stop(); // too many watching, or let go: do not hammer the server
+        if (m.type === 'meta') fullAttempt = 0; // let in: the next `full` waits the shortest again
+        if (m.type === 'full' && on.retryWhenFull) {
+          s.close();
+          if (source === s) source = null;
+          deps.later(connect, FULL_RETRY_MS[Math.min(fullAttempt++, FULL_RETRY_MS.length - 1)]!);
+        } else if (m.type === 'full' || m.type === 'unpaired') stop(); // too many watching, or let go: do not hammer the server
       });
     }
     s.addEventListener('open', () => (attempt = 0));

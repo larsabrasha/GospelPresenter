@@ -40,7 +40,9 @@ untouched.
 Mac, the installer elsewhere), so the system browser can hand back a sign-in. The icon,
 `apps/desktop/build/icon.png`: the logo on a white plate with rounded corners in Apple's 824-of-1024 grid, made from
 the current app's 1024 px favicon. A packaged app keeps its data in the system's place for it (on a Mac
-`~/Library/Application Support/Gospel Presenter`), or `GP_DATA_DIR`.
+`~/Library/Application Support/Gospel Presenter`), or `GP_DATA_DIR`. What is for development only, a packaged app
+ignores (`app.isPackaged`): a fake Google (`GP_GOOGLE_TEST_ISSUER`), and since 2026-12-05 pairing without a code
+(`GP_DEV_PAIR`, [sign-in-and-pairing.md](sign-in-and-pairing.md)).
 
 **Signing.** macOS: ad-hoc only, no Developer ID and no notarization (D32). A downloaded copy is blocked at its first
 start; the user allows it under System Settings → Privacy & Security → "Open Anyway". Windows: not signed, so

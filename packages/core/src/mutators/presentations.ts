@@ -42,7 +42,7 @@ export async function createPresentation(tx: Tx, a: z.output<typeof createPresen
     })
     .onConflictDoNothing();
   // With a date it is a presentation of an event, made with it (docs/planning.md, "One date").
-  if (a.eventDate) await eventFollowsPresentation(tx, a.id, changedAt(ctx));
+  if (a.eventDate) await eventFollowsPresentation(tx, a.id, changedAt(ctx), ctx);
 }
 
 export const renamePresentationArgs = z.object({ id, name });
@@ -53,7 +53,7 @@ export async function renamePresentation(tx: Tx, a: z.output<typeof renamePresen
     .update(presentations)
     .set({ name: a.name, updatedAt: changedAt(ctx) })
     .where(and(eq(presentations.id, a.id), eq(presentations.isTemplate, false)));
-  await titleFollowsName(tx, a.id, changedAt(ctx));
+  await titleFollowsName(tx, a.id, changedAt(ctx), ctx);
 }
 
 export const updatePresentationArgs = z.object({
@@ -78,8 +78,8 @@ export async function updatePresentation(tx: Tx, a: z.output<typeof updatePresen
       .set({ ...set, updatedAt: changedAt(ctx) })
       .where(and(eq(presentations.id, presentationId), eq(presentations.isTemplate, false)));
   // Its date, time and place are its event's: written there too, the event made or let go (docs/planning.md).
-  if (['eventDate', 'time', 'location'].some((k) => k in set)) await eventFollowsPresentation(tx, presentationId, changedAt(ctx));
-  if ('name' in set) await titleFollowsName(tx, presentationId, changedAt(ctx));
+  if (['eventDate', 'time', 'location'].some((k) => k in set)) await eventFollowsPresentation(tx, presentationId, changedAt(ctx), ctx);
+  if ('name' in set) await titleFollowsName(tx, presentationId, changedAt(ctx), ctx);
 }
 
 /**

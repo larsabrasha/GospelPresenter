@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ACCOUNT_LIMITS } from '@gp/core';
 import { newDigits, pkceChallenge, sha256 } from '../src/crypto.ts';
-import { Accounts, LOGIN_FLOW, migrateGlobal, PASSKEY_FLOW, THROTTLE, type NewLogin } from '../src/global/index.ts';
+import { Accounts, addressPrefix, LOGIN_FLOW, migrateGlobal, PASSKEY_FLOW, THROTTLE, type NewLogin } from '../src/global/index.ts';
 import { decodeCbor, derToRaw, Passkeys } from '../src/webauthn.ts';
 import { nodeGlobalSql, openSqlite, type NodeDriver } from '@gp/server/node';
 
@@ -43,6 +43,20 @@ describe('crypto', () => {
 
   it('pairing codes are six digits', () => {
     for (let i = 0; i < 200; i++) expect(newDigits(6)).toMatch(/^\d{6}$/);
+  });
+});
+
+describe('address prefixes', () => {
+  it('counts an IPv6 address as its /64, written out the same however it was written', () => {
+    expect([addressPrefix('2001:db8:1:2::5'), addressPrefix('2001:0DB8:0001:0002:aaaa:bbbb:cccc:dddd%en0')]).toEqual(['2001:db8:1:2::/64', '2001:db8:1:2::/64']);
+  });
+
+  it('keeps an IPv4 address whole, IPv4-mapped too, or makes it its /24 when asked', () => {
+    expect([addressPrefix('192.0.2.17'), addressPrefix('::ffff:192.0.2.17'), addressPrefix('192.0.2.17', 24)]).toEqual(['192.0.2.17', '192.0.2.17', '192.0.2.0/24']);
+  });
+
+  it('leaves what is no address as it is', () => {
+    expect([addressPrefix('unknown'), addressPrefix('anna@x.se'), addressPrefix('1:2:3')]).toEqual(['unknown', 'anna@x.se', '1:2:3']);
   });
 });
 
@@ -268,7 +282,7 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('accounts, %s', (dr
     expect(await accounts.sql.all('SELECT email_confirmed FROM users WHERE id = ?', [bo])).toEqual([{ email_confirmed: 0 }]);
     // A free address: the link sets it, confirmed, once; an expired link does nothing.
     const link = await accounts.emails.startConfirm(bo, 'bo@new.se');
-    expect(await accounts.emails.confirm(link!)).toEqual({ userId: bo });
+    expect(await accounts.emails.confirm(link!)).toEqual({ userId: bo, previous: null }); // anna@gmail.com was not his to be told
     expect(await accounts.sql.all('SELECT email, email_confirmed FROM users WHERE id = ?', [bo])).toEqual([{ email: 'bo@new.se', email_confirmed: 1 }]);
     expect(await accounts.emails.confirm(link!)).toBe('invalid');
     const late = await accounts.emails.startConfirm(bo, 'bo@later.se');
@@ -278,7 +292,7 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('accounts, %s', (dr
     const cy = await newMember(accounts, orgId, userId, 'cy');
     const forBo = await accounts.emails.startConfirm(bo, 'shared@x.se');
     const forCy = await accounts.emails.startConfirm(cy, 'shared@x.se');
-    expect(await accounts.emails.confirm(forBo!)).toEqual({ userId: bo });
+    expect(await accounts.emails.confirm(forBo!)).toEqual({ userId: bo, previous: 'bo@new.se' });
     expect(await accounts.emails.confirm(forCy!)).toBe('email-taken');
     // "Glömt hur du loggar in?" finds only a confirmed address.
     await accounts.members.updateUser(cy, { email: 'cy@x.se' });
@@ -294,6 +308,57 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('accounts, %s', (dr
 
     expect([outcome, await accounts.signIn.signInWithGoogle(google('eve'), null)]).toEqual(['kept', 'not-linked']);
     expect((await accounts.members.member(bo, orgId))?.role).toBe('user');
+  });
+
+  it("a Superadmin's import gives no membership to an account whose address only matches unconfirmed: it makes one of its own", async () => {
+    const { accounts, orgId, userId } = await fresh(driver);
+    const bo = await newMember(accounts, orgId, userId, 'bo');
+    await accounts.members.updateUser(bo, { email: 'eve@evil.se' }); // unconfirmed
+    const other = (await accounts.members.createOrg('Andra Kyrkan')) as string;
+
+    const outcome = await accounts.legacy.import(other, { name: 'Eve', email: 'eve@evil.se', role: 'admin', google: [] });
+
+    expect([outcome, await accounts.members.member(bo, other)]).toEqual(['created', null]);
+  });
+
+  it("a Superadmin's import makes an account that confirmed the address a member at once", async () => {
+    const { accounts, orgId, userId } = await fresh(driver);
+    const bo = await newMember(accounts, orgId, userId, 'bo'); // bo@gmail.com, confirmed by Google
+    const other = (await accounts.members.createOrg('Andra Kyrkan')) as string;
+
+    const outcome = await accounts.legacy.import(other, { name: 'Bo', email: 'bo@gmail.com', role: 'user', google: [] });
+
+    expect([outcome, (await accounts.members.member(bo, other))?.role]).toEqual(['member', 'user']);
+  });
+
+  it("an import's invitation is accepted by its Google subject only when the Google account's verified address is the invitation's", async () => {
+    const { accounts, orgId, userId } = await fresh(driver);
+    await accounts.invitations.create(orgId, { email: 'anna.b@x.se', role: 'admin', mailed: false, byUserId: userId, googleSubjects: ['sub-eve'] });
+
+    const r = await accounts.signIn.signInWithGoogle(google('eve', 'eve@gmail.com'), null);
+
+    expect(r).toBe('not-linked');
+  });
+
+  it("an import's invitation is accepted by its Google subject when the addresses match, whatever their case", async () => {
+    const { accounts, orgId, userId } = await fresh(driver);
+    await accounts.invitations.create(orgId, { email: 'cy@x.se', role: 'admin', mailed: false, byUserId: userId, googleSubjects: ['sub-cy'] });
+
+    const r = await accounts.signIn.signInWithGoogle(google('cy', 'CY@x.se'), null);
+
+    expect(r).toMatchObject({ orgId });
+  });
+
+  it("a new account made with Google accepts only the import's invitations for its subject that name its Google address", async () => {
+    const { accounts, orgId, userId } = await fresh(driver);
+    const other = (await accounts.members.createOrg('Andra Kyrkan')) as string;
+    await accounts.invitations.create(other, { email: 'anna.b@x.se', role: 'admin', mailed: false, byUserId: userId, googleSubjects: ['sub-eve'] });
+    const inv = await accounts.invitations.create(orgId, { email: 'eve@x.se', role: 'user', mailed: false, byUserId: userId });
+    if (typeof inv === 'string') throw new Error(inv);
+
+    const r = await accounts.signIn.signInWithGoogle(google('eve', 'eve@gmail.com'), await sha256(inv.token));
+
+    expect(typeof r === 'string' ? r : await accounts.members.member(r.userId, other)).toBeNull();
   });
 
   it('deleting a user takes their logins, sessions, reset links and membership', async () => {
@@ -319,6 +384,25 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('accounts, %s', (dr
     expect(await accounts.throttle.lockedUntil(['address:a'])).toBe(0);
     await accounts.throttle.fail('address:a', p);
     expect(await accounts.throttle.lockedUntil(['address:a'])).toBe(0);
+  });
+
+  it('throttling counts an IPv6 address as its /64: another address in it is locked with it', async () => {
+    const { accounts } = await fresh(driver);
+    const p = THROTTLE.address;
+
+    for (let i = 0; i < p.free; i++) await accounts.throttle.fail(`address:2001:db8:1:2::${i.toString(16)}`, p);
+
+    expect(await accounts.throttle.lockedUntil(['address:2001:0db8:0001:0002:ffff:0:0:1'])).toBeGreaterThan(0);
+  });
+
+  it('a failure counted deletes the throttle rows whose window and lock have run out', async () => {
+    const { accounts, clock } = await fresh(driver);
+    await accounts.throttle.fail('address:10.0.0.1', THROTTLE.address);
+    clock.now += 2 * 60 * MIN;
+
+    await accounts.throttle.fail('address:10.0.0.2', THROTTLE.address);
+
+    expect(await accounts.sql.all('SELECT key FROM auth_throttle')).toEqual([{ key: 'address:10.0.0.2' }]);
   });
 
   it('a sign-in flow starts once, in one browser, is taken once, and dies after 10 minutes', async () => {

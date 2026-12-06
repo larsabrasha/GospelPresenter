@@ -5,6 +5,7 @@ import {
   SerialQueue,
   MutationError,
   PROTOCOL_VERSION,
+  PUSH_MAX,
   SCHEMA_VERSION,
   tableByName,
   tableInfo,
@@ -24,6 +25,12 @@ export { SerialQueue };
 export const MIN_PROTOCOL = 1;
 /** Changes per pull page. A fresh device's first pull of a library is tens of thousands; pages of 500 made it 40 round trips. */
 export const PULL_PAGE = 5000;
+
+/**
+ * A pull page ends once its rows, as JSON, pass this many characters, however few changes it holds: a page of large rows
+ * (slideshows) is not read whole into memory. Always at least one row a page; the rest come in the next.
+ */
+export const PULL_BYTES = 4_000_000;
 
 /** Ids named in one read of a page's rows: a Durable Object binds at most 100 values a statement. */
 const READ_CHUNK = 100;
@@ -89,11 +96,14 @@ export async function handlePush(store: OrgStore, ctx: MutatorCtx, req: PushRequ
     store.query('INSERT INTO sync_client (client_id, user_id, last_mutation_id, last_seen) VALUES (?, ?, 0, ?)', [req.clientId, ctx.userId, Date.now()]);
   }
   let last = existing?.last_mutation_id ?? 0;
+  let applied = 0;
   const results: MutationResult[] = [];
   const setLast = (id: number) => store.query('UPDATE sync_client SET last_mutation_id = ?, last_seen = ? WHERE client_id = ?', [id, Date.now(), req.clientId]);
 
   for (const m of req.mutations) {
     if (m.id <= last) continue; // already applied: a retry after a lost response
+    if (applied === PUSH_MAX) break; // the rest wait for the next push (PUSH_MAX)
+    applied++;
     if (m.id > last + 1) return { status: 400, body: { error: 'mutation-gap', expected: last + 1, got: m.id } };
     try {
       if (!isMutatorName(m.name)) throw new MutationError('unknown-mutator', m.name);
@@ -120,6 +130,69 @@ function scopeOf(ctx: MutatorCtx): string {
   return `s${SCHEMA_VERSION}.${ctx.role}`;
 }
 
+type Change = { seq: number; tbl: string; pk: string; op: 'put' | 'del' };
+
+/** `fn` on each chunk of `ids` one statement may name, with the chunk's `?, ?, …`. */
+function inChunks(ids: string[], fn: (chunk: string[], marks: string) => void) {
+  for (let at = 0; at < ids.length; at += READ_CHUNK) {
+    const chunk = ids.slice(at, at + READ_CHUNK);
+    fn(chunk, chunk.map(() => '?').join(', '));
+  }
+}
+
+/** The ids of `changes`' puts, by table. */
+function putIds(changes: Change[]): Map<string, string[]> {
+  const wanted = new Map<string, Set<string>>();
+  for (const c of changes) if (c.op === 'put' && tableByName.has(c.tbl)) (wanted.get(c.tbl) ?? wanted.set(c.tbl, new Set()).get(c.tbl)!).add(c.pk);
+  return new Map([...wanted].map(([tbl, ids]) => [tbl, [...ids]]));
+}
+
+/**
+ * About how long each put's row of `changes` is as JSON, by table and id: its values' lengths and its column names,
+ * summed in SQL, so no row is held to measure it. A row gone has none.
+ */
+function rowSizes(store: OrgStore, changes: Change[]): Map<string, Map<string, number>> {
+  const sizes = new Map<string, Map<string, number>>();
+  for (const [tbl, ids] of putIds(changes)) {
+    const { columns } = tableByName.get(tbl)!;
+    const length = columns.map((c) => `coalesce(length(${c}), 4)`).join(' + ');
+    const names = columns.reduce((n, c) => n + c.length + 4, 2);
+    const byId = new Map<string, number>();
+    inChunks(ids, (chunk, marks) => {
+      for (const r of store.query(`SELECT id, ${length} AS n FROM ${tbl} WHERE id IN (${marks})`, chunk)) byId.set(String(r.id), Number(r.n) + names);
+    });
+    sizes.set(tbl, byId);
+  }
+  return sizes;
+}
+
+/** Each put's row of `changes` as it is now, by table and id: one query per table and chunk, not one per row. */
+function readRows(store: OrgStore, changes: Change[]): Map<string, Map<string, Row>> {
+  const rows = new Map<string, Map<string, Row>>();
+  for (const [tbl, ids] of putIds(changes)) {
+    const byId = new Map<string, Row>();
+    inChunks(ids, (chunk, marks) => {
+      for (const row of store.query(`SELECT * FROM ${tbl} WHERE id IN (${marks})`, chunk)) byId.set(String(row.id), row);
+    });
+    rows.set(tbl, byId);
+  }
+  return rows;
+}
+
+/** How many of `changes` a page sends: all, or up to the one whose row takes it past PULL_BYTES (at least one). */
+function pageLength(store: OrgStore, changes: Change[]): number {
+  let bytes = 0;
+  for (let at = 0; at < changes.length; at += READ_CHUNK) {
+    const chunk = changes.slice(at, at + READ_CHUNK);
+    const sizes = rowSizes(store, chunk);
+    for (const [i, c] of chunk.entries()) {
+      bytes += c.op === 'put' ? (sizes.get(c.tbl)?.get(c.pk) ?? 0) : 0;
+      if (bytes >= PULL_BYTES) return at + i + 1;
+    }
+  }
+  return changes.length;
+}
+
 /** Reads one page of changes after the cookie. Synchronous, so it sees one consistent state. */
 export function handlePull(store: OrgStore, ctx: MutatorCtx, req: PullRequest): SyncResult<PullResponse> {
   const bad = checkVersion(req.protocol, req.schemaVersion);
@@ -129,28 +202,12 @@ export function handlePull(store: OrgStore, ctx: MutatorCtx, req: PullRequest): 
   const clear = cookieScope !== scope;
   const since = clear ? 0 : Number(seqText);
 
-  const changes = store.query('SELECT seq, tbl, pk, op FROM sync_change WHERE seq > ? ORDER BY seq LIMIT ?', [since, PULL_PAGE + 1]) as {
-    seq: number;
-    tbl: string;
-    pk: string;
-    op: 'put' | 'del';
-  }[];
-  const more = changes.length > PULL_PAGE;
-  const page = changes.slice(0, PULL_PAGE);
-
-  // Each put sends the row as it is now (none if deleted since): read with one query per table and chunk, not one per row.
-  const wanted = new Map<string, Set<string>>();
-  for (const c of page) if (c.op === 'put' && tableByName.has(c.tbl)) (wanted.get(c.tbl) ?? wanted.set(c.tbl, new Set()).get(c.tbl)!).add(c.pk);
-  const rows = new Map<string, Map<string, Row>>();
-  for (const [tbl, ids] of wanted) {
-    const byId = new Map<string, Row>();
-    const all = [...ids];
-    for (let at = 0; at < all.length; at += READ_CHUNK) {
-      const chunk = all.slice(at, at + READ_CHUNK);
-      for (const row of store.query(`SELECT * FROM ${tbl} WHERE id IN (${chunk.map(() => '?').join(', ')})`, chunk)) byId.set(String(row.id), row);
-    }
-    rows.set(tbl, byId);
-  }
+  const changes = store.query('SELECT seq, tbl, pk, op FROM sync_change WHERE seq > ? ORDER BY seq LIMIT ?', [since, PULL_PAGE + 1]) as Change[];
+  const counted = changes.slice(0, PULL_PAGE);
+  // Each put sends the row as it is now (none if deleted since), as far as the page's budget goes.
+  const page = counted.slice(0, pageLength(store, counted));
+  const more = changes.length > page.length;
+  const rows = readRows(store, page);
 
   const patch: PatchOp[] = [];
   for (const c of page) {
@@ -164,11 +221,15 @@ export function handlePull(store: OrgStore, ctx: MutatorCtx, req: PullRequest): 
     if (row) patch.push({ op: 'put', tbl: c.tbl, row });
   }
 
-  const lastMutationId = clientRow(store, req.clientId)?.last_mutation_id ?? 0;
-  const results = store.query('SELECT mutation_id AS id, error FROM sync_mutation_result WHERE client_id = ? AND mutation_id > ? ORDER BY mutation_id', [
-    req.clientId,
-    req.lastMutationId ?? 0,
-  ]) as unknown as MutationResult[];
+  // A client's results are its user's alone (as a push checks); those it has seen, at or below its lastMutationId, go.
+  const client = clientRow(store, req.clientId);
+  const own = client !== undefined && client.user_id === ctx.userId;
+  const seen = req.lastMutationId ?? 0;
+  if (own) store.query('DELETE FROM sync_mutation_result WHERE client_id = ? AND mutation_id <= ?', [req.clientId, seen]);
+  const results = own
+    ? (store.query('SELECT mutation_id AS id, error FROM sync_mutation_result WHERE client_id = ? AND mutation_id > ? ORDER BY mutation_id', [req.clientId, seen]) as unknown as MutationResult[])
+    : [];
+  const lastMutationId = own ? client.last_mutation_id : 0;
   const endSeq = page.length ? page[page.length - 1]!.seq : since;
   return { status: 200, body: { cookie: `${endSeq}:${scope}`, lastMutationId, clear, patch, more, results } };
 }

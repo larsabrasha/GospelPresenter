@@ -67,12 +67,12 @@ type Wait = 'none' | 'run' | 'idle';
 const AUTH_ERRORS = ['unauthenticated', 'not-a-member', 'device-not-paired'] as const;
 
 /**
- * What the driver reads of an answer (sync_wire.rs `read`): a refusal's `error`, and a page's `cookie` and `more`. Not
- * the page itself, which may be megabytes, kept here for the rebase.
+ * What the driver reads of an answer (sync_wire.rs `read`): a refusal's `error`, a page's `cookie` and `more`, and how
+ * far a push was taken (`lastMutationId`). Not the page itself, which may be megabytes, kept here for the rebase.
  */
 function answerHead(body: unknown) {
-  const b = (body ?? {}) as { error?: unknown; cookie?: unknown; more?: unknown };
-  return { error: b.error, cookie: b.cookie, more: b.more };
+  const b = (body ?? {}) as { error?: unknown; cookie?: unknown; more?: unknown; lastMutationId?: unknown };
+  return { error: b.error, cookie: b.cookie, more: b.more, lastMutationId: b.lastMutationId };
 }
 
 /**

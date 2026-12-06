@@ -48,6 +48,7 @@ wantedVideos (function)
 ## @gp/sync/server
 MIN_PROTOCOL (const)
 OrgStore (type)
+PULL_BYTES (const)
 PULL_PAGE (const)
 PokeCoalescer (class)
 SerialQueue (re-export)

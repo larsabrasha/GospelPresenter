@@ -18,11 +18,15 @@ export const SCREEN_GRACE_MS = 15_000;
 /** How often at most the viewer counts go out (LIVE-R36), with a trailing update. */
 const COUNT_THROTTLE_MS = 2000;
 
-/** A stream on an output: the code it came in by, and whether it is a paired screen. */
+/** How many streams one address may hold on a screen's output: a few TVs behind one router; a newer one takes the oldest's place. */
+export const SCREEN_STREAMS_PER_ADDRESS = 10;
+
+/** A stream on an output: the code it came in by, whether it is a paired screen, and the address it came from (`addressPrefix`). */
 export interface Watching {
   viewer: Viewer;
   code: string;
   screen: boolean;
+  address: string;
 }
 
 export class OutputViewers {
@@ -48,17 +52,29 @@ export class OutputViewers {
 
   /**
    * Adds a stream (LIVE-R36): at most MAX_VIEWERS per output, but one already known (a reload, a reconnect) replaces
-   * its old stream and is never refused. False, with the viewer told and closed, when it is one too many.
+   * its old stream and is never refused. A full output still lets a viewer in in place of the oldest stream of the
+   * address that holds the most, when that is its own address or one holding more than its own would: one link holder
+   * cannot keep the others out. A screen is never refused; one address holds at most SCREEN_STREAMS_PER_ADDRESS on
+   * its output, the newest in place of the oldest. A stream that gives way is told `full`. False, with the viewer
+   * told and closed, when it is one too many.
    */
   add(displayId: string, viewerId: string, w: Watching): boolean {
     let set = this.byOutput.get(displayId);
     if (!set) this.byOutput.set(displayId, (set = new Map()));
     const old = set.get(viewerId);
-    if (!old && set.size >= MAX_VIEWERS) {
+    const giving = old ? null : w.screen ? oldestOver(set, w.address, SCREEN_STREAMS_PER_ADDRESS) : crowdedOut(set, w.address);
+    if (giving === false) {
       w.viewer.send({ type: 'full' });
       w.viewer.close();
       return false;
     }
+    if (giving) {
+      const gone = set.get(giving)!;
+      set.delete(giving);
+      gone.viewer.send({ type: 'full' });
+      gone.viewer.close();
+    }
+    set.delete(viewerId); // a reconnect counts as the newest
     set.set(viewerId, w);
     const pending = this.dropped.get(displayId);
     if (pending) clearTimeout(pending.timer as ReturnType<typeof setTimeout>); // back within the grace
@@ -150,4 +166,26 @@ export class OutputViewers {
     this.countTimer = null;
     this.countDue = false;
   }
+}
+
+/** The oldest stream of `address` when it already holds `most`; null while it holds fewer. */
+function oldestOver(set: Map<string, Watching>, address: string, most: number): string | null {
+  const own = [...set].filter(([, w]) => w.address === address);
+  return own.length >= most ? own[0]![0] : null;
+}
+
+/**
+ * Room on a public output for a viewer from `address`: null while it is not full; when it is, the oldest stream of the
+ * address holding the most (its own on a tie), if that is its own or holds more than its own would; else false.
+ */
+function crowdedOut(set: Map<string, Watching>, address: string): string | null | false {
+  if (set.size < MAX_VIEWERS) return null;
+  const counts = new Map<string, number>();
+  for (const w of set.values()) counts.set(w.address, (counts.get(w.address) ?? 0) + 1);
+  const own = counts.get(address) ?? 0;
+  let most = address;
+  for (const [a, n] of counts) if (n > (counts.get(most) ?? 0)) most = a;
+  const top = counts.get(most) ?? 0;
+  if (most === address ? own === 0 : top <= own + 1) return false;
+  return oldestOver(set, most, top);
 }

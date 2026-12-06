@@ -20,7 +20,10 @@ its crates come from git at pinned commits, not crates.io.
 - **`crates/gp-pptx`**: `pages(pptx)` reads the deck and draws every slide shown, at every click of its builds, to a
   JPEG fitting 1920×1080 and a thumbnail fitting 400×225 (`IMAGE_VARIANTS`), a hidden slide left out; `charts` says
   whether a slide shown has a chart. Its program `gp-pptx DECK OUT MAX` writes them and prints what it wrote, and
-  stops at MAX pages (exit 3). A Cargo workspace of its own, so the core's builds never fetch DeckCraft, from git at
+  stops at MAX pages (exit 3). A deck whose zip says its files unpack to more than 512 MB in all is refused as not a
+  deck (exit 2) before DeckCraft reads it: DeckCraft's own limit is 2 GiB, which a .pptx of 2 MB of deflated zeros
+  reaches. The sizes are the central directory's (ZIP64 too), every end record found counting, as DeckCraft's `zip`
+  reads an entry no further than its declared size. A Cargo workspace of its own, so the core's builds never fetch DeckCraft, from git at
   a pinned commit; 5.7 MB stripped; the fixture deck (`fixtures/make_deck.py`) in under a second. A Mac release
   builds it for arm64 and x64 and joins them (lipo), as its packages are both.
 - **The desktop host** builds the program beside its bundle (`apps/desktop/build.mjs`; `electron-builder.yml` puts it

@@ -77,6 +77,7 @@ function follow(base: string, on: { shown: (s: Shown) => void; name?: (n: string
         else if (m.type === 'unpaired') on.gone();
       },
       notFound: on.gone,
+      retryWhenFull: true,
     },
     {
       open: (url) => new EventSource(url),

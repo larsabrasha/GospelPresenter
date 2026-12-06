@@ -1,7 +1,7 @@
 // The import from 1.x (docs/import-from-1x.md): the rows of an export zip written into an organisation beside what it
 // has, and its users brought along, on each server adapter.
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, DISPLAY_CODE, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
+import { CLASSIC, DISPLAY_CODE, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
 import { api, setRole } from './harness.ts';
 import { put, webp } from './media-fixtures.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
@@ -137,6 +137,45 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
     expect(await send(rows({ songs: [withoutYear] }))).toEqual({ status: 400, body: { error: 'invalid-rows', detail: 'songs song-1: no year' } });
   });
 
+  it('refuses a row with a value longer than LEGACY_LIMITS.value, and names it', async () => {
+    const r = await send(rows({ songs: [{ ...song, name: 'x'.repeat(LEGACY_LIMITS.value + 1) }] }));
+
+    expect(r).toEqual({ status: 400, body: { error: 'invalid-rows', detail: 'songs 0 name' } });
+  });
+
+  it("leaves out Uthyrning, a Superadmin's switch, and a setting this app does not know", async () => {
+    const settings = [
+      { id: 'rentals', value: 'on' },
+      { id: 'somethingElse', value: 'x' },
+      { id: 'remoteControl', value: 'always' },
+    ];
+
+    await send(rows({ org_settings: settings }));
+
+    expect((await fx.server()).tables.org_settings).toEqual([{ id: 'remoteControl', value: 'always' }]);
+  });
+
+  it('leaves out a setting whose value its own change would refuse', async () => {
+    const settings = [
+      { id: 'timeZone', value: 'Mars/Olympus' },
+      { id: 'defaultThemeId', value: 'no-such-theme' },
+      { id: 'ccliCollection', value: 'maybe' },
+      { id: 'remoteControl', value: 'sometimes' },
+    ];
+
+    await send(rows({ org_settings: settings }));
+
+    expect((await fx.server()).tables.org_settings).toEqual([]);
+  });
+
+  it('takes the default theme of an own theme the zip brings', async () => {
+    const theme = { id: 'own', name: 'Egen', definition: JSON.stringify(CLASSIC.definition), sort: 0, updated_at: 1, name_at: 1, definition_at: 1 };
+
+    await send(rows({ themes: [theme], org_settings: [{ id: 'defaultThemeId', value: 'own' }] }));
+
+    expect((await fx.server()).tables.org_settings).toEqual([{ id: 'defaultThemeId', value: 'own' }]);
+  });
+
   it('refuses a row the database refuses, writing none of the others', async () => {
     const r = await send(rows({ songs: [song], song_parts: [{ ...part, content: null }] }));
 
@@ -198,7 +237,7 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
       expect(listed.body.map((u) => u.email)).not.toContain(anna.email);
     });
 
-    it("makes and links the accounts at once in a Superadmin's import, and a member elsewhere becomes one here", async () => {
+    it("makes and links the accounts at once in a Superadmin's import; one made elsewhere, its address not confirmed, is no match here", async () => {
       const bo = { ...anna, email: `bo-${crypto.randomUUID()}@example.com`, google: [] };
       const boss = `boss-${crypto.randomUUID()}`;
       await setRole(fx.h, boss, fx.org, 'superAdmin');
@@ -208,7 +247,7 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
       const here = await api<Record<string, number>>(fx.h, 'POST', '/api/import/users', { user: boss, org: fx.org, body: [bo] });
       const there = await api<Record<string, number>>(fx.h, 'POST', '/api/import/users', { user: boss, org: other, body: [bo] });
 
-      expect([here.body, there.body]).toMatchObject([{ created: 1 }, { member: 1 }]);
+      expect([here.body, there.body]).toMatchObject([{ created: 1 }, { created: 1 }]);
     });
 
     it('leaves a member here as they are', async () => {

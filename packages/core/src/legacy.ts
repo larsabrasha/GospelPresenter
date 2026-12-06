@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { emailSchema } from './accounts.ts';
+import { CUSTOM_LIMITS } from './custom-slides.ts';
+import { CCLI_COLLECTION_SETTING, DEFAULT_THEME_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from './mutation.ts';
+import { isBuiltInTheme } from './themes.ts';
+import { isTimeZone, TIME_ZONE_SETTING } from './time-zone.ts';
 
 // The zip one organisation is exported as: from the current app (1.x, docs/import-from-1x.md), whose export maps the
 // old rows to the new tables, and from 2.0 itself (Inställningar → Organisationen → Exportera), whose rows are its own.
@@ -54,11 +58,32 @@ export const TABLES_SINCE_8 = ['themes', 'videos', 'song_materials'] as const sa
 /** At most this many rows of one table: far above a church's, so a damaged file is refused rather than read. */
 const MAX_ROWS = 200_000;
 
-const cell = z.union([z.string(), z.number(), z.null()]);
+/** `value`: the most characters of one value of a row, as a slideshow's pages may hold (CUSTOM_LIMITS.bytes). */
+export const LEGACY_LIMITS = { value: CUSTOM_LIMITS.bytes } as const;
+
+const cell = z.union([z.string().max(LEGACY_LIMITS.value), z.number(), z.null()]);
 const rowSchema = z.record(z.string(), cell);
 export type LegacyRow = z.infer<typeof rowSchema>;
 
-export const legacyRowsSchema = z.object(Object.fromEntries(LEGACY_TABLES.map((t) => [t, z.array(rowSchema).max(MAX_ROWS)])) as Record<LegacyTable, z.ZodArray<typeof rowSchema>>);
+/**
+ * The settings an import takes, each value checked as its own change checks it (mutators/org-settings.ts, ccli.ts,
+ * themes.ts); Uthyrning, a Superadmin's switch, and any other are left out. `ownTheme`: a theme of the organisation's
+ * own, there or in the zip.
+ */
+const SETTINGS: Record<string, (value: string, ownTheme: (id: string) => boolean) => boolean> = {
+  [DEFAULT_THEME_SETTING]: (v, ownTheme) => isBuiltInTheme(v) || ownTheme(v),
+  [CCLI_COLLECTION_SETTING]: (v) => v === 'true' || v === 'false',
+  [REMOTE_CONTROL_SETTING]: (v) => remoteControlPolicy(v) === v,
+  [TIME_ZONE_SETTING]: (v) => isTimeZone(v),
+};
+
+/** Whether an import writes `row` of `org_settings` (SETTINGS). */
+export function importableSetting(row: LegacyRow, ownTheme: (id: string) => boolean): boolean {
+  const check = typeof row.id === 'string' && Object.hasOwn(SETTINGS, row.id) ? SETTINGS[row.id] : undefined;
+  return !!check && typeof row.value === 'string' && check(row.value, ownTheme);
+}
+
+export const legacyRowsSchema =z.object(Object.fromEntries(LEGACY_TABLES.map((t) => [t, z.array(rowSchema).max(MAX_ROWS)])) as Record<LegacyTable, z.ZodArray<typeof rowSchema>>);
 export type LegacyRows = z.infer<typeof legacyRowsSchema>;
 
 export const legacyManifestSchema = z.object({

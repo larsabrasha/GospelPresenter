@@ -37,8 +37,48 @@ export function tooManyAttempts(lockedUntil: number, now: number): Response {
   });
 }
 
+/** The longest window of THROTTLE: a row whose window and lock are both this far behind counts for nothing. */
+const LONGEST_WINDOW = Math.max(...Object.values(THROTTLE).map((p) => p.windowMs));
+/** How often at most a writer deletes the rows that count for nothing. */
+const SWEEP_EVERY_MS = 60_000;
+
+/**
+ * What an address is counted as: an IPv6 address its /64, since one machine is given a whole /64 to pick from; an IPv4
+ * address itself, or its /24 with `ipv4Bits` 24 (a cap on what a network holds). Anything else is returned as it is.
+ */
+export function addressPrefix(address: string, ipv4Bits: 24 | 32 = 32): string {
+  const a = address.replace(/%.*$/, '').toLowerCase();
+  const v4 = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(a);
+  if (v4) return ipv4Bits === 24 ? `${v4[1]}.${v4[2]}.${v4[3]}.0/24` : `${v4[1]}.${v4[2]}.${v4[3]}.${v4[4]}`;
+  const groups = ipv6Groups(a);
+  return groups ? `${groups.slice(0, 4).join(':')}::/64` : address;
+}
+
+/** An IPv6 address's eight groups, without leading zeros; null for anything else. */
+function ipv6Groups(a: string): string[] | null {
+  if (!a.includes(':') || !/^[0-9a-f:.]+$/.test(a)) return null;
+  const halves = a.split('::');
+  if (halves.length > 2) return null;
+  // An IPv4 address at the end is the last two groups.
+  const part = (s: string) => (s ? s.split(':') : []).flatMap((g) => (g.includes('.') ? ['0', '0'] : [g]));
+  const head = part(halves[0]!);
+  const tail = halves.length === 2 ? part(halves[1]!) : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const groups = [...head, ...Array<string>(missing).fill('0'), ...tail];
+  return groups.every((g) => /^[0-9a-f]{1,4}$/.test(g)) ? groups.map((g) => parseInt(g, 16).toString(16)) : null;
+}
+
+/** A key as it is stored: what follows its first `:`, when it is an address, as `addressPrefix` counts it. */
+function storedKey(key: string): string {
+  const i = key.indexOf(':');
+  return i < 0 ? key : key.slice(0, i + 1) + addressPrefix(key.slice(i + 1));
+}
+
 /** Failures per key, and the locks they earn. */
 export class ThrottleService {
+  private sweptAt = 0;
+
   constructor(
     private readonly sql: GlobalSql,
     private readonly now: () => number,
@@ -46,7 +86,7 @@ export class ThrottleService {
 
   /** Until when any of `keys` is locked (0 when none is). */
   async lockedUntil(keys: string[]): Promise<number> {
-    const rows = await this.sql.all(`SELECT max(locked_until) AS t FROM auth_throttle WHERE key IN (${keys.map(() => '?').join(', ')})`, keys);
+    const rows = await this.sql.all(`SELECT max(locked_until) AS t FROM auth_throttle WHERE key IN (${keys.map(() => '?').join(', ')})`, keys.map(storedKey));
     const t = Number(rows[0]?.t ?? 0);
     return t > this.now() ? t : 0;
   }
@@ -54,8 +94,12 @@ export class ThrottleService {
   /** Counts a failure for each of `keys`, in one batch; a failure after a key's window starts a new one. */
   async fail(keys: string | string[], p: ThrottlePolicy): Promise<void> {
     const now = this.now();
-    await this.sql.batch(
-      [keys].flat().flatMap((key): [string, unknown[]][] => [
+    // Now and then the rows whose window and lock have run out go, so the table holds only the recent keys.
+    const sweep: [string, unknown[]][] = now - this.sweptAt >= SWEEP_EVERY_MS ? [['DELETE FROM auth_throttle WHERE locked_until <= ? AND first_at < ?', [now, now - LONGEST_WINDOW]]] : [];
+    if (sweep.length) this.sweptAt = now;
+    await this.sql.batch([
+      ...sweep,
+      ...[keys].flat().map(storedKey).flatMap((key): [string, unknown[]][] => [
         [
           `INSERT INTO auth_throttle (key, failures, first_at, locked_until) VALUES (?, 1, ?, 0)
            ON CONFLICT (key) DO UPDATE SET
@@ -65,7 +109,7 @@ export class ThrottleService {
         ],
         ['UPDATE auth_throttle SET locked_until = ? WHERE key = ? AND failures >= ?', [now + p.windowMs, key, p.free]],
       ]),
-    );
+    ]);
   }
 
   /**

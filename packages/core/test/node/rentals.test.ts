@@ -76,6 +76,46 @@ describe('rentals', () => {
     await expect(runMutation(o, 'updateEvent', { id: 'e1', time: '18:00', at: 3 }, user)).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('refuses a user who renames the presentation of a rental, which would rename the rental', async () => {
+    const o = await rentedParty();
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Bröllopsfest', at: 3 }, admin);
+
+    await expect(runMutation(o, 'renamePresentation', { id: 'p1', name: 'Annat' }, user)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('refuses a user who moves the presentation of a rental to another day, which would move the rental', async () => {
+    const o = await rentedParty();
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Bröllopsfest', at: 3 }, admin);
+
+    await expect(runMutation(o, 'updatePresentation', { id: 'p1', eventDate: '2026-12-13' }, user)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('refuses a user who links the presentation of a rental to another event, which would unlink the rental', async () => {
+    const o = await rentedParty();
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Bröllopsfest', at: 3 }, admin);
+    await runMutation(o, 'createEvent', { ...party, id: 'e2', title: 'Gudstjänst' }, user);
+
+    await expect(runMutation(o, 'linkEventPresentation', { eventId: 'e2', presentationId: 'p1', at: 4 }, user)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('leaves a trashed rental in the trash when a user empties it', async () => {
+    const o = await rentedParty();
+    await runMutation(o, 'trashEvent', { id: 'e1', at: 3 }, admin);
+
+    await runMutation(o, 'emptyTrash', {}, user);
+
+    expect(await o.rows("SELECT id FROM events WHERE id = 'e1'", [])).toEqual([['e1']]);
+  });
+
+  it('empties a trashed rental for an Admin', async () => {
+    const o = await rentedParty();
+    await runMutation(o, 'trashEvent', { id: 'e1', at: 3 }, admin);
+
+    await runMutation(o, 'emptyTrash', {}, admin);
+
+    expect(await o.rows("SELECT id FROM events WHERE id = 'e1'", [])).toEqual([]);
+  });
+
   it('lets a user change a rental again once the church has rentals off', async () => {
     const o = await rentedParty();
     await runMutation(o, 'setRentals', { on: false }, superAdmin);

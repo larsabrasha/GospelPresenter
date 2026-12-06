@@ -39,7 +39,9 @@ swap: [Updating](lan-https-and-addresses.md#starting-the-app-without-the-host)):
 A thorough review of code quality and security, of the whole rewrite, before any church moves to it (Lars,
 2026-11-08). It starts from what was found first: an Admin of one organisation could take over the account of anyone
 whose e-mail address they knew, a SuperAdmin's too. That was closed on 2026-11-08 by the account model of
-[accounts-and-roles.md](accounts-and-roles.md), whose own gaps are listed there; the review of the rest is not done.
+[accounts-and-roles.md](accounts-and-roles.md), whose own gaps are listed there. The security review of the rest was
+done on 2026-12-05: its findings, by severity, are in [security-review.md](security-review.md), all fixed on
+2026-12-06 but three open questions; the review of code quality is not done.
 
 ## Left out
 

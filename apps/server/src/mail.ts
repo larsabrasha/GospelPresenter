@@ -163,6 +163,32 @@ export function emailMail(a: { to: string; name: string; link: string | null; ap
 }
 
 /**
+ * The mail to a confirmed address that a newly confirmed one replaced (docs/accounts-and-roles.md): word of the change,
+ * and what to do if it was not its owner. In both languages, since the one who changed it may not be the owner, and
+ * without the new address.
+ */
+export function emailChangedMail(a: { to: string; appUrl: string }): Mail {
+  const lines = [
+    'Hej!',
+    '',
+    'E-postadressen för ditt konto i Gospel Presenter har ändrats, så den här adressen används inte längre för kontot.',
+    'Var det du behöver du inte göra något.',
+    'Var det inte du: logga in, byt tillbaka adressen under Mina inställningar och se över Inloggningsmetoder. Kommer du inte in, be en Admin i din organisation om hjälp.',
+    a.appUrl,
+    '',
+    '---',
+    '',
+    'Hi!',
+    '',
+    'The email address of your account in Gospel Presenter was changed, so this address is no longer used for the account.',
+    'If it was you, there is nothing to do.',
+    'If it was not you: sign in, change the address back under My settings and check Sign-in methods. If you cannot get in, ask an Admin in your organisation for help.',
+    a.appUrl,
+  ];
+  return { to: a.to, subject: 'Din e-postadress i Gospel Presenter har ändrats / Your email address in Gospel Presenter was changed', text: lines.join('\n') };
+}
+
+/**
  * The mail a Superadmin's answer to a bug report sends the one who reported (docs/bug-reports.md), in the language their
  * app had when they reported: the answer, and a link to the report's thread in Mina felrapporter.
  */

@@ -29,6 +29,8 @@ export interface AuthDeps {
   mail?: MailConfig | null;
   /** Deletes an organisation's data and files once its accounts are gone (`DELETE /api/orgs/{id}`). */
   dropOrgData?: (orgId: string) => Promise<void>;
+  /** Checks a user's live sockets in an organisation at once, after they were signed out, removed or given another role (live-session.ts). */
+  liveSessionsChanged?: (orgId: string, userId: string) => Promise<void>;
   /** Set on a desktop host. */
   pairing?: Pairing;
   debug?: boolean;
@@ -98,8 +100,11 @@ export function authKit(deps: AuthDeps) {
     return caller;
   }
 
-  /** Binds a passkey flow to this browser, gives it a challenge, and answers the options for it. */
-  async function startPasskey(c: Context, state: string): Promise<PasskeyOptions | AuthError> {
+  /**
+   * Binds a passkey flow to this browser, gives it a challenge, and answers the options for it, with the organisation
+   * an app's flow would join (`joining`, for the question its page asks first; null for any other flow).
+   */
+  async function startPasskey(c: Context, state: string): Promise<{ options: PasskeyOptions; joining: string | null } | AuthError> {
     if (!passkeys) return 'passkey-disabled';
     const browser = newSecret('');
     const challenge = newSecret('');
@@ -113,18 +118,20 @@ export function authKit(deps: AuthDeps) {
       options = { create: passkeys.creationOptions({ challenge, userId: who.userId, name: who.email ?? who.name, displayName: who.name, exclude: who.exclude }) };
     }
     cookie(c, PASSKEY_COOKIE, browser, PASSKEY_FLOW.ttlMs / 1000);
-    return options;
+    const joining = flow.callbackScheme && flow.inviteHash ? await accounts.invitations.joining(flow.inviteHash) : null;
+    return { options, joining };
   }
 
   /**
    * Sends `state` to Google. A web sign-in's flow was bound to its browser when the page began it, and goes on
    * only there: a start link sent to someone else signs nobody in, nor makes their account join an invitation's
-   * organisation. An app's begins in the system browser, so the browser that opens it first is bound now.
+   * organisation. An app's begins in the system browser, so the browser that opens it first is bound now; with
+   * `bound`, only a flow already bound to this browser goes on (one whose person was asked to join, `joinPage`).
    */
-  async function start(c: Context, state: string, forApp: boolean): Promise<Response> {
+  async function start(c: Context, state: string, forApp: boolean, bound = false): Promise<Response> {
     if (!google) return signInFailed(c, 'google-disabled', forApp);
     const browser = getCookie(c, FLOW_COOKIE) ?? newSecret('');
-    const flow = await accounts.signIn.claimFlow(state, browser);
+    const flow = await accounts.signIn.claimFlow(state, browser, bound);
     if (!flow) return signInFailed(c, 'google-failed', forApp);
     cookie(c, FLOW_COOKIE, browser, LOGIN_FLOW.ttlMs / 1000);
     c.header('referrer-policy', 'no-referrer');
@@ -162,7 +169,13 @@ export function authKit(deps: AuthDeps) {
     }
   };
 
-  return { deps, accounts, google, passkeys, log, tooMany, inBackground, signedIn, withCaller, secure, cookie, mayAddLogin, startPasskey, start, target, actor, fresh, mayMakeAdmin };
+  /** `userId`'s live sockets in `orgId`, checked again after the answer: they were signed out, removed or given another role. */
+  const liveSessionsChanged = (c: Context, orgId: string, userId: string) => {
+    const changed = deps.liveSessionsChanged;
+    if (changed) inBackground(c, () => changed(orgId, userId));
+  };
+
+  return { deps, accounts, google, passkeys, log, tooMany, inBackground, liveSessionsChanged, signedIn, withCaller, secure, cookie, mayAddLogin, startPasskey, start, target, actor, fresh, mayMakeAdmin };
 }
 
 export type AuthKit = ReturnType<typeof authKit>;

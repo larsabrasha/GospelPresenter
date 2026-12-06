@@ -57,17 +57,20 @@ export function passkeyRoutes(app: Hono, kit: AuthKit) {
     });
     if (state === 'limit') return fail(c, 429, 'too-many-attempts', { retryAfter: PASSKEY_FLOW.ttlMs / 1000 });
     if (a.app) return c.json({ url: `/api/auth/passkey/start?flow=${encodeURIComponent(state)}` } satisfies PasskeyBeginResponse);
-    const options = await startPasskey(c, state);
-    if (typeof options === 'string') return fail(c, 400, options);
-    return c.json({ options } satisfies PasskeyBeginResponse);
+    const started = await startPasskey(c, state);
+    if (typeof started === 'string') return fail(c, 400, started);
+    return c.json({ options: started.options } satisfies PasskeyBeginResponse);
   });
 
-  /** The system browser opens an app's ceremony here: the flow is bound to it, and the page runs the ceremony. */
+  /**
+   * The system browser opens an app's ceremony here: the flow is bound to it, and the page runs the ceremony. One that
+   * accepts an invitation asks "Gå med i {org}?" first, since the link may have been sent to someone else.
+   */
   app.get('/api/auth/passkey/start', async (c) => {
-    const options = await startPasskey(c, c.req.query('flow') ?? '');
-    if (typeof options !== 'string') return passkeyPage(c, options);
-    log({ event: 'passkey-refused', reason: `start: ${options}` });
-    return signInFailed(c, options, true);
+    const started = await startPasskey(c, c.req.query('flow') ?? '');
+    if (typeof started !== 'string') return passkeyPage(c, started.options, started.joining);
+    log({ event: 'passkey-refused', reason: `start: ${started}` });
+    return signInFailed(c, started, true);
   });
 
   app.get('/api/auth/passkey.js', (c) => {

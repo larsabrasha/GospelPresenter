@@ -108,6 +108,12 @@ export class InvitationService {
     return { state: 'valid', kind: 'join', orgName: String(r.org_name), email: String(r.email) };
   }
 
+  /** The name of the organisation an invitation (by its token's hash) joins; null for a reset link or none. */
+  async joining(hash: string): Promise<string | null> {
+    const [r] = await this.sql.all('SELECT o.name FROM invitations i JOIN orgs o ON o.id = i.org_id WHERE i.token_hash = ?', [hash]);
+    return r ? String(r.name) : null;
+  }
+
   /** A usable invitation by its token's hash; an AuthError when it is used or expired; null when there is none. */
   async get(hash: string): Promise<Invitation | AuthError | null> {
     const [r] = await this.sql.all(
@@ -179,7 +185,7 @@ export class InvitationService {
     if (inv.mailed) await this.emails.give(userId, inv.email, true, false);
     else if (a.googleEmail) await this.emails.give(userId, a.googleEmail, true, false);
     else await this.emails.give(userId, inv.email, false, false);
-    if (a.login.provider === 'google') for (const other of await this.forGoogle(a.login.subject)) await this.accept(other, userId);
+    if (a.login.provider === 'google') for (const other of await this.forGoogle(a.login.subject, a.googleEmail)) await this.accept(other, userId);
     return { userId, orgId: inv.orgId };
   }
 
@@ -189,12 +195,16 @@ export class InvitationService {
     return still && typeof still === 'object' ? 'limit' : 'invite-invalid';
   }
 
-  /** The hashes of the usable invitations a 1.x import made for this Google subject, oldest first. */
-  async forGoogle(subject: string): Promise<string[]> {
+  /**
+   * The hashes of the usable invitations a 1.x import made for this Google subject, oldest first: only those to the
+   * Google account's verified address `email`, since the zip that gave the subjects (and the role) may be anyone's.
+   */
+  async forGoogle(subject: string, email: string | null): Promise<string[]> {
+    if (!email) return [];
     const rows = await this.sql.all(
       `SELECT i.token_hash FROM invitations i, json_each(i.google_subjects) s
-       WHERE i.google_subjects IS NOT NULL AND s.value = ? AND i.used_at IS NULL AND i.expires_at > ? ORDER BY i.created_at`,
-      [subject, this.now()],
+       WHERE i.google_subjects IS NOT NULL AND s.value = ? AND lower(i.email) = lower(?) AND i.used_at IS NULL AND i.expires_at > ? ORDER BY i.created_at`,
+      [subject, email, this.now()],
     );
     return rows.map((r) => String(r.token_hash));
   }

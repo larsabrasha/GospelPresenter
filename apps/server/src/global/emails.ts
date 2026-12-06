@@ -39,13 +39,18 @@ export class EmailService {
 
   /**
    * Opens a confirming link, once: the address becomes the user's, confirmed, unless another account confirmed it
-   * meanwhile (checked again here, and by the unique index for two at once).
+   * meanwhile (checked again here, and by the unique index for two at once). `previous` is the confirmed address it
+   * replaced, to be told; null when there was none, or it was unconfirmed or the same.
    */
-  async confirm(token: string): Promise<{ userId: string } | 'invalid' | 'email-taken'> {
+  async confirm(token: string): Promise<{ userId: string; previous: string | null } | 'invalid' | 'email-taken'> {
     if (!token.startsWith('gpem_')) return 'invalid';
     const hash = await sha256(token);
     const now = this.now();
-    const [r] = await this.sql.all('SELECT user_id, email FROM email_links WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?', [hash, now]);
+    const [r] = await this.sql.all(
+      `SELECT l.user_id, l.email, CASE WHEN u.email_confirmed = 1 AND u.email <> l.email THEN u.email END AS previous
+       FROM email_links l JOIN users u ON u.id = l.user_id WHERE l.token_hash = ? AND l.used_at IS NULL AND l.expires_at > ?`,
+      [hash, now],
+    );
     if (!r) return 'invalid';
     const userId = String(r.user_id);
     const email = String(r.email);
@@ -59,7 +64,7 @@ export class EmailService {
       if (/UNIQUE/i.test(String(e))) return 'email-taken';
       throw e;
     }
-    return { userId };
+    return { userId, previous: (r.previous as string | null) ?? null };
   }
 
   /**

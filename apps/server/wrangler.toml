@@ -39,6 +39,13 @@ database_id = "00000000-0000-0000-0000-000000000000"
 binding = "MEDIA"
 bucket_name = "gp-media"
 
+# One address fetching a valid public link again and again (an output's /exists, a calendar feed): 30 a minute each,
+# then 429, before it reaches the organisation's object (docs/cloudflare.md, "Floods"). The namespace is this Worker's own.
+[[ratelimits]]
+name = "PUBLIC_LIMIT"
+namespace_id = "1004"
+simple = { limit = 30, period = 60 }
+
 [[durable_objects.bindings]]
 name = "ORG"
 class_name = "OrgDurableObject"

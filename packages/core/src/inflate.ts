@@ -2,7 +2,12 @@
 // it refused, so a damaged zip is refused alike: a code of lengths that is not complete (the literals' and the
 // distances' may hold one code or none), a length code past 285, a distance code past 29 or before the start, a stored
 // block whose length's check fails, a block of type 3, or the input ending before the last block. Bytes after the
-// last block are left. Synchronous, so a page can read a zip on its own thread.
+// last block are left. Synchronous, so a page can read a zip on its own thread. Never more than the bytes its caller
+// takes (INFLATE_MAX unless it says), as a few hundred kilobytes may stand for gigabytes: past them, `too-large`.
+import { MutationError } from './mutation.ts';
+
+/** The most bytes an inflate gives when its caller names no fewer. */
+const INFLATE_MAX = 256 * 1024 * 1024;
 
 const LENGTH_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
 const LENGTH_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
@@ -41,9 +46,9 @@ function code(lengths: number[], lengthsCode: boolean): Code {
   return { counts, symbols, single: one >= 0 ? { symbol: one, length: lengths[one]! } : null };
 }
 
-/** The bytes of raw DEFLATE data; throws where miniz_oxide refused it. */
-export function inflate(input: Uint8Array): Uint8Array {
-  let out = new Uint8Array(Math.max(1024, input.length * 4));
+/** The bytes of raw DEFLATE data, at most `max`; throws where miniz_oxide refused it, and `too-large` past `max`. */
+export function inflate(input: Uint8Array, max = INFLATE_MAX): Uint8Array {
+  let out = new Uint8Array(Math.max(1, Math.min(max, Math.max(1024, input.length * 4))));
   let size = 0;
   let at = 0;
   let bitBuf = 0;
@@ -60,8 +65,9 @@ export function inflate(input: Uint8Array): Uint8Array {
     return v;
   };
   const put = (b: number) => {
+    if (size >= max) throw new MutationError('too-large', `more than ${max} bytes inflated`);
     if (size === out.length) {
-      const bigger = new Uint8Array(out.length * 2);
+      const bigger = new Uint8Array(Math.min(out.length * 2, max));
       bigger.set(out);
       out = bigger;
     }

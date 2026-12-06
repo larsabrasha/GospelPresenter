@@ -4,11 +4,14 @@
 // screen is online while its page is open.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { storeMediaBlob } from '@gp/sync/client';
-import { blankPage, type Canvas, type CustomPage, type LiveServerMessage, type PublicSlide } from '@gp/core';
+import { blankPage, SCREEN_PAIRING_MS, type Canvas, type CustomPage, type LiveServerMessage, type PublicSlide } from '@gp/core';
 import { api, device, setRole, startAdapter, tokenOf, type AdapterName, type Device, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
 import { Viewer } from './sse-viewer.ts';
 import { SCREEN_GRACE_MS } from '../src/live-viewers.ts';
+import { Accounts, migrateGlobal, THROTTLE } from '../src/global/index.ts';
+import { screenStartRoutes } from '../src/screen-routes.ts';
+import { PINS_PER_NETWORK, ScreenRegistry } from '../src/screens.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',') as AdapterName[];
 
@@ -393,5 +396,48 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
     await owner.sessions((s) => s[0]?.pointer.rev === 2 && s[0].outputs.length === 1);
 
     expect([(await fetch(`${h.url}/api/screen/${id}/image/${inHash}`)).status, (await fetch(`${h.url}/api/screen/${id}/image/${outHash}`)).status]).toEqual([200, 404]);
+  });
+});
+
+describe('a TV asking for its code', () => {
+  /** `POST /api/screen` on the global tables in memory, from the address the test sets, on a clock it moves. */
+  async function start() {
+    const { nodeGlobalSql, openSqlite } = await import('@gp/server/node');
+    const clock = { now: 1_000_000 };
+    const from = { address: '192.0.2.1' };
+    const sql = nodeGlobalSql(openSqlite(':memory:', 'node:sqlite'));
+    await migrateGlobal(sql);
+    const accounts = new Accounts(sql, { now: () => clock.now });
+    const app = screenStartRoutes({ screens: new ScreenRegistry(sql, () => clock.now), accounts, clientAddress: () => from.address });
+    const ask = async (id: string | null = null) => {
+      const res = await app.request('/api/screen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+      return { status: res.status, body: (await res.json()) as Start };
+    };
+    return { clock, from, ask };
+  }
+
+  it('counts a new code for a screen whose code ran out against the address, so polling cannot hold codes for free', async () => {
+    const { clock, ask } = await start();
+    const ids: string[] = [];
+    for (let i = 0; i < THROTTLE.screen.free / 2; i++) ids.push((await ask()).body.id);
+    clock.now += SCREEN_PAIRING_MS + 1; // their codes ran out, within the throttle's window
+    for (const id of ids) await ask(id);
+
+    const next = await ask();
+
+    expect(next.status).toBe(429);
+  });
+
+  it('gives one network (an IPv4 /24) at most PINS_PER_NETWORK codes at once', async () => {
+    const { from, ask } = await start();
+    for (let i = 0; i < PINS_PER_NETWORK; i++) {
+      from.address = `192.0.2.${i + 1}`;
+      expect((await ask()).status).toBe(200);
+    }
+    from.address = '192.0.2.200';
+
+    const over = await ask();
+
+    expect([over.status, over.body]).toEqual([429, { error: 'too-many-screens' }]);
   });
 });

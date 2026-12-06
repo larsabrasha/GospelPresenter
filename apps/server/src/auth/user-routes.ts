@@ -11,7 +11,7 @@ import { body, fail, type AuthKit } from './kit.ts';
 type AuditAction = 'account-changed' | 'reset-link' | 'login-removed';
 
 export function userRoutes(app: Hono, kit: AuthKit) {
-  const { deps, accounts, withCaller, target, actor, mayMakeAdmin, log } = kit;
+  const { deps, accounts, withCaller, target, actor, mayMakeAdmin, log, liveSessionsChanged } = kit;
 
   /** The member `:id`, and why the caller may not change their account (null if they may). */
   async function account(c: Context, caller: Caller) {
@@ -19,6 +19,17 @@ export function userRoutes(app: Hono, kit: AuthKit) {
     if (!t) return null;
     const refusal = t.id === caller.ctx.userId ? null : accountRefusal(actor(caller), { hostOnly: !!deps.pairing && t.hostOnly, superAdmin: t.superAdmin });
     return { t, refusal };
+  }
+
+  /**
+   * The member `:id` for a reset link, and why the caller may not make or withdraw one: someone else's account as
+   * `account` says; their own asks for what making someone Admin asks (`mayMakeAdmin`), since the link replaces their
+   * logins, and a stolen or left-open session must not reach that.
+   */
+  async function resetTarget(c: Context, caller: Caller) {
+    const r = await account(c, caller);
+    if (r && r.t.id === caller.ctx.userId && !(await mayMakeAdmin(c, caller))) return { ...r, refusal: 'reauth-required' as const };
+    return r;
   }
 
   /** Logs what a Superadmin did to someone else's account. */
@@ -80,6 +91,7 @@ export function userRoutes(app: Hono, kit: AuthKit) {
         await audit(caller, 'account-changed', t.id, [a.name !== undefined && 'name', a.email !== undefined && 'email'].filter(Boolean).join(','));
       }
       if (a.role !== undefined && (await accounts.members.setRole(t.id, caller.orgId, a.role)) === 'last-admin') return fail(c, 403, 'last-admin');
+      if (a.role !== undefined) liveSessionsChanged(c, caller.orgId, t.id);
       return c.json({ ok: true });
     }),
   );
@@ -92,6 +104,7 @@ export function userRoutes(app: Hono, kit: AuthKit) {
       const refusal = removeUserRefusal(actor(caller), t, await accounts.members.adminCount(caller.orgId));
       if (refusal) return fail(c, 403, refusal);
       if ((await accounts.members.removeMember(t.id, caller.orgId)) === 'last-admin') return fail(c, 403, 'last-admin');
+      liveSessionsChanged(c, caller.orgId, t.id);
       return c.json({ ok: true });
     }),
   );
@@ -101,7 +114,7 @@ export function userRoutes(app: Hono, kit: AuthKit) {
   app.post(
     '/api/users/:id/invites',
     withCaller('ManageUsers', async (c, caller) => {
-      const r = await account(c, caller);
+      const r = await resetTarget(c, caller);
       if (!r) return fail(c, 404, 'not-found');
       if (r.refusal) return fail(c, 403, r.refusal);
       const token = await accounts.members.createInvite(r.t.id, caller.orgId);
@@ -117,7 +130,7 @@ export function userRoutes(app: Hono, kit: AuthKit) {
     withCaller('ManageUsers', async (c, caller) => {
       const mail = deps.mail;
       if (!mail) return fail(c, 503, 'mail-disabled');
-      const r = await account(c, caller);
+      const r = await resetTarget(c, caller);
       if (!r) return fail(c, 404, 'not-found');
       if (r.refusal) return fail(c, 403, r.refusal);
       const user = await accounts.members.user(r.t.id, caller.orgId);
@@ -139,7 +152,7 @@ export function userRoutes(app: Hono, kit: AuthKit) {
   app.delete(
     '/api/users/:id/invites',
     withCaller('ManageUsers', async (c, caller) => {
-      const r = await account(c, caller);
+      const r = await resetTarget(c, caller);
       if (!r) return fail(c, 404, 'not-found');
       if (r.refusal) return fail(c, 403, r.refusal);
       await accounts.members.deleteInvites(r.t.id, caller.orgId);

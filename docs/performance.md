@@ -51,7 +51,8 @@ The numbers move by 20 % or more from run to run; the second keystroke, "he", ju
   ([The host's own window](media-and-files.md#the-hosts-own-window)), so it pulls everything when it opens:
   2.1 s at first, 0.67 s now. What took the time: a pull page was 500 changes, so 37 round trips, and the server
   read each row with its own query (now 5 000 a page, each page's rows read with one query per table and 100
-  ids); the client prepared one statement per row (now one per run of rows of a table). The host window no longer
+  ids; a page also ends once its rows pass 4 MB of JSON, `PULL_BYTES`, measured in SQL first, so large slideshows
+  are not read whole into memory); the client prepared one statement per row (now one per run of rows of a table). The host window no longer
   downloads every Bible text into memory either: it fetches one from the server when Bibeltexter needs it. Not
   done: a snapshot of the database to start from.
 - **Song search runs in the database's worker** (`SongSearch`, `packages/sync/src/client/song-search.ts`), so

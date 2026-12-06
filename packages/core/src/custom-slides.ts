@@ -11,7 +11,12 @@ import { CANVAS } from './themes.ts';
 // Bilder is a copy (the same blobs, as blobs are named by their content), so Bilder and slideshows are apart
 // (Lars, 2026-11-04).
 
-export const CUSTOM_LIMITS = { elements: 100, pages: 100, text: 2000, slides: 1000 } as const;
+/**
+ * `bytes`: a slideshow's pages, or an overlay's page, as stored (UTF-8 JSON), so no row is too large to sync: a PDF of
+ * 100 pages is about 20 KB, 100 pages of 20 texts each about 0.7 MB. `unknownElement`: an element of a newer app's
+ * kind, as JSON text.
+ */
+export const CUSTOM_LIMITS = { elements: 100, pages: 100, text: 2000, slides: 1000, bytes: 2_000_000, unknownElement: 50_000 } as const;
 
 const color = z
   .string()
@@ -104,14 +109,15 @@ const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 
 /**
  * An element as kept or sent: one of a kind known here, checked; one of another kind, with an id and a box, as an
- * UnknownElement; null where it does not read. One kept unknown is read as itself again, its box as it was moved, so an
- * app that knows its kind gets it back whole.
+ * UnknownElement (at most CUSTOM_LIMITS.unknownElement as JSON); null where it does not read. One kept unknown is read
+ * as itself again, its box as it was moved, so an app that knows its kind gets it back whole.
  */
 export function readElement(v: unknown): CustomElement | null {
   const raw = isRecord(v) && v.kind === 'unknown' && isRecord(v.raw) ? { ...v.raw, id: v.id, x: v.x, y: v.y, w: v.w, h: v.h } : v;
   const known = knownElementSchema.safeParse(raw);
   if (known.success) return known.data;
   if (!isRecord(raw) || typeof raw.kind !== 'string' || raw.kind === 'unknown' || KNOWN_KINDS.has(raw.kind)) return null;
+  if ((JSON.stringify(raw) ?? '').length > CUSTOM_LIMITS.unknownElement) return null;
   const at = unknownBox.safeParse(raw);
   return at.success ? { ...at.data, kind: 'unknown', raw } : null;
 }

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { can, SCREEN_ID, SCREEN_PIN, SCREEN_TOKEN, type LiveScreen } from '@gp/core';
 import type { Org } from './app.ts';
 import type { Caller } from './auth/index.ts';
-import { THROTTLE, tooManyAttempts, type Accounts } from './global/index.ts';
+import { addressPrefix, THROTTLE, tooManyAttempts, type Accounts } from './global/index.ts';
 import type { ScreenRegistry } from './screens.ts';
 
 // Pairing a temporary screen (spec 04 §5, §8; LIVE-R28). The TV asks for its
@@ -18,8 +18,10 @@ interface Deps {
 /**
  * `POST /api/screen` (anonymous): the TV's code, or that it is paired. With
  * the id the tab kept, the same screen; with a QR token, a new screen paired
- * at once. Making a screen counts against the address, and so does a wrong
- * token, so one machine cannot fill the table.
+ * at once. Handing out a code counts against the address, a new code for a
+ * screen whose code ran out too, and so does a wrong token, so one machine
+ * cannot fill the table nor hold the codes; one network holds at most
+ * PINS_PER_NETWORK codes at once (429 past them, the TV asking again).
  */
 export function screenStartRoutes(deps: Deps) {
   const app = new Hono();
@@ -27,7 +29,8 @@ export function screenStartRoutes(deps: Deps) {
     const a = ((await c.req.json().catch(() => null)) ?? {}) as { id?: unknown; token?: unknown };
     const id = typeof a.id === 'string' && SCREEN_ID.test(a.id) ? a.id : null;
     const token = typeof a.token === 'string' ? a.token : null;
-    const address = `screen:${deps.clientAddress(c)}`;
+    const client = deps.clientAddress(c);
+    const address = `screen:${client}`;
     const locked = await deps.accounts.throttle.lockedUntil([address]);
     if (locked) return tooManyAttempts(locked, deps.accounts.now());
     if (token !== null) {
@@ -38,10 +41,11 @@ export function screenStartRoutes(deps: Deps) {
       }
       return c.json({ id: paired, paired: true });
     }
-    const started = await deps.screens.start(id);
-    if (!started) return c.json({ error: 'no-free-code' }, 503);
-    if (started.id !== id) await deps.accounts.throttle.fail(address, THROTTLE.screen); // a new screen, not the tab's own again
-    return c.json(started);
+    const started = await deps.screens.start(id, addressPrefix(client, 24));
+    if (started === 'no-free-code') return c.json({ error: started }, 503);
+    if (started === 'too-many') return c.json({ error: 'too-many-screens' }, 429);
+    if (started.issued) await deps.accounts.throttle.fail(address, THROTTLE.screen); // a code handed out, not the tab's own again
+    return c.json(started.screen);
   });
   return app;
 }

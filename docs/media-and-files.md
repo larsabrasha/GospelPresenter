@@ -123,6 +123,8 @@ holds them with the rest ("Videor"), and the clean-up takes all three blobs once
 time: the `ftyp` box at the start (brand `qt  ` is MOV, anything else MP4), then the top-level boxes a header at a
 time to find `moov`, which may be at either end, and in it the first video track's sample entry (`avc1`/`avc3` is
 H.264, `hvc1`/`hev1` HEVC). Anything else is refused: the page names the codec and says to export as MP4 (H.264).
+At most 64 top-level boxes are walked (a real file has four or five), so a file of millions of tiny boxes is refused
+as having no `moov` rather than read a header at a time.
 
 **The import** (`apps/web/src/media/video.ts`, Video in +'s menu, spec 03 2f). The page checks the type
 (the browser's, else the extension), size and name; reads the codec; loads the file once in a `<video>` from an
@@ -142,8 +144,14 @@ organisation (`media_uploads`), with the running SHA-256 of the parts so far, so
 back to check it. A part again is answered with where the upload stands, one out of order is refused (409), and
 the first part must start with `ftyp` (the signature, not the claimed type, MEDIA-A6). In storage it is R2's
 multipart upload on Workers, and on Node a file beside the key, written at each part's offset and renamed when
-finished (`MediaStorage.startUpload`, `putPart`, `finishUpload`, `abortUpload`). An upload left for six days is
-given up (R2 drops unfinished ones after seven). The page (`uploadVideo`) asks where the server is, sends the parts
+finished (`MediaStorage.startUpload`, `putPart`, `finishUpload`, `abortUpload`). A part is claimed before it is
+written, and the same part again meanwhile is answered 409 `part-in-progress`, which the page takes as any 409: it
+asks where the upload stands and goes on (two writes at one offset would leave the last one's bytes on disk while
+the first one's counted in the hash; the claim is in memory, as an organisation's requests reach one process, and
+let go after two minutes if its request died). An upload left for six days is given up (R2 drops unfinished ones
+after seven), swept when an upload starts and when a part arrives. An organisation holds at most 10 unfinished
+uploads and 10 GiB declared in all; one more is refused (409 `too-many-uploads`, which the page shows as a refusal)
+until one is finished or given up. The page (`uploadVideo`) asks where the server is, sends the parts
 after that, and on a network error or a 5xx waits 1, 2, 5, 10, then 30 s and asks again, for as long as the page
 is open; a page that was closed starts over by picking the same file, which hashes to the same name and goes on
 from the last part. The phone keeps no copy to go on from.

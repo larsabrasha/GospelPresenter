@@ -15,5 +15,5 @@ export type { GlobalSql, Row } from './sql.ts';
 export { GLOBAL_SCHEMA_VERSION, globalSchemaPlan, migrateGlobal } from './schema.ts';
 export { LOGIN_FLOW, type NewLogin } from './sign-in.ts';
 export { PASSKEY_FLOW } from './passkeys.ts';
-export { THROTTLE, tooManyAttempts } from './throttle.ts';
+export { addressPrefix, THROTTLE, tooManyAttempts } from './throttle.ts';
 export { Accounts } from './accounts.ts';

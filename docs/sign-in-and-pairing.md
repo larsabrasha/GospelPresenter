@@ -119,7 +119,13 @@ callback from another browser, a forged `state` or a replay is refused. A page's
 begins it (`POST /api/auth/google/begin` sets the cookie), so its start link goes on only in that browser: sent to
 someone else, it signs nobody in, nor makes their account join an invitation's organisation (the review, 2026-11-09).
 An app's sign-in begins in the app and goes on in the system browser, so the browser that opens its link first is bound
-then, as before. The ID token is checked with
+then, as before. One that carries an invitation (`invitations`, not a reset link) therefore asks there first, "Gå med i
+{organisation}?" ("Join {organisation}?" for a browser that prefers English), and goes on to Google only from that
+page's Fortsätt, whose link holds a hash of the browser's cookie and the flow: an Admin who sends such a start link to
+someone else gets no account joining unasked (the review, 2026-12-05). A passkey ceremony an app began with an
+invitation asks the same on its page (`/api/auth/passkey/start`) and starts only from its button. The app keeps its
+invitations in the flow rather than accepting them after sign-in, since a person without an account makes theirs from
+the invitation. The ID token is checked with
 Web Crypto: RS256 only, against Google's published keys (cached, fetched again for a new key at most
 once a minute), then `iss`, `aud`, `exp`, `iat`, `nonce`, `sub` and `email_verified`. Why a sign-in was
 refused goes to the server log; the user sees one generic error (spec 01). A browser comes back to
@@ -158,7 +164,8 @@ unless `GP_LAN=1`.
 **For development only, `GP_DEV_PAIR=1`** lets a device in without a code: `/api/pair/status` says `dev`,
 and the pairing page asks `/api/pair/dev` at once, which pairs the device as the first organisation's
 first Admin (a Superadmin before another). Anyone on the network then gets in as that admin, so it is
-never on by itself; without it the route does not exist. Before setup there is no admin, and the page
+never on by itself, and a packaged desktop app ignores it (`devPairing` in `apps/desktop/src/host.ts`); without it the
+route does not exist. Before setup there is no admin, and the page
 shows the code form.
 
 **Configuration of passkeys.** An explicit RP ID and the exact origins ceremonies may come from;

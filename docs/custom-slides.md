@@ -46,7 +46,10 @@ follow the presentation's theme: the background, the font and the text colour of
 fits a dark and a light theme, and what is set stays as set. An overlay's page has no background.
 
 Limits, so a page stays small enough to sync and draw: 100 elements a page, 100 pages a slideshow (a PDF's most),
-2 000 characters a text, 1 000 slideshows outside the trash.
+2 000 characters a text, 1 000 slideshows outside the trash. A slideshow's pages, and an overlay's page, as stored
+are at most 2 MB of JSON (`CUSTOM_LIMITS.bytes`; a PDF of 100 pages is about 20 KB, 100 pages of 20 texts each about
+0.7 MB): past it the change is refused (`too-large`), so no row is too large for a pull. An element of a kind not
+known here is at most 50 000 characters as JSON (`CUSTOM_LIMITS.unknownElement`); a larger one does not read.
 
 ## Where it lives
 

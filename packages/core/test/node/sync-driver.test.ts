@@ -3,7 +3,7 @@
 // of apps/server and crates/gp-core/parity/sync/check.mjs.
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_VERSION, type MutatorCtx } from '@gp/core';
+import { PUSH_BATCH, SCHEMA_VERSION, type MutatorCtx } from '@gp/core';
 import { Core, type Rows } from '../../src/core.ts';
 
 const admin: MutatorCtx = { userId: 'u', role: 'admin', now: 1000 };
@@ -32,6 +32,12 @@ async function device() {
   const step = (state: unknown, event: object) => core.view<Step>('syncStepView', { state, event }, rows);
   const { state } = await core.view<Step>('syncStepView', { init: {} }, rows);
   return { db, core, rows, step, state };
+}
+
+/** `n` changes in the queue, written as the core queues them. */
+function queued(db: DatabaseSync, n: number) {
+  const insert = db.prepare('INSERT INTO _mutation (id, name, v, args) VALUES (?, ?, 1, ?)');
+  for (let id = 1; id <= n; id++) insert.run(id, 'createPresentation', JSON.stringify({ id: `p${id}`, name: `P${id}` }));
 }
 
 const posted = (s: Step) => {
@@ -76,6 +82,35 @@ describe('syncStepView', () => {
     const s = await d.step(first.state, { type: 'answer', status: 426, text: '{"error":"update-required","minimumProtocol":2}' });
 
     expect((s.state as { stopped: string }).stopped).toBe('update-required');
+  });
+
+  it('pushes at most PUSH_BATCH changes at a time', async () => {
+    const d = await device();
+    queued(d.db, PUSH_BATCH + 1);
+
+    const s = await d.step(d.state, { type: 'sync' });
+
+    expect((posted(s)?.body.mutations as unknown[] | undefined)?.length).toBe(PUSH_BATCH);
+  });
+
+  it('pushes the rest of a long queue after the server took the first batch, before it pulls', async () => {
+    const d = await device();
+    queued(d.db, PUSH_BATCH + 1);
+    const first = await d.step(d.state, { type: 'sync' });
+
+    const s = await d.step(first.state, { type: 'answer', status: 200, body: { lastMutationId: PUSH_BATCH, results: [] } });
+
+    expect([posted(s)?.path, (posted(s)?.body.mutations as { id: number }[] | undefined)?.map((m) => m.id)]).toEqual(['/api/sync/push', [PUSH_BATCH + 1]]);
+  });
+
+  it('pulls after a cut push the server took none of, rather than pushing it again', async () => {
+    const d = await device();
+    queued(d.db, PUSH_BATCH + 1);
+    const first = await d.step(d.state, { type: 'sync' });
+
+    const s = await d.step(first.state, { type: 'answer', status: 200, body: { lastMutationId: 0, results: [] } });
+
+    expect(posted(s)?.path).toBe('/api/sync/pull');
   });
 
   it('sends the protocol the shell was opened with', async () => {

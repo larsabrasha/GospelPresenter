@@ -94,8 +94,70 @@ pub enum Refused {
     TooMany,
 }
 
+/// The most a deck may unpack to, its files' declared sizes in all: DeckCraft's own limit is 2 GiB, which a small
+/// .pptx reaches (a file of zeros deflates a thousandfold), and a real deck's pictures and videos stay far below this.
+const MAX_UNPACKED: u64 = 512 * 1024 * 1024;
+
+/// What the zip's central directory says its files unpack to, in all; none when no end record leads to one, which
+/// leaves the file for DeckCraft to refuse. Every end record found from the end is read (at most 16, as DeckCraft's
+/// own check), the largest total counting: its `zip` falls back to an earlier record when one does not parse, and a
+/// file must not pass here by a record it skips. ZIP64's sizes are read from its end record and extra fields.
+fn declared_size(zip: &[u8]) -> Option<u64> {
+    let u16_at = |at: usize| zip.get(at..at.checked_add(2)?).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let u32_at = |at: usize| zip.get(at..at.checked_add(4)?).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let u64_at = |at: usize| zip.get(at..at.checked_add(8)?).and_then(|b| <[u8; 8]>::try_from(b).ok()).map(u64::from_le_bytes);
+    // The central directory from `at`: each header's uncompressed size (in its ZIP64 extra field when the header's is
+    // 0xFFFFFFFF), summed until the headers end.
+    let directory = |mut at: usize| -> Option<u64> {
+        let mut total = 0u64;
+        let mut any = false;
+        while zip.get(at..at + 4) == Some(b"PK\x01\x02".as_slice()) {
+            let (size, name, extra, comment) = (u32_at(at + 24)?, u16_at(at + 28)?, u16_at(at + 30)?, u16_at(at + 32)?);
+            let mut entry = u64::from(size);
+            if size == u32::MAX {
+                let (mut e, end) = (at + 46 + usize::from(name), at + 46 + usize::from(name) + usize::from(extra));
+                while e + 4 <= end {
+                    let (id, len) = (u16_at(e)?, usize::from(u16_at(e + 2)?));
+                    if id == 1 {
+                        entry = u64_at(e + 4)?;
+                        break;
+                    }
+                    e += 4 + len;
+                }
+            }
+            total = total.saturating_add(entry);
+            any = true;
+            at += 46 + usize::from(name) + usize::from(extra) + usize::from(comment);
+        }
+        any.then_some(total)
+    };
+    let mut largest = None;
+    let mut end = zip.len();
+    for _ in 0..16 {
+        let Some(at) = zip[..end].windows(4).rposition(|w| w == b"PK\x05\x06") else { break };
+        end = at;
+        let (Some(total), Some(cd_size), Some(cd_offset)) = (u16_at(at + 10), u32_at(at + 12), u32_at(at + 16)) else { continue };
+        let mut starts = vec![cd_offset as usize, at.saturating_sub(cd_size as usize)];
+        if total == u16::MAX || cd_offset == u32::MAX {
+            // ZIP64: the locator just before the record names where the ZIP64 end record is, which holds the offset.
+            if let Some(locator) = at.checked_sub(20).filter(|&l| zip.get(l..l + 4) == Some(b"PK\x06\x07".as_slice())) {
+                if let Some(record) = u64_at(locator + 8).and_then(|r| usize::try_from(r).ok()) {
+                    starts.extend(u64_at(record + 48).and_then(|o| usize::try_from(o).ok()));
+                }
+            }
+        }
+        for found in starts.into_iter().filter_map(directory) {
+            largest = Some(largest.map_or(found, |l: u64| l.max(found)));
+        }
+    }
+    largest
+}
+
 /// Every slide shown at every click, at most `max` pages, or why not.
 pub fn pages(pptx: &[u8], max: usize) -> Result<Deck, Refused> {
+    if declared_size(pptx).is_some_and(|n| n > MAX_UNPACKED) {
+        return Err(Refused::Invalid(format!("the deck unpacks to more than {} MB", MAX_UNPACKED >> 20)));
+    }
     let pres = deckcraft_pptx::import(pptx).map_err(|e| Refused::Invalid(e.to_string()))?;
     // Points to pixels so the slide fits 1920×1080, as a PDF's page is drawn at the size it is shown.
     let (w, h) = (pres.slide_size.width, pres.slide_size.height);
@@ -169,6 +231,47 @@ mod tests {
         assert!(matches!(pages(b"not a zip", 100), Err(Refused::Invalid(_))));
     }
 
+    /// A zip of one stored file, `a`, of one byte, whose central directory says it unpacks to `declared` bytes.
+    fn zip_declaring(declared: u32) -> Vec<u8> {
+        let mut z = vec![];
+        // The local header (30 bytes, then the name and the byte), as the central directory points at it.
+        z.extend(b"PK\x03\x04");
+        z.extend([20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        z.extend([0; 4]); // CRC-32, unchecked here
+        z.extend(1u32.to_le_bytes());
+        z.extend(declared.to_le_bytes());
+        z.extend([1, 0, 0, 0]);
+        z.extend(b"aa");
+        let cd = z.len() as u32;
+        z.extend(b"PK\x01\x02");
+        z.extend([20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        z.extend([0; 4]);
+        z.extend(1u32.to_le_bytes());
+        z.extend(declared.to_le_bytes());
+        z.extend([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // the name's length, no extra, comment or attributes
+        z.extend(0u32.to_le_bytes()); // the local header's offset
+        z.push(b'a');
+        let cd_size = z.len() as u32 - cd;
+        z.extend(b"PK\x05\x06");
+        z.extend([0, 0, 0, 0, 1, 0, 1, 0]);
+        z.extend(cd_size.to_le_bytes());
+        z.extend(cd.to_le_bytes());
+        z.extend([0, 0]);
+        z
+    }
+
+    #[test]
+    fn a_zip_declaring_more_than_it_may_unpack_is_refused_before_it_is_read() {
+        let refused = pages(&zip_declaring(600 * 1024 * 1024), 100);
+
+        assert_eq!(refused.err(), Some(Refused::Invalid("the deck unpacks to more than 512 MB".into())));
+    }
+
+    #[test]
+    fn a_zip_declaring_little_is_left_for_deckcraft_to_read() {
+        assert_eq!(declared_size(&zip_declaring(1000)), Some(1000));
+    }
+
     /// fixtures/deck.pptx (make_deck.py): a list of three built a paragraph a click, a hidden slide, a chart.
     const DECK: &[u8] = include_bytes!("../fixtures/deck.pptx");
 
@@ -178,6 +281,11 @@ mod tests {
 
         let at: Vec<(usize, usize)> = deck.pages.iter().map(|p| (p.slide, p.click)).collect();
         assert_eq!(at, vec![(1, 0), (1, 1), (1, 2), (1, 3), (3, 0)]);
+    }
+
+    #[test]
+    fn a_real_decks_unpacked_size_is_read_from_its_central_directory() {
+        assert!(declared_size(DECK).is_some_and(|n| n > DECK.len() as u64 && n < MAX_UNPACKED));
     }
 
     #[test]

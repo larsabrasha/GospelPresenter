@@ -1,15 +1,15 @@
 // When a device syncs, and what it does next (ADR 0008; ported back from crates/gp-core/src/sync_driver.rs and
 // sync_wire.rs): one reducer every shell runs. The shell sends what happened (asked to sync, a poke, the socket opened
 // or closed, a timer, the server's answer) with the state the core last gave it, and does what the core answers, in
-// order: send this request, keep this page, rebase, open or close the poke socket, set a timer. A sync is push, then
-// pull with every page, then the rebase; runs are coalesced, one running and one waiting; a refusal of the server's
-// stops syncing and keeps the queue (SYNC-A15); the socket is opened again 3 s after it closes, and a poll every 5
-// minutes is the backstop (SYNC-R43).
+// order: send this request, keep this page, rebase, open or close the poke socket, set a timer. A sync is push (in
+// pushes of PUSH_BATCH, each after what the server took of the last), then pull with every page, then the rebase; runs
+// are coalesced, one running and one waiting; a refusal of the server's stops syncing and keeps the queue (SYNC-A15);
+// the socket is opened again 3 s after it closes, and a poll every 5 minutes is the backstop (SYNC-R43).
 import { MutationError } from './mutation.ts';
 import { byUnits, isObj } from './views/serde.ts';
 import type { RunSql } from './views/sql.ts';
 import { SCHEMA_VERSION } from './org-schema.ts';
-import { PROTOCOL_VERSION } from './protocol.ts';
+import { PROTOCOL_VERSION, PUSH_BATCH } from './protocol.ts';
 
 /** How long after a closed or refused poke socket the next try waits, and the backstop poll. */
 const RECONNECT_MS = 3_000;
@@ -47,6 +47,12 @@ export interface DriverState {
   parts: Parts;
   run: number;
   again: Parts | null;
+  /**
+   * The run's pushes: the last mutation id the server has taken of them, and whether the last push left changes of
+   * the queue out (PUSH_BATCH), which then go in the next push before the pull.
+   */
+  pushedTo: number;
+  pushMore: boolean;
   /** After the runs: the media fetched (on a connection and a poll), and the socket tried again (after it failed). */
   media: boolean;
   reconnect: boolean;
@@ -88,7 +94,7 @@ const BOTH: Parts = { push: true, pull: true };
 function fresh(protocol: number, hooks: boolean): DriverState {
   return {
     protocol, hooks, started: false, socket: 'closed', connected: false, unreachable: false, stopped: null, busy: false, phase: 'idle',
-    parts: { ...BOTH }, run: 0, again: null, media: false, reconnect: false,
+    parts: { ...BOTH }, run: 0, again: null, pushedTo: 0, pushMore: false, media: false, reconnect: false,
   };
 }
 
@@ -131,8 +137,14 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
         stop(s, out, answer.stop);
         end(s, out, null);
       } else if ('failed' in answer) end(s, out, answer.failed);
-      else if (pushing) afterPush(s, out);
-      else {
+      else if (pushing) {
+        // A push cut at PUSH_BATCH that the server took: the rest of the queue next, then the pull.
+        const taken = (answer.ok as { lastMutationId?: unknown } | null)?.lastMutationId;
+        if (s.pushMore && typeof taken === 'number' && taken > s.pushedTo) {
+          s.pushedTo = taken;
+          push(s, out);
+        } else afterPush(s, out);
+      } else {
         out.push({ type: 'keepPage' });
         const page = answer.ok as { more?: unknown; cookie?: unknown } | null;
         if (page?.more === true) out.push({ type: 'pull', cookie: page.cookie ?? null });
@@ -215,7 +227,14 @@ function sync(s: DriverState, out: Do[], parts: Parts, media: boolean) {
 
 function begin(s: DriverState, out: Do[]): void {
   if (s.stopped !== null) return end(s, out, null);
+  s.pushedTo = 0;
+  s.pushMore = false;
   if (!s.parts.push) return afterPush(s, out);
+  push(s, out);
+}
+
+/** A push of the queue after what the run's pushes have had taken, through the shell's uploads when it has them. */
+function push(s: DriverState, out: Do[]): void {
   if (s.hooks) {
     s.phase = 'beforePush';
     out.push({ type: 'beforePush' });
@@ -277,14 +296,16 @@ async function head(sql: RunSql, protocol: number): Promise<string> {
 }
 
 /**
- * A push of the queue, oldest first, or of its first `limit` (what the shell's uploads let go now); null when there is
- * nothing to send. Each change's arguments go as the text queued, unchanged.
+ * A push of the queue, oldest first, or of its first `limit` (what the shell's uploads let go now), after id `after`
+ * (what this run's pushes have had taken), at most PUSH_BATCH; null when there is nothing to send, and whether changes
+ * were left out. Each change's arguments go as the text queued, unchanged.
  */
-async function pushBody(sql: RunSql, protocol: number, limit: number | null): Promise<string | null> {
+async function pushBody(sql: RunSql, protocol: number, limit: number | null, after: number): Promise<{ body: string; more: boolean } | null> {
   const rows = await sql('SELECT id, name, v, args FROM _mutation ORDER BY id', []);
-  const changes = rows.slice(0, limit ?? rows.length).map((m) => `{"id":${Number(m[0])},"name":${JSON.stringify(String(m[1]))},"v":${Number(m[2])},"args":${String(m[3])}}`);
+  const left = rows.slice(0, limit ?? rows.length).filter((m) => Number(m[0]) > after);
+  const changes = left.slice(0, PUSH_BATCH).map((m) => `{"id":${Number(m[0])},"name":${JSON.stringify(String(m[1]))},"v":${Number(m[2])},"args":${String(m[3])}}`);
   if (!changes.length) return null;
-  return `{${await head(sql, protocol)},"mutations":[${changes.join(',')}]}`;
+  return { body: `{${await head(sql, protocol)},"mutations":[${changes.join(',')}]}`, more: left.length > PUSH_BATCH };
 }
 
 /** A pull from the device's cookie, or from `cookie` for the page after one that said `more`. */
@@ -317,6 +338,8 @@ function stateOf(o: unknown): DriverState {
     parts: partsOf(o.parts) ?? { ...BOTH },
     run: int(o.run) ?? 0,
     again: partsOf(o.again),
+    pushedTo: int(o.pushedTo) ?? 0,
+    pushMore: bool(o, 'pushMore', false),
     media: bool(o, 'media', false),
     reconnect: bool(o, 'reconnect', false),
   };
@@ -385,14 +408,15 @@ export async function syncStepView(args: unknown, sql: RunSql): Promise<{ state:
   while (todo.length) {
     const d = todo.shift()!;
     if (d.type === 'push') {
-      const body = await pushBody(sql, st.protocol, d.limit);
+      const body = await pushBody(sql, st.protocol, d.limit, st.pushedTo);
+      st = { ...st, pushMore: body?.more ?? false };
       if (body === null) {
         const [next, out] = step(st, { type: 'nothingToPush' });
         st = next;
         todo = [...out, ...todo];
         continue;
       }
-      effects.push({ type: 'post', path: '/api/sync/push', body });
+      effects.push({ type: 'post', path: '/api/sync/push', body: body.body });
     } else if (d.type === 'pull') effects.push({ type: 'post', path: '/api/sync/pull', body: await pullBody(sql, st.protocol, d.cookie) });
     else effects.push(d);
   }

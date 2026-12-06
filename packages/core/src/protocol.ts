@@ -10,6 +10,14 @@ export interface PushMutation {
   args: unknown;
 }
 
+/** The most mutations a device sends in one push: a longer queue goes in pushes of this many, one after another. */
+export const PUSH_BATCH = 500;
+/**
+ * The most mutations the server applies of one push, so one push cannot hold the organisation's queue: the rest wait
+ * for the next push, as `lastMutationId` says. An older app sends its whole queue at once, and so syncs it in parts.
+ */
+export const PUSH_MAX = 1000;
+
 export interface PushRequest {
   protocol: number;
   schemaVersion: number;

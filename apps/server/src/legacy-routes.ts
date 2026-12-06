@@ -3,6 +3,7 @@ import {
   can,
   DISPLAY_CODE,
   displayCode,
+  importableSetting,
   LEGACY_TABLES,
   PRESENTATION_EVENTS_SQL,
   legacyRowsSchema,
@@ -54,19 +55,22 @@ function refusal(store: OrgStore, rows: LegacyRows): Refused | null {
 /**
  * Writes the rows whose ids are new, parents first. A song version's `user_id` is the importing admin's; an
  * output gets a new code when another output here has its code, or when it is not a code 2.0 uses (1.x let one be
- * typed, "scene"): 2.0's addresses take only its own.
+ * typed, "scene"): 2.0's addresses take only its own. Of the settings, only those a change of an Admin's makes, with a
+ * value it takes (`importableSetting`): never Uthyrning, a Superadmin's switch.
  */
 function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Refused | null {
   const refused = refusal(store, rows);
   if (refused) return refused;
   const codes = new Map(store.query('SELECT id, code FROM displays').map((r) => [String(r.code), String(r.id)]));
   const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+  const ownThemes = new Set([...rows.themes.map((r) => String(r.id)), ...store.query('SELECT id FROM themes').map((r) => String(r.id))]);
   for (const t of LEGACY_TABLES) {
     const info = tableByName.get(t)!;
     // A row removed here since an earlier import has a delete in the change log, kept for ever: it stays removed.
     const removed = new Set(store.query("SELECT pk FROM sync_change WHERE tbl = ? AND op = 'del'", [t]).map((r) => String(r.pk)));
     let all: LegacyRow[] = rows[t].filter((r) => !removed.has(String(r.id)));
     if (t === 'song_versions') all = all.map((r) => ({ ...r, user_id: userId }));
+    if (t === 'org_settings') all = all.filter((r) => importableSetting(r, (id) => ownThemes.has(id)));
     if (t === 'displays') {
       all = all.map((d) => {
         const code = String(d.code);

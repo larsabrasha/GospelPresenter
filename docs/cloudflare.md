@@ -79,7 +79,9 @@ trial-only tests:
   then 20 s and 70 s with nothing sent: the object was constructed again (it had hibernated), no socket closed,
   a command from the phone reached the owner in 41–46 ms (8–11 ms before the pause), the session was still
   there, and a push poked the poke socket in about 590 ms. With an open public output stream an object does
-  not hibernate (see [Not done yet](not-done-yet.md)).
+  not hibernate (see [Not done yet](not-done-yet.md)). Since 2026-12-05 its alarm wakes it about once a minute
+  while it has a live socket, to check the sockets' sessions ([live.md](live.md), "Who keeps a socket"); run in
+  local workerd, not yet on Cloudflare.
 - **The suites.** `sync.test.ts` 32 passed (twice), and `live`, `screens`, `bibles` and `watch` passed. `watch`
   needs a clean D1 between runs: its output codes are fixed and unique across organisations, and its lockout
   test locks the address that runs it for 15 minutes.
@@ -132,9 +134,21 @@ event to the logs, a failed one `backup-failed`. To go back to a night: `pnpm ba
 apps/server/wrangler.app.toml --org <id> --night <day>` (`scripts/backup-zip.mjs`) fetches it with wrangler and writes an
 export zip, which Importera reads into an empty organisation (or adds to one, as an import does).
 
+**Floods (2026-12-06).** A valid public link fetched again and again would run in the church's object each time, on
+the one thread its sync and live share. So the Worker answers an output's `/exists` and a calendar feed with 429
+(`retry-after: 60`) once one address (its /64 for IPv6) has fetched the same one more than 30 times in a minute, before
+the object is reached: the Workers Rate Limiting binding `PUBLIC_LIMIT`, `[[ratelimits]]` in every wrangler config,
+each with a namespace of its own. Its key names the output or the feed, never the secret. A page asks `/exists` only
+when its stream failed, and takes a 429 for "still there", so the church's phones behind one address are not held back;
+a calendar app fetches a feed every hour or so. Without the binding (Node, a config without it) there is no such limit.
+The binding counts per Cloudflare location and roughly, which is enough here. Tested in
+`apps/server/test/watch.test.ts` and `calendar-feeds.test.ts` (local workerd).
+
 **Logs (2026-11-04).** The Worker writes its events as JSON lines (`console.warn`; on Node, stderr): a refused
 sign-in (`passkey-refused`), an error a client caught nothing for (`client-error`), and since 2026-11-09 one the server
-caught nothing for (`server-error`, its method and path; `apps/server/src/server-error.ts`). `[observability] enabled`
+caught nothing for (`server-error`, its method and path; `apps/server/src/server-error.ts`). The path's secret is
+written as `*` (`maskedPath`, since 2026-12-05): a calendar feed's file, a play token, a temporary screen's id, a
+screen token and an output's code. `[observability] enabled`
 in every wrangler config keeps them in Workers Logs, searchable in the dashboard under the Worker's Observability,
 or followed live with `wrangler tail --config wrangler.apptest.toml`. A client error is sent by the app itself
 (`apps/web/src/clientErrors.ts`) when the yellow "Ett oväntat fel har inträffat." bar shows or a page crashes:

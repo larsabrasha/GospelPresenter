@@ -3,11 +3,14 @@
 import type { Hono } from 'hono';
 import { deleteCookie, getCookie } from 'hono/cookie';
 import { ACCOUNT_LIMITS, googleBeginRequest, googleFinishRequest, hostWindowRequest, isCallbackScheme, setupRequest, type AuthError, type AuthState, type SetupResponse } from '@gp/core';
-import { constantTimeEqual, newSecret } from '../crypto.ts';
+import { constantTimeEqual, newSecret, sha256 } from '../crypto.ts';
 import { LOGIN_FLOW, PASSKEY_FLOW, THROTTLE } from '../global/index.ts';
 import { body, fail, FLOW_COOKIE, HANDOFF_COOKIE, type AuthKit } from './kit.ts';
-import { APP_CALLBACK_JS, callbackLink, escapeHtml, page, passkeyPage, signInFailed } from './pages.ts';
+import { APP_CALLBACK_JS, callbackLink, escapeHtml, joinPage, page, passkeyPage, signInFailed } from './pages.ts';
 import { deviceOf } from './pairing-guard.ts';
+
+/** The answer "Gå med" carries: bound to the browser's flow cookie (never shown itself) and to the flow. */
+const joinProof = (browser: string, state: string) => sha256(`join:${browser}:${state}`);
 
 export function signInRoutes(app: Hono, kit: AuthKit) {
   const { deps, accounts, google, passkeys, log, tooMany, signedIn, secure, cookie, mayAddLogin, startPasskey, start } = kit;
@@ -100,7 +103,24 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
     return c.json({ url: `/api/auth/google/start?flow=${encodeURIComponent(state)}` });
   });
 
-  app.get('/api/auth/google/start', async (c) => start(c, c.req.query('flow') ?? '', false));
+  /**
+   * Where a sign-in leaves for Google. An app's begins in the app and goes on in whichever browser opens this link
+   * first, so one that carries an invitation asks there "Gå med i {org}?" before it goes on: a link sent to someone
+   * else makes no account join unasked. The answer's link holds a proof of this browser's cookie and the flow, which
+   * only this browser's page shows, so a page elsewhere cannot answer for it.
+   */
+  app.get('/api/auth/google/start', async (c) => {
+    const state = c.req.query('flow') ?? '';
+    const org = google ? await accounts.signIn.appFlowJoining(state) : null;
+    if (!org) return start(c, state, false);
+    const browser = getCookie(c, FLOW_COOKIE);
+    const answer = c.req.query('join');
+    if (browser && answer && constantTimeEqual(answer, await joinProof(browser, state))) return start(c, state, true, true);
+    const mine = browser ?? newSecret('');
+    if (!(await accounts.signIn.claimFlow(state, mine))) return signInFailed(c, 'google-failed', true);
+    cookie(c, FLOW_COOKIE, mine, LOGIN_FLOW.ttlMs / 1000);
+    return joinPage(c, org, `/api/auth/google/start?${new URLSearchParams({ flow: state, join: await joinProof(mine, state) })}`);
+  });
 
   /**
    * The desktop and mobile apps' sign-in (spec 01 device sign-in), opened in
@@ -118,8 +138,8 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
       if (!passkeys) return signInFailed(c, 'passkey-disabled', true);
       const state = await accounts.passkeys.createFlow({ kind: 'authenticate', address: deps.clientAddress(c), deviceName, callbackScheme: scheme });
       if (state === 'limit') return fail(c, 429, 'too-many-attempts', { retryAfter: PASSKEY_FLOW.ttlMs / 1000 });
-      const options = await startPasskey(c, state);
-      return typeof options === 'string' ? signInFailed(c, options, true) : passkeyPage(c, options);
+      const started = await startPasskey(c, state);
+      return typeof started === 'string' ? signInFailed(c, started, true) : passkeyPage(c, started.options);
     }
     if (method !== 'google') return fail(c, 400, 'invalid-request');
     if (!google) return signInFailed(c, 'google-disabled', true);

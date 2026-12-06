@@ -18,7 +18,7 @@ class FakeSource implements StreamSource {
   }
 }
 
-function setup(status: () => number | null, now?: () => number) {
+function setup(status: () => number | null, now?: () => number, retryWhenFull?: boolean) {
   const sources: FakeSource[] = [];
   const timers: { fn: () => void; ms: number }[] = [];
   /** The silence checks, apart from the reconnects' waits. */
@@ -27,7 +27,7 @@ function setup(status: () => number | null, now?: () => number) {
   let notFound = 0;
   const stop = followStream(
     '/api/watch/abcdefg/stream?v=0123456789abcdef',
-    { event: (e) => events.push(e), notFound: () => notFound++ },
+    { event: (e) => events.push(e), notFound: () => notFound++, retryWhenFull },
     {
       open: () => {
         const s = new FakeSource();
@@ -92,6 +92,18 @@ describe('following a public output', () => {
     t.sources[0]!.fire('full', { type: 'full' });
     expect(t.events.map((e) => e.type)).toEqual(['slide', 'full']);
     expect(t.sources[0]!.closed).toBe(true);
+  });
+});
+
+describe('following a screen', () => {
+  it('asks again after a wait that grows each time it is told the output is full, rather than stopping', () => {
+    const t = setup(() => 200, undefined, true);
+    t.sources[0]!.fire('full', { type: 'full' });
+    t.timers.shift()!.fn();
+
+    t.sources[1]!.fire('full', { type: 'full' });
+
+    expect([t.sources[0]!.closed, t.sources.length, t.timers.map((x) => x.ms)]).toEqual([true, 2, [40_000]]);
   });
 });
 

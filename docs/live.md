@@ -145,7 +145,10 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   outputs are online, so Fasta utgångar shows Online or Offline and Utgångar can switch it on only then (LIVE-A21). A
   page that closes switches it off (LIVE-R24, LIVE-A20), once it has not come back for 15 s
   (`SCREEN_GRACE_MS`): a TV whose Wi-Fi blinks reconnects within that and stays on, and Lars chose on
-  2026-10-27 that a blink should not count as a closed page. Unbound, it shows its name.
+  2026-10-27 that a blink should not count as a closed page. Unbound, it shows its name. A screen's stream is never
+  refused as `full`: it does not count toward the 500, and one address (its /64 for IPv6) holds at most 10 streams on
+  a screen's output (`SCREEN_STREAMS_PER_ADDRESS`), a newer one taking the oldest's place. A page told `full` asks
+  again after 20 s, then 40 s, 80 s, 160 s and every 5 minutes, rather than stopping as `/watch` does.
 - **A temporary screen** is paired for one session. `/display` asks `POST /api/screen` for a code: four digits
   in [1000, 9998], unique among live codes, good for 10 minutes and single use (LIVE-R28), and asks again every
   3 s until paired, getting a new code once the old one has run out. Its id is 32 random bytes, kept in the
@@ -158,7 +161,10 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   that opens it is paired at once and its address becomes `/display`; the dialog learns which screen used the
   token by asking every 2 s. Either way the screen is switched on, as "Tillfällig skärm (n)". ✕, or the end of
   the session, lets it go: the TV gets `unpaired` and shows a new code. A screen nobody pairs is forgotten after
-  a day. Making screens counts against the address too (30 in 15 minutes), so one machine cannot fill the table.
+  a day. Handing out a code counts against the address (30 in 15 minutes), a new code for a screen whose code ran
+  out too, so one machine can neither fill the table nor hold codes by polling; and one network (an IPv4 /24, an
+  IPv6 /64) holds at most 20 codes at once (`PINS_PER_NETWORK`; the network kept in `screens.network`, global
+  schema 15), the 21st asking getting 429 until one runs out. Four digits stay, as the TV shows them.
 
 The other QR codes: a public output's (Visa QR-kod, with "Ladda ner som bild": `qr-{code}.png`, 24 pixels per
 module, error correction M), remote control's on the live page, and device pairing's under Enheter (on the
@@ -221,6 +227,15 @@ member may control, as LIVE-R38 says. The hub reads the policy on every command 
 a push of `setRemoteControl` it sends the sessions to everyone, so a running session follows at once. The poke
 sockets are now tagged `poke` in the Durable Object, so a poke never goes to a live socket.
 
+**Who keeps a socket** (`apps/server/src/live-session.ts`). Only a signed-in caller opens a socket, and only at
+`/api/sync/poke` and `/api/live/socket`; any other upgrade is refused unopened, on Node and in the Worker, which never
+hands one from an output, a screen, a video or a calendar feed to the organisation's object. A live socket's session
+is checked again every minute (`LIVE_SESSION_CHECK_MS`): after its next message, and by a timer on Node and the
+object's alarm in the Worker for a socket that sends nothing or only pings, which the Worker's runtime answers
+without waking the object. Signing out, removing a member and changing their role check that user's live sockets at
+once. A session that no longer holds closes the socket with 4401 (`session-ended`), and the page's reconnect is
+refused. On Node a message over three times `LIVE_MESSAGE_MAX` closes the socket (1009) before it is read whole.
+
 **In the app.** An admin sets the policy under Församlingen (`/admin/settings`, "Fjärrstyrning av
 presentationer"). On the live page, "Tillåt fjärrstyrning" (it stays on for the window, LIVE-R39) has a QR code
 button beside it, grey while off; under "Alltid" a line says everyone may take control in place of the switch,
@@ -252,14 +267,23 @@ output (LIVE-R23): taking an output from another presentation asks first ("Ta ö
 binding (`live_bindings`) and the viewers. `GET /api/watch/{code}/stream?v={viewer}` is server-sent events:
 the output's name and the organisation's first, then the newest state and every change, a ping every 15 s
 (LIVE-R35). At most 500 viewers per output; a reconnect under the same viewer id (kept in the tab) replaces its
-old stream and is never refused (LIVE-R36). Viewer counts reach the operators at most every 2 s.
+old stream and is never refused (LIVE-R36). So that one link holder cannot fill an output, a full one still lets a
+viewer in, in place of the oldest stream of the address holding the most (its /64 for IPv6), when that is the
+viewer's own address or holds more than its own would; that stream is told `full`. 500 phones from 500 addresses
+still turn the 501st away, and a church's phones behind one address are never held back below the 500
+(`OutputViewers.add`). Viewer counts reach the operators at most every 2 s.
 `GET /api/watch/{code}/image/{hash}` serves a picture only while it is on that output (LIVE-R32), with
 `private, max-age=3600` rather than spec 04's `public` (LIVE-R34), so no shared cache serves it after it left
 the screen. The owner's report alone does not make a picture public: the server also checks that it is a
 picture of an item in the presentation the session shows, so a changed client cannot publish any picture of the
-library through an output. Guessing codes is slowed: an unknown code counts as a failure for the address, and
-after 20 in 15 minutes the address gets 429 for 15 minutes on every `/api/watch/` request (`lookupThrottled`). A
-real code never counts, however many viewers share an address. A frozen session keeps its last slide on the outputs; an ended one shows the waiting
+library through an output. Guessing codes is slowed: an unknown code counts as a failure for the address (its /64
+for IPv6), and after 20 in 15 minutes the address gets 429 for 15 minutes on every `/api/watch/` request
+(`lookupThrottled`). Saved screens' `/api/display/` count apart, so phones guessing on the church's Wi-Fi do not lock
+its TVs out. A real code never counts, however many viewers share an address; nor does a code an output had in the
+last 30 days (after Ny kod or a deleted output; `retired_watch_codes`, global schema 15), which still answers 404, so
+stale links do not lock anyone out; nor does what is no code at all (not 7 letters of the alphabet), refused before
+the lookup. Rows of `auth_throttle` whose window and lock have run out are deleted, at most once a minute, by the
+next failure counted. A frozen session keeps its last slide on the outputs; an ended one shows the waiting
 screen. A new code or a deleted output disconnects its viewers at once, and their page says the code no
 longer exists. On a desktop host, `/api/watch/` answers unpaired devices too (it is the one anonymous API).
 

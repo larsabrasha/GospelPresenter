@@ -5,7 +5,7 @@ import { FIELD_RULES } from '../mutation.ts';
 import { eventFields, eventRooms, events, presentations, rooms } from '../schema.ts';
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 import { eventDescription, eventLocation, eventTime } from './presentations.ts';
-import { requireRentalRight } from './rentals.ts';
+import { mayChangeRental, requireRentalRight } from './rentals.ts';
 import { copyTemplate } from './templates.ts';
 
 // ------------------------------------------------------------------ the calendar (docs/planning.md)
@@ -213,13 +213,13 @@ async function deleteEventRows(tx: Tx, eventId: string) {
   await tx.delete(events).where(eq(events.id, eventId));
 }
 
-/** The trashed events of a kind, at or before `cutoff`, deleted for good (the trash's purge). */
-export async function purgeTrashedEvents(tx: Tx, isTemplate: boolean, cutoff: number) {
+/** The trashed events of a kind, at or before `cutoff`, deleted for good (the trash's purge); a rental only by those who may change it. */
+export async function purgeTrashedEvents(tx: Tx, isTemplate: boolean, cutoff: number, ctx: MutatorCtx) {
   const expired = await tx
-    .select({ id: events.id, deletedAt: events.deletedAt })
+    .select({ id: events.id, deletedAt: events.deletedAt, renter: events.renter })
     .from(events)
     .where(and(eq(events.isTemplate, isTemplate), isNotNull(events.deletedAt)));
-  for (const e of expired) if ((e.deletedAt ?? 0) <= cutoff) await deleteEventRows(tx, e.id);
+  for (const e of expired) if ((e.deletedAt ?? 0) <= cutoff && (await mayChangeRental(tx, e.renter, ctx))) await deleteEventRows(tx, e.id);
 }
 
 // ------------------------------------------------------------------ fields ("Vem gör vad")
@@ -275,8 +275,16 @@ async function presentationOf(tx: Tx, presentationId: string) {
   return p;
 }
 
-/** Links the event to the presentation, which leaves any other event it was linked to; the presentation follows the event. */
-async function link(tx: Tx, row: EventRow, presentationId: string, at: number) {
+/**
+ * Links the event to the presentation, which leaves any other event it was linked to (refused when that is a rental
+ * the caller may not change); the presentation follows the event.
+ */
+async function link(tx: Tx, row: EventRow, presentationId: string, at: number, ctx: MutatorCtx) {
+  const others = await tx
+    .select({ renter: events.renter })
+    .from(events)
+    .where(and(eq(events.presentationId, presentationId), ne(events.id, row.id)));
+  for (const o of others) await requireRentalRight(tx, o.renter, ctx);
   await tx
     .update(events)
     .set({ presentationId: null, updatedAt: at })
@@ -292,7 +300,7 @@ export async function linkEventPresentation(tx: Tx, a: z.output<typeof linkEvent
   const row = await editable(tx, a.eventId, ctx);
   if (!row || row.isTemplate) return;
   if (a.presentationId === null) await tx.update(events).set({ presentationId: null, updatedAt: a.at }).where(eq(events.id, a.eventId));
-  else await link(tx, row, (await presentationOf(tx, a.presentationId)).id, a.at);
+  else await link(tx, row, (await presentationOf(tx, a.presentationId)).id, a.at, ctx);
 }
 
 export const createPresentationForEventArgs = z.object({ eventId: id, presentationId: id, name, template: id.optional(), at: z.number().int() });
@@ -312,7 +320,7 @@ export async function createPresentationForEvent(tx: Tx, a: z.output<typeof crea
   const from = { id: a.presentationId, name: a.name, eventDate: row.date, time: row.time, location: row.place, at: a.at };
   const copied = a.template ? await copyTemplate(tx, { ...from, templateId: a.template }, ctx) : false;
   if (!copied) await tx.insert(presentations).values({ id: a.presentationId, name: a.name, updatedAt: a.at }).onConflictDoNothing();
-  await link(tx, row, a.presentationId, a.at);
+  await link(tx, row, a.presentationId, a.at, ctx);
 }
 
 export const createEventFromPresentationArgs = z.object({ presentationId: id, eventId: id, at: z.number().int() });

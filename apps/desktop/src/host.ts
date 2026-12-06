@@ -70,6 +70,12 @@ function selfSigned(dir: string): { key: string; cert: string } {
   return { key, cert };
 }
 
+/**
+ * Whether devices get in without a code (`GP_DEV_PAIR=1`, docs/sign-in-and-pairing.md): for development only, so a
+ * packaged app ignores it, as it ignores a test issuer (the security review, 2026-12-05).
+ */
+export const devPairing = (packaged: boolean, env: NodeJS.ProcessEnv = process.env) => !packaged && env.GP_DEV_PAIR === '1';
+
 /** This machine's IPv4 LAN addresses. */
 function lanAddresses(): string[] {
   return Object.values(networkInterfaces())
@@ -97,6 +103,8 @@ export async function startHost(opts: {
   mail?: MailConfig | null;
   /** The Superadmins' addresses (docs/accounts-and-roles.md); absent in the desktop app, where the one who ran setup is one. */
   superAdmins?: readonly string[];
+  /** A packaged desktop app (`app.isPackaged`): it ignores what is for development only (`devPairing`). */
+  packaged?: boolean;
 }) {
   mkdirSync(opts.dataDir, { recursive: true });
   const tls = tlsConfig(opts.dataDir);
@@ -113,7 +121,7 @@ export async function startHost(opts: {
     webRoot: opts.webRoot,
     // Off only for the localhost development server (serve.ts); never on the LAN.
     // GP_DEV_PAIR=1 lets any device in without a code, as the first admin: for development only.
-    pairing: opts.hostToken || onLan() ? { hostToken: opts.hostToken ?? `gphost_${randomBytes(32).toString('base64url')}`, dev: process.env.GP_DEV_PAIR === '1' } : undefined,
+    pairing: opts.hostToken || onLan() ? { hostToken: opts.hostToken ?? `gphost_${randomBytes(32).toString('base64url')}`, dev: devPairing(!!opts.packaged) } : undefined,
     setupToken: process.env.GP_SETUP_TOKEN || undefined,
     // Comma-separated addresses or CIDR blocks of reverse proxies (docs/lan-https-and-addresses.md, "Behind a reverse proxy").
     trustedProxies: process.env.GP_TRUSTED_PROXIES?.split(','),

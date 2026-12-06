@@ -118,12 +118,18 @@ export class OAuthService {
   }
 
   /**
-   * A refresh token traded once (rotation): deleted as it is read. Null when unknown, too old, or its sign-in is no
-   * longer allowed, its key deleted.
+   * A refresh token traded once (rotation): marked spent as it is read. Null when unknown, too old, or its sign-in is no
+   * longer allowed, its key deleted. A spent one that comes again was copied, and either the assistant or a thief holds
+   * the tokens it was traded for: every token of the sign-in ends (RFC 9700 4.14.2), and the assistant signs in again.
    */
   async takeRefresh(token: string): Promise<{ keyId: string; clientId: string } | null> {
-    const [r] = await this.sql.all(`DELETE FROM oauth_tokens WHERE hash = ? AND kind = 'refresh' RETURNING key_id, client_id, expires_at`, [await sha256(token)]);
-    if (!r || Number(r.expires_at) < this.now()) return null;
+    const hash = await sha256(token);
+    const [r] = await this.sql.all(`UPDATE oauth_tokens SET kind = 'spent' WHERE hash = ? AND kind = 'refresh' RETURNING key_id, client_id, expires_at`, [hash]);
+    if (!r) {
+      await this.sql.run(`DELETE FROM oauth_tokens WHERE key_id IN (SELECT key_id FROM oauth_tokens WHERE hash = ? AND kind = 'spent')`, [hash]);
+      return null;
+    }
+    if (Number(r.expires_at) < this.now()) return null;
     const [key] = await this.sql.all('SELECT 1 FROM mcp_keys WHERE id = ?', [r.key_id]);
     return key ? { keyId: String(r.key_id), clientId: String(r.client_id) } : null;
   }

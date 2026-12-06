@@ -185,6 +185,7 @@ The rest is in `docs/`, one file per topic; read the one your task touches.
 | [look.md](docs/look.md) | How the web app follows the current Blazor app's look, page by page, the autosave, the output window switch, dragging, and the screenshot scripts |
 | [next-steps.md](docs/next-steps.md) | Where to pick up, in order |
 | [not-done-yet.md](docs/not-done-yet.md) | The smaller gaps, per area |
+| [security-review.md](docs/security-review.md) | The security review before 2.0: the confirmed findings by severity, each with its fix, and what is not settled |
 | [bug-reports.md](docs/bug-reports.md) | "Rapportera fel": what a report carries and never carries, the steps before it, Felrapporter for the SuperAdmin, and the thread with the one who reported |
 | [assumptions.md](docs/assumptions.md) | Where the spec and ADR 0007 leave a choice open, the choice made, per milestone |
 | [planning.md](docs/planning.md) | Step 1 built: the calendar, who does what at each event, in place of a shared spreadsheet; the start page as one list of events, a presentation with a date always an event's; what the church's sheet shows, the import, step 1, the calendar feeds (a member's own link, the public one), what comes later and what is left out |

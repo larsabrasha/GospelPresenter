@@ -14,6 +14,12 @@ export interface MutatorCtx {
   now?: number;
 }
 
+/**
+ * How far ahead of the server's clock a device's time for a change may be (`changeTime` in mutators/base.ts): a clock a
+ * little fast is a device's own; one far ahead would lock a row against every later change (SYNC-R23).
+ */
+export const CLOCK_AHEAD_MS = 10 * 60_000;
+
 /** Thrown for an expected refusal; the server records `code` and moves on. */
 export class MutationError extends Error {
   readonly code: string;

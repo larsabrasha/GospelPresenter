@@ -141,7 +141,7 @@ export async function createFromTemplate(tx: Tx, a: z.output<typeof createFromTe
   if (!template) throw new MutationError('not-found', 'Template not found.');
   const fields = { ...a, eventDate: a.eventDate ?? null, time: a.time ?? null, location: a.location ?? null };
   await insertFromTemplate(tx, fields, template.themeId, a.items, ctx);
-  if (a.eventDate) await eventFollowsPresentation(tx, a.id, changedAt(ctx));
+  if (a.eventDate) await eventFollowsPresentation(tx, a.id, changedAt(ctx), ctx);
 }
 
 /**

@@ -20,12 +20,19 @@ export class LegacyUserService {
   /**
    * One user, by e-mail, for a Superadmin's import (an Admin's invites them instead). A new account gets their Google
    * logins, so their first sign-in finds it (AUTH-R4 matches by subject); a subject someone else has is left with them.
-   * One with an account already becomes a member with `role` at once, and a member here already is left as they are;
-   * neither gets a login from the zip, which anyone could have written: the account is the person's, and its address
-   * may be unconfirmed. One with no way to sign in gets a reset link, which a Superadmin sends from Användare.
+   * One whose account has confirmed the address becomes a member with `role` at once, and a member here already is
+   * left as they are; neither gets a login from the zip, which anyone could have written: the account is the person's.
+   * Elsewhere, an address an account has only unconfirmed is no match (anyone may type any address as theirs): a new
+   * account is made. One with no way to sign in gets a reset link, which a Superadmin sends from Användare.
    */
   async import(orgId: string, u: LegacyUser): Promise<LegacyUserOutcome> {
-    const [taken] = await this.sql.all('SELECT id FROM users WHERE email = ? ORDER BY email_confirmed DESC, created_at LIMIT 1', [u.email]);
+    // A member here first, then the account that confirmed the address.
+    const [taken] = await this.sql.all(
+      `SELECT id FROM (SELECT u.id, u.email_confirmed, u.created_at, EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.org_id = ?) AS here
+         FROM users u WHERE u.email = ?)
+       WHERE here OR email_confirmed = 1 ORDER BY here DESC, created_at LIMIT 1`,
+      [orgId, u.email],
+    );
     let outcome: LegacyUserOutcome;
     let userId: string;
     if (taken) {
