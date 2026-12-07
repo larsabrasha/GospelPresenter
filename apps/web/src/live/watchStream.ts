@@ -55,6 +55,13 @@ export function followStream(
     source = null;
   };
 
+  /** `s` closed, and a new stream opened after `ms`. */
+  const again = (s: StreamSource, ms: number) => {
+    s.close();
+    if (source === s) source = null;
+    deps.later(connect, ms);
+  };
+
   const connect = () => {
     if (stopped) return;
     const s = deps.open(url);
@@ -67,11 +74,8 @@ export function followStream(
         const m = JSON.parse(e.data) as WatchEvent;
         on.event(m);
         if (m.type === 'meta') fullAttempt = 0; // let in: the next `full` waits the shortest again
-        if (m.type === 'full' && on.retryWhenFull) {
-          s.close();
-          if (source === s) source = null;
-          deps.later(connect, FULL_RETRY_MS[Math.min(fullAttempt++, FULL_RETRY_MS.length - 1)]!);
-        } else if (m.type === 'full' || m.type === 'unpaired') stop(); // too many watching, or let go: do not hammer the server
+        if (m.type === 'full' && on.retryWhenFull) again(s, FULL_RETRY_MS[Math.min(fullAttempt++, FULL_RETRY_MS.length - 1)]!);
+        else if (m.type === 'full' || m.type === 'unpaired') stop(); // too many watching, or let go: do not hammer the server
       });
     }
     s.addEventListener('open', () => (attempt = 0));
@@ -84,11 +88,7 @@ export function followStream(
         if (status === 404) {
           stop();
           on.notFound();
-        } else if (gaveUp) {
-          s.close();
-          source = null;
-          deps.later(connect, liveReconnectDelay(attempt++));
-        }
+        } else if (gaveUp) again(s, liveReconnectDelay(attempt++));
       });
     });
   };

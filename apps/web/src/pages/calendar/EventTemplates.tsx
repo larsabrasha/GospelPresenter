@@ -8,6 +8,7 @@ import { DocumentDuplicateIcon } from '../../ui/icons.tsx';
 import { ListCard, ListLinkRow } from '../../ui/List.tsx';
 import { DetailHeader, PageContainer } from '../../ui/PageContainer.tsx';
 import { href, navigate } from '../../ui/router.ts';
+import { scheduleLine } from '../templates.ts';
 import { CALENDAR_READS, DEFAULT_FIELDS, eventTemplates } from './data.ts';
 import { NEW_HOUR } from './NewEventDialog.tsx';
 
@@ -35,7 +36,7 @@ export function EventTemplates() {
       {!!templates?.length && (
         <ListCard label={t('eventTemplates.title')}>
           {templates.map((tp) => (
-            <ListLinkRow key={tp.id} href={href({ page: 'event', id: tp.id })} title={tp.title || t('calendar.untitled')} subtitle={[tp.time, tp.where, tp.fields.join(', ')].filter(Boolean).join(' · ') || undefined} />
+            <ListLinkRow key={tp.id} href={href({ page: 'event', id: tp.id })} title={tp.title || t('calendar.untitled')} subtitle={[scheduleLine(tp), tp.where, tp.fields.join(', ')].filter(Boolean).join(' · ') || undefined} />
           ))}
         </ListCard>
       )}

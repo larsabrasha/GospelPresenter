@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import { EVENT_LIMITS } from '../calendar.ts';
 import { events, presentations } from '../schema.ts';
 import type { MutatorCtx, Tx } from './base.ts';
@@ -54,9 +54,14 @@ export async function titleFollowsName(tx: Tx, presentationId: string, at: numbe
   const [p] = await tx.select({ name: presentations.name }).from(presentations).where(and(eq(presentations.id, presentationId), eq(presentations.isTemplate, false)));
   if (!p) return;
   const linked = and(eq(events.presentationId, presentationId), eq(events.isTemplate, false), isNull(events.deletedAt));
-  for (const e of await tx.select({ renter: events.renter }).from(events).where(linked)) await requireRentalRight(tx, e.renter, ctx);
-  await tx
-    .update(events)
-    .set({ title: p.name.slice(0, EVENT_LIMITS.title), updatedAt: at })
-    .where(linked);
+  await updateLinkedEvents(tx, linked, { title: p.name.slice(0, EVENT_LIMITS.title), updatedAt: at }, ctx);
+}
+
+/**
+ * Writes `set` to the events of a presentation that `where` picks, each a rental only for one who may change it: the
+ * one way a presentation's change reaches its events (finding 13 of docs/security-review.md).
+ */
+export async function updateLinkedEvents(tx: Tx, where: SQL | undefined, set: Partial<typeof events.$inferInsert>, ctx: MutatorCtx) {
+  for (const e of await tx.select({ renter: events.renter }).from(events).where(where)) await requireRentalRight(tx, e.renter, ctx);
+  await tx.update(events).set(set).where(where);
 }

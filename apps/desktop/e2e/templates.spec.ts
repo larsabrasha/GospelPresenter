@@ -13,15 +13,6 @@ test.afterEach(async () => {
   host = undefined;
 });
 
-/** The next Sunday as `YYYY-MM-DD`, today if it is Sunday before `time` (PRES-A3). */
-function nextSunday(time: string, now = new Date()): string {
-  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  let days = (7 - now.getDay()) % 7;
-  if (days === 0 && hhmm >= time) days = 7;
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, saved from one and deleted', async () => {
   host = await launch();
   const page = host.page;
@@ -36,13 +27,12 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await page.getByRole('button', { name: 'Skapa', exact: true }).click();
   const create = page.getByRole('dialog', { name: 'Skapa mall' });
   await create.getByLabel('Namn').fill('Söndag');
-  await create.getByLabel('Dag').selectOption({ label: 'Söndag' });
-  await create.getByLabel('Tid').fill('11:00');
-  await create.getByLabel('Plats').fill('Kyrkan');
+  // The name only: a weekday, time and place are an event template's (Lars, 2026-12-07).
+  await expect(create.getByLabel('Dag')).toHaveCount(0);
   await create.getByRole('button', { name: 'Skapa', exact: true }).click();
   await expect(page.getByText('Du redigerar en mall')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Söndag', exact: true })).toBeVisible();
-  await expect(page.getByTestId('schedule')).toHaveText('Söndag 11:00 · Kyrkan');
+  await expect(page.getByTestId('schedule')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Starta presentation' })).toHaveCount(0);
   await addSongs(page, ['Härlig är jorden']);
   await expect((await openInfo(page)).getByRole('button', { name: 'Spara som mall', exact: true })).toHaveCount(0);
@@ -53,16 +43,18 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await page.getByRole('link', { name: 'Tillbaka till presentationerna' }).click();
   await expect(startPage(page)).toBeVisible();
 
-  // PRES-A3: Skapa on the start page offers the template, and the dialog is prefilled from it.
+  // PRES-A3: Skapa on the start page offers the template, and the dialog is prefilled from it: its name, no date or
+  // place, which are an event's (Lars, 2026-12-07).
   await openPresentations(page);
   await newPresentation(page);
   const picker = page.getByRole('dialog', { name: 'Skapa presentation' });
   await expect(picker.getByRole('button', { name: 'Tom presentation' })).toBeVisible();
   await expect(picker.getByRole('link', { name: 'Hantera mallar' })).toHaveAttribute('href', '/templates');
-  await picker.getByRole('button', { name: /Söndag.*Söndag 11:00 · Kyrkan/ }).click();
+  await picker.getByRole('button', { name: 'Söndag', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Skapa presentation' });
   await expect(details.getByLabel('Namn')).toHaveValue('Söndag');
-  await expect(details.getByLabel('Datum')).toHaveValue(nextSunday('11:00'));
+  await expect(details.getByLabel('Datum')).toHaveCount(0);
+  await expect(details.getByLabel('Plats')).toHaveCount(0);
   await details.getByLabel('Namn').fill('Söndag 1');
   await details.getByLabel('Namn').press('Enter');
   await expect(page.getByRole('heading', { name: 'Söndag 1', exact: true })).toBeVisible();

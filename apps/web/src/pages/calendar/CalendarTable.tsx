@@ -19,7 +19,7 @@ import { FieldEntries } from './FieldEntries.tsx';
 const TH = 'text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 px-2 py-2 whitespace-nowrap bg-surface';
 const TD = 'border-t-[0.5px] border-separator align-middle';
 
-export function CalendarTable({ scope, keep, today, emptyText }: { scope: Scope; keep: (row: TableData['rows'][number]) => boolean; today: string; emptyText: string }) {
+export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }: { scope: Scope; keep: (row: TableData['rows'][number]) => boolean; today: string; emptyText: string; emptyClassName?: string }) {
   const db = useDb();
   const trySave = useTrySave();
   const people = usePeople();
@@ -29,7 +29,13 @@ export function CalendarTable({ scope, keep, today, emptyText }: { scope: Scope;
   const data = all && rows ? { columns: all.columns.filter((c) => rows.some((r) => r.cells[c])), rows } : undefined;
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
   if (!data) return <div className={CARD}><div className="loading-line px-4 py-3 text-stone-400">{loadingText()}</div></div>;
-  if (!data.rows.length) return <p className="px-5 text-sm text-stone-400">{emptyText}</p>;
+  // Nothing to show: the text in the page's reading column, where Lista has it (Lars, 2026-12-07), not the table's width.
+  if (!data.rows.length)
+    return (
+      <div className={emptyClassName}>
+        <p className="px-5 text-sm text-stone-400">{emptyText}</p>
+      </div>
+    );
   return (
     <div className={`${CARD} overflow-x-auto`}>
       <table className="w-full text-sm border-collapse" style={{ minWidth: `${28 + data.columns.length * 10}rem` }}>

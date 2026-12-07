@@ -69,7 +69,8 @@ restore / purge.
 
 ### Trash entry — `S/Services/TrashService.cs:7-31`
 Kinds: Presentation, Template, Song, Image, Audio. Fields shown: name, kind, detail (event date for
-presentations; weekday + time + location for templates; author for songs), days remaining.
+presentations; weekday + time + location for templates; author for songs), days remaining. 2.0 (Lars,
+2026-12-07): none for a template, which has no weekday, time or location.
 
 ### Lifecycle of a presentation
 create (blank or from template) → edit (items added/reordered/renamed/removed, details changed) →
@@ -127,14 +128,16 @@ trash).
 - **Create flow** (`Dashboard.razor:378-469`):
   - If the org has ≥1 template (10 most recent: `LastUsedAt` desc, then `UpdatedAt` desc), a picker
     dialog "Skapa presentation" shows **Tom presentation** and a "Mallar" list (name + "weekday
-    HH:mm · location"). Otherwise skip straight to the details dialog. 2.0 (Lars, 2026-11-02): who has
+    HH:mm · location"; 2.0, Lars, 2026-12-07: the name only). Otherwise skip straight to the details dialog. 2.0 (Lars, 2026-11-02): who has
     ManageTemplates sees **Hantera mallar** beside the "Mallar" caption, which opens the templates page
     (section 3).
   - Details dialog (`PresentationDetailsDialog`): name (focused; prefilled with template name or
     "Presentation"), date, time, location (placeholder "Plats"), description ("Beskrivning"). No
     theme picker on create. Prefill from template: date = next occurrence of the template's weekday
     (today if the weekday is today and the template time has not passed yet or has no time; else +7),
-    time and location from template. **Skapa** disabled while name is blank or saving ("Skapar…").
+    time and location from template. 2.0 (Lars, 2026-12-07): no date, time or location, which are an event's;
+    the dialog is Ny händelse's Bara en presentation, and a template gives its name only. **Skapa** disabled
+    while name is blank or saving ("Skapar…").
     Enter in the name field saves; Escape closes.
   - Success → navigate to `/presentations/{newId}`.
 - **Welcome modal** shown once per user on first dashboard load (onboarding; not re-triggered by sync).
@@ -164,7 +167,8 @@ nothing.
   - **Redigera detaljer** — presentation: details dialog with name, date, time, location,
     description and **Tema** select ("Följer församlingens standard" + all themes usable by the org,
     built-ins named from resources). Template: name, weekday select (ordered from the culture's
-    first day of week; "Ingen dag vald"), time, location. (2.0, 2026-11-29: a presentation's name and time in the
+    first day of week; "Ingen dag vald"), time, location (2.0, Lars, 2026-12-07: the name only; a weekday, time
+    and place are an event template's). (2.0, 2026-11-29: a presentation's name and time in the
     bar open its info sheet, whose pen turns its text into these fields, saved as they change; a template keeps the
     dialog. docs/layout-2-0.md, "The info sheet".)
   - **Spara som mall** (presentations only, ManageTemplates only) → name dialog prefilled with the
@@ -175,7 +179,7 @@ nothing.
     template); moves to trash, toast "{name} flyttad till papperskorgen", navigates to `/` (template: `/templates`,
     the templates page).
 - Under the name: schedule line (presentation: short date + short time in UI culture; template:
-  weekday + `HH:mm`) and location.
+  weekday + `HH:mm`) and location. 2.0 (Lars, 2026-12-07): a template's line is empty.
 - Item list: icon by type (note, book, photo, speaker, stack), title, a pulsing red dot on the item
   currently live (only while showing a presentation slide, not black screen). Selected item is
   highlighted and gets a "⋯" menu with **Ta bort** (opens confirm dialog). Every row has a drag handle;
@@ -317,7 +321,8 @@ Policy ManageTemplates (Admin, SuperAdmin). Title "Mallar"; **Papperskorg** → 
 (always visible; 2.0 (Lars, 2026-11-02): no button here; the one Papperskorg is a row in Inställningar (section 5 of spec 03)); **Skapa** (when list non-empty). States: "Laddar...", empty (SVG, "Inga mallar",
 "Med mallar kan du snabbt skapa presentationer med fördefinierat innehåll.", **Skapa**), list of all
 templates by `UpdatedAt` desc linking to `/templates/{id}`. Create → template details dialog
-"Skapa mall" (name, weekday, time, location) → navigate to the template editor. Reloads on sync.
+"Skapa mall" (name, weekday, time, location; 2.0, Lars, 2026-12-07: the name only) → navigate to the template
+editor. Reloads on sync.
 
 ### 4. Overlays admin — `/admin/overlays`, `/admin/overlays/{id}`
 2.0 (Lars, 2026-11-03): in Swedish the page and its texts say **Överlägg** ("Skapa överlägg", "Inga överlägg"), as FreeShow does; English keeps "Overlays".
@@ -580,8 +585,9 @@ ManageOrganizationAudios), newest deletion first (tie → id).
   `/presentations/{id}` with the name in the sidebar.
 - PRES-A3 Given a template "Söndag" with weekday Sunday 11:00 and location "Kyrkan", when the user
   clicks **Skapa** on the dashboard, then the picker lists "Tom presentation" and "Söndag — söndag
-  11:00 · Kyrkan"; when they pick it, the dialog is prefilled with name "Söndag", the next Sunday
-  (today if today is Sunday before 11:00), 11:00 and "Kyrkan".
+  11:00 · Kyrkan" (2.0: "Söndag" alone); when they pick it, the dialog is prefilled with name "Söndag", the next Sunday
+  (today if today is Sunday before 11:00), 11:00 and "Kyrkan". 2.0: with "Söndag" only, no date, time or
+  location, which are an event's (Lars, 2026-12-07).
 - PRES-A4 Given a template with a song, a Bible text and a PDF deck, when a presentation is created
   from it, then it contains the same items in the same order, the deck pages display, the template's
   theme is used, and deleting the deck item in the new presentation does not affect the template.
@@ -654,7 +660,7 @@ ManageOrganizationAudios), newest deletion first (tie → id).
 - PRES-A29 Given two browsers on the same presentation, when browser A adds an item, then browser B's
   running order updates and shows "Presentationen har uppdaterats", while B's selection is unchanged.
 - PRES-A30 Given an Admin on `/templates` with no templates, when they click **Skapa**, enter
-  "Söndag", Sunday, 11:00, then they land on `/templates/{id}` with banner "Du redigerar en mall" and
+  "Söndag", Sunday, 11:00 (2.0, Lars, 2026-12-07: the name only), then they land on `/templates/{id}` with banner "Du redigerar en mall" and
   no Start button.
 - PRES-A31 Given a presentation, when an Admin chooses **Spara som mall** and saves name "Påsk", then a
   toast "Sparad som mall" appears and "Påsk" is listed in `/templates` and in the dashboard picker, which has

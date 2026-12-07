@@ -44,7 +44,9 @@ const SWEEP_EVERY_MS = 60_000;
 
 /**
  * What an address is counted as: an IPv6 address its /64, since one machine is given a whole /64 to pick from; an IPv4
- * address itself, or its /24 with `ipv4Bits` 24 (a cap on what a network holds). Anything else is returned as it is.
+ * address itself, or its /24 with `ipv4Bits` 24 (a cap on what a network holds). Anything else is returned as it is,
+ * an address already counted too. Each platform's `clientAddress` gives it, so every count per address (throttles,
+ * open sign-ins, an output's streams) counts the same.
  */
 export function addressPrefix(address: string, ipv4Bits: 24 | 32 = 32): string {
   const a = address.replace(/%.*$/, '').toLowerCase();
@@ -69,13 +71,7 @@ function ipv6Groups(a: string): string[] | null {
   return groups.every((g) => /^[0-9a-f]{1,4}$/.test(g)) ? groups.map((g) => parseInt(g, 16).toString(16)) : null;
 }
 
-/** A key as it is stored: what follows its first `:`, when it is an address, as `addressPrefix` counts it. */
-function storedKey(key: string): string {
-  const i = key.indexOf(':');
-  return i < 0 ? key : key.slice(0, i + 1) + addressPrefix(key.slice(i + 1));
-}
-
-/** Failures per key, and the locks they earn. */
+/** Failures per key, and the locks they earn; an address in a key is as the platform's `clientAddress` counts it. */
 export class ThrottleService {
   private sweptAt = 0;
 
@@ -86,7 +82,7 @@ export class ThrottleService {
 
   /** Until when any of `keys` is locked (0 when none is). */
   async lockedUntil(keys: string[]): Promise<number> {
-    const rows = await this.sql.all(`SELECT max(locked_until) AS t FROM auth_throttle WHERE key IN (${keys.map(() => '?').join(', ')})`, keys.map(storedKey));
+    const rows = await this.sql.all(`SELECT max(locked_until) AS t FROM auth_throttle WHERE key IN (${keys.map(() => '?').join(', ')})`, keys);
     const t = Number(rows[0]?.t ?? 0);
     return t > this.now() ? t : 0;
   }
@@ -99,7 +95,7 @@ export class ThrottleService {
     if (sweep.length) this.sweptAt = now;
     await this.sql.batch([
       ...sweep,
-      ...[keys].flat().map(storedKey).flatMap((key): [string, unknown[]][] => [
+      ...[keys].flat().flatMap((key): [string, unknown[]][] => [
         [
           `INSERT INTO auth_throttle (key, failures, first_at, locked_until) VALUES (?, 1, ?, 0)
            ON CONFLICT (key) DO UPDATE SET

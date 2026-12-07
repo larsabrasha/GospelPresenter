@@ -4,7 +4,7 @@ import { CUSTOM_LIMITS, customPageBlobs, customPagesSchema, pdfPages, type Custo
 import { MEDIA_LIMITS } from '../media.ts';
 import { customSlides } from '../schema.ts';
 import { slideDeckPagesSchema } from '../slides.ts';
-import { changeTime, id, limit, MutationError, name, requireBlobs, requirePermission, storedPages, type MutatorCtx, type Tx, renameItems, updateFields } from './base.ts';
+import { id, limit, MutationError, name, requireBlobs, requirePermission, storedPages, type MutatorCtx, type Tx, renameItems, updateFields } from './base.ts';
 import { changePresentation, insertItem } from './presentations.ts';
 
 // ------------------------------------------------------------------ slideshows (Bildspel, docs/custom-slides.md)
@@ -18,22 +18,21 @@ export async function requirePictures(tx: Tx, pages: CustomPage[]) {
 }
 
 
-async function insertSlide(tx: Tx, a: { id: string; name: string; pages: CustomPage[]; at: number }, ctx: MutatorCtx) {
+async function insertSlide(tx: Tx, a: { id: string; name: string; pages: CustomPage[]; at: number }) {
   const [existing] = await tx.select({ id: customSlides.id }).from(customSlides).where(eq(customSlides.id, a.id));
   if (existing) return; // a replay of a create that already landed
   const [n] = await tx.select({ n: count() }).from(customSlides).where(isNull(customSlides.deletedAt));
   limit((n?.n ?? 0) >= CUSTOM_LIMITS.slides, 'custom-slides');
   const pages = storedPages(a.pages);
   await requirePictures(tx, a.pages);
-  const at = changeTime(a.at, ctx);
-  await tx.insert(customSlides).values({ id: a.id, name: a.name, pages, createdAt: at, updatedAt: at, deletedAt: null, nameAt: at, pagesAt: at });
+  await tx.insert(customSlides).values({ id: a.id, name: a.name, pages, createdAt: a.at, updatedAt: a.at, deletedAt: null, nameAt: a.at, pagesAt: a.at });
 }
 
 export const createCustomSlideArgs = z.object({ id, name, pages: customPagesSchema, at: z.number().int() });
 /** A new slideshow in the library, made here or a PDF's, at most CUSTOM_LIMITS.slides of them, the trash not counted. */
 export async function createCustomSlide(tx: Tx, a: z.output<typeof createCustomSlideArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManagePresentations');
-  await insertSlide(tx, a, ctx);
+  await insertSlide(tx, a);
 }
 
 export const updateCustomSlideArgs = z.object({ id, name: name.optional(), pages: customPagesSchema.optional(), at: z.number().int() });
@@ -42,7 +41,7 @@ export async function updateCustomSlide(tx: Tx, a: z.output<typeof updateCustomS
   requirePermission(ctx, 'ManagePresentations');
   if (a.pages) await requirePictures(tx, a.pages);
   const fields = { ...(a.name !== undefined ? { name: a.name } : {}), ...(a.pages !== undefined ? { pages: storedPages(a.pages) } : {}) };
-  await updateFields(tx, customSlides, a.id, fields, a.at, ctx);
+  await updateFields(tx, customSlides, a.id, fields, a.at);
   if (a.name !== undefined) await renameItems(tx, customSlides, 'custom', a.id, a.name);
 }
 
@@ -98,6 +97,6 @@ export async function addSlides(tx: Tx, a: z.output<typeof addSlidesArgs>, ctx: 
   requirePermission(ctx, 'ManagePresentations');
   await changePresentation(tx, a.presentationId, ctx);
   const slideId = a.deckId ?? a.itemId;
-  await insertSlide(tx, { id: slideId, name: a.fileName, pages: pdfPages(a.pages), at: a.at ?? 0 }, ctx);
+  await insertSlide(tx, { id: slideId, name: a.fileName, pages: pdfPages(a.pages), at: a.at ?? 0 });
   await insertItem(tx, a.afterItemId, { id: a.itemId, presentationId: a.presentationId, type: 'custom', title: a.fileName, sourceId: slideId, arrangementId: null, content: null });
 }

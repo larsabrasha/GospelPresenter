@@ -26,7 +26,6 @@ import { PillTab, PillTabs } from '../ui/PillTabs.tsx';
 import { SelectButtons, SelectionBar, Tick, useSelection } from '../ui/Selecting.tsx';
 import { TRASH_KINDS, type TrashKind } from '../ui/router.ts';
 import { useToast } from '../ui/Toast.tsx';
-import { templateDetails } from './templates.ts';
 
 const manages: Record<TrashKind, Parameters<typeof can>[1]> = {
   Presentation: 'ManagePresentations',
@@ -246,7 +245,7 @@ export function Trash({ kind: initialKind, role }: { kind: TrashKind | null; rol
                 {shown.map((e) => {
                   const days = daysRemaining(e.deletedAt, now);
                   // A presentation's date as the Swedish short date, "2026-11-01" (Trash.razor).
-                  const detail = e.template ? templateDetails(e.template) : e.detail;
+                  const detail = e.kind === 'Template' ? null : e.detail;
                   const body = (
                     <>
                       <div className="shrink-0 text-stone-400 dark:text-stone-500" title={t(`trash.one.${e.kind}`)}>

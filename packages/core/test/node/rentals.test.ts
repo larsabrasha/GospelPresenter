@@ -98,6 +98,14 @@ describe('rentals', () => {
     await expect(runMutation(o, 'linkEventPresentation', { eventId: 'e2', presentationId: 'p1', at: 4 }, user)).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('refuses a user who puts the presentation of a trashed rental in the calendar, which would unlink the rental', async () => {
+    const o = await rentedParty();
+    await runMutation(o, 'createPresentationForEvent', { eventId: 'e1', presentationId: 'p1', name: 'Bröllopsfest', at: 3 }, admin);
+    await runMutation(o, 'trashEvent', { id: 'e1', at: 4 }, admin);
+
+    await expect(runMutation(o, 'createEventFromPresentation', { presentationId: 'p1', eventId: 'e2', at: 5 }, user)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
   it('leaves a trashed rental in the trash when a user empties it', async () => {
     const o = await rentedParty();
     await runMutation(o, 'trashEvent', { id: 'e1', at: 3 }, admin);

@@ -8,14 +8,14 @@ export interface MutatorCtx {
   userId: string;
   role: Role;
   /**
-   * The server's clock when it runs a push; absent on clients. Only used to
-   * keep a client's clock from purging the trash early (`purgeExpiredTrash`).
+   * The server's clock when it runs a push; absent on clients. It keeps a client's clock from purging the trash early
+   * (`purgeExpiredTrash`) and a change's time from running ahead of it (`clampChangeTime`).
    */
   now?: number;
 }
 
 /**
- * How far ahead of the server's clock a device's time for a change may be (`changeTime` in mutators/base.ts): a clock a
+ * How far ahead of the server's clock a device's time for a change may be (`clampChangeTime` in mutators/base.ts): a clock a
  * little fast is a device's own; one far ahead would lock a row against every later change (SYNC-R23).
  */
 export const CLOCK_AHEAD_MS = 10 * 60_000;

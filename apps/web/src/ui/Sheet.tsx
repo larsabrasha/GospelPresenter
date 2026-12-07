@@ -3,7 +3,7 @@ import { t } from '../i18n.ts';
 import { AppButton } from './AppButton.tsx';
 import { DIMMED, dimmedAlpha, FLOATING_EDGE, ROUND_CLOSE } from './glass.ts';
 import { ModalLayer } from './modal.tsx';
-import { CloseIcon } from './icons.tsx';
+import { ChevronLeftIcon, CloseIcon } from './icons.tsx';
 import { useSheetDrag } from './sheetDrag.ts';
 
 /**
@@ -12,9 +12,10 @@ import { useSheetDrag } from './sheetDrag.ts';
  * (`useSheetDrag`), a tap outside, ✕ or Escape closes it; Escape closes only the sheet, not what is under it.
  * From the `sm` width (an iPad) it is centred, as iPadOS's form sheet, without the grabber. On a phone it slides up
  * from below as it opens (`sheet-in`) and down off the screen as it closes; centred it grows out of its place and
- * fades as it closes. However it is closed: ✕, a tap outside, Escape, or a choice in it (`useSheetDismiss`).
+ * fades as it closes. However it is closed: ✕, a tap outside, Escape, or a choice in it (`useSheetDismiss`). A sheet
+ * that is a second step (`back`) has ‹ at the left in place of ✕, as iOS's pushed views (Lars, 2026-12-07).
  */
-export function Sheet({ title, onClose, trailing, children }: { title: string; onClose: () => void; trailing?: ReactNode; children: ReactNode }) {
+export function Sheet({ title, onClose, trailing, back, children }: { title: string; onClose: () => void; trailing?: ReactNode; back?: boolean; children: ReactNode }) {
   const titleId = useId();
   const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -69,8 +70,8 @@ export function Sheet({ title, onClose, trailing, children }: { title: string; o
     setTimeout(() => alive.current && onClose(), OUT_MS);
   };
   const close = (
-    <AppButton variant="plain" aria-label={t('common.close')} onClick={() => dismiss()} className={ROUND_CLOSE}>
-      <CloseIcon className="size-4" />
+    <AppButton variant="plain" aria-label={back ? t('common.back') : t('common.close')} onClick={() => dismiss()} className={ROUND_CLOSE}>
+      {back ? <ChevronLeftIcon className="size-5" /> : <CloseIcon className="size-4" />}
     </AppButton>
   );
   // The page under it brightens as the sheet is pulled away.
@@ -115,11 +116,11 @@ export function Sheet({ title, onClose, trailing, children }: { title: string; o
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 pt-1 pb-3">
             {/* ✕ at the right; where the sheet has an action of its own (`trailing`, as Klar), ✕ at the left and the
                 action at the right, as iOS's sheets have them (Lars, 2026-11-29). */}
-            <div className="justify-self-start">{trailing && close}</div>
+            <div className="justify-self-start">{(trailing || back) && close}</div>
             <h2 id={titleId} className="text-[17px] font-semibold truncate">
               {title}
             </h2>
-            <div className="justify-self-end">{trailing ?? close}</div>
+            <div className="justify-self-end">{trailing ?? (!back && close)}</div>
           </div>
         </div>
         <Dismiss.Provider value={dismiss}>
@@ -140,6 +141,12 @@ const Dismiss = createContext<(then?: () => void) => void>((then) => then?.());
 export function useSheetDismiss() {
   return useContext(Dismiss);
 }
+
+/**
+ * A sheet row's size: iOS's 17 pt text in 48 pt rows on a touch screen; with a mouse the app's row text (15 px) in
+ * 40 px rows, as a Mac's sheets (Lars, 2026-12-07: the sheets' text too large on a computer).
+ */
+export const SHEET_ROW = 'min-h-12 pointer-fine:min-h-10 text-[17px] pointer-fine:text-row';
 
 /** A group of rows in a sheet or a list, as iOS's inset grouped lists: rounded, the rows split by hairlines. */
 export const GROUP = 'rounded-[1.375rem] overflow-hidden bg-sheet-cell divide-y-[0.5px] divide-separator';

@@ -117,7 +117,7 @@ export function readElement(v: unknown): CustomElement | null {
   const known = knownElementSchema.safeParse(raw);
   if (known.success) return known.data;
   if (!isRecord(raw) || typeof raw.kind !== 'string' || raw.kind === 'unknown' || KNOWN_KINDS.has(raw.kind)) return null;
-  if ((JSON.stringify(raw) ?? '').length > CUSTOM_LIMITS.unknownElement) return null;
+  if (JSON.stringify(raw).length > CUSTOM_LIMITS.unknownElement) return null;
   const at = unknownBox.safeParse(raw);
   return at.success ? { ...at.data, kind: 'unknown', raw } : null;
 }

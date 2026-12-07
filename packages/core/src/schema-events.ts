@@ -38,6 +38,8 @@ export const events = sqliteTable('events', {
   renter: text('renter'),
   /** How to reach the renter: free text, lines of a name, a phone number, an address; null for none. */
   renterContact: text('renter_contact'),
+  /** A template's day of the week, 0 Sunday to 6 Saturday (schema 34): its events' date starts on the next one; null for none, always on an event. */
+  weekday: integer('weekday'),
 });
 
 /**

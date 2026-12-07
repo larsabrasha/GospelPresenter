@@ -27,7 +27,6 @@ import {
 } from '@gp/core';
 import { currentSeq, dump, handlePull, handlePush, type OrgStore, type PokeCoalescer, type SerialQueue } from '@gp/sync/server';
 import type { Caller } from './auth/index.ts';
-import { addressPrefix } from './global/index.ts';
 import { legacyRoutes } from './legacy-routes.ts';
 import { pptxRoutes, type PptxPages } from './pptx-routes.ts';
 import type { LiveHub } from './live-hub.ts';
@@ -289,18 +288,16 @@ function outputName(kind: OutputKind, t: WatchTargetRuntime): string | null {
 }
 
 
-/** The client's address on Cloudflare: its own header, which no client can set, and which the Worker passes on to an organisation's object. */
-const cloudflareAddress = (c: Context) => c.req.header('cf-connecting-ip') ?? 'unknown';
-
 /**
  * A public output's routes, or a screen's: the same stream and pictures (spec 04 §5 renders as `/live` does).
- * `clientAddress` says whose a stream is, so one address cannot fill an output (OutputViewers.add); Node passes its own.
+ * `clientAddress` (as counted, `addressPrefix`) says whose a stream is, so one address cannot fill an output
+ * (OutputViewers.add).
  */
 export function outputRoutes(
   kind: OutputKind,
   resolve: (c: Context, key: string) => Promise<WatchTargetRuntime | Response | null>,
   media: MediaStorage | null,
-  clientAddress: (c: Context) => string = cloudflareAddress,
+  clientAddress: (c: Context) => string,
 ) {
   const app = new Hono();
   const base = `/api/${kind}/:code`;
@@ -343,8 +340,7 @@ export function outputRoutes(
         };
         live.end = () => viewer.close();
         stream.onAbort(() => viewer.close());
-        const address = addressPrefix(clientAddress(c));
-        void t.org.queue.run(() => t.live.watch(t.displayId, code, viewerId, viewer, { orgName: t.orgName, outputName: display.name }, kind !== 'watch', address)).catch(() => viewer.close());
+        void t.org.queue.run(() => t.live.watch(t.displayId, code, viewerId, viewer, { orgName: t.orgName, outputName: display.name }, kind !== 'watch', clientAddress(c))).catch(() => viewer.close());
       });
       while (live.open) {
         await Promise.race([done, stream.sleep(STREAM_PING_MS)]);

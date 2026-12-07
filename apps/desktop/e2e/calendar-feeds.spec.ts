@@ -3,7 +3,7 @@
 // which holds only the events that are Publik. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { closeAdmin, openAdmin, openPresentations, setUpHost, startPage } from './flows.ts';
+import { closeAdmin, openAdmin, openPresentations, setUpHost, startPage, newEventFrom } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -22,7 +22,7 @@ async function shot(page: Page, name: string) {
 async function service(page: Page, shown = false) {
   await openPresentations(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Gudstjänst/ }).click();
+  await newEventFrom(page, /^Gudstjänst/);
   await page.getByRole('combobox', { name: 'Predikan' }).fill('Ann');
   await page.getByRole('option', { name: /Anna/ }).click();
   await expect(page.getByRole('link', { name: 'Anna', exact: true })).toBeVisible();
@@ -36,9 +36,7 @@ async function service(page: Page, shown = false) {
 async function plainEvent(page: Page, title: string) {
   await openPresentations(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill(title);
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, title);
   // Saved once Lista has it.
   await openPresentations(page);
   await expect(page.getByRole('link', { name: new RegExp(`^${title}`) })).toBeVisible();

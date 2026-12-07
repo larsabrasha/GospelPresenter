@@ -2,7 +2,7 @@
 // event a rental, its renter shows in Lista and Uthyrningar finds it, and a user sees it as text, not to change.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { closeAdmin, createUser, openAdmin, openPresentations, pair, setUpHost, startPage, superMode } from './flows.ts';
+import { closeAdmin, createUser, openAdmin, openPresentations, pair, setUpHost, startPage, superMode, newEventFrom, openStartSearch } from './flows.ts';
 
 let host: Desktop | undefined;
 let second: Desktop | undefined;
@@ -27,9 +27,7 @@ async function rentedParty(page: Page) {
   await closeAdmin(page);
   await openPresentations(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Bröllopsfest');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Bröllopsfest');
   await page.getByRole('switch', { name: 'Lokalen hyrs ut' }).click();
   await page.getByLabel('Hyresgäst').fill('Familjen Berg');
   await page.getByLabel('Hyresgäst').blur();
@@ -47,12 +45,11 @@ test('a Superadmin turns Uthyrning on; an Admin makes an event a rental, Lista n
   await shot(page, 'rental-event');
   await openPresentations(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Gudstjänst');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Gudstjänst');
   await openPresentations(page);
 
   // Act
+  await openStartSearch(page);
   await page.getByRole('button', { name: 'Uthyrningar' }).click();
 
   // Assert

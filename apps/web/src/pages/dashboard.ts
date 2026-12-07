@@ -8,6 +8,12 @@ export function localToday(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** This device's clock, `YYYY-MM-DDTHH:MM`, as nextWeekday reads one. */
+export function localClock(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${localToday(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
 function dateOf(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y!, m! - 1, d!);

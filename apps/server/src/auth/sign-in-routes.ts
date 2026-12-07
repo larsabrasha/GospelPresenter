@@ -13,7 +13,7 @@ import { deviceOf } from './pairing-guard.ts';
 const joinProof = (browser: string, state: string) => sha256(`join:${browser}:${state}`);
 
 export function signInRoutes(app: Hono, kit: AuthKit) {
-  const { deps, accounts, google, passkeys, log, tooMany, signedIn, secure, cookie, mayAddLogin, startPasskey, start } = kit;
+  const { deps, accounts, google, passkeys, log, tooMany, signedIn, secure, cookie, mayAddLogin, startPasskey, start, bindFlow, resetEndedSessions } = kit;
 
   // -------------------------------------------------------------- first run, sign-in, sign-out
 
@@ -116,10 +116,9 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
     const browser = getCookie(c, FLOW_COOKIE);
     const answer = c.req.query('join');
     if (browser && answer && constantTimeEqual(answer, await joinProof(browser, state))) return start(c, state, true, true);
-    const mine = browser ?? newSecret('');
-    if (!(await accounts.signIn.claimFlow(state, mine))) return signInFailed(c, 'google-failed', true);
-    cookie(c, FLOW_COOKIE, mine, LOGIN_FLOW.ttlMs / 1000);
-    return joinPage(c, org, `/api/auth/google/start?${new URLSearchParams({ flow: state, join: await joinProof(mine, state) })}`);
+    const mine = await bindFlow(c, state);
+    if (!mine) return signInFailed(c, 'google-failed', true);
+    return joinPage(c, org, `/api/auth/google/start?${new URLSearchParams({ flow: state, join: await joinProof(mine.browser, state) })}`);
   });
 
   /**
@@ -198,6 +197,7 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
 
     const who = await accounts.signIn.signInWithGoogle(identity, flow.inviteHash);
     if (typeof who === 'string') return refused(who, who);
+    if (flow.inviteHash && (await accounts.signIn.isReset(flow.inviteHash))) resetEndedSessions(c, who.userId);
 
     if (isApp) {
       // Checked again where the token is minted, whatever let the flow in (AUTH-R10).

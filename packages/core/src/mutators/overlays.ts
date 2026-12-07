@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { blankPage, customPageSchema } from '../custom-slides.ts';
 import { OVERLAY_LIMITS } from '../live.ts';
 import { overlays, presentationItems } from '../schema.ts';
-import { changeTime, id, limit, name, requirePermission, storedPages, type MutatorCtx, type Tx, updateFields } from './base.ts';
+import { id, limit, name, requirePermission, storedPages, type MutatorCtx, type Tx, updateFields } from './base.ts';
 import { requirePictures } from './custom-slides.ts';
 
 // ------------------------------------------------------------------ overlays (docs/custom-slides.md, spec 04 LIVE-R15)
@@ -21,8 +21,7 @@ export async function createOverlay(tx: Tx, a: z.output<typeof createOverlayArgs
   limit((n?.n ?? 0) >= OVERLAY_LIMITS.overlays, 'overlays');
   const content = storedPages(a.page ?? blankPage());
   if (a.page) await requirePictures(tx, [a.page]);
-  const at = changeTime(a.at, ctx);
-  await tx.insert(overlays).values({ id: a.id, title: a.title, content, imageId: null, sort: (n?.last ?? -1) + 1, updatedAt: at, titleAt: at, contentAt: at });
+  await tx.insert(overlays).values({ id: a.id, title: a.title, content, imageId: null, sort: (n?.last ?? -1) + 1, updatedAt: a.at, titleAt: a.at, contentAt: a.at });
 }
 
 export const updateOverlayArgs = z.object({ id, title: name.optional(), page: page.optional(), at: z.number().int() });
@@ -31,7 +30,7 @@ export async function updateOverlay(tx: Tx, a: z.output<typeof updateOverlayArgs
   requirePermission(ctx, 'ManageOverlays');
   if (a.page) await requirePictures(tx, [a.page]);
   const fields = { ...(a.title !== undefined ? { title: a.title } : {}), ...(a.page !== undefined ? { content: storedPages(a.page) } : {}) };
-  await updateFields(tx, overlays, a.id, fields, a.at, ctx);
+  await updateFields(tx, overlays, a.id, fields, a.at);
 }
 
 export const deleteOverlayArgs = z.object({ id });

@@ -366,4 +366,15 @@ describe.each(adapters.filter((a) => a === 'workers'))('%s adapter: floods', (ad
       await admin.client.close();
     }
   });
+
+  // Only the Worker takes the address from a header (`cf-connecting-ip`), so only there can a test change it.
+  it('counts an IPv6 address as its /64: 20 unknown codes from addresses in it lock out another address in it', async () => {
+    const net = `2001:db8:${Math.floor(Math.random() * 0xffff).toString(16)}:1`; // a /64 of this test's own
+    const from = (address: string) => ({ headers: { 'cf-connecting-ip': address } });
+    for (let i = 0; i < 20; i++) await fetch(`${h.url}/api/watch/xxxxx${DISPLAY_CODE_ALPHABET[i]}${DISPLAY_CODE_ALPHABET[i]}/exists`, from(`${net}::${i + 1}`));
+
+    const neighbour = await fetch(`${h.url}/api/watch/xxxxxxx/exists`, from(`${net}:ffff:0:0:1`));
+
+    expect(neighbour.status).toBe(429);
+  });
 });

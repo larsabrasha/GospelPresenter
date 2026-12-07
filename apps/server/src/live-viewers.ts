@@ -183,9 +183,9 @@ function crowdedOut(set: Map<string, Watching>, address: string): string | null 
   const counts = new Map<string, number>();
   for (const w of set.values()) counts.set(w.address, (counts.get(w.address) ?? 0) + 1);
   const own = counts.get(address) ?? 0;
-  let most = address;
-  for (const [a, n] of counts) if (n > (counts.get(most) ?? 0)) most = a;
-  const top = counts.get(most) ?? 0;
-  if (most === address ? own === 0 : top <= own + 1) return false;
+  let [most, top] = [address, own];
+  for (const [a, n] of counts) if (n > top) [most, top] = [a, n];
+  // The set is full, so an address with none of it is always outnumbered: `most` is its own only when it holds some.
+  if (most !== address && top <= own + 1) return false;
   return oldestOver(set, most, top);
 }

@@ -3,6 +3,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { MutatorCtx } from '@gp/core';
+import { nextWeekday } from '../../src/calendar.ts';
 import { Core, runMutation, type MutationDb, type Rows } from '../../src/core.ts';
 import { orgMigrations } from '../../src/org-schema.ts';
 
@@ -220,6 +221,31 @@ describe('templates', () => {
       { isTemplate: true, deletedAt: null },
       { isTemplate: false, deletedAt: 2 },
     ]);
+  });
+
+  it('keeps the weekday an admin gives a template', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Gudstjänst', date: null, isTemplate: true, at: 1 }, admin);
+
+    await runMutation(o, 'updateEvent', { id: 't1', weekday: 0, at: 2 }, admin);
+
+    expect(await o.view('eventTemplatesView', {})).toMatchObject([{ id: 't1', weekday: 0 }]);
+  });
+
+  it('gives an event made from a template with a weekday no weekday of its own', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Gudstjänst', date: null, isTemplate: true, weekday: 0, at: 1 }, admin);
+
+    await runMutation(o, 'createEvent', { id: 'e1', title: 'Gudstjänst', date: '2026-12-06', template: 't1', at: 2 }, user);
+
+    expect(await o.view('eventView', { id: 'e1' })).toMatchObject({ weekday: null });
+  });
+
+  it('refuses a weekday on an event, which has its date', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', sunday, user);
+
+    await expect(runMutation(o, 'updateEvent', { id: 'e1', weekday: 0, at: 2 }, user)).rejects.toMatchObject({ code: 'invalid-args' });
   });
 
   it('lets only an admin change a template', async () => {
@@ -625,5 +651,24 @@ describe('rooms', () => {
     await runMutation(o, 'deleteRoom', { id: 'k', at: 3 }, admin);
 
     expect(await o.view('eventView', { id: 'e1' })).toMatchObject({ rooms: [], where: null });
+  });
+});
+
+describe('a template’s next weekday', () => {
+  it('is today while the template’s time is still to come', () => {
+    expect(nextWeekday(0, '11:00', '2026-12-06T10:59')).toBe('2026-12-06');
+  });
+
+  it('is a week on once the template’s time has come', () => {
+    expect(nextWeekday(0, '11:00', '2026-12-06T11:00')).toBe('2026-12-13');
+  });
+
+  it('is today all day for a template without a time', () => {
+    expect(nextWeekday(0, null, '2026-12-06T23:30')).toBe('2026-12-06');
+  });
+
+  it('is the coming day of the week, past the end of a month', () => {
+    expect(nextWeekday(4, null, '2026-12-30T12:00')).toBe('2026-12-31');
+    expect(nextWeekday(0, null, '2026-12-30T12:00')).toBe('2027-01-03');
   });
 });

@@ -3,10 +3,10 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { LIVE_MESSAGE_MAX, type Role } from '@gp/core';
 import type { SerialQueue } from '@gp/sync/server';
-import { authenticate, credentials, deviceOf, WS_PROTOCOL, type Pairing } from './auth/index.ts';
+import { authenticate, credentials, deviceOf, SOCKET_PATHS, WS_PROTOCOL, type Pairing } from './auth/index.ts';
 import type { Accounts } from './global/index.ts';
 import type { LiveHub, LiveSocket } from './live-hub.ts';
-import { endIfGone, LIVE_SWEEP_MIN_MS, liveTokenHash, recheckDue } from './live-session.ts';
+import { endIfGone, liveTokenHash, recheckDue, sweepMs } from './live-session.ts';
 
 // The Node server's websockets: the poke socket and the live socket, let in once the session (and on a desktop host,
 // the device) is checked, a live socket's session checked again (live-session.ts). An upgrade is answered by nothing
@@ -47,7 +47,7 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
   // A socket that sends nothing is checked too: every half interval, those due.
   const sweep = setInterval(() => {
     for (const [ws, s] of sessions) if (recheckDue(s.checkedAt, checkMs)) void recheck(ws, s);
-  }, Math.max(checkMs / 2, LIVE_SWEEP_MIN_MS));
+  }, sweepMs(checkMs));
   sweep.unref();
 
   /** A frame ws refuses (one over MAX_PAYLOAD, a broken one) is an 'error' before the close: unheard, it would stop the process. */
@@ -61,7 +61,7 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     const raw = req.url ?? '/';
     if (!URL.canParse(raw, 'http://local')) return void socket.destroy();
     const url = new URL(raw, 'http://local');
-    if (url.pathname !== '/api/sync/poke' && url.pathname !== '/api/live/socket') return void socket.destroy();
+    if (!SOCKET_PATHS.includes(url.pathname)) return void socket.destroy();
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
     const request = new Request(url, { headers });

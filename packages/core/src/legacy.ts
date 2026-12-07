@@ -83,7 +83,7 @@ export function importableSetting(row: LegacyRow, ownTheme: (id: string) => bool
   return !!check && typeof row.value === 'string' && check(row.value, ownTheme);
 }
 
-export const legacyRowsSchema =z.object(Object.fromEntries(LEGACY_TABLES.map((t) => [t, z.array(rowSchema).max(MAX_ROWS)])) as Record<LegacyTable, z.ZodArray<typeof rowSchema>>);
+export const legacyRowsSchema = z.object(Object.fromEntries(LEGACY_TABLES.map((t) => [t, z.array(rowSchema).max(MAX_ROWS)])) as Record<LegacyTable, z.ZodArray<typeof rowSchema>>);
 export type LegacyRows = z.infer<typeof legacyRowsSchema>;
 
 export const legacyManifestSchema = z.object({

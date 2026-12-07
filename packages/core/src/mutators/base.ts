@@ -60,13 +60,21 @@ export const optionalText = (maxLength: number) =>
 /** The rows written whole whose fields keep a time each (schema 27, `FIELD_TIMES`). */
 type FieldTimed = typeof customSlides | typeof overlays | typeof themes;
 
-/** A device's time for a change, at most the server's clock and CLOCK_AHEAD_MS where that is known (on the server). */
-export const changeTime = (at: number, ctx: MutatorCtx): number => (ctx.now === undefined ? at : Math.min(at, ctx.now + CLOCK_AHEAD_MS));
+/**
+ * A mutator's arguments with the device's time for its change (`at`) at most the server's clock and CLOCK_AHEAD_MS
+ * where that is known (on the server); `runMutator` gives every mutator its arguments so.
+ */
+export function clampChangeTime<T>(args: T, ctx: MutatorCtx): T {
+  if (ctx.now === undefined || typeof args !== 'object' || args === null || !('at' in args) || typeof args.at !== 'number') return args;
+  return { ...args, at: Math.min(args.at, ctx.now + CLOCK_AHEAD_MS) };
+}
 
 /** Pages (a slideshow's) or a page (an overlay's) as stored, refused as `too-large` past CUSTOM_LIMITS.bytes. */
 export function storedPages(pages: unknown): string {
   const json = JSON.stringify(pages);
-  if (utf8Encode(json).length > CUSTOM_LIMITS.bytes) throw new MutationError('too-large', `pages of more than ${CUSTOM_LIMITS.bytes} bytes`);
+  // A UTF-16 unit is one to three bytes in UTF-8, so only a length between the two bounds needs its bytes counted.
+  const max = CUSTOM_LIMITS.bytes;
+  if (json.length > max || (json.length * 3 > max && utf8Encode(json).length > max)) throw new MutationError('too-large', `pages of more than ${CUSTOM_LIMITS.bytes} bytes`);
   return json;
 }
 
@@ -75,11 +83,10 @@ export function storedPages(pages: unknown): string {
  * by the clocks of the devices that made them, not the last to reach the server (SYNC-R23, docs/assumptions.md).
  * Refused as `newer-change` when a field it changes was changed after `at`, so an edit made offline yesterday does not
  * undo one made online this morning; fields it does not change are another's to change. Else each field is written
- * with `at` as its time (`changeTime`), and `updated_at` only moves forward. A row gone changes nothing. `fields` are
- * the columns' SQL names (`name`, `pages`, `title`, `content`, `definition`).
+ * with `at` as its time (`clampChangeTime`), and `updated_at` only moves forward. A row gone changes nothing. `fields`
+ * are the columns' SQL names (`name`, `pages`, `title`, `content`, `definition`).
  */
-export async function updateFields(tx: Tx, table: FieldTimed, rowId: string, fields: Record<string, string>, deviceAt: number, ctx: MutatorCtx) {
-  const at = changeTime(deviceAt, ctx);
+export async function updateFields(tx: Tx, table: FieldTimed, rowId: string, fields: Record<string, string>, at: number) {
   const names = Object.keys(fields);
   // One table at a time: Drizzle types a call per table, not per union of them.
   const t = table as typeof customSlides;

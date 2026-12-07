@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, SCHEMA_VERSION, type AuthState, type LoginMethod, type Me, type PairStatus, type SignInResponse, type UserRow } from '@gp/core';
 import { SyncClient, httpTransport, socketProtocols } from '@gp/sync/client';
 import { openWaSqlite } from '@gp/sync/wa-sqlite-node';
-import { api, invite, pokeUrl, setRole, startAdapter, type AdapterName, type Harness, type ServerDump } from './harness.ts';
+import { api, invite, pokeUrl, setRole, startAdapter, waitFor, type AdapterName, type Harness, type ServerDump } from './harness.ts';
 import { appCallbackLink, startFakeGoogle, TestBrowser, type FakeAccount, type FakeGoogle, type Tamper } from './fake-google.ts';
 import { Core } from '@gp/core/core';
 
@@ -270,6 +270,22 @@ describe.each(adapters)('%s adapter', (adapterName) => {
     expect((await webSignIn(h, fresh, { invite: reset.body.inviteToken })).session?.me.userId).toBe(gi.id);
     expect((await api(h, 'GET', '/api/auth/me', as(gi))).status).toBe(401);
     expect(await webSignIn(h, gi.google)).toEqual({ error: 'not-linked' });
+  });
+
+  it("a reset link used closes the old session's live socket at once, not at its next check a minute on", async () => {
+    const gi = await member('Gi', 'user');
+    const ws = new WebSocket(h.url.replace(/^http/, 'ws') + '/api/live/socket', socketProtocols({ token: gi.token }));
+    await new Promise((resolve) => ws.addEventListener('message', resolve, { once: true })); // the snapshot every socket gets at once
+    await superMode(admin, true);
+    const reset = await api<{ inviteToken: string }>(h, 'POST', `/api/users/${gi.id}/invites`, as(admin));
+    await superMode(admin, false);
+
+    await webSignIn(h, account('Gi'), { invite: reset.body.inviteToken });
+
+    // Closing or closed: local workerd sends its close frame here but does not finish the handshake, so no close event.
+    await waitFor(async () => ws.readyState >= WebSocket.CLOSING, 5000).catch(() => undefined); // far under the check's minute
+    expect(ws.readyState).toBeGreaterThanOrEqual(WebSocket.CLOSING);
+    ws.close();
   });
 
   // ------------------------------------------------------------ taking over someone else's account (docs/accounts-and-roles.md, "Why")

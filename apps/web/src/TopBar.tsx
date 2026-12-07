@@ -7,6 +7,7 @@ import { t } from './i18n.ts';
 import { signOut, SyncWarnings } from './Shell.tsx';
 import { AppButton } from './ui/AppButton.tsx';
 import { FloatingSearchButton, SearchButton } from './ui/CommandPalette.tsx';
+import { usePhone } from './ui/usePhone.ts';
 import { useWide } from './ui/useWide.ts';
 import { Dropdown } from './ui/Dropdown.tsx';
 import { ArrowsRightLeftIcon, BugIcon, CheckIcon, ChevronLeftIcon, CloudOffIcon, CogIcon, LogoIcon, SignOutIcon } from './ui/icons.tsx';
@@ -159,7 +160,7 @@ function OrgChoices({ me, orgs }: { me: Me; orgs: SwitchOrg[] }) {
  * organisation with two or more, what is wrong with the sync and Synka nu (nothing while all is synced), and Logga ut
  * (Lars, 2026-11-02). A dot on the picture while the sync has a problem.
  */
-function ProfileMenu({ me, sync }: { me: Me; sync: { problem: boolean; text: string } | null }) {
+function ProfileMenu({ me, sync, settings }: { me: Me; sync: { problem: boolean; text: string } | null; settings: boolean }) {
   const db = useDb();
   const orgs = useSwitchOrgs();
   const unread = useUnreadReplies();
@@ -185,7 +186,17 @@ function ProfileMenu({ me, sync }: { me: Me; sync: { problem: boolean; text: str
           <span className="text-[13px] sm:text-xs text-stone-500 dark:text-stone-400 truncate">{t('nav.settings')}</span>
         </span>
       </AppButton>
-      {/* Inställningar is the bar's cog, so not here too (Lars, 2026-11-04: one way there). */}
+      {/* Inställningar is the bar's cog, so not here too (Lars, 2026-11-04: one way there); where the bar has no cog,
+          here under the name (Lars, 2026-12-07). */}
+      {settings && (
+        <>
+          <div className={DIVIDER} />
+          <AppButton variant="plain" role="menuitem" className={ROW} href={href({ page: 'admin' })}>
+            <CogIcon className="size-[18px] sm:size-4 shrink-0" />
+            {t('nav.admin')}
+          </AppButton>
+        </>
+      )}
       {orgs.length > 0 && (
         <>
           <div className={DIVIDER} />
@@ -226,8 +237,8 @@ function ProfileMenu({ me, sync }: { me: Me; sync: { problem: boolean; text: str
   );
 }
 
-/** The bar's right end: the cloud while the sync has a problem, and the picture's menu. */
-function BarEnd({ me }: { me: Me }) {
+/** The bar's right end: the cloud while the sync has a problem, the cog unless the page has Inställningar, and the picture's menu. */
+function BarEnd({ me, cog }: { me: Me; cog: boolean }) {
   const sync = useSync();
   const wide = useWide();
   return (
@@ -236,10 +247,12 @@ function BarEnd({ me }: { me: Me }) {
       {/* Beside the cog where there is room; on a phone it floats at the bottom left. */}
       {wide ? <SearchButton className={`size-9 touch:size-11 rounded-full flex items-center justify-center text-stone-700 dark:text-stone-200 cursor-pointer ${LIFTED}`} iconClassName="size-4" /> : <FloatingSearchButton />}
       {/* Inställningar a click away on every page, as the presentation's bar has it (Lars, 2026-11-02). */}
-      <a href={href({ page: 'admin' })} aria-label={t('nav.admin')} title={t('nav.admin')} className={`size-9 touch:size-11 rounded-full flex items-center justify-center text-stone-700 dark:text-stone-200 no-underline ${LIFTED}`}>
-        <CogIcon className="size-4" />
-      </a>
-      <ProfileMenu me={me} sync={sync} />
+      {cog && (
+        <a href={href({ page: 'admin' })} aria-label={t('nav.admin')} title={t('nav.admin')} className={`size-9 touch:size-11 rounded-full flex items-center justify-center text-stone-700 dark:text-stone-200 no-underline ${LIFTED}`}>
+          <CogIcon className="size-4 touch:size-5" />
+        </a>
+      )}
+      <ProfileMenu me={me} sync={sync} settings={!cog} />
     </div>
   );
 }
@@ -262,23 +275,33 @@ export function BackToPresentations() {
 /**
  * The bar at the top: the logo, on a phone too (Lars, 2026-11-02); at the right the picture (the start page's + is in
  * its heading row). A presentation has a bar of its own. The warnings under it, unless Inställningar covers it and
- * shows them itself.
+ * shows them itself. `title`: on the start page, the church's name, which a phone shows in place of the app's (Lars,
+ * 2026-12-06), Inställningar then in the picture's menu rather than a cog here.
  */
-export function TopBar({ me, warnings }: { me: Me; warnings: boolean }) {
+export function TopBar({ me, warnings, title }: { me: Me; warnings: boolean; title?: string }) {
+  const named = usePhone() && title !== undefined;
   return (
     <>
       <nav data-window-bar className="relative flex items-center justify-between gap-3 px-4 h-14 sm:h-13 shrink-0 sm:border-b-[0.5px] sm:border-separator bg-ground">
-        <div className="flex items-center gap-3">
-          <a href={href({ page: 'presentations' })} className="flex items-center gap-2 text-sky-500 hover:text-sky-600 no-underline">
-            <LogoIcon className="size-6" />
-            <span className="text-sm font-semibold uppercase tracking-wide whitespace-nowrap">
-              <span className="text-sky-500">Gospel</span> <span className="text-sky-400">Presenter</span>
-            </span>
+        <div className="flex items-center gap-3 min-w-0">
+          {/* The app's name for a screen reader while the church's shows: the way to the start page, as everywhere. */}
+          <a href={href({ page: 'presentations' })} aria-label={named ? 'Gospel Presenter' : undefined} className="flex items-center gap-2 min-w-0 text-sky-500 hover:text-sky-600 no-underline">
+            <LogoIcon className="size-6 shrink-0" />
+            {named ? (
+              // The page's own heading says it to a screen reader.
+              <span aria-hidden="true" className="text-[17px] font-semibold text-stone-900 dark:text-stone-100 truncate">
+                {title}
+              </span>
+            ) : (
+              <span className="text-sm font-semibold uppercase tracking-wide whitespace-nowrap">
+                <span className="text-sky-500">Gospel</span> <span className="text-sky-400">Presenter</span>
+              </span>
+            )}
           </a>
-          <span className="inline-flex items-center rounded-full bg-orange-500 px-2.5 shrink-0 py-0.5 text-xs font-semibold text-white">{t('app.beta')}</span>
+          {!named && <span className="inline-flex items-center rounded-full bg-orange-500 px-2.5 shrink-0 py-0.5 text-xs font-semibold text-white">{t('app.beta')}</span>}
         </div>
         <span className="flex-1" />
-        <BarEnd me={me} />
+        <BarEnd me={me} cog={!named} />
       </nav>
       {warnings && <SyncWarnings />}
     </>

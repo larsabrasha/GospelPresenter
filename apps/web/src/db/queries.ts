@@ -49,8 +49,6 @@ export interface TrashEntry {
   name: string;
   /** The date of a presentation or an event, the author of a song. */
   detail: string | null;
-  /** A template's, for its weekday, time and place. */
-  template?: Presentation;
   deletedAt: number;
 }
 

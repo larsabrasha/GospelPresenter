@@ -3,7 +3,7 @@
 // a filter, a month above it, the past too; Tabell as a sheet; a search; the view and the filters are this device's.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { createPresentation, openPresentations, setUpHost } from './flows.ts';
+import { createPresentation, openPresentations, setUpHost, openStartSearch } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -58,6 +58,7 @@ test('Datum, a filter in a dropdown, chooses a past month or a day in it, says w
   await setUpHost(host);
   await threePresentations(page);
   const lastWeek = fromToday(-7);
+  await openStartSearch(page);
   const datum = page.getByRole('button', { name: 'Datum', exact: true });
   const picker = page.getByRole('dialog', { name: 'Datum' });
 
@@ -103,6 +104,7 @@ test('the search finds an event by a name in its fields, past ones too', async (
   const page = host.page;
   await setUpHost(host);
   await threePresentations(page);
+  await openStartSearch(page);
 
   await page.getByRole('searchbox', { name: 'Sök' }).fill('förra');
 
@@ -116,10 +118,81 @@ test('the search field fills its grey pill, so a tap anywhere on it lands in the
   await setUpHost(host);
   await createPresentation(page, 'Nästa vecka', fromToday(7));
   await openPresentations(page);
+  await openStartSearch(page);
   const field = page.getByRole('searchbox', { name: 'Sök' });
 
   const [fieldBox, pillBox] = await Promise.all([field.boundingBox(), field.locator('..').boundingBox()]);
 
   // The pill's padding and icon take about 50 px; before, the field was only as wide as its placeholder.
   expect(fieldBox!.width).toBeGreaterThan(pillBox!.width - 60);
+});
+
+test('on a phone the church’s name is in the bar, Inställningar in the picture’s menu, the search and ⋯ share a capsule, + is beside it, and the search opens with the filters under it', async () => {
+  // Arrange: next week's and last week's presentation, on a phone.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Nästa vecka', fromToday(7));
+  await createPresentation(page, 'Förra veckan', fromToday(-7));
+  await openPresentations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bar = page.getByRole('navigation');
+  await expect(bar).toContainText('Lilla Kyrkan');
+  await expect(bar.getByRole('link', { name: 'Inställningar' })).toHaveCount(0);
+  await page.getByTestId('me').click();
+  await expect(page.getByRole('menuitem', { name: 'Inställningar', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveCount(0);
+  const plusBox = await page.getByRole('button', { name: 'Ny', exact: true }).boundingBox();
+  const moreBox = await page.getByRole('button', { name: 'Fler val' }).boundingBox();
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/start-phone.png` });
+
+  // Act: the search from the capsule.
+  await page.getByRole('button', { name: 'Sök', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('förra');
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/start-phone-search.png` });
+
+  // Assert: + is in the capsule's row, at its right; the search is on a row of its own with the filters under it, the
+  // views and ⋯ still there; it found last week's; ✕ empties and closes it.
+  expect(Math.abs((plusBox?.y ?? 0) - (moreBox?.y ?? 99))).toBeLessThan(2);
+  expect(plusBox?.x ?? 0).toBeGreaterThan(moreBox?.x ?? 999);
+  await expect(page.getByRole('radio', { name: 'Lista' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fler val' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Med presentation' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Förra veckan/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Nästa vecka/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stäng sökningen' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Nästa vecka/ })).toBeVisible();
+  if (process.env.GP_SHOTS) {
+    await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Sök', exact: true }).click();
+    await page.screenshot({ path: `${process.env.GP_SHOTS}/start-phone-dark.png` });
+  }
+});
+
+test('on a phone a filter on keeps the search open, through a reload, until its ✕ turns the filters off', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Nästa vecka', fromToday(7));
+  await openPresentations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Sök', exact: true }).click();
+  await page.getByRole('button', { name: 'Med presentation' }).click();
+
+  // Act
+  await page.reload();
+
+  // Assert
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'true');
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/start-phone-filtered.png` });
+  await page.getByRole('button', { name: 'Stäng sökningen' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sök', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'false');
 });

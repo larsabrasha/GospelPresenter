@@ -29,17 +29,16 @@ import { EventsPrint } from './calendar/EventsPrint.tsx';
 import { usePrint } from '../ui/print.tsx';
 import { dateLabel, localToday, monthTitle } from './dashboard.ts';
 import { DateChip } from './DateChip.tsx';
-import { StartFilters, useStartFlags } from './StartFilters.tsx';
+import { filtering, NO_FLAGS, StartSearch, useStartFlags } from './StartFilters.tsx';
 import { useRentals } from './calendar/Rentals.tsx';
-import { START_VIEWS, StartMore, StartNew, StartViews, type StartView } from './StartHeader.tsx';
+import { START_VIEWS, StartCapsule, StartNew, StartViews, type StartView } from './StartHeader.tsx';
 import { UndatedRows } from './StartRows.tsx';
-import { nextDate } from './templates.ts';
 import { TemplatePicker } from './TemplatePicker.tsx';
 import { detailsArgs, PresentationDetailsDialog } from './presentation-editor/PresentationDetailsDialog.tsx';
 
 /**
- * "Skapa presentation": the details dialog, prefilled (spec 03, PRES-A2). From a
- * template, its name, the next date of its weekday, its time and its place (PRES-A3).
+ * "Skapa presentation", Bara en presentation of Ny händelse: the details dialog, prefilled (spec 03, PRES-A2). From a
+ * template, its name (PRES-A3); no date, time or place, which are an event's (Lars, 2026-12-07).
  */
 function CreatePresentationDialog({ template, onClose }: { template: Presentation | null; onClose: () => void }) {
   const db = useDb();
@@ -48,9 +47,6 @@ function CreatePresentationDialog({ template, onClose }: { template: Presentatio
     <PresentationDetailsDialog
       initial={{
         name: template?.name ?? t('presentations.defaultName'),
-        date: template ? nextDate(template) : '',
-        time: template?.time ?? '',
-        location: template?.location ?? '',
         description: '',
       }}
       onSave={async (d) => {
@@ -157,6 +153,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const view: StartView = phone && stored === 'table' ? 'list' : (stored as StartView);
   const [flags, setFlags] = useStartFlags();
   const [query, setQuery] = useState('');
+  // The search opens from the capsule, with the filters under it (StartFilters.tsx).
+  const [searchOpen, setSearchOpen] = useState(false);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState<string | null>(null);
   const [week, setWeek] = useState(mondayOf(today));
@@ -170,8 +168,9 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const rentals = useRentals().on;
   const onlyRentals = rentals && flags.rentals;
   const filter = { presentation: flags.presentation, mine: flags.mine, rentals: onlyRentals, query, day: pickingDay ? day : null };
-  // Vecka has no search and no filters (Lars, 2026-11-30: the calendar first, on a phone); it shows every event.
-  const keep = passes(view === 'week' ? { presentation: false, mine: false, query: '', day: null } : filter, userId);
+  // The search, hidden until 🔍, searches and filters Vecka too, all but Datum (Lars, 2026-12-07; before, Vecka had
+  // none: 2026-11-30).
+  const keep = passes(filter, userId);
   const rows = useDataReading((db) => calendarList(db, scope), [JSON.stringify(scope)], CALENDAR_READS);
   // The days with an event the filters other than the day let through, in the month Datum's dropdown shows, read whether
   // Datum is on or not: its dots.
@@ -205,6 +204,57 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && view !== 'week';
   const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals ? t('presentations.noneThen') : t('start.noMatch');
   const startCreating = () => (templates?.length ? setPicking(true) : setCreating({ template: null }));
+  // The search shows while opened, and while a filter is on, so a narrowed list says why; in any view but
+  // an empty church's. Datum has no say over Vecka, which has its own days.
+  const searchShown = !empty && (searchOpen || filtering({ ...flags, calendar: pickingDay }, rentals));
+  // A filter changed keeps the search open, so the last one turned off does not close it with the filters.
+  const changeFlags = (f: typeof flags) => {
+    setSearchOpen(true);
+    setFlags(f);
+  };
+  const closeSearch = () => {
+    setQuery('');
+    setFlags(NO_FLAGS);
+    setSearchOpen(false);
+  };
+  const dateChip = (
+    <DateChip
+      on={flags.calendar}
+      text={day ? dateLabel(day, today, false) : monthTitle(month, today)}
+      month={month}
+      onMonth={(m) => {
+        setMonth(m);
+        setDay(null);
+      }}
+      day={day}
+      today={today}
+      days={days}
+      onPick={(d) => {
+        setDay(d);
+        if (!flags.calendar) changeFlags({ ...flags, calendar: true });
+      }}
+      onClear={() => {
+        setDay(null);
+        changeFlags({ ...flags, calendar: false });
+      }}
+    />
+  );
+  // The views, the capsule of the search and ⋯, and +.
+  const headingRow = (
+    <>
+      {!empty && <StartViews value={view} onChange={setView} phone={phone} />}
+      {/* On a phone the rest at the right, the views or not. */}
+      <span className="flex-1" />
+      <StartCapsule
+        onSearch={!empty ? () => (searchShown ? closeSearch() : setSearchOpen(true)) : undefined}
+        searching={searchShown}
+        onImport={() => setImporting(true)}
+        onPrint={() => void printList()}
+        manageTemplates={manageTemplates}
+      />
+      <StartNew onClick={() => setNewEvent(true)} />
+    </>
+  );
   useShortcutGroup(KEYS);
   usePageKeys((e) => {
     if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !picking && !creating && !newEvent) {
@@ -217,20 +267,26 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // (Lars, 2026-11-28); Lista keeps the reading column, and so do the title and the filters over every view (Lars,
   // 2026-11-30: the top stays as on Lista).
   const wide = view !== 'list' && !empty;
-  const column = wide ? 'w-full sm:w-180 self-center' : '';
+  // Lista's column is 720 px with the container's 12 px padding inside it; here the padding is the column's own, so
+  // the heading stays put as the views change (Lars, 2026-12-07). `mx-auto` for a block, where `self-center` does nothing.
+  const column = wide ? 'w-full sm:w-180 sm:px-3 self-center mx-auto' : '';
   return (
     <PageContainer maxWidthClass={wide ? 'sm:w-full max-w-[1600px]' : undefined}>
       <div className={column}>
-        <PageHeader title={orgName} large>
-          {/* The views and ⋯ a group of their own, set apart from + (Lars, 2026-11-30), which does, not shows. */}
-          <span className="flex items-center gap-5 max-sm:gap-3">
-            <span className="flex items-center gap-2 max-sm:gap-1.5">
-              {!empty && <StartViews value={view} onChange={setView} phone={phone} />}
-              <StartMore onImport={() => setImporting(true)} onPrint={() => void printList()} manageTemplates={manageTemplates} />
-            </span>
-            <StartNew onClick={() => setNewEvent(true)} />
-          </span>
-        </PageHeader>
+        {/* One heading row at every width (Lars, 2026-12-07: a computer as a phone): the views, the capsule of the
+            search and ⋯, and +; the search opens on a row of its own under it, the row staying. A phone has the
+            church's name in the bar (TopBar.tsx), the row close under it where the title would have stood. */}
+        {phone && <h1 className="sr-only">{orgName}</h1>}
+        <div className={phone ? '-mt-5' : ''}>
+          {phone ? (
+            <div className="flex items-center gap-2 px-2">{headingRow}</div>
+          ) : (
+            <PageHeader title={orgName} large>
+              <span className="flex items-center gap-2">{headingRow}</span>
+            </PageHeader>
+          )}
+          {searchShown && <StartSearch query={query} onQuery={setQuery} onClose={closeSearch} focus={searchOpen} flags={flags} onFlags={changeFlags} date={view !== 'week' && dateChip} rentals={rentals} />}
+        </div>
       </div>
       {ownLive && (
         <div className={column}>
@@ -282,43 +338,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       )}
       {page && counts && !empty && (
         <div className="space-y-4">
-          {view !== 'week' && (
-          <div className={`${column} mx-auto space-y-4`}>
-            <StartFilters
-              rentals={rentals}
-              flags={flags}
-              onFlags={setFlags}
-              query={query}
-              onQuery={setQuery}
-              date={
-                  <DateChip
-                    on={flags.calendar}
-                    text={day ? dateLabel(day, today, false) : monthTitle(month, today)}
-                    month={month}
-                    onMonth={(m) => {
-                      setMonth(m);
-                      setDay(null);
-                    }}
-                    day={day}
-                    today={today}
-                    days={days}
-                    onPick={(d) => {
-                      setDay(d);
-                      if (!flags.calendar) setFlags({ ...flags, calendar: true });
-                    }}
-                    onClear={() => {
-                      setDay(null);
-                      setFlags({ ...flags, calendar: false });
-                    }}
-                  />
-              }
-            />
-          </div>
-          )}
           {view === 'list' && plain && !past && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
-          {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} />}
+          {view === 'list' && !!shown?.length && <EventList rows={shown} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && !shown.length && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}
-          {view === 'table' && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} />}
+          {view === 'table' && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} emptyClassName={column} />}
           {view === 'week' && shown && <WeekView rows={shown} week={week} onWeek={setWeek} today={today} onSlot={setNewEvent} />}
           {/* The past where the list ends, a quiet button, not a link at the top (Lars, 2026-11-28). */}
           {plain && (past || counts.past > 0) && (

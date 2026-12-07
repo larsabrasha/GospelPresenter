@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeAdmin, dragTo, createPresentation, createSong, openAdmin, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
+import { addSongs, closeAdmin, dragTo, createPresentation, createSong, openAdmin, openInfo, openPresentations, setUpHost, startPage, newEventFrom, openStartSearch } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -20,7 +20,9 @@ function fromToday(days: number): string {
 
 /** A picture for whoever checks the look by eye, when GP_SHOTS names a folder. */
 async function shot(page: Page, name: string) {
-  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/${name}.png`, fullPage: true });
+  if (!process.env.GP_SHOTS) return;
+  await page.waitForTimeout(400); // a sheet slides in for 300 ms: the picture once it stands still
+  await page.screenshot({ path: `${process.env.GP_SHOTS}/${name}.png`, fullPage: true });
 }
 
 /** The start page, under the church's name. */
@@ -65,7 +67,7 @@ test('an event from Ny händelse gets a member in a field and a Program, whose p
   await openCalendar(page);
 
   await page.getByRole('button', { name: 'Ny händelse' }).first().click();
-  await page.getByRole('button', { name: /^Gudstjänst/ }).click();
+  await newEventFrom(page, /^Gudstjänst/);
   await expect(page.getByRole('combobox', { name: 'Predikan' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Predikan' }).fill('Ann');
   await page.getByRole('option', { name: /Anna/ }).click();
@@ -119,7 +121,7 @@ test('an event template naming a presentation template gives an event from + its
   await openCalendar(page);
 
   await startPage(page).click();
-  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst.*Presentation: Söndag/ }).click();
+  await newEventFrom(page, /^Gudstjänst/);
 
   await expect(page.getByRole('combobox', { name: 'Predikan' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Program' })).toContainText('Härlig är jorden');
@@ -138,6 +140,77 @@ test('a presentation made with a date is in Kalender, its event', async () => {
   await expect(page.getByRole('link', { name: /^Advent/ })).toBeVisible();
 });
 
+test('Ny händelse lists Mallar and Utan mall, then asks the date and times in a second step that Escape leaves', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startPage(page).click();
+  const first = page.getByRole('dialog', { name: 'Ny händelse' });
+
+  // Act
+  await expect(first.getByRole('list', { name: 'Mallar' })).toContainText('11:00–12:00');
+  await shot(page, 'new-event-phone');
+  await first.getByRole('list', { name: 'Utan mall' }).getByRole('button', { name: /^Tom händelse/ }).click();
+  const second = page.getByRole('dialog', { name: 'Tom händelse' });
+  await expect(second.getByLabel('Börjar')).toHaveValue('11:00');
+  await expect(second.getByLabel('Titel')).toHaveValue('');
+  await expect(second.getByRole('button', { name: 'Tillbaka' })).toBeVisible();
+  await shot(page, 'new-event-when-phone');
+  await page.keyboard.press('Escape');
+
+  // Assert: back at the first step, nothing made.
+  await expect(first).toBeVisible();
+  await expect(second).toHaveCount(0);
+});
+
+test("Ny händelse's second step has the template's name as the title, and another typed there names the event", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await startPage(page).click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
+  const when = page.getByRole('dialog', { name: 'Gudstjänst' });
+  await expect(when.getByLabel('Titel')).toHaveValue('Gudstjänst');
+
+  // Act
+  await when.getByLabel('Titel').fill('Julbön');
+  await when.getByRole('button', { name: 'Skapa', exact: true }).click();
+
+  // Assert: the event's page, its title the one typed.
+  await expect(page.getByRole('textbox', { name: 'Titel' })).toHaveValue('Julbön');
+});
+
+test("an event template's Veckodag is named in Ny händelse, and the event's date starts on its next one", async () => {
+  // Arrange: a template Gudstjänst at 11:00, on Sundays.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await page.goto(new URL('/calendar/templates', page.url()).href);
+  await page.getByRole('button', { name: 'Ny mall' }).click();
+  await page.getByLabel('Titel').fill('Gudstjänst');
+  await page.getByRole('button', { name: /^Tid: / }).click();
+  await page.getByRole('combobox', { name: 'Veckodag' }).selectOption({ label: 'Söndag' });
+  await expect(page.getByRole('button', { name: /^Tid: / })).toContainText('Söndag · 11:00–12:00');
+  await page.keyboard.press('Escape');
+  const now = new Date();
+  const days = (7 - now.getDay()) % 7 || (now.getHours() >= 11 ? 7 : 0);
+  await openCalendar(page);
+
+  // Act
+  await startPage(page).click();
+  const first = page.getByRole('dialog', { name: 'Ny händelse' });
+  await expect(first.getByRole('list', { name: 'Mallar' })).toContainText('Söndag · 11:00–12:00');
+  await first.getByRole('button', { name: /^Gudstjänst/ }).click();
+
+  // Assert: the coming Sunday, today while 11:00 is still to come.
+  await expect(page.getByRole('dialog', { name: 'Gudstjänst' }).getByLabel('Datum')).toHaveValue(fromToday(days));
+});
+
 test('"Med presentation" shows only the events that have a presentation, and is still chosen after a reload', async () => {
   host = await launch();
   const page = host.page;
@@ -145,12 +218,12 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await createPresentation(page, 'Advent', fromToday(7), '11:00');
   await openCalendar(page);
   await page.getByRole('button', { name: 'Ny', exact: true }).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Fredagscafé');
+  await newEventFrom(page, /^Tom händelse/, 'Fredagscafé');
   await openCalendar(page);
   await expect(page.getByRole('link', { name: /^Fredagscafé/ })).toBeVisible();
   await shot(page, 'start-today');
 
+  await openStartSearch(page);
   await page.getByRole('button', { name: 'Med presentation' }).click();
 
   await expect(page.getByRole('link', { name: /^Fredagscafé/ })).toHaveCount(0);
@@ -169,6 +242,7 @@ test('Rensa shows while a filter is on, and turns every filter off', async () =>
   await setUpHost(host);
   await createPresentation(page, 'Advent', fromToday(7), '11:00');
   await openCalendar(page);
+  await openStartSearch(page);
   await expect(page.getByRole('button', { name: 'Rensa' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Med presentation' }).click();
   await page.getByRole('button', { name: 'Mina' }).click();
@@ -189,7 +263,7 @@ test('the pill by an event’s title, Intern on a new event, is kept when Publik
   await setUpHost(host);
   await openCalendar(page);
   await page.getByRole('button', { name: 'Ny händelse' }).first().click();
-  await page.getByRole('button', { name: /^Gudstjänst/ }).click();
+  await newEventFrom(page, /^Gudstjänst/);
   await expect(page.getByRole('button', { name: 'Vem som ser händelsen: Intern' })).toBeVisible();
 
   // Act
@@ -216,7 +290,7 @@ test('an event’s Anteckning, told to be seen only in the app, is kept', async 
   await setUpHost(host);
   await openCalendar(page);
   await page.getByRole('button', { name: 'Ny händelse' }).first().click();
-  await page.getByRole('button', { name: /^Gudstjänst/ }).click();
+  await newEventFrom(page, /^Gudstjänst/);
   const note = page.getByRole('textbox', { name: 'Anteckning' });
 
   // Act
@@ -253,9 +327,7 @@ test('Lokaler: a room made under Inställningar is taken by an event, and anothe
   for (const title of ['Fika', 'Bön']) {
     await openCalendar(page);
     await startPage(page).click();
-    await page.getByRole('button', { name: /^Tom händelse/ }).click();
-    await page.getByLabel('Titel').fill(title);
-    await page.getByLabel('Titel').blur();
+    await newEventFrom(page, /^Tom händelse/, title);
 
     // Act: the place chip under the title opens Plats, the church's rooms in it.
     await page.getByTestId('event-place').getByRole('button').click();
@@ -289,9 +361,7 @@ async function weekWithFika(page: Page, rooms = ['Lillsalen']) {
   await closeAdmin(page);
   await openCalendar(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Fika');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Fika');
   await page.getByTestId('event-place').getByRole('button').click();
   for (const room of rooms) await page.getByRole('dialog', { name: 'Plats' }).getByRole('menuitemcheckbox', { name: room }).click();
   await page.getByRole('dialog', { name: 'Plats' }).getByRole('button', { name: 'Stäng', exact: true }).first().click();
@@ -307,12 +377,17 @@ test('a free hour tapped in Vecka books it: the event takes that hour and the ro
   await setUpHost(host);
   await weekWithFika(page);
 
-  // Act: 14:00 on the week's first day, Lillsalen, the built-in Gudstjänst.
+  // Act: 14:00 on the week's first day, the built-in Gudstjänst, then Lillsalen in the second step.
   await page.getByRole('button', { name: /kl 14:00$/ }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Ny händelse' });
-  await expect(dialog.getByLabel('Tid')).toHaveValue('14:00');
-  await dialog.getByRole('button', { name: 'Lillsalen' }).click();
-  await dialog.getByRole('button', { name: /^Gudstjänst/ }).click();
+  // The template's own 11:00 is not shown over the hour tapped.
+  await expect(page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('list', { name: 'Mallar' })).not.toContainText('11:00');
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
+  const when = page.getByRole('dialog', { name: 'Gudstjänst' });
+  await expect(when.getByLabel('Börjar')).toHaveValue('14:00');
+  await expect(when.getByLabel('Slutar')).toHaveValue('15:00');
+  await when.getByRole('button', { name: 'Lillsalen' }).click();
+  await shot(page, 'new-event-when');
+  await when.getByRole('button', { name: 'Skapa', exact: true }).click();
 
   // Assert: the event is 14–15 in Lillsalen, and Vecka shows it.
   await expect(page.getByRole('button', { name: /^Tid: / })).toContainText('14:00–15:00');
@@ -375,7 +450,7 @@ test('an event in two rooms is one block in Vecka, naming both, and stays while 
   await expect(fika).not.toContainText('Kyrksalen');
 });
 
-test('Vecka on a phone has no search or filters, and its rooms in a dropdown that hides a room unticked', async () => {
+test('Vecka on a phone hides the search until 🔍, and has its rooms in a dropdown that hides a room unticked', async () => {
   // Arrange
   host = await launch();
   const page = host.page;
@@ -390,10 +465,32 @@ test('Vecka on a phone has no search or filters, and its rooms in a dropdown tha
   await page.getByRole('dialog', { name: 'Lokaler' }).getByRole('checkbox', { name: 'Lillsalen' }).uncheck();
   await page.keyboard.press('Escape');
 
-  // Assert: the search is gone, Fika with Lillsalen, and the chip says what is left.
+  // Assert: no search until 🔍, Fika with Lillsalen, and the chip says what is left.
   await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Fika/ })).toHaveCount(0);
   await expect(chip).toContainText('Utan lokal');
+});
+
+test('the search on a phone searches Vecka too, with the filters but Datum', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fika = page.getByRole('link', { name: /^Fika/ });
+  await expect(fika.first()).toBeVisible();
+
+  // Act
+  await page.getByRole('button', { name: 'Sök', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('ingen sådan');
+
+  // Assert
+  await expect(fika).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mina' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Datum', exact: true })).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('fika');
+  await expect(fika.first()).toBeVisible();
 });
 
 test('Nollställ on an iPhone empties the end time: the field has no value attribute to go back to', async () => {
@@ -403,9 +500,7 @@ test('Nollställ on an iPhone empties the end time: the field has no value attri
   await setUpHost(host);
   await openCalendar(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Fika');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Fika');
   await page.getByRole('button', { name: /^Tid: / }).click();
   const end = page.getByRole('dialog', { name: 'Tid' }).getByLabel('Sluttid', { exact: true });
   await expect(end).toHaveValue('12:00');
@@ -433,9 +528,7 @@ test('a song added to an event’s Program through Lägg till is its presentatio
   await closeAdmin(page);
   await openCalendar(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Gudstjänst');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Gudstjänst');
   const program = page.getByRole('region', { name: 'Program' });
 
   // Act: a song from the library, then a programme point after it, then the point dragged above it, as in the
@@ -468,9 +561,7 @@ test('what is added to an event’s Program goes after the selected item, and la
   await setUpHost(host);
   await openCalendar(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Gudstjänst');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Gudstjänst');
   const program = page.getByRole('region', { name: 'Program' });
   const rows = program.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem');
   const addPoint = async (name: string) => {
@@ -501,7 +592,7 @@ test('an empty Program says what belongs there, and gives way to the list once s
   await setUpHost(host);
   await openCalendar(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  await newEventFrom(page, /^Tom händelse/);
   const program = page.getByRole('region', { name: 'Program' });
   await expect(program.getByRole('heading', { name: 'Inget program än' })).toBeVisible();
   // No presentation template in a new church, so nothing to start from.
@@ -543,7 +634,7 @@ test('Börja från en mall… in an empty Program opens the presentation templat
   await addSongs(page, ['Härlig är jorden']);
   await page.goto(new URL('/', page.url()).href);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
+  await newEventFrom(page, /^Tom händelse/);
   const program = page.getByRole('region', { name: 'Program' });
 
   // Act
@@ -561,9 +652,7 @@ test('a presentation opened from its event’s Program goes back to the event by
   await setUpHost(host);
   await openCalendar(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Gudstjänst');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Gudstjänst');
   const program = page.getByRole('region', { name: 'Program' });
   await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Programpunkt' }).click();
@@ -600,9 +689,7 @@ test('Lägg till’s menu in an event’s Program is whole on a phone when the P
   await page.setViewportSize({ width: 390, height: 844 });
   await openCalendar(page);
   await startPage(page).click();
-  await page.getByRole('button', { name: /^Tom händelse/ }).click();
-  await page.getByLabel('Titel').fill('Gudstjänst');
-  await page.getByLabel('Titel').blur();
+  await newEventFrom(page, /^Tom händelse/, 'Gudstjänst');
   const program = page.getByRole('region', { name: 'Program' });
   await program.getByRole('button', { name: 'Lägg till', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Programpunkt' }).click();

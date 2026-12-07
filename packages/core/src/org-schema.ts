@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 33;
+export const SCHEMA_VERSION = 34;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -71,6 +71,7 @@ const eventNoteDdl = 'ALTER TABLE events ADD COLUMN note TEXT';
 
 /** Who rents the room an event takes, and how to reach them (docs/planning.md, "Rentals", schema 33). */
 const eventRenterDdl = ['ALTER TABLE events ADD COLUMN renter TEXT', 'ALTER TABLE events ADD COLUMN renter_contact TEXT'];
+const eventWeekdayDdl = 'ALTER TABLE events ADD COLUMN weekday INTEGER';
 
 /** The church's rooms and the events that take them (docs/planning.md, "Rooms", schema 31). */
 const roomsDdl = [
@@ -133,6 +134,7 @@ export const orgDdl: string[] = [
   ...eventsDdl,
   eventNoteDdl,
   ...eventRenterDdl,
+  eventWeekdayDdl,
   ...roomsDdl,
   ...orgIndexes,
 ];
@@ -263,6 +265,8 @@ export const orgMigrations: Record<number, string[]> = {
   32: [eventNoteDdl, "UPDATE events SET visibility = 'hidden', busy_word = NULL WHERE visibility NOT IN ('hidden', 'shown') OR busy_word IS NOT NULL"],
   // Uthyrning, an experiment: who rents the room and how to reach them (Lars, 2026-11-30).
   33: eventRenterDdl,
+  // A template's weekday, as presentation templates have one: Ny händelse's date starts on its next one (Lars, 2026-12-07).
+  34: [eventWeekdayDdl],
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

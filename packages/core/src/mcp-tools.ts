@@ -161,9 +161,9 @@ const TOOLS: Record<string, Tool<z.ZodType>> = {
   }),
   list_templates: tool({
     kind: 'read',
-    description: 'Lists the templates a new presentation can start from, with their weekday (0 Sunday, 1 Monday, ... 6 Saturday), time and place.',
+    description: 'Lists the templates a new presentation can start from, by name; the day, time and place are an event template\'s (list_event_templates).',
     args: z.object({}),
-    run: async (_a, cx) => ((await templatesView(LOCALE, cx.sql)) as Row[]).map((r) => pick(r, ['id', 'name', 'weekday', 'time', 'location'])),
+    run: async (_a, cx) => ((await templatesView(LOCALE, cx.sql)) as Row[]).map((r) => pick(r, ['id', 'name'])),
   }),
   create_presentation: tool({
     kind: 'change',

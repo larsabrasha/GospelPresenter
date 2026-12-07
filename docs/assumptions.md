@@ -42,7 +42,7 @@ Where the spec and ADR 0007 leave a choice open, the conservative one, written d
   enhet."). Changes of different fields both land, whichever came first. `updated_at` only moves forward. As Figma,
   Linear and the offline-first apps merge, field by field; it rests on the devices' clocks, so one ahead wins against
   others; a logical clock (HLC) in the same columns would end that. On the server a change's time is at most its own
-  clock and 10 minutes (`CLOCK_AHEAD_MS`, `changeTime`), so a device far ahead does not lock the row against every
+  clock and 10 minutes (`CLOCK_AHEAD_MS`, `clampChangeTime`, for every mutator's `at`), so a device far ahead does not lock the row against every
   later change; on the device its own time is kept until the server's row comes back. Presentations' fields and songs' parts
   follow the server's order still. No change is refused for its age alone.
 - **An item is named after what it shows** (Lars, 2026-11-17): a renamed song, slideshow, picture, sound or video

@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { SHEET_ROW } from './Sheet.tsx';
 
 // The live panel's switches (Components/ToggleSwitch.razor, LivePanel.razor):
 // a checkbox drawn as a switch, in a row that is ringed while it is on.
@@ -25,7 +26,7 @@ export const SheetRows = createContext(false);
 /** The row a switch sits in, ringed in sky while on; a `cell` of a group (PanelGroup) plain, its switch saying it. */
 function rowClass(on: boolean, disabled = false, cell = false, big = false): string {
   const look = big
-    ? 'min-h-12 py-2 text-[17px] text-stone-900 dark:text-stone-100'
+    ? `${SHEET_ROW} py-2 text-stone-900 dark:text-stone-100`
     : cell
     ? 'min-h-11 py-1.5 text-stone-700 dark:text-stone-200'
     : `py-2 touch:min-h-11 rounded-lg text-stone-600 dark:text-stone-300 ${on ? 'bg-sky-100 dark:bg-sky-900/30 ring-1 ring-sky-500' : 'bg-stone-100 dark:bg-raised/50'}`;

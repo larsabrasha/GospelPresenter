@@ -5,6 +5,7 @@ import { FIELD_RULES } from '../mutation.ts';
 import { eventFields, eventRooms, events, presentations, rooms } from '../schema.ts';
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 import { eventDescription, eventLocation, eventTime } from './presentations.ts';
+import { updateLinkedEvents } from './event-link.ts';
 import { mayChangeRental, requireRentalRight } from './rentals.ts';
 import { copyTemplate } from './templates.ts';
 
@@ -29,6 +30,8 @@ const details = {
   description: eventDescription.optional(),
   note: optionalText(EVENT_LIMITS.note).optional(),
   visibility: visibility.optional(),
+  /** A template's day of the week, 0 Sunday to 6 Saturday, as a presentation template's; an event has none. */
+  weekday: z.number().int().min(0).max(6).nullable().optional(),
 };
 
 type EventRow = typeof events.$inferSelect;
@@ -112,6 +115,8 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
     note: pick('note'),
     renter: t?.renter ?? null,
     renterContact: t?.renterContact ?? null,
+    // A template's own, a copied template's kept: the event made from one has its date instead.
+    weekday: a.isTemplate ? pick('weekday') : null,
     visibility: a.visibility ?? (t?.visibility as typeof a.visibility) ?? 'hidden',
     busyWord: null,
     presentationId: null,
@@ -179,6 +184,7 @@ export async function updateEvent(tx: Tx, a: z.output<typeof updateEventArgs>, c
   if (!row) return;
   const { id: eventId, at, ...fields } = a;
   if (row.isTemplate && fields.date !== undefined) throw new MutationError('invalid-args', 'a template has no date');
+  if (!row.isTemplate && fields.weekday !== undefined) throw new MutationError('invalid-args', 'only a template has a weekday');
   const set = { ...keepLength(row, fields), ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
   await tx
     .update(events)
@@ -280,15 +286,7 @@ async function presentationOf(tx: Tx, presentationId: string) {
  * the caller may not change); the presentation follows the event.
  */
 async function link(tx: Tx, row: EventRow, presentationId: string, at: number, ctx: MutatorCtx) {
-  const others = await tx
-    .select({ renter: events.renter })
-    .from(events)
-    .where(and(eq(events.presentationId, presentationId), ne(events.id, row.id)));
-  for (const o of others) await requireRentalRight(tx, o.renter, ctx);
-  await tx
-    .update(events)
-    .set({ presentationId: null, updatedAt: at })
-    .where(and(eq(events.presentationId, presentationId), ne(events.id, row.id)));
+  await updateLinkedEvents(tx, and(eq(events.presentationId, presentationId), ne(events.id, row.id)), { presentationId: null, updatedAt: at }, ctx);
   await tx.update(events).set({ presentationId, updatedAt: at }).where(eq(events.id, row.id));
   await followPresentation(tx, { ...row, presentationId }, at);
 }
@@ -333,7 +331,7 @@ export async function createEventFromPresentation(tx: Tx, a: z.output<typeof cre
   if (linked || (await eventOf(tx, a.eventId))) return;
   await createEvent(tx, { id: a.eventId, title: p.name.slice(0, EVENT_LIMITS.title), date: p.eventDate, time: p.time, place: p.location, description: p.description, at: a.at }, ctx);
   // One in the trash lets it go, so restoring that one does not give the presentation two events.
-  await tx.update(events).set({ presentationId: null }).where(eq(events.presentationId, p.id));
+  await updateLinkedEvents(tx, eq(events.presentationId, p.id), { presentationId: null }, ctx);
   await tx.update(events).set({ presentationId: p.id }).where(eq(events.id, a.eventId));
 }
 

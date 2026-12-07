@@ -1,13 +1,15 @@
 import { t } from '../i18n.ts';
-import { ROUND_ADD } from '../ui/AddButton.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
 import { Dropdown, MENU_ITEM } from '../ui/Dropdown.tsx';
-import { ArrowDownTrayIcon, CalendarIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, PrinterIcon, TableCellsIcon } from '../ui/icons.tsx';
+import { ArrowDownTrayIcon, CalendarIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, PrinterIcon, SearchIcon, TableCellsIcon } from '../ui/icons.tsx';
 import { href } from '../ui/router.ts';
 import { IconSegmented } from '../ui/ViewPicker.tsx';
 
 // The start page's heading row (docs/planning.md, "One list"; Lars, 2026-11-28): Lista, Tabell and Vecka as icons
-// (Kalender is a filter), ⋯ for what is done seldom, and + for Ny händelse.
+// (Kalender is a filter), ⋯ for what is done seldom, and + for Ny händelse. Since variant D of a mockup (Lars,
+// 2026-12-06; a computer as a phone, 2026-12-07) the views, then a capsule of the search and ⋯, then +, all as tall
+// as the capsule; the search opens with the filters under it. A phone has the church's name in the bar in place of a
+// heading, and Inställningar in the picture's menu.
 
 export type StartView = 'list' | 'table' | 'week';
 export const START_VIEWS: StartView[] = ['list', 'table', 'week'];
@@ -27,12 +29,23 @@ export function StartViews({ value, onChange, phone }: { value: StartView; onCha
   );
 }
 
-const ROUND_MORE = 'size-8 touch:size-10 rounded-full grid place-items-center bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2 text-sky-600 dark:text-sky-400 cursor-pointer';
+interface MoreProps {
+  onImport: () => void;
+  onPrint: () => void;
+  manageTemplates: boolean;
+}
 
-/** ⋯: Importera från Excel, Skriv ut… (the list as it shows), and for an Admin the templates of presentations and of events. */
-export function StartMore({ onImport, onPrint, manageTemplates }: { onImport: () => void; onPrint: () => void; manageTemplates: boolean }) {
+/**
+ * ⋯: Importera från Excel, Skriv ut… (the list as it shows), and for an Admin the templates of presentations and of
+ * events.
+ */
+function StartMore({ onImport, onPrint, manageTemplates, buttonClassName }: MoreProps & { buttonClassName: string }) {
   return (
-    <Dropdown menuClassName="min-w-56" button={{ className: ROUND_MORE, 'aria-label': t('start.more'), title: t('start.more') }} trigger={<EllipsisIcon className="size-4" />}>
+    <Dropdown
+      menuClassName="min-w-60"
+      button={{ className: buttonClassName, 'aria-label': t('start.more'), title: t('start.more') }}
+      trigger={<EllipsisIcon className="size-4" />}
+    >
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onImport}>
         <ArrowDownTrayIcon className="size-4" />
         {t('calendar.import')}
@@ -57,13 +70,40 @@ export function StartMore({ onImport, onPrint, manageTemplates }: { onImport: ()
   );
 }
 
+// The capsule's halves, as tall as the views beside it; each lights its own half.
+const HALF = 'relative h-8 w-10 touch:h-10 touch:w-11 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
+
+/**
+ * On a phone, the search and ⋯ in one capsule, as iOS 27's bars group their buttons (Lars, 2026-12-06: calmer than two
+ * round buttons). The search only where there is a list to search (`onSearch`), else ⋯ alone, round; it opens and
+ * closes the search's row, lit while it is open.
+ */
+export function StartCapsule({ onSearch, searching, ...more }: MoreProps & { onSearch?: () => void; searching?: boolean }) {
+  return (
+    <span className="flex shrink-0 items-center rounded-full bg-stone-200/80 dark:bg-raised text-sky-600 dark:text-sky-400">
+      {onSearch && (
+        <>
+          <AppButton variant="plain" aria-label={t('start.search')} title={t('start.search')} aria-pressed={searching} className={`${HALF} rounded-l-full ${searching ? 'bg-stone-300/70 dark:bg-raised-2' : ''}`} onClick={onSearch}>
+            <SearchIcon className="size-4" />
+          </AppButton>
+          <span aria-hidden="true" className="w-px h-4 bg-stone-400/40 dark:bg-white/15" />
+        </>
+      )}
+      <StartMore {...more} buttonClassName={`${HALF} ${onSearch ? 'rounded-r-full' : 'rounded-full'}`} />
+    </span>
+  );
+}
+
 /**
  * +: Ny händelse, its templates the choice (Lars, 2026-11-29: no menu of presentation or event before it; a template
  * gives the event its presentation, and Bara en presentation is the dialog's last row).
  */
 export function StartNew({ onClick }: { onClick: () => void }) {
+  // At the right of the capsule, as tall as it; on a phone not floating, the foot left to the search of everything
+  // (Lars, 2026-12-07).
+  const className = 'size-8 touch:size-10 shrink-0 rounded-full grid place-items-center cursor-pointer bg-sky-500 hover:bg-sky-600 text-white';
   return (
-    <AppButton variant="plain" className={ROUND_ADD} aria-label={t('start.new')} title={t('calendar.new')} data-new="" onClick={onClick}>
+    <AppButton variant="plain" className={className} aria-label={t('start.new')} title={t('calendar.new')} data-new="" onClick={onClick}>
       <PlusIcon className="size-5" strokeWidth={2.25} />
     </AppButton>
   );

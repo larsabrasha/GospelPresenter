@@ -386,15 +386,6 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('accounts, %s', (dr
     expect(await accounts.throttle.lockedUntil(['address:a'])).toBe(0);
   });
 
-  it('throttling counts an IPv6 address as its /64: another address in it is locked with it', async () => {
-    const { accounts } = await fresh(driver);
-    const p = THROTTLE.address;
-
-    for (let i = 0; i < p.free; i++) await accounts.throttle.fail(`address:2001:db8:1:2::${i.toString(16)}`, p);
-
-    expect(await accounts.throttle.lockedUntil(['address:2001:0db8:0001:0002:ffff:0:0:1'])).toBeGreaterThan(0);
-  });
-
   it('a failure counted deletes the throttle rows whose window and lock have run out', async () => {
     const { accounts, clock } = await fresh(driver);
     await accounts.throttle.fail('address:10.0.0.1', THROTTLE.address);

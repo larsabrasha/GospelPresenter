@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MutationError, type MutatorCtx, type Tx } from './base.ts';
+import { clampChangeTime, MutationError, type MutatorCtx, type Tx } from './base.ts';
 import {
   createCustomSlideArgs,
   createCustomSlide,
@@ -375,9 +375,9 @@ export function getMutator(mutatorName: string): Mutator | undefined {
   return Object.hasOwn(mutators, mutatorName) ? (mutators[mutatorName as keyof Mutators] as unknown as Mutator) : undefined;
 }
 
-/** Validates the arguments and runs the mutator. Invalid arguments are a refusal, not a crash. */
+/** Validates the arguments and runs the mutator, its time clamped. Invalid arguments are a refusal, not a crash. */
 export async function runMutator(mutator: Mutator, tx: Tx, rawArgs: unknown, ctx: MutatorCtx): Promise<void> {
   const parsed = mutator.args.safeParse(rawArgs);
   if (!parsed.success) throw new MutationError('invalid-args', parsed.error.message);
-  await mutator.run(tx, parsed.data, ctx);
+  await mutator.run(tx, clampChangeTime(parsed.data, ctx), ctx);
 }

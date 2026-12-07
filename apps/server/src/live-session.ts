@@ -13,7 +13,10 @@ import type { Accounts } from './global/index.ts';
 export const LIVE_SESSION_CHECK_MS = 60_000;
 
 /** The shortest time between two timed checks, whatever the interval (tests shorten it to nothing). */
-export const LIVE_SWEEP_MIN_MS = 1000;
+const LIVE_SWEEP_MIN_MS = 1000;
+
+/** How often the timed checks run (Node's timer, the object's alarm): every half interval, never under LIVE_SWEEP_MIN_MS. */
+export const sweepMs = (ms: number) => Math.max(ms / 2, LIVE_SWEEP_MIN_MS);
 
 /** The hash of the session token a socket was let in with, which is all it keeps. */
 export const liveTokenHash = (token: string | null) => (token ? sha256(token) : Promise.resolve(null));

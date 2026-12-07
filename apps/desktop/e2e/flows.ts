@@ -44,7 +44,13 @@ export async function adminMenu(page: Page) {
     await closeInfo(page);
     await bar.getByRole('link', { name: 'Inställningar', exact: true }).click();
   } else {
-    await page.getByRole('navigation').getByRole('link', { name: 'Inställningar', exact: true }).first().click();
+    // The bar's cog from a tablet's width; on a phone Inställningar is in the picture's menu (TopBar.tsx).
+    const cog = page.getByRole('navigation').getByRole('link', { name: 'Inställningar', exact: true }).first();
+    if (await cog.isVisible()) await cog.click();
+    else {
+      await page.getByTestId('me').click();
+      await page.getByRole('menuitem', { name: 'Inställningar', exact: true }).click();
+    }
   }
   return menu;
 }
@@ -81,6 +87,19 @@ export const startPage = (page: Page) => page.getByRole('button', { name: 'Ny', 
 export async function newPresentation(page: Page) {
   await startPage(page).click();
   await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Bara en presentation/ }).click();
+}
+
+/** The start page's search and its filters under it, hidden until 🔍 in the heading row's capsule. */
+export const openStartSearch = (page: Page) => page.getByRole('button', { name: 'Sök', exact: true }).click();
+
+/** In Ny händelse, the template or row `name` (the first step), then Skapa with its times (the second). */
+export async function newEventFrom(page: Page, name: RegExp, title?: string) {
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name }).click();
+  // The second step's title, the template's name to start with (Lars, 2026-12-07).
+  if (title !== undefined) await page.getByRole('dialog').getByLabel('Titel').fill(title);
+  await page.getByRole('button', { name: 'Skapa', exact: true }).click();
+  // The event's page, once the sheets are gone.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /** Logga ut, in the menu behind the user's picture in the bar. */
@@ -219,10 +238,25 @@ export async function createPresentation(page: Page, name: string, date?: string
   await newPresentation(page);
   const dialog = page.getByRole('dialog', { name: 'Skapa presentation' });
   await dialog.getByLabel('Namn').fill(name);
-  if (date) await dialog.getByLabel('Datum').fill(date);
-  if (time) await dialog.getByLabel('Tid').fill(time);
   await dialog.getByLabel('Namn').press('Enter');
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  if (date) await giveDate(page, date, time);
+}
+
+/**
+ * A date, and a time, given in the info sheet to a presentation without an event, as a user does since Skapa
+ * presentation asks none (Lars, 2026-12-07): the date makes the event, all day, and Hela dagen turned off its time.
+ */
+async function giveDate(page: Page, date: string, time?: string) {
+  const info = await openInfo(page);
+  await info.getByRole('button', { name: 'Redigera', exact: true }).click();
+  await info.getByLabel('Datum', { exact: true }).fill(date);
+  if (time) {
+    await info.getByRole('switch', { name: 'Hela dagen' }).click();
+    await info.getByLabel('Tid', { exact: true }).fill(time);
+    await expect(info.getByLabel('Tid', { exact: true })).toHaveValue(time);
+  }
+  await closeInfo(page);
 }
 
 /** Adds songs through the picker, each found by typing its name, and closes it. */

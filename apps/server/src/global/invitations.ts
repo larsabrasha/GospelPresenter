@@ -97,10 +97,13 @@ export class InvitationService {
 
   /** What an invitation's link shows, or null when the token is no invitation (it may be a reset link). */
   async lookup(token: string): Promise<InviteState | null> {
-    if (!token.startsWith('gpin_')) return null;
+    return token.startsWith('gpin_') ? this.lookupHash(await sha256(token)) : null;
+  }
+
+  private async lookupHash(hash: string): Promise<InviteState | null> {
     const [r] = await this.sql.all(
       'SELECT i.email, i.expires_at, i.used_at, o.name AS org_name FROM invitations i JOIN orgs o ON o.id = i.org_id WHERE i.token_hash = ?',
-      [await sha256(token)],
+      [hash],
     );
     if (!r) return null;
     if (r.used_at !== null) return { state: 'invalid' };
@@ -108,10 +111,10 @@ export class InvitationService {
     return { state: 'valid', kind: 'join', orgName: String(r.org_name), email: String(r.email) };
   }
 
-  /** The name of the organisation an invitation (by its token's hash) joins; null for a reset link or none. */
+  /** The name of the organisation a usable invitation (by its token's hash) joins; null for a reset link, or one used or expired. */
   async joining(hash: string): Promise<string | null> {
-    const [r] = await this.sql.all('SELECT o.name FROM invitations i JOIN orgs o ON o.id = i.org_id WHERE i.token_hash = ?', [hash]);
-    return r ? String(r.name) : null;
+    const s = await this.lookupHash(hash);
+    return s?.state === 'valid' ? s.orgName : null;
   }
 
   /** A usable invitation by its token's hash; an AuthError when it is used or expired; null when there is none. */

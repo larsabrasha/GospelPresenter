@@ -301,8 +301,8 @@ async function head(sql: RunSql, protocol: number): Promise<string> {
  * were left out. Each change's arguments go as the text queued, unchanged.
  */
 async function pushBody(sql: RunSql, protocol: number, limit: number | null, after: number): Promise<{ body: string; more: boolean } | null> {
-  const rows = await sql('SELECT id, name, v, args FROM _mutation ORDER BY id', []);
-  const left = rows.slice(0, limit ?? rows.length).filter((m) => Number(m[0]) > after);
+  // One past the batch read, to know whether any is left out; LIMIT -1 is SQLite's "no limit".
+  const left = await sql('SELECT id, name, v, args FROM (SELECT id, name, v, args FROM _mutation ORDER BY id LIMIT ?) WHERE id > ? ORDER BY id LIMIT ?', [limit ?? -1, after, PUSH_BATCH + 1]);
   const changes = left.slice(0, PUSH_BATCH).map((m) => `{"id":${Number(m[0])},"name":${JSON.stringify(String(m[1]))},"v":${Number(m[2])},"args":${String(m[3])}}`);
   if (!changes.length) return null;
   return { body: `{${await head(sql, protocol)},"mutations":[${changes.join(',')}]}`, more: left.length > PUSH_BATCH };

@@ -10,7 +10,6 @@ import { useWide } from '../../ui/useWide.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { ChevronDownIcon, ChevronLeftIcon, CogIcon, PlayIcon, StopIcon } from '../../ui/icons.tsx';
 import { backToTemplates, cameFrom, href, parseRoute } from '../../ui/router.ts';
-import { templateDetails } from '../templates.ts';
 import { markLiveStarting, playLiveLeaving } from './liveMotion.ts';
 import { SyncCloud } from '../../TopBar.tsx';
 import { GREEN_SHADOW, LIFTED, RED_SHADOW, ROUND_BACK } from '../../ui/glass.ts';
@@ -54,7 +53,8 @@ export function PresentationBar({
   const wide = useWide();
   // "2026-11-01 10:00 · Stora salen"; a phone has no room for the date, so it is a part of its own that hides there.
   const date = presentation.isTemplate ? null : presentation.eventDate;
-  const rest = presentation.isTemplate ? templateDetails(presentation) : [presentation.time, presentation.location].filter(Boolean).join(' · ');
+  // A template has no time or place (Lars, 2026-12-07): those are an event template's.
+  const rest = presentation.isTemplate ? '' : [presentation.time, presentation.location].filter(Boolean).join(' · ');
   const when = date || rest;
   // ‹ leads where the presentation was opened from (Lars, 2026-11-30: an event's Program, back to the event), a link
   // there; opened from the start page, or not from a page of the app, to the start page as before.

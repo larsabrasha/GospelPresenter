@@ -7,7 +7,6 @@ import { CAPTION, GROUP_ROW } from '../ui/Group.tsx';
 import { ChevronRightIcon, CloseIcon, DocumentIcon, DocumentTextIcon } from '../ui/icons.tsx';
 import { CARD } from '../ui/List.tsx';
 import { href } from '../ui/router.ts';
-import { templateDetails } from './templates.ts';
 
 /** A group of rows, hairlines between them, as Inställningar's. */
 const GROUP = `${CARD} flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator`;
@@ -49,10 +48,7 @@ export function TemplatePicker({ templates, manage, onPick, onClose }: { templat
           <AppButton key={tp.id} variant="plain" className={ROW} onClick={() => onPick(tp)}>
             <span className="flex items-center gap-3 min-w-0">
               <DocumentTextIcon className="size-5 shrink-0 text-stone-400 dark:text-stone-500" />
-              <span className="min-w-0">
-                <span className="block truncate">{tp.name}</span>
-                {templateDetails(tp) && <span className="block text-xs text-stone-500 dark:text-stone-400 truncate">{templateDetails(tp)}</span>}
-              </span>
+              <span className="min-w-0 truncate">{tp.name}</span>
             </span>
             <ChevronRightIcon className="size-4 shrink-0 text-stone-400 dark:text-stone-600" />
           </AppButton>

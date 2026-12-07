@@ -5,7 +5,7 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { FIELD_LABEL, GROUP_ROW } from '../../ui/Group.tsx';
 import { CheckIcon, ChevronRightIcon, WarningIcon } from '../../ui/icons.tsx';
-import { GROUP, Sheet } from '../../ui/Sheet.tsx';
+import { GROUP, Sheet, SHEET_ROW } from '../../ui/Sheet.tsx';
 import { CALENDAR_READS, roomClashes, rooms, whenText, type EventPage } from './data.ts';
 
 /** When a change is made, as the mutators take it. */
@@ -61,7 +61,7 @@ export function RoomTicks({ page }: { page: EventPage }) {
     <ul className={GROUP} aria-label={t('event.rooms')}>
       {all.map((r) => (
         <li key={r.id}>
-          <AppButton variant="plain" role="menuitemcheckbox" aria-checked={taken.has(r.id)} onClick={() => toggle(r.id)} className="w-full min-h-12 px-4 flex items-center justify-between gap-3 text-[17px] text-left cursor-pointer">
+          <AppButton variant="plain" role="menuitemcheckbox" aria-checked={taken.has(r.id)} onClick={() => toggle(r.id)} className={`w-full ${SHEET_ROW} px-4 flex items-center justify-between gap-3 text-left cursor-pointer`}>
             <span className="truncate">{r.name}</span>
             {taken.has(r.id) && <CheckIcon className="size-5 shrink-0 text-sky-500" />}
           </AppButton>

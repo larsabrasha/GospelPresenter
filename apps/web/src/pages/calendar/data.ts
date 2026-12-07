@@ -6,6 +6,7 @@ import { api } from '../../auth/api.ts';
 import type { ReadDb } from '../../db/share.ts';
 import { t } from '../../i18n.ts';
 import { fullDate } from '../dashboard.ts';
+import { weekdayName } from '../templates.ts';
 
 /** The tables the calendar's views read: a page reads again when one of them changes. */
 export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms'];
@@ -30,6 +31,8 @@ export interface EventRow {
   /** A rental's renter, empty while unnamed; null for an event that is no rental (Rentals.tsx). */
   renter: string | null;
   renterContact: string | null;
+  /** A template's day of the week, 0 Sunday to 6 Saturday; null for none, and on an event. */
+  weekday: number | null;
 }
 /** What the start page's filters read of a row: its members, its words. */
 export type Facets = { persons: string[]; search: string };
@@ -97,9 +100,10 @@ export function whenText(e: Pick<EventRow, 'time' | 'endDate' | 'endTime'>): str
   return time;
 }
 
-/** Its day and its times as one line, "söndag 6 december · 11:00–12:30"; a template's times alone. */
-export function whenLine(e: Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'>): string {
-  return [e.date ? fullDate(e.date, false) : '', whenText(e)].filter(Boolean).join(' · ');
+/** Its day and its times as one line, "söndag 6 december · 11:00–12:30"; a template's weekday and times, "Söndag · 11:00–12:00". */
+export function whenLine(e: Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'> & { weekday?: number | null }): string {
+  const day = e.date ? fullDate(e.date, false) : e.weekday != null ? weekdayName(e.weekday) : '';
+  return [day, whenText(e)].filter(Boolean).join(' · ');
 }
 
 /** The fields Ny händelse gives when the organisation has no template yet (docs/planning.md, "Templates"). */

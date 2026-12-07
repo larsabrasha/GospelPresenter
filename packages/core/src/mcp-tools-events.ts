@@ -9,7 +9,8 @@ import { MutationError } from './mutation.ts';
 import type { MutatorName } from './mutator-args.ts';
 import { addEventFieldArgs, updateEventArgs } from './mutators/events.ts';
 import { setEventRentalArgs } from './mutators/rentals.ts';
-import { dayIn } from './time-zone.ts';
+import { nextWeekday } from './calendar.ts';
+import { clockIn, dayIn } from './time-zone.ts';
 import { calendarListView, eventTemplatesView, eventView, rentalsView, roomClashesView, roomsView, timeZoneView } from './views/calendar.ts';
 import { templatesView } from './views/lists.ts';
 import type { RunSql } from './views/sql.ts';
@@ -26,6 +27,13 @@ const keeps = <T extends z.ZodType>(t: T, what: string) => t.describe(`${what}; 
 
 /** Today on the church's clock, `YYYY-MM-DD`: in its zone, not the server's (docs/planning.md, "Time zone"). */
 const today = async (cx: McpToolContext) => dayIn(await timeZoneView({}, cx.sql), cx.now());
+
+/** The day a template's weekday next comes on the church's clock, by the event's `own` start or else the template's, as Ny händelse starts its date; none without a weekday. */
+async function templateDay(cx: McpToolContext, t: Row | undefined, own: string | null | undefined): Promise<string | undefined> {
+  if (typeof t?.weekday !== 'number') return undefined;
+  const start = own !== undefined ? own : typeof t.time === 'string' ? t.time : null;
+  return nextWeekday(t.weekday, start, clockIn(await timeZoneView({}, cx.sql), cx.now()));
+}
 
 const rentalsOn = async (sql: RunSql) => (await rentalsView({}, sql)) === true;
 
@@ -131,18 +139,20 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
   }),
   list_event_templates: tool({
     kind: 'read',
-    description: "Lists the templates a new event can start from: their title, times, place, fields' names and the presentation template their events get.",
+    description:
+      "Lists the templates a new event can start from: their title, weekday (0 Sunday to 6 Saturday, or null), times, place, fields' names and the presentation template their events get.",
     args: z.object({}),
-    run: async (_a, cx) => ((await eventTemplatesView({}, cx.sql)) as Row[]).map((e) => pick(e, ['id', 'title', 'time', 'endTime', 'where', 'fields', 'presentation'])),
+    run: async (_a, cx) => ((await eventTemplatesView({}, cx.sql)) as Row[]).map((e) => pick(e, ['id', 'title', 'weekday', 'time', 'endTime', 'where', 'fields', 'presentation'])),
   }),
   create_event: tool({
     kind: 'change',
     description:
       'Creates an event in the calendar, as Ny händelse does: from a template (list_event_templates) its fields, rooms and presentation come with it, ' +
-      "what is named here winning; a start named without an end keeps the template's length. Returns its id and the event.",
+      "what is named here winning; a start named without an end keeps the template's length, and a template's weekday gives the date left out " +
+      '(its next one, today while its start is still to come). Returns its id and the event.',
     args: z.object({
       title: ev.title.unwrap().min(1),
-      date,
+      date: date.optional().describe("YYYY-MM-DD; may be left out with a template that has a weekday"),
       ...details,
       templateId: id.optional().describe('Start from this event template.'),
       roomIds: z.array(id).max(100).optional().describe('The rooms it takes (list_rooms), in place of the template\'s.'),
@@ -152,11 +162,13 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
       const t = templateId ? ((await eventTemplatesView({}, cx.sql)) as Row[]).find((x) => x.id === templateId) : undefined;
       // The mutator passes over a template that is not there; an assistant is told.
       if (templateId && !t) throw new MutationError('not-found', 'no such event template');
+      const day = fields.date ?? (await templateDay(cx, t, fields.time));
+      if (!day) throw new MutationError('invalid-args', 'a date, or a template with a weekday');
       const eventId = cx.newId();
       // The template's end with a start of the event's own would end it before it begins (11–12 started at 18:00).
       const end = t && fields.time !== undefined && fields.endTime === undefined ? { endTime: endFrom(t, fields.time) } : {};
       const from = t ? { template: templateId, presentationId: cx.newId(), ...end } : {};
-      await cx.mutate('createEvent', { id: eventId, ...fields, ...from, at: cx.now() });
+      await cx.mutate('createEvent', { id: eventId, ...fields, date: day, ...from, at: cx.now() });
       if (roomIds) await cx.mutate('setEventRooms', { eventId, roomIds, at: cx.now() });
       return { eventId, event: await event(cx.sql, eventId) };
     },

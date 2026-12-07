@@ -56,12 +56,14 @@ function useMinuteOfDay(): number {
   return now;
 }
 
-const ROUND = 'size-9 touch:size-11 rounded-full grid place-items-center cursor-pointer bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2';
+// ‹ Idag › in one capsule, as the start page's search and ⋯ (Lars, 2026-12-07), as tall as it.
+const PART = 'h-8 touch:h-10 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
+const DIVIDER = <span aria-hidden="true" className="w-px h-4 bg-stone-400/40 dark:bg-white/15" />;
 const shortDate = (iso: string, withYear = false) => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
 const weekday = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { weekday: 'short' });
 
 /**
- * One row (Lars, 2026-11-30: the calendar first): the week's number with its days under it, and ‹ Idag › at the right,
+ * One row (Lars, 2026-11-30: the calendar first): the week's number with its days under it, and ‹ Idag › in a capsule at the right,
  * `rooms` before them where the row has room for it.
  */
 function WeekNav({ week, today, onWeek, rooms }: { week: string; today: string; onWeek: (monday: string) => void; rooms?: ReactNode }) {
@@ -73,15 +75,19 @@ function WeekNav({ week, today, onWeek, rooms }: { week: string; today: string; 
       </div>
       <div className="shrink-0 flex items-center gap-1.5">
         {rooms && <span className="mr-3">{rooms}</span>}
-        <AppButton variant="plain" className={ROUND} aria-label={t('week.prev')} title={t('week.prev')} onClick={() => onWeek(addDays(week, -7))}>
-          <ChevronLeftIcon className="size-4" />
-        </AppButton>
-        <AppButton variant="plain" className="h-9 touch:h-11 px-4 rounded-full text-sm cursor-pointer bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2" onClick={() => onWeek(mondayOf(today))}>
-          {t('presentations.today')}
-        </AppButton>
-        <AppButton variant="plain" className={ROUND} aria-label={t('week.next')} title={t('week.next')} onClick={() => onWeek(addDays(week, 7))}>
-          <ChevronRightIcon className="size-4" />
-        </AppButton>
+        <span className="flex items-center rounded-full bg-stone-200/80 dark:bg-raised">
+          <AppButton variant="plain" className={`${PART} w-10 touch:w-11 rounded-l-full`} aria-label={t('week.prev')} title={t('week.prev')} onClick={() => onWeek(addDays(week, -7))}>
+            <ChevronLeftIcon className="size-4" />
+          </AppButton>
+          {DIVIDER}
+          <AppButton variant="plain" className={`${PART} px-3.5 text-sm`} onClick={() => onWeek(mondayOf(today))}>
+            {t('presentations.today')}
+          </AppButton>
+          {DIVIDER}
+          <AppButton variant="plain" className={`${PART} w-10 touch:w-11 rounded-r-full`} aria-label={t('week.next')} title={t('week.next')} onClick={() => onWeek(addDays(week, 7))}>
+            <ChevronRightIcon className="size-4" />
+          </AppButton>
+        </span>
       </div>
     </div>
   );

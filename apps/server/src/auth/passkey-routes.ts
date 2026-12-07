@@ -12,7 +12,7 @@ import { callbackLink, passkeyPage, PASSKEY_JS, signInFailed } from './pages.ts'
 import { deviceOf } from './pairing-guard.ts';
 
 export function passkeyRoutes(app: Hono, kit: AuthKit) {
-  const { deps, accounts, passkeys, log, signedIn, secure, mayAddLogin, startPasskey } = kit;
+  const { deps, accounts, passkeys, log, signedIn, secure, mayAddLogin, startPasskey, resetEndedSessions } = kit;
 
   // -------------------------------------------------------------- passkeys
 
@@ -117,6 +117,7 @@ export function passkeyRoutes(app: Hono, kit: AuthKit) {
         ? await accounts.invitations.createAccount(flow.inviteHash, { userId: flow.userId ?? undefined, name: flow.personName, login, googleEmail: null })
         : await accounts.signIn.acceptInvite(flow.inviteHash, login);
       if (typeof r === 'string') return refused(r, r);
+      if (!flow.personName) resetEndedSessions(c, r.userId);
       who = r;
     } else {
       const stored = await accounts.passkeys.get(cred.id);

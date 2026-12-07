@@ -19,7 +19,7 @@ import { newSecret } from './crypto.ts';
 import { GoogleOidc, TEST_ISSUER_BUILD, type GoogleConfig } from './google.ts';
 import { webFetchPicture } from './picture-fetch.ts';
 import { threadPictureMaker } from './picture-thread.ts';
-import { Accounts, migrateGlobal, tooManyAttempts, type GlobalSql } from './global/index.ts';
+import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql } from './global/index.ts';
 import { LiveHub, type LiveSocket } from './live-hub.ts';
 import { authenticateMcp, mcpRoutes } from './mcp.ts';
 import { calendarFeedServeRoutes } from './calendar-feed.ts';
@@ -303,14 +303,16 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   const passkeys = opts.passkeys ? new Passkeys(opts.passkeys) : null;
   const proxies = opts.trustedProxies?.length ? trustedProxies(opts.trustedProxies) : null;
   const socketAddress = (c: Context) => (c.env as HttpBindings).incoming.socket.remoteAddress ?? 'unknown';
-  const clientAddress = proxies ? (c: Context) => forwardedClient(socketAddress(c), c.req.header('x-forwarded-for'), proxies) : socketAddress;
+  const peerAddress = proxies ? (c: Context) => forwardedClient(socketAddress(c), c.req.header('x-forwarded-for'), proxies) : socketAddress;
+  // As counted (an IPv6 address's /64); the pairing guard alone asks the address itself, whether it is loopback.
+  const clientAddress = (c: Context) => addressPrefix(peerAddress(c));
   const app = new Hono<{ Bindings: HttpBindings }>();
   const log = opts.log ?? ((e: Record<string, unknown>) => void process.stderr.write(JSON.stringify(e) + '\n'));
   logServerErrors(app, log);
   // The phone app's calls, before any guard: a preflight carries no credentials (cors.ts).
   app.use('/api/*', appCors());
   app.use('/api/*', capBodies); // every body, before any route reads it (body-cap.ts)
-  if (opts.pairing) app.use('*', pairingGuard(accounts, opts.pairing, clientAddress));
+  if (opts.pairing) app.use('*', pairingGuard(accounts, opts.pairing, peerAddress));
   app.route(
     '/',
     authRoutes({

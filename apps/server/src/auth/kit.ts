@@ -17,7 +17,7 @@ export interface AuthDeps {
   accounts: Accounts;
   /** What `/api/auth/setup` must be given (D19). Null: setup is closed until one is configured. */
   setupToken: string | null;
-  /** The caller's network address, for throttling. */
+  /** The caller's network address as counted (`addressPrefix`: an IPv6 address's /64), for throttles and open flows. */
   clientAddress: (c: Context) => string;
   /** Sign-in with Google; null when no client is configured. */
   google: GoogleOidc | null;
@@ -130,12 +130,22 @@ export function authKit(deps: AuthDeps) {
    */
   async function start(c: Context, state: string, forApp: boolean, bound = false): Promise<Response> {
     if (!google) return signInFailed(c, 'google-disabled', forApp);
-    const browser = getCookie(c, FLOW_COOKIE) ?? newSecret('');
-    const flow = await accounts.signIn.claimFlow(state, browser, bound);
+    const flow = (await bindFlow(c, state, bound))?.flow;
     if (!flow) return signInFailed(c, 'google-failed', forApp);
-    cookie(c, FLOW_COOKIE, browser, LOGIN_FLOW.ttlMs / 1000);
     c.header('referrer-policy', 'no-referrer');
     return c.redirect(await google.authorizeUrl({ state, nonce: flow.nonce, verifier: flow.verifier, redirectUri: google.redirectUri(c.req.url) }), 302);
+  }
+
+  /**
+   * Binds the flow `state` to this browser, its cookie made when it has none (with `bound`, only a flow bound to it
+   * already); null when the flow may not go on here.
+   */
+  async function bindFlow(c: Context, state: string, bound = false) {
+    const browser = getCookie(c, FLOW_COOKIE) ?? newSecret('');
+    const flow = await accounts.signIn.claimFlow(state, browser, bound);
+    if (!flow) return null;
+    cookie(c, FLOW_COOKIE, browser, LOGIN_FLOW.ttlMs / 1000);
+    return { flow, browser };
   }
 
   /**
@@ -175,7 +185,15 @@ export function authKit(deps: AuthDeps) {
     if (changed) inBackground(c, () => changed(orgId, userId));
   };
 
-  return { deps, accounts, google, passkeys, log, tooMany, inBackground, liveSessionsChanged, signedIn, withCaller, secure, cookie, mayAddLogin, startPasskey, start, target, actor, fresh, mayMakeAdmin };
+  /** `userId`'s live sockets in every organisation, checked again after the answer: a reset link ended all their sessions. */
+  const resetEndedSessions = (c: Context, userId: string) => {
+    const changed = deps.liveSessionsChanged;
+    if (changed) inBackground(c, async () => {
+      for (const o of await accounts.members.orgsOf(userId)) await changed(o.id, userId);
+    });
+  };
+
+  return { deps, accounts, google, passkeys, log, tooMany, inBackground, liveSessionsChanged, resetEndedSessions, signedIn, withCaller, secure, cookie, mayAddLogin, startPasskey, start, bindFlow, target, actor, fresh, mayMakeAdmin };
 }
 
 export type AuthKit = ReturnType<typeof authKit>;

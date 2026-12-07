@@ -17,8 +17,9 @@ describe('inflate', () => {
     expect(() => inflate(zeros(1001), 1000)).toThrow();
   });
 
-  it('refuses output past INFLATE_MAX when it was given no most', () => {
-    // 300 MB of zeros, about 300 KB deflated: what the security review measured (291 KB to 300 MB).
+  // 300 MB of zeros, deflated and then inflated up to 256 MB: about a second alone, six with the whole suite running.
+  it('refuses output past INFLATE_MAX when it was given no most', { timeout: 30_000 }, () => {
+    // About 300 KB deflated: what the security review measured (291 KB to 300 MB).
     expect(() => inflate(zeros(300 * 1024 * 1024))).toThrow();
   });
 });

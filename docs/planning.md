@@ -35,7 +35,8 @@ The model in one sentence: "Startsidan visar det som händer i kyrkan. En presen
 en händelse." A row is a **händelse** (English: event).
 
 - **The start page** has the church's name as its title, and at its right Lista, Tabell and Vecka as icons (Tabell not
-  on a phone) and ⋯, set apart from + (Lars, 2026-11-30); the title and the filters keep Lista's column in every view,
+  on a phone), then the search and ⋯ in one capsule, then +, all as tall as the capsule (Lars, 2026-12-07: a computer
+  as a phone has it, below); the title and the filters keep Lista's column in every view,
   only Tabell's and Vecka's own content as wide as the window. ⋯ (Importera från Excel; for an Admin Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
   opens Ny händelse at once: no menu of presentation or event before it (Lars, 2026-11-29: fewer choices; a
   presentation without an event is rare), the template being the one choice, and Bara en presentation its last row.
@@ -43,13 +44,22 @@ en händelse." A row is a **händelse** (English: event).
   "+ Presentation" makes one with the event's title, from a presentation template picked when there are any, and opens
   it (Lars, 2026-11-28; the same button is Tabell's column Presentation; Lars, 2026-11-30: not Skärm). Presentations without a date fold into one row at the top of Lista. An
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
-- **Search and quick filters**, under the title, each with its icon, adding up: a search through the titles, places, descriptions and what
+- **Search and quick filters**, under the title once 🔍 opens them (Lars, 2026-12-07; always shown before), each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
   variant A of a mockup), a month above the list or the table, which then shows that month, or a day tapped in it, the
   past too, the chip showing what it has chosen ("December", "Idag", "tors 5 november") with ✕ while it is on; filters
   are white with a hairline, ✓ and light blue while on, and Rensa after them turns them all off; **Med presentation**, what the start page
   showed before; **Mina**, events with the signed-in member in a field as a person (Saknar folk, events with a field
   missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
+- **On a phone** (Lars, 2026-12-06, variant D of a mockup: the page took too much room, and the search is seldom
+  used; the heading row and the search the same on a computer since 2026-12-07) the church's name is in the bar beside the logo, in place of the app's name, and Inställningar in the picture's
+  menu under the name rather than a cog (Lars, 2026-12-07; in ⋯ before). Under the bar one row: Lista and Vecka at its left, and at its right the search and ⋯ in one capsule (calmer
+  than two round buttons). The search opens as a field on a row of its own under it, that row staying (Lars,
+  2026-12-06), and the filters under it as chips, not in ⋯ (Lars, 2026-12-07). It stays open while a filter is on,
+  through a reload, so a narrowed list shows why; its ✕ empties the search, turns the filters off and closes it, and
+  🔍, lit while it is open, does the same. ⋯ has what it has elsewhere.
+  + is at the right of the capsule, as tall as it, as a computer has it at the right
+  (Lars, 2026-12-07: it floated at the bottom right before, a second floating button beside the search of everything).
 - **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
   the hours 08–22 (wider when an event begins earlier or ends later), each room a calendar of its own colour, ticked
   in a list in a dropdown, under a chip that says which are shown, Alla lokaler, one room's name or how many (Lars,
@@ -58,8 +68,8 @@ en händelse." A row is a **händelse** (English: event).
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
   hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
   and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. The week's
-  number, its days under it, and ‹ Idag › at its right are one row; no search and no filters stand over Vecka, which
-  shows every event (Lars, 2026-11-30: the calendar first on a phone). A phone shows the week as a strip of days, a dot
+  number, its days under it, and ‹ Idag › at its right, in one capsule (Lars, 2026-12-07), are one row; the search, hidden until 🔍,
+  searches and filters the week too, all but Datum (Lars, 2026-12-07; before, none stood over Vecka: 2026-11-30). A phone shows the week as a strip of days, a dot
   in each room's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and
@@ -70,8 +80,8 @@ en händelse." A row is a **händelse** (English: event).
   the trash, its event the same way.
 - **One date, the event's**: a presentation has no time or place of its own (Lars, 2026-11-29): its info sheet shows
   and edits its event's date, time and place, written on the event, which its presentation follows (it keeps a copy,
-  for its sorting and its bar). Skapa presentation with a date, and a date given in the info sheet to one without an
-  event, make the event (`eventFollowsPresentation`), so a church that only makes presentations never opens Kalender.
+  for its sorting and its bar). Skapa presentation (Bara en presentation) asks no date, time or place (Lars, 2026-12-07); a
+  date given in the info sheet to one without an event makes the event (`eventFollowsPresentation`), so a church that only makes presentations never opens Kalender.
   One name and one description (Lars, 2026-11-29): a linked presentation is named by its event's title (a blank title
   leaves the name) and has its description; a presentation renamed gives the event its title. A presentation's date
   taken away lets its event go; the event stays in
@@ -118,9 +128,15 @@ en händelse." A row is a **händelse** (English: event).
   `GET /api/people` (any member: ids and names, no address or role), kept on the device for when it is offline. The app
   keeps no pictures of its members, so the person's view shows their initials. A member who leaves stays a chip with
   their name; their view then says they are no longer in the church.
-- **Templates** (Händelsemallar, beside the Presentationsmallar): a title, a time, a place, a description, the fields (with
+- **Templates** (Händelsemallar, beside the Presentationsmallar): a title, a weekday (Veckodag in its Tid, Ingen or a
+  day from Monday; Lars, 2026-12-07: here, and no longer on a presentation template, which has only its name and its
+  running order, its day, time and place an event's), a time, a place, a description, the fields (with
   what is in them, when the template fills one in), Intern or Publik, and the note. Ny händelse asks
-  which template (or none: an event with no fields); the event is a copy, changed afterwards on its own, and nothing
+  in two steps (Lars, 2026-12-07, variant A3 of a mockup): first what it starts from, the templates under Mallar,
+  each with its weekday, time and rooms (or place), "Söndag · 11:00–12:00 · Kyrksalen", and under Utan mall Tom händelse (an event with no fields) and Bara en
+  presentation; then its title (the template's name to start with) and when, its date, Börjar, Slutar and its rooms, the template's to start with (a new start keeps
+  the length; the date the weekday's next, today while the template's start is still to come, else today; a free hour
+  of Vecka its own day), and Skapa at its top right; ‹ (Tillbaka) or Escape goes back to the first step. Both are sheets, as the event's Tid and Plats. The event is a copy, changed afterwards on its own, and nothing
   links it to the template. A template may name a presentation template (Presentation on its page; Lars, 2026-11-29:
   Gudstjänst holds the usual tasks and makes the presentation): an event made from it gets a presentation from that
   template, named for the event, linked, so Ny händelse from Gudstjänst gives the tasks and the running order in one

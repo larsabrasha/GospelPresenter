@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { LIVE_PING, LIVE_PONG, mediaKey, serverChangeBackfill, serverChangeTriggers, serverSyncDdl, type LegacyUser, type Poke, type Role } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import { playRoutes } from './video-routes.ts';
-import { authenticate, authRoutes, credentials, isApiPath, WS_PROTOCOL } from './auth/index.ts';
+import { authenticate, authRoutes, credentials, isApiPath, SOCKET_PATHS, WS_PROTOCOL } from './auth/index.ts';
 import { mailConfigFrom } from './mail.ts';
 import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
 import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql, type Row } from './global/index.ts';
@@ -13,7 +13,7 @@ import { capBodies } from './body-cap.ts';
 import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
 import { logServerErrors } from './server-error.ts';
-import { LIVE_SESSION_CHECK_MS, liveTokenHash } from './live-session.ts';
+import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
 import { armLiveCheck, liveSocket, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
 import { webFetchPicture } from './picture-fetch.ts';
@@ -27,6 +27,12 @@ import { PokeCoalescer, SerialQueue, type OrgStore } from '@gp/sync/server';
 import { Core } from '@gp/core/core';
 import { appCors } from './cors.ts';
 import { backupOrg, orgContent, type BackupBucket } from './backup-r2.ts';
+
+/**
+ * The client's address on Cloudflare, as counted (`addressPrefix`): its own header, which no client can set, and which
+ * the Worker passes on to an organisation's object.
+ */
+const cloudflareAddress = (c: Context) => addressPrefix(c.req.header('cf-connecting-ip') ?? 'unknown');
 
 interface Env {
   DB: D1Database;
@@ -174,13 +180,12 @@ export class OrgDurableObject extends DurableObject<Env> {
             displayId: c.req.header('x-display')!,
             code,
           };
-        }, media),
+        }, media, cloudflareAddress),
       );
     }
-    const clientAddress = (c: Context) => c.req.header('cf-connecting-ip') ?? 'unknown';
     this.accounts = accountsOf(env);
     this.liveSessionCheckMs = env.LIVE_SESSION_CHECK_MS ? Number(env.LIVE_SESSION_CHECK_MS) : LIVE_SESSION_CHECK_MS;
-    this.app.route('/', screenPairRoutes(resolveCaller, { screens, accounts: this.accounts, clientAddress }));
+    this.app.route('/', screenPairRoutes(resolveCaller, { screens, accounts: this.accounts, clientAddress: cloudflareAddress }));
     // The Worker checked the MCP key in D1 and names its maker as it names a session's user.
     // A Worker reaches no private network, so its fetch needs no look-up of a host's addresses (picture-fetch.ts).
     const fetchPicture = webFetchPicture({ allowLoopback: TEST_ISSUER_BUILD && env.PICTURE_TEST_LOOPBACK === '1' });
@@ -205,7 +210,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     if (isUpgrade(request)) {
       const url = new URL(request.url);
       // Only a caller the Worker signed in (`x-user`), and only the two sockets: anything else is refused unopened.
-      if (!request.headers.get('x-user') || !['/api/sync/poke', '/api/live/socket'].includes(url.pathname)) return Response.json({ error: 'not-found' }, { status: 404 });
+      if (!request.headers.get('x-user') || !SOCKET_PATHS.includes(url.pathname)) return Response.json({ error: 'not-found' }, { status: 404 });
       const pair = new WebSocketPair();
       if (url.pathname === '/api/live/socket') {
         // A live socket's ping is answered by the runtime: the object is not woken for it, so it can sleep between services.
@@ -258,7 +263,7 @@ export class OrgDurableObject extends DurableObject<Env> {
   }
   /** The live sockets due a check, whether or not they sent anything (worker-live.ts); then the next alarm. */
   override async alarm() {
-    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, this.liveSessionCheckMs)));
+    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs))));
     await armLiveCheck(this.ctx, this.liveSessionCheckMs);
   }
   override async webSocketClose(ws: WebSocket, code: number) {
@@ -300,7 +305,7 @@ function globals(env: Env) {
     const auth = authRoutes({
       accounts,
       setupToken: env.SETUP_TOKEN || null,
-      clientAddress: (c) => c.req.header('cf-connecting-ip') ?? 'unknown',
+      clientAddress: cloudflareAddress,
       google: googleOf(env),
       passkeys: passkeysOf(env),
       freshSignInMs: env.FRESH_SIGN_IN_MS ? Number(env.FRESH_SIGN_IN_MS) : undefined,
@@ -360,7 +365,7 @@ const toOutput = (c: Context<{ Bindings: Env }>, target: { orgId: string; orgNam
 for (const kind of ['watch', 'display'] as const) {
   worker.get(`/api/${kind}/:code/*`, async (c) => {
     const { accounts } = await globals(c.env); // the global tables are migrated before the first lookup
-    const target = await lookupThrottled(new WatchRegistry(d1Sql(c.env.DB)), accounts, c.req.param('code'), c.req.header('cf-connecting-ip') ?? 'unknown', kind);
+    const target = await lookupThrottled(new WatchRegistry(d1Sql(c.env.DB)), accounts, c.req.param('code'), cloudflareAddress(c), kind);
     if (target && 'lockedUntil' in target) return tooManyAttempts(target.lockedUntil, Date.now());
     if (!target) return c.json({ error: 'not-found' }, 404);
     // A page asks `/exists` only when its stream failed; a 429 is no 404 to it, so it goes on trying (watchStream.ts).
@@ -374,7 +379,7 @@ for (const kind of ['watch', 'display'] as const) {
  */
 async function overLimit(c: Context<{ Bindings: Env }>, what: string): Promise<boolean> {
   if (!c.env.PUBLIC_LIMIT) return false;
-  const { success } = await c.env.PUBLIC_LIMIT.limit({ key: `${what}:${addressPrefix(c.req.header('cf-connecting-ip') ?? 'unknown')}` });
+  const { success } = await c.env.PUBLIC_LIMIT.limit({ key: `${what}:${cloudflareAddress(c)}` });
   return !success;
 }
 
@@ -399,7 +404,7 @@ worker.get('/api/play/:token/:hash', async (c) => {
 let screenStart: Hono | undefined;
 worker.post('/api/screen', async (c) => {
   const { accounts } = await globals(c.env);
-  screenStart ??= screenStartRoutes({ screens: new ScreenRegistry(d1Sql(c.env.DB)), accounts, clientAddress: (x) => x.req.header('cf-connecting-ip') ?? 'unknown' });
+  screenStart ??= screenStartRoutes({ screens: new ScreenRegistry(d1Sql(c.env.DB)), accounts, clientAddress: cloudflareAddress });
   return screenStart.fetch(c.req.raw);
 });
 

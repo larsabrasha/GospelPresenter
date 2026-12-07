@@ -15,6 +15,9 @@ export interface Caller {
 /** The WebSocket subprotocol a poke socket is answered with; the others carry credentials. */
 export const WS_PROTOCOL = 'gp.v1';
 
+/** The two addresses a socket is let in on, by Node and by an organisation's object alike; any other is refused. */
+export const SOCKET_PATHS: readonly string[] = ['/api/sync/poke', '/api/live/socket'];
+
 /**
  * The bearer token and the paired-device token of a request. Browsers cannot
  * set headers on a WebSocket, so a poke socket offers them as subprotocols

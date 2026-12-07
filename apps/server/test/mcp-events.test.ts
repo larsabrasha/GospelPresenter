@@ -150,6 +150,25 @@ for (const adapter of adapters) {
       expect([made.value.event.time, made.value.event.endTime]).toEqual(['18:00', '19:00']);
     });
 
+    it("an event made from a template with a weekday and no date takes the weekday's next date", async () => {
+      const key = await keyOf('user');
+      await seed(['updateEvent', { id: 'T', weekday: 3, at: 2 }]);
+
+      const made = await call<{ event: Event }>(key, 'create_event', { title: 'Gudstjänst', templateId: 'T' });
+
+      const days = (Date.parse(made.value.event.date) - Date.parse(new Date().toISOString().slice(0, 10))) / 86_400_000;
+      expect([new Date(made.value.event.date).getUTCDay(), days >= -1 && days <= 7]).toEqual([3, true]);
+    });
+
+    it('create_event refuses an event without a date from a template without a weekday', async () => {
+      const key = await keyOf('user');
+      await seed();
+
+      const r = await call<{ error: string }>(key, 'create_event', { title: 'Gudstjänst', templateId: 'T' });
+
+      expect([r.isError, r.value.error]).toEqual([true, 'invalid-args']);
+    });
+
     it('create_event refuses a room that is not there, rather than leaving it out', async () => {
       const key = await keyOf('user');
       await seed();

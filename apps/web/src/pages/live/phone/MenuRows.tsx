@@ -1,9 +1,9 @@
 import { Children, type ReactNode } from 'react';
 import { AppButton } from '../../../ui/AppButton.tsx';
-import { ICON_GROUP, useSheetDismiss } from '../../../ui/Sheet.tsx';
+import { ICON_GROUP, SHEET_ROW, useSheetDismiss } from '../../../ui/Sheet.tsx';
 
 /** A row of a sheet's menu. */
-const ROW = 'w-full min-h-12 px-4 flex items-center gap-3.5 text-[17px] text-left cursor-pointer';
+const ROW = `w-full ${SHEET_ROW} px-4 flex items-center gap-3.5 text-left cursor-pointer`;
 
 /** One rounded group of rows; with no row in it (each is conditional) it takes no room. */
 export function MenuGroup({ children }: { children: ReactNode }) {

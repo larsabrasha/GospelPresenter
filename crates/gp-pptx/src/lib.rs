@@ -147,7 +147,7 @@ fn declared_size(zip: &[u8]) -> Option<u64> {
             }
         }
         for found in starts.into_iter().filter_map(directory) {
-            largest = Some(largest.map_or(found, |l: u64| l.max(found)));
+            largest = largest.max(Some(found)); // None orders below any Some
         }
     }
     largest

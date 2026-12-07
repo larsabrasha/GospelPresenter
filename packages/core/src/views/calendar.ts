@@ -9,7 +9,7 @@ import type { RunSql } from './sql.ts';
 /** An event's rooms (docs/planning.md, "Rooms"), by name, as a JSON array of {id, name}. */
 const ROOMS = `(SELECT json_group_array(json_object('id', id, 'name', name)) FROM (SELECT r.id, r.name FROM event_rooms er
   JOIN rooms r ON r.id = er.room_id WHERE er.event_id = e.id ORDER BY r.name, r.id))`;
-const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.note, e.visibility, e.presentation_id, e.updated_at, ${ROOMS}, e.renter, e.renter_contact`;
+const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.note, e.visibility, e.presentation_id, e.updated_at, ${ROOMS}, e.renter, e.renter_contact, e.weekday`;
 /** The linked presentation's name, when it is there and out of the trash. */
 const PRESENTATION_NAME = '(SELECT p.name FROM presentations p WHERE p.id = e.presentation_id AND p.deleted_at IS NULL)';
 
@@ -26,14 +26,14 @@ function roomsOf(json: unknown): { id: string; name: string }[] {
 /**
  * An event's row: its fields as the shells name them, its rooms, `where` (the rooms' names and then its place as
  * written, the one text to show), its presentation, if it is there, and its renter (a rental's; docs/planning.md,
- * "Rentals"), which the shells show only while the church has rentals on.
+ * "Rentals"), which the shells show only while the church has rentals on, and a template's weekday.
  */
 function eventRow(r: unknown[]) {
-  const [id, title, date, time, endDate, endTime, place, description, note, visibility, presentationId, updatedAt, roomsJson, renter, renterContact, presentationName] = r;
+  const [id, title, date, time, endDate, endTime, place, description, note, visibility, presentationId, updatedAt, roomsJson, renter, renterContact, weekday, presentationName] = r;
   const presentation = presentationId && typeof presentationName === 'string' ? { id: presentationId, name: presentationName } : null;
   const rooms = roomsOf(roomsJson);
   const where = [...rooms.map((x) => x.name), place].filter(Boolean).join(', ') || null;
-  return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt, renter: renter ?? null, renterContact: renterContact ?? null };
+  return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt, renter: renter ?? null, renterContact: renterContact ?? null, weekday: typeof weekday === 'number' ? weekday : null };
 }
 
 /** A field's entries as stored, those that do not read left out. */

@@ -1,5 +1,5 @@
 import { DISPLAY_CODE } from '@gp/core';
-import { addressPrefix, THROTTLE, type Accounts, type GlobalSql } from './global/index.ts';
+import { THROTTLE, type Accounts, type GlobalSql } from './global/index.ts';
 
 // Public output codes across organisations (spec 04 §6, LIVE-R30). An
 // organisation's outputs are synced rows in its own database; an anonymous
@@ -80,7 +80,7 @@ export async function lookupThrottled(
   kind: 'watch' | 'display',
 ): Promise<WatchTarget | { lockedUntil: number } | null> {
   if (!DISPLAY_CODE.test(code)) return null;
-  const key = `${kind}:${addressPrefix(address)}`;
+  const key = `${kind}:${address}`;
   const until = await accounts.throttle.lockedUntil([key]);
   if (until) return { lockedUntil: until };
   const target = await registry.lookup(code);

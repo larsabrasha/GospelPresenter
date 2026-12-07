@@ -198,7 +198,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
         {ownBar ? (
           !adminOpen && <SyncWarnings />
         ) : (
-          <TopBar me={me} warnings={!adminOpen} />
+          <TopBar me={me} warnings={!adminOpen} title={under.page === 'presentations' ? me.orgName : undefined} />
         )}
         <RentalRight.Provider value={can(me.role, 'ManageRentals')}>
         {under.page === 'presentations' ? (

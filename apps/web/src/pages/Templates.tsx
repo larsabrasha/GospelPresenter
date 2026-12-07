@@ -1,4 +1,4 @@
-import { FIELD_RULES, type Presentation } from '@gp/core';
+import type { Presentation } from '@gp/core';
 import { useState } from 'react';
 import { useData, useDb } from '../db/react.tsx';
 import { listTemplates } from '../db/queries.ts';
@@ -11,25 +11,21 @@ import { useSaveFailed, useTrySave } from '../ui/AutoSave.tsx';
 import { afterWrite } from '../ui/debounce.ts';
 import { Dialog, DialogButtons } from '../ui/Dialog.tsx';
 import { EmptyPicture, PICTURE } from '../ui/Empty.tsx';
-import { SimpleInput, SimpleSelect } from '../ui/SimpleInput.tsx';
 import { ChevronLeftIcon, TemplatesPicture } from '../ui/icons.tsx';
 import { CARD, ListCard, ListLinkRow } from '../ui/List.tsx';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
 import { href, navigate } from '../ui/router.ts';
-import { templateDetails, WEEKDAYS, weekdayName } from './templates.ts';
 import { ROUND_BACK } from '../ui/glass.ts';
 import { PresentationNameField } from './presentation-editor/PresentationNameField.tsx';
 
 interface TemplateFields {
   name: string;
-  weekday: number | null;
-  time: string | null;
-  location: string | null;
 }
 
 /**
- * A template's name, weekday, time and place (TemplateDetailsDialog.razor):
- * "Skapa mall" on the templates page, "Redigera detaljer" in its editor.
+ * A template's name (TemplateDetailsDialog.razor): "Skapa mall" on the templates page, "Redigera detaljer" in its
+ * editor. No weekday, time or place (Lars, 2026-12-07): those are an event template's, whose events make the
+ * presentation; a template's columns stay, unused.
  * Enter in the name saves; with `savingText`, the button says so until `onSave` ends.
  */
 function TemplateDetailsDialog({
@@ -48,35 +44,20 @@ function TemplateDetailsDialog({
   onClose: () => void;
 }) {
   const [name, setName] = useState(initial.name);
-  const [weekday, setWeekday] = useState(initial.weekday === null ? '' : String(initial.weekday));
-  const [time, setTime] = useState(initial.time ?? '');
-  const [location, setLocation] = useState(initial.location ?? '');
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!name.trim() || saving) return;
     setSaving(true);
     try {
-      await onSave({ name: name.trim(), weekday: weekday === '' ? null : Number(weekday), time: time || null, location: location.trim() || null });
+      await onSave({ name: name.trim() });
     } finally {
       setSaving(false);
     }
   };
   return (
-    <Dialog title={title} onClose={onClose} maxWidthClass="max-w-2xl">
+    <Dialog title={title} onClose={onClose} maxWidthClass="max-w-lg">
       <div className="space-y-3">
         <PresentationNameField value={name} onChange={setName} onEnter={() => void save()} />
-        <div className="flex gap-2 flex-wrap">
-          <SimpleSelect aria-label={t('schedule.day')} value={weekday} onChange={(e) => setWeekday(e.target.value)}>
-            <option value="">{t('schedule.noDay')}</option>
-            {WEEKDAYS.map((d) => (
-              <option key={d} value={d}>
-                {weekdayName(d)}
-              </option>
-            ))}
-          </SimpleSelect>
-          <SimpleInput type="time" aria-label={t('schedule.time')} value={time} onChange={(e) => setTime(e.target.value)} />
-          <SimpleInput placeholder={t('schedule.location')} aria-label={t('schedule.location')} maxChars={FIELD_RULES.location.max} value={location} onChange={(e) => setLocation(e.target.value)} />
-        </div>
         <DialogButtons>
           <AppButton variant="cancel" onClick={onClose}>
             {t('common.cancel')}
@@ -97,7 +78,7 @@ function CreateTemplateDialog({ onClose }: { onClose: () => void }) {
   return (
     <TemplateDetailsDialog
       title={t('templates.createTitle')}
-      initial={{ name: '', weekday: null, time: null, location: null }}
+      initial={{ name: '' }}
       saveText={t('common.create')}
       savingText={t('common.creating')}
       onClose={onClose}
@@ -116,7 +97,7 @@ export function EditTemplateDialog({ template, onClose }: { template: Presentati
   return (
     <TemplateDetailsDialog
       title={t('presentation.editDetails')}
-      initial={template}
+      initial={{ name: template.name }}
       saveText={t('common.save')}
       onClose={onClose}
       onSave={(fields) => {
@@ -159,7 +140,7 @@ export function Templates() {
       {!!templates?.length && (
         <ListCard label={t('nav.templates')}>
           {templates.map((tp) => (
-            <ListLinkRow key={tp.id} href={href({ page: 'template', id: tp.id })} title={<span className="font-medium">{tp.name}</span>} subtitle={templateDetails(tp) || undefined} />
+            <ListLinkRow key={tp.id} href={href({ page: 'template', id: tp.id })} title={<span className="font-medium">{tp.name}</span>} />
           ))}
         </ListCard>
       )}

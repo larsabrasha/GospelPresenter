@@ -1,7 +1,7 @@
 import type { Role } from '@gp/core';
 import type { Accounts } from './global/index.ts';
 import type { LiveSocket } from './live-hub.ts';
-import { endIfGone, LIVE_SWEEP_MIN_MS, recheckDue } from './live-session.ts';
+import { endIfGone, recheckDue, sweepMs } from './live-session.ts';
 
 // An organisation's Durable Object's live sockets: hibernatable, so who each is, what it owns and its session to check
 // again (live-session.ts) live on the socket. The runtime answers a ping without waking the object, so a socket that
@@ -22,10 +22,11 @@ const attachment = (ws: WebSocket) => ws.deserializeAttachment() as LiveAttachme
 
 /** A hibernatable live socket as the hub sees it. */
 export function liveSocket(ws: WebSocket): LiveSocket {
+  const { id, userId, role } = attachment(ws);
   return {
-    id: attachment(ws).id,
-    userId: attachment(ws).userId,
-    role: attachment(ws).role,
+    id,
+    userId,
+    role,
     get owns() {
       return attachment(ws).owns.slice();
     },
@@ -45,8 +46,12 @@ export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number,
   await endIfGone(accounts, a.tokenHash, a, (code, reason) => ws.close(code, reason));
 }
 
-/** Sets the object's alarm for the first live socket due a check; none while there is no live socket. */
+/**
+ * Sets the object's alarm for the first live socket due a check, at least half an interval on; none while there is no
+ * live socket. The alarm checks every socket checked that half ago (`sweepMs`), so sockets let in at different times
+ * wake the object at most twice an interval, not once each.
+ */
 export async function armLiveCheck(ctx: DurableObjectState, ms: number): Promise<void> {
   const due = ctx.getWebSockets('live').map((ws) => attachment(ws)).filter((a) => a.tokenHash !== undefined).map((a) => a.checkedAt + ms);
-  if (due.length) await ctx.storage.setAlarm(Math.max(Math.min(...due), Date.now() + LIVE_SWEEP_MIN_MS));
+  if (due.length) await ctx.storage.setAlarm(Math.max(Math.min(...due), Date.now() + sweepMs(ms)));
 }

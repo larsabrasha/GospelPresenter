@@ -103,6 +103,16 @@ describe('syncStepView', () => {
     expect([posted(s)?.path, (posted(s)?.body.mutations as { id: number }[] | undefined)?.map((m) => m.id)]).toEqual(['/api/sync/push', [PUSH_BATCH + 1]]);
   });
 
+  it("pushes only the first changes of the queue that the shell's uploads let go", async () => {
+    const d = await device();
+    queued(d.db, 5);
+    const waiting = await d.step({ ...(d.state as object), hooks: true }, { type: 'sync' });
+
+    const s = await d.step(waiting.state, { type: 'pushLimit', limit: 2 });
+
+    expect((posted(s)?.body.mutations as { id: number }[] | undefined)?.map((m) => m.id)).toEqual([1, 2]);
+  });
+
   it('pulls after a cut push the server took none of, rather than pushing it again', async () => {
     const d = await device();
     queued(d.db, PUSH_BATCH + 1);

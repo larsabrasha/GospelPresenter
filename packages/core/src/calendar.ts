@@ -8,6 +8,18 @@
 export const VISIBILITIES = ['hidden', 'shown'] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 
+/**
+ * The date a template's `weekday` (0 Sunday to 6 Saturday) next comes, seen from `now`, a clock's `YYYY-MM-DDTHH:MM`:
+ * today when it is today and the template's `time` has not passed yet (or it has none), else a week on (spec 03,
+ * "Template"). A presentation template's date and an event template's, in the app and through MCP.
+ */
+export function nextWeekday(weekday: number, time: string | null, now: string): string {
+  const today = Date.UTC(Number(now.slice(0, 4)), Number(now.slice(5, 7)) - 1, Number(now.slice(8, 10)));
+  let days = (weekday - new Date(today).getUTCDay() + 7) % 7;
+  if (days === 0 && time !== null && now.slice(11, 16) >= time) days = 7;
+  return new Date(today + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** One name in a field: text as typed, or a member of the organisation, with their name as it was when picked. */
 export type FieldEntry = { text: string } | { person: string; name: string };
 

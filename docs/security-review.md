@@ -55,11 +55,13 @@ or read past what it shows.
 ## Low
 
 13. **A plain member changes a rental through its presentation.** Fixed: the event a presentation writes or unlinks
-    is checked with `requireRentalRight`, and emptying the trash leaves a rental to those who may change it.
+    is checked with `requireRentalRight`, every such write through one helper (`updateLinkedEvents`, Lägg i kalendern
+    too), and emptying the trash leaves a rental to those who may change it.
 14. **The row import turns on Uthyrning.** Fixed: only the known setting ids (`defaultThemeId`, `ccliCollection`,
     `remoteControl`, `timeZone`) are imported, checked as their mutators check them; others are left out.
 15. **A removed member's live socket on the Worker stays open while it only pings.** Fixed: an alarm checks the
-    sockets due, a timer on Node; signing out, removing a member or changing their role checks theirs at once.
+    sockets due, a timer on Node; signing out, removing a member, changing their role or a reset link used checks
+    theirs at once.
 16. **A Node WebSocket message may be 100 MB.** Fixed: `maxPayload` is three times `LIVE_MESSAGE_MAX` (a character
     may be three bytes).
 17. **Secrets in paths reach the log.** Fixed: `maskedPath` stars them in `server-error`.
@@ -74,9 +76,10 @@ or read past what it shows.
     than 512 MB (ZIP64 read).
 23. **Unfinished video uploads have no cap.** Fixed: at most 10 and 10 GiB an organisation, swept when a part
     arrives too.
-24. **Floods and throttle rows.** Fixed: throttle keys use an IPv6 address's /64, spent rows are deleted, and the
-    Worker limits `/exists` and the calendar feeds to 30 a minute per output or feed and address (`PUBLIC_LIMIT`, a
-    rate-limiting binding in the wrangler configs; Node has none).
+24. **Floods and throttle rows.** Fixed: an IPv6 address counts as its /64 wherever an address is counted (each
+    platform's `clientAddress` gives it so: throttles, open sign-ins, an output's streams), spent rows are deleted,
+    and the Worker limits `/exists` and the calendar feeds to 30 a minute per output or feed and address
+    (`PUBLIC_LIMIT`, a rate-limiting binding in the wrangler configs; Node has none).
 25. **Client-side only.** Fixed: `inflate` stops at 256 MB, and zip entry names lose separators, leading dots and
     control characters.
 

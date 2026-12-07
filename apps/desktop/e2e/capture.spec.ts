@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, endPresentation, fromInfo, newSong, openAdmin, openArrangement, openInfo, remoteSwitch, setUpHost, signOut } from './flows.ts';
+import { addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, endPresentation, fromInfo, newSong, openAdmin, openArrangement, openInfo, remoteSwitch, setUpHost, signOut, openStartSearch } from './flows.ts';
 import { solidPng } from './png.ts';
 import { toneWav } from './wav.ts';
 
@@ -214,7 +214,7 @@ test('capture every page', async () => {
   const pages: [string, string, ((p: Page) => Promise<unknown>)?, ((p: Page) => Promise<unknown>)?][] = [
     // The start page's views and Datum, a filter with its dropdown open; Lista chosen, and the dropdown closed after.
     ['home', '/', (p) => p.getByRole('radio', { name: 'Lista' }).click()],
-    ['home-calendar', '/', (p) => p.getByRole('button', { name: 'Datum', exact: true }).click(), (p) => p.keyboard.press('Escape')],
+    ['home-calendar', '/', async (p) => (await openStartSearch(p), p.getByRole('button', { name: 'Datum', exact: true }).click()), (p) => p.keyboard.press('Escape')],
     ['home-table', '/', (p) => p.getByRole('radio', { name: 'Tabell' }).click(), (p) => p.getByRole('radio', { name: 'Lista' }).click()],
     ['presentation', presentation],
     ['presentation-item', presentation, pickItem],

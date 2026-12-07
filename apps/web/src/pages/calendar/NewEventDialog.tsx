@@ -1,22 +1,28 @@
-import { useState } from 'react';
+import { EVENT_LIMITS, nextWeekday } from '@gp/core';
+import { useState, type ReactNode } from 'react';
 import { useData, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
-import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
-import { GROUP_ROW } from '../../ui/Group.tsx';
-import { CARD, ROW_HOVER, RowChevron } from '../../ui/List.tsx';
+import { CAPTION, FIELD_LABEL, GROUP_ROW } from '../../ui/Group.tsx';
+import { FloatingInput } from '../../ui/Floating.tsx';
+import { CheckIcon, DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
+import { RowChevron } from '../../ui/List.tsx';
+import { GROUP, ICON_GROUP, Sheet, SHEET_ROW } from '../../ui/Sheet.tsx';
 import { navigate } from '../../ui/router.ts';
 import { PickerInput } from '../../ui/PickerInput.tsx';
-import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView } from './data.ts';
+import { localClock } from '../dashboard.ts';
+import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView, whenLine, whenText } from './data.ts';
 import { useRentals } from './Rentals.tsx';
 import type { SlotAt } from './WeekView.tsx';
 
-// Ny händelse (docs/planning.md, "Templates"): its date, and which template it starts from, or none; a template naming
-// a presentation template gives the event its presentation too. While the organisation has no template, Gudstjänst
-// with the usual fields is offered in its place. The + of the start page opens it (Lars, 2026-11-29), so its last row
-// is Bara en presentation, the rare one without tasks.
+// Ny händelse (docs/planning.md, "Templates"), in two steps (Lars, 2026-12-07): first what it starts from, the church's
+// templates under Mallar, each with its time and rooms, and Tom händelse and Bara en presentation under Utan mall; then
+// when, its date, times and rooms, the template's to start with, and Skapa; both sheets. A template naming a presentation template
+// gives the event its presentation too. While the organisation has no template, Gudstjänst with the usual fields is
+// offered in its place. The + of the start page opens it (Lars, 2026-11-29), so Bara en presentation, the rare one
+// without tasks, is here too.
 
 /** A new event's times without a template: an hour, as iOS gives one, at the church's usual 11 (Lars, 2026-11-28). */
 export const NEW_HOUR = { time: '11:00', endTime: '12:00' };
@@ -24,102 +30,196 @@ export const NEW_HOUR = { time: '11:00', endTime: '12:00' };
 /** When a change is made, as the mutators take it. */
 const stamp = () => Date.now();
 
-/** An hour after `time`, `HH:MM`, at most a minute before midnight. */
-function hourAfter(time: string): string {
-  const m = Math.min(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + 60, 23 * 60 + 59);
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** `time` moved by `by` minutes, `HH:MM`, at most a minute before midnight. */
+function later(time: string, by: number): string {
+  const m = Math.min(minutes(time) + by, 23 * 60 + 59);
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** What the second step starts from: the event's title, its template or fields, and its times and rooms. */
+interface Chosen {
+  title: string;
+  heading: string;
+  template: string | null;
+  fields: string[];
+  presentation: boolean;
+  time: string;
+  endTime: string;
+  roomIds: string[];
+  /** The template's day of the week: the date starts on its next one. */
+  weekday: number | null;
 }
 
 /**
  * `at`: a free hour tapped in Vecka (docs/planning.md, "Vecka"): its day and time over the template's, an hour long, and
- * the rooms to take, offered as chips.
+ * the room shown, picked already.
  */
 export function NewEventDialog({ today, at, onClose, onPresentation }: { today: string; at?: SlotAt; onClose: () => void; onPresentation: () => void }) {
-  const db = useDb();
-  const trySave = useTrySave();
   // A rental's template is an Admin's while the church has rentals on (Rentals.tsx): the others are not offered it.
   const rentals = useRentals();
   const templates = useData(eventTemplates, [])?.filter((tp) => !(rentals.on && !rentals.manage && tp.renter !== null));
-  const allRooms = useData(roomsView, []);
-  const [date, setDate] = useState(at?.date ?? today);
-  const [time, setTime] = useState(at?.time ?? '');
-  const [roomIds, setRoomIds] = useState<string[]>(at?.roomIds ?? []);
-  const [busy, setBusy] = useState(false);
-
-  /**
-   * Makes the event and opens it: from `template`, its presentation with it when `presentation`, else with `fields`
-   * (the built-in Gudstjänst's) or none.
-   */
-  const make = async (title: string, template: string | null, fields: string[] = [], presentation = false) => {
-    if (busy || !date) return;
-    setBusy(true);
-    const id = newId();
-    const from = template ? { template, ...(presentation ? { presentationId: newId() } : {}) } : NEW_HOUR;
-    const when = at && time ? { time, endTime: hourAfter(time) } : {};
-    const ok = await trySave(db.mutate('createEvent', { id, title, date, ...from, ...when, at: stamp() }));
-    for (const name of ok ? fields : []) await trySave(db.mutate('addEventField', { id: newId(), eventId: id, name }));
-    if (ok && at && roomIds.length) await trySave(db.mutate('setEventRooms', { eventId: id, roomIds, at: stamp() }));
-    setBusy(false);
-    if (ok) navigate({ page: 'event', id });
-  };
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  // From Vecka's free hour its day, its time an hour long, and its room; else the template's.
+  const choose = (c: Omit<Chosen, 'time' | 'endTime' | 'roomIds'> & { time: string | null; endTime: string | null; roomIds: string[] }) =>
+    setChosen({
+      ...c,
+      time: at?.time ?? c.time ?? '',
+      endTime: at?.time ? later(at.time, 60) : (c.endTime ?? ''),
+      roomIds: at?.roomIds.length ? at.roomIds : c.roomIds,
+    });
 
   const choices = templates?.length
     ? templates.map((tp) => ({
         key: tp.id,
         title: tp.title || t('calendar.untitled'),
-        detail: [tp.fields.join(', '), tp.presentation && t('calendar.withPresentation', { name: tp.presentation.name })].filter(Boolean).join(' · '),
-        run: () => make(tp.title, tp.id, [], !!tp.presentation),
+        // Its weekday, time and rooms (or place), what most often tells two templates apart (Lars, 2026-12-07); none
+        // from Vecka's free hour, whose day and time the event takes in their place (Lars, 2026-12-07: the template's
+        // 11:00 read wrong over the 18:00 tapped).
+        detail: at ? undefined : [whenLine(tp), tp.where].filter(Boolean).join(' · '),
+        run: () => choose({ title: tp.title, heading: tp.title || t('calendar.untitled'), template: tp.id, fields: [], presentation: !!tp.presentation, time: tp.time, endTime: tp.endTime, roomIds: tp.rooms.map((r) => r.id), weekday: tp.weekday }),
       }))
-    : [{ key: 'default', title: t('calendar.defaultTemplate'), detail: DEFAULT_FIELDS.join(', '), run: () => make(t('calendar.defaultTemplate'), null, DEFAULT_FIELDS) }];
+    : [{ key: 'default', title: t('calendar.defaultTemplate'), detail: at ? undefined : whenText({ ...NEW_HOUR, endDate: null }), run: () => choose({ title: t('calendar.defaultTemplate'), heading: t('calendar.defaultTemplate'), template: null, fields: DEFAULT_FIELDS, presentation: false, ...NEW_HOUR, roomIds: [], weekday: null }) }];
 
+  // Vecka's free hour its day; else a template's weekday its next one, today while its start is still to come.
+  const dateOf = (c: Chosen) => at?.date ?? (c.weekday !== null ? nextWeekday(c.weekday, c.time || null, localClock()) : today);
+  if (chosen) return <NewEventWhen chosen={chosen} date={dateOf(chosen)} onBack={() => setChosen(null)} />;
   return (
-    <Dialog title={t('calendar.new')} onClose={onClose}>
-      <label className={`${GROUP_ROW} px-0`}>
-        <span>{t('event.date')}</span>
-        <PickerInput type="date" required aria-label={t('event.date')} value={date} onValue={setDate} />
-      </label>
-      {at && (
-        <label className={`${GROUP_ROW} px-0`}>
-          <span>{t('event.time')}</span>
-          <PickerInput type="time" aria-label={t('event.time')} value={time} onValue={setTime} />
-        </label>
-      )}
-      {at && !!allRooms?.length && (
-        <div role="group" aria-label={t('event.rooms')} className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1">{t('event.rooms')}</span>
-          {allRooms.map((r) => {
-            const on = roomIds.includes(r.id);
-            return (
-              <AppButton key={r.id} variant="plain" aria-pressed={on} className={`h-8 px-3 rounded-full text-sm cursor-pointer ${on ? 'bg-sky-500 text-white' : 'bg-stone-200/80 dark:bg-raised text-stone-700 dark:text-stone-200'}`} onClick={() => setRoomIds(on ? roomIds.filter((x) => x !== r.id) : [...roomIds, r.id])}>
-                {r.name}
-              </AppButton>
-            );
-          })}
-        </div>
-      )}
-      <p className="text-sm text-stone-500 dark:text-stone-400">{t('calendar.pickTemplate')}</p>
-      <ul className={CARD} aria-label={t('calendar.pickTemplate')}>
-        {[
-          ...choices,
-          { key: 'none', title: t('calendar.noTemplate'), detail: t('calendar.noTemplateDetail'), run: () => make('', null) },
-          { key: 'presentation', title: t('calendar.onlyPresentation'), detail: t('calendar.onlyPresentationDetail'), run: async () => onPresentation() },
-        ].map((c) => (
-          <li key={c.key} className={`border-b border-separator last:border-b-0 ${ROW_HOVER}`}>
-            <AppButton variant="plain" disabled={busy || !date} className="w-full flex items-center gap-3 px-4 py-2.5 text-left cursor-pointer" onClick={() => void c.run()}>
+    // A sheet, as the event's Tid and Plats are: grey under white groups (Lars, 2026-12-07).
+    <Sheet title={t('calendar.new')} onClose={onClose}>
+      <ChoiceList label={t('calendar.templates')} rows={choices} />
+      <ChoiceList
+        label={t('calendar.withoutTemplate')}
+        rows={[
+          { key: 'none', icon: <PlusIcon className="size-5" />, title: t('calendar.noTemplate'), run: () => choose({ title: '', heading: t('calendar.noTemplate'), template: null, fields: [], presentation: false, ...NEW_HOUR, roomIds: [], weekday: null }) },
+          { key: 'presentation', icon: <DesktopIcon className="size-5" />, title: t('calendar.onlyPresentation'), run: onPresentation },
+        ]}
+      />
+    </Sheet>
+  );
+}
+
+/** A heading and its rows, each opening what it names. */
+function ChoiceList({ label, rows }: { label: string; rows: { key: string; title: string; detail?: string; icon?: ReactNode; run: () => void }[] }) {
+  return (
+    <div className="space-y-1.5">
+      <p className={CAPTION}>{label}</p>
+      <ul className={rows.some((c) => c.icon) ? ICON_GROUP : GROUP} aria-label={label}>
+        {rows.map((c) => (
+          <li key={c.key}>
+            <AppButton variant="plain" className={`w-full flex items-center gap-3.5 px-4 ${SHEET_ROW} py-2 text-left cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]`} onClick={c.run}>
+              {c.icon && <span className="text-sky-600 dark:text-sky-400">{c.icon}</span>}
               <span className="flex-1 min-w-0">
                 <span className="block truncate">{c.title}</span>
-                <span className="block text-xs text-stone-400 truncate">{c.detail}</span>
+                {c.detail && <span className="block text-[13px] text-stone-500 dark:text-stone-400 truncate">{c.detail}</span>}
               </span>
               <RowChevron />
             </AppButton>
           </li>
         ))}
       </ul>
-      <DialogButtons>
-        <AppButton variant="cancel" onClick={onClose}>
-          {t('common.cancel')}
+    </div>
+  );
+}
+
+/**
+ * The second step: the title, the template's name to start with (Lars, 2026-12-07), when, the date, the times and the
+ * rooms, then Skapa, which makes the event and opens it.
+ */
+function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: string; onBack: () => void }) {
+  const db = useDb();
+  const trySave = useTrySave();
+  const allRooms = useData(roomsView, []);
+  const [title, setTitle] = useState(chosen.title);
+  const [date, setDate] = useState(start);
+  const [time, setTime] = useState(chosen.time);
+  const [endTime, setEndTime] = useState(chosen.endTime);
+  const [roomIds, setRoomIds] = useState(chosen.roomIds);
+  const [busy, setBusy] = useState(false);
+  // A new start keeps the length, as iOS's Calendar does.
+  const moveStart = (next: string) => {
+    if (next && time && endTime && minutes(endTime) > minutes(time)) setEndTime(later(next, minutes(endTime) - minutes(time)));
+    setTime(next);
+  };
+
+  const make = async () => {
+    if (busy || !date) return;
+    setBusy(true);
+    const id = newId();
+    const from = chosen.template ? { template: chosen.template, ...(chosen.presentation ? { presentationId: newId() } : {}) } : {};
+    const when = { time: time || null, endTime: time && endTime ? endTime : null };
+    const ok = await trySave(db.mutate('createEvent', { id, title: title.trim(), date, ...from, ...when, at: stamp() }));
+    for (const name of ok ? chosen.fields : []) await trySave(db.mutate('addEventField', { id: newId(), eventId: id, name }));
+    // The template's rooms come with it; others chosen here take their place.
+    if (ok && (roomIds.length || chosen.roomIds.length) && roomIds.join() !== chosen.roomIds.join()) await trySave(db.mutate('setEventRooms', { eventId: id, roomIds, at: stamp() }));
+    setBusy(false);
+    if (ok) navigate({ page: 'event', id });
+  };
+
+  return (
+    // ‹ and Escape go back to the templates, one step at a time; Skapa at the right, as iOS's sheets have their action.
+    <Sheet
+      title={chosen.heading}
+      back
+      onClose={onBack}
+      trailing={
+        <AppButton disabled={busy || !date} className="h-9 touch:h-10 px-4" onClick={() => void make()}>
+          {t('common.create')}
         </AppButton>
-      </DialogButtons>
-    </Dialog>
+      }
+    >
+      {/* The title first, as iOS's new event has it; ready to type in when it starts empty (Tom händelse). */}
+      <div className={GROUP}>
+        <FloatingInput
+          bare
+          label={t('event.title')}
+          placeholder={t('event.addTitle')}
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- Tom händelse's first thing to do
+          autoFocus={!chosen.title}
+          value={title}
+          maxChars={EVENT_LIMITS.title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            void make();
+          }}
+        />
+      </div>
+      {/* Börjar its date and time side by side, as the event's Tid has them (EventWhen.tsx). */}
+      <div className={GROUP}>
+        <div className={GROUP_ROW}>
+          <span className={FIELD_LABEL}>{t('event.starts')}</span>
+          <span className="flex items-center gap-2">
+            <PickerInput type="date" required aria-label={t('event.date')} value={date} onValue={setDate} />
+            <PickerInput type="time" aria-label={t('event.starts')} value={time} onValue={moveStart} />
+          </span>
+        </div>
+        <div className={GROUP_ROW}>
+          <span className={FIELD_LABEL}>{t('event.ends')}</span>
+          <PickerInput type="time" aria-label={t('event.ends')} value={endTime} onValue={setEndTime} />
+        </div>
+      </div>
+      {/* Ticked as the event's Plats has them (EventRooms.tsx). */}
+      {!!allRooms?.length && (
+        <div className="space-y-1.5">
+          <p className={CAPTION}>{t('event.rooms')}</p>
+          <ul className={GROUP} aria-label={t('event.rooms')}>
+            {allRooms.map((r) => {
+              const on = roomIds.includes(r.id);
+              return (
+                <li key={r.id}>
+                  <AppButton variant="plain" aria-pressed={on} className={`w-full ${SHEET_ROW} px-4 flex items-center justify-between gap-3 text-left cursor-pointer`} onClick={() => setRoomIds(on ? roomIds.filter((x) => x !== r.id) : [...roomIds, r.id])}>
+                    <span className="truncate">{r.name}</span>
+                    {on && <CheckIcon className="size-5 shrink-0 text-sky-500" />}
+                  </AppButton>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </Sheet>
   );
 }

@@ -46,6 +46,9 @@ const offset = (zone: string, ms: number) => Math.round((wallAt(zone, ms) - Math
 /** The day, `YYYY-MM-DD`, that `zone`'s clock shows at the instant `ms`. */
 export const dayIn = (zone: string, ms: number): string => new Date(wallAt(zone, ms)).toISOString().slice(0, 10);
 
+/** The day and the time, `YYYY-MM-DDTHH:MM`, that `zone`'s clock shows at the instant `ms`. */
+export const clockIn = (zone: string, ms: number): string => new Date(wallAt(zone, ms)).toISOString().slice(0, 16);
+
 /**
  * The instant (ms) at which `zone`'s clock shows `wall` (minutes since 1970, counted as if UTC). A time the clock
  * skips, when summer time starts, is the instant an hour later; a time it shows twice, when it ends, the second.

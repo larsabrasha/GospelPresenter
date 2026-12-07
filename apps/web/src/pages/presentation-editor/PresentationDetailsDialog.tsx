@@ -3,18 +3,14 @@ import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
-import { Group, GROUP_ROW } from '../../ui/Group.tsx';
+import { Group } from '../../ui/Group.tsx';
 import { CheckIcon, CloseIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { FloatingInput } from '../../ui/Floating.tsx';
-import { PickerInput } from '../../ui/PickerInput.tsx';
 
 /** What the dialog edits; empty strings are cleared fields. */
 export interface PresentationDetails {
   name: string;
-  date: string;
-  time: string;
-  location: string;
   description: string;
 }
 
@@ -22,9 +18,6 @@ export interface PresentationDetails {
 export function detailsArgs(d: PresentationDetails) {
   return {
     name: d.name.trim(),
-    eventDate: d.date || null,
-    time: d.time || null,
-    location: d.location.trim() || null,
     description: d.description.trim() || null,
   };
 }
@@ -35,8 +28,9 @@ const ROUND = 'size-11 rounded-full flex items-center justify-center cursor-poin
 const BARE = 'w-full min-w-0 bg-transparent outline-none placeholder:text-stone-400 dark:placeholder:text-stone-500';
 /**
  * Skapa presentation's details (Components/Presentations/PresentationDetailsDialog.razor), as Calendar's "Ny
- * händelse" (Lars, 2026-11-05: the boxes and pills before were a mix): Avbryt and Skapa at the top, the name and the
- * place in one card, the date and the time in one with their values at the right, and the description last. Enter in
+ * händelse" (Lars, 2026-11-05: the boxes and pills before were a mix): Avbryt and Skapa at the top, the name, and the
+ * description. No date, time or place (Lars, 2026-12-07): those are an event's, and this is Bara en presentation, the
+ * one without an event; a date given later in its info sheet makes the event. Enter in
  * the name saves; `onSave` resolves when the dialog may close, with Skapar on the button until then. A presentation
  * there is changed in its info sheet (InfoEdit; Lars, 2026-11-29), its theme too.
  */
@@ -107,17 +101,6 @@ export function PresentationDetailsDialog({
                 void save();
               }}
             />
-            <FloatingInput bare label={t('presentation.location')} value={d.location} maxChars={FIELD_RULES.location.max} onChange={set('location')} />
-          </Group>
-          <Group>
-            <label className={GROUP_ROW}>
-              <span>{t('presentation.date')}</span>
-              <PickerInput type="date" aria-label={t('presentation.date')} value={d.date} onValue={(v) => setD((was) => ({ ...was, date: v }))} />
-            </label>
-            <label className={GROUP_ROW}>
-              <span>{t('presentation.time')}</span>
-              <PickerInput type="time" aria-label={t('presentation.time')} value={d.time} onValue={(v) => setD((was) => ({ ...was, time: v }))} />
-            </label>
           </Group>
           <Group title={t('presentation.description')}>
             <textarea
