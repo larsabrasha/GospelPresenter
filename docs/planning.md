@@ -179,7 +179,9 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   sounded negative, and should not show at all). A field not needed is removed from the event, or holds "–".
 - **The views**: Lista (a row per event by month, a date tile, the time and place, the first filled fields,
   the presentation button) and, from a tablet's width, Tabell (the window's whole width; Lars, 2026-12-08: up to 1600 px before, it scrolled sideways with room at its sides) (the sheet: date and time kept in view while it scrolls sideways, the title,
-  a column per field name among the events shown, in the order they first come, then the presentation's (Lars, 2026-12-07); a cell is
+  a column per field name among the events shown, those of the event templates first in the templates' order (by title)
+  and each template's, the others after them in the order they first come (Lars, 2026-12-08: in the order they first
+  came alone, the columns moved as events passed), then the presentation's (Lars, 2026-12-07); a cell is
   edited in place, every cell alike: one where the event has no field of that name makes it with the first name typed;
   Lars, 2026-12-07; a click anywhere in a cell writes there, a hovered cell lightens and the one written in is framed in
   blue, as a sheet's, an empty one then saying "Lägg till namn": Lars, 2026-12-08). On a phone, Lista only.

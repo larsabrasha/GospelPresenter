@@ -141,12 +141,16 @@ export async function calendarListView(args: unknown, sql: RunSql) {
 }
 
 /**
- * `calendarTableView` {today, past?}, {month} or {all}: Tabell: a column per field name among the events, in the order they first come,
- * and each event's cells by name (the field's id and entries; no cell where the event has no field of that name).
+ * `calendarTableView` {today, past?}, {month} or {all}: Tabell: a column per field name among the events, those of the
+ * event templates first, in the templates' order (by title, as Mallar lists them) and each template's (Lars, 2026-12-08:
+ * the order the events first came in changed as they passed), then the rest in the order they first come; and each
+ * event's cells by name (the field's id and entries; no cell where the event has no field of that name).
  */
 export async function calendarTableView(args: unknown, sql: RunSql) {
   const all = await eventsAndFields(sql, args);
-  const columns = [...new Set(all.flatMap(({ fields }) => fields.map((f) => f.name)))];
+  const used = new Set(all.flatMap(({ fields }) => fields.map((f) => f.name)));
+  const templates = await sql('SELECT f.name FROM event_fields f JOIN events e ON e.id = f.event_id WHERE e.is_template = 1 AND e.deleted_at IS NULL ORDER BY e.title, e.id, f.sort, f.id', []);
+  const columns = [...new Set([...templates.map((r) => String(r[0])).filter((name) => used.has(name)), ...used])];
   const rows = all.map(({ e, fields }) => ({
     ...e,
     missing: fields.filter((f) => isMissing(f.entries)).length,

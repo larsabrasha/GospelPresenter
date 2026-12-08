@@ -185,6 +185,24 @@ describe('events', () => {
 
     expect([table.columns, Object.keys(table.rows[0]!.cells)]).toEqual([['Predikan', 'Kaffe'], ['Predikan']]);
   });
+
+  it('puts Tabell’s columns in the order of the templates’ fields, the others after them as they first come', async () => {
+    // Arrange: the first event has Ljud before Predikan, the template Predikan before Ljud; Kaffe is in no template,
+    // and the template's Musik in no event.
+    const o = org();
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Gudstjänst', date: null, isTemplate: true, time: '11:00', at: 1 }, admin);
+    for (const [i, name] of ['Predikan', 'Musik', 'Ljud'].entries()) await runMutation(o, 'addEventField', { id: `tf${i}`, eventId: 't1', name }, admin);
+    await runMutation(o, 'createEvent', sunday, user);
+    await runMutation(o, 'addEventField', { id: 'f1', eventId: 'e1', name: 'Kaffe' }, user);
+    await runMutation(o, 'addEventField', { id: 'f2', eventId: 'e1', name: 'Ljud' }, user);
+    await runMutation(o, 'addEventField', { id: 'f3', eventId: 'e1', name: 'Predikan' }, user);
+
+    // Act
+    const table = await o.view<{ columns: string[] }>('calendarTableView', { today });
+
+    // Assert
+    expect(table.columns).toEqual(['Predikan', 'Ljud', 'Kaffe']);
+  });
 });
 
 /** An event template Gudstjänst (t1) at 11 naming the presentation template Söndag (pt1), whose one item is a heading. */
