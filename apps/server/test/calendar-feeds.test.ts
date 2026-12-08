@@ -125,7 +125,7 @@ for (const adapter of adapters) {
     it('has the public link off until an Admin turns it on', async () => {
       const r = await api<PublicCalendar>(h, 'GET', '/api/org/public-calendar', { token: admin.token });
 
-      expect(r.body).toEqual({ path: null });
+      expect(r.body).toEqual({ path: null, calendars: null });
     });
 
     it('gives the public link only the events that are Publik', async () => {
@@ -197,6 +197,59 @@ for (const adapter of adapters) {
       const r = await api(h, 'PUT', '/api/org/public-calendar', { token: member.token, body: { on: true } });
 
       expect(r.status).toBe(403);
+    });
+
+    /** The admin's device makes the calendar Barn och unga (C1) and Tonår in it, Publik, on 2099-12-09, beside seed()'s. */
+    async function seedCalendars() {
+      await seed();
+      const d = await device(h, org, admin.id, 'admin');
+      await d.client.mutate('createCalendar', { id: 'C1', name: 'Barn och unga', color: 1, at: 1 });
+      await d.client.mutate('createEvent', { id: 'E3', title: 'Tonår', date: '2099-12-09', time: '18:00', visibility: 'shown', calendarId: 'C1', at: 1 });
+      await d.client.sync();
+      await d.client.close();
+    }
+
+    it("gives a member's link only the events in the calendars it names (docs/calendars.md)", async () => {
+      await seedCalendars();
+      const { secret } = (await api<CalendarFeedCreated>(h, 'POST', '/api/auth/calendar-feeds', { token: member.token, body: { name: 'Barn', scope: 'all', calendars: ['C1'] } })).body;
+
+      const feed = await fetchFeed(secret);
+
+      expect(titles(feed.text)).toEqual(['Tonår']);
+    });
+
+    it('lists a link holding every calendar with none named', async () => {
+      await newFeed(member.token, 'all');
+
+      const list = await api<CalendarFeedRow[]>(h, 'GET', '/api/auth/calendar-feeds', { token: member.token });
+
+      expect(list.body.map((f) => f.calendars)).toEqual([null]);
+    });
+
+    it("changes a link's name, events and calendars, its address kept", async () => {
+      await seedCalendars();
+      const { secret, feed } = (await newFeed(member.token, 'mine')).body;
+
+      const r = await api<CalendarFeedRow>(h, 'PATCH', `/api/auth/calendar-feeds/${feed.id}`, { token: member.token, body: { name: 'Barn', scope: 'all', calendars: ['C1'] } });
+
+      expect([r.body.name, r.body.scope, r.body.calendars, titles((await fetchFeed(secret)).text)]).toEqual(['Barn', 'all', ['C1'], ['Tonår']]);
+    });
+
+    it('lets no one change a link of someone else', async () => {
+      const { feed } = (await newFeed(member.token, 'all')).body;
+
+      const r = await api(h, 'PATCH', `/api/auth/calendar-feeds/${feed.id}`, { token: admin.token, body: { name: 'Min nu' } });
+
+      expect(r.status).toBe(404);
+    });
+
+    it('gives the public link only the public events of the calendars an Admin chooses', async () => {
+      await seedCalendars();
+      const path = await turnOn();
+
+      const r = await api<PublicCalendar>(h, 'PUT', '/api/org/public-calendar', { token: admin.token, body: { on: true, calendars: ['C1'] } });
+
+      expect([r.body.path, r.body.calendars, titles((await fetchPath(path)).text)]).toEqual([path, ['C1'], ['Tonår']]);
     });
 
     // Only the Worker has the Workers Rate Limiting binding (docs/cloudflare.md, "Floods").

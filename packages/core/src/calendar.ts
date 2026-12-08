@@ -38,6 +38,10 @@ export const EVENT_LIMITS = {
   importAtOnce: 1000,
   rooms: 100,
   roomName: 100,
+  calendars: 30,
+  calendarName: 100,
+  /** The colours a calendar may have, 0 to this less one: the palette Vecka draws with. */
+  calendarColors: 8,
 } as const;
 
 /** What an entry says: its text, or the person's name. */

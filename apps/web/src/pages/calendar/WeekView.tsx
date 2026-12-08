@@ -8,12 +8,15 @@ import { CARD } from '../../ui/List.tsx';
 import { usePhone } from '../../ui/usePhone.ts';
 import { MonthFilter } from '../StartCalendar.tsx';
 import { calendarList, CALENDAR_READS, rooms as roomsView, type EventRow, type Room } from './data.ts';
-import { AllDay, DayColumn, HourLabels, roomName, toneOf } from './WeekDay.tsx';
+import { calendarOf, useCalendars } from './CalendarPill.tsx';
+import { toneOf } from './tones.ts';
+import { AllDay, DayColumn, HourLabels, roomName, type Look } from './WeekDay.tsx';
 import { addDays, dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber, type Day } from './week.ts';
 
 // Vecka on the start page (docs/planning.md, "Vecka"; Lars, 2026-11-30): a week as Apple's Calendar and Outlook show
-// one, each room a calendar of its own colour, shown or hidden by a box in the list of rooms, in a dropdown; a phone
-// shows the week as a strip of days and one day under it. A free hour booked by a tap.
+// one, each event in its calendar's colour (docs/calendars.md; Lars, 2026-12-07: one colour while the church has one
+// calendar), its rooms shown or hidden by a box in the list of rooms, in a dropdown; a phone shows the week as a strip
+// of days and one day under it. A free hour booked by a tap.
 
 /** Where a tap on a free hour books: the day, the hour, and the room when only one is shown. */
 export type SlotAt = { date: string; time: string; roomIds: string[] };
@@ -136,7 +139,7 @@ function RoomChecks({ rooms, hidden, onFlip }: { rooms: Room[]; hidden: Readonly
       {[...rooms.map((r) => r.id), NO_ROOM].map((id) => (
         <li key={id}>
           <label className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]">
-            <input type="checkbox" className="size-4 cursor-pointer" style={{ accentColor: toneOf(rooms, id).accent }} checked={!hidden.has(id)} onChange={() => onFlip(id)} />
+            <input type="checkbox" className="size-4 cursor-pointer" checked={!hidden.has(id)} onChange={() => onFlip(id)} />
             <span className="truncate">{roomName(rooms, id)}</span>
           </label>
         </li>
@@ -147,7 +150,8 @@ function RoomChecks({ rooms, hidden, onFlip }: { rooms: Room[]; hidden: Readonly
 
 /**
  * The rooms in a dropdown (Lars, 2026-11-30: as iPhone's Calendar keeps its calendars behind a button; on a wide screen
- * too, so the week has the whole width): a chip that says which are shown, with their colours, and opens the list to tick.
+ * too, so the week has the whole width): a chip that says which are shown and opens the list to tick. The colours are
+ * the calendars' (docs/calendars.md), so the rooms have none.
  */
 function RoomMenu({ rooms, hidden, onFlip }: { rooms: Room[]; hidden: ReadonlySet<string>; onFlip: (id: string) => void }) {
   const { open, toggle, button, box, style } = usePopover(280);
@@ -159,11 +163,6 @@ function RoomMenu({ rooms, hidden, onFlip }: { rooms: Room[]; hidden: ReadonlySe
     <>
       <AppButton variant="plain" ref={button} aria-haspopup="dialog" aria-expanded={open} className={`${CHIP} px-3.5 max-w-full ${all ? CHIP_OFF : CHIP_ON}`} onClick={toggle}>
         <span className="sr-only">{`${t('rooms.title')}: `}</span>
-        <span aria-hidden className="flex -space-x-0.5">
-          {shown.slice(0, 3).map((id) => (
-            <span key={id} className={`size-2 rounded-full ring-1 ring-surface ${toneOf(rooms, id).dot}`} />
-          ))}
-        </span>
         <span className="truncate">{text}</span>
         <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
       </AppButton>
@@ -189,6 +188,8 @@ function DayHead({ date, today }: { date: string; today: string }) {
 export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow[]; week: string; onWeek: (monday: string) => void; today: string; onSlot: (at: SlotAt) => void }) {
   const phone = usePhone();
   const rooms = useDataReading(roomsView, [], CALENDAR_READS) ?? [];
+  const calendars = useCalendars() ?? [];
+  const look: Look = { rooms, tone: (e) => toneOf(calendarOf(calendars, e.calendarId)?.color ?? 0) };
   const [hidden, flip] = useHiddenRooms();
   const [picked, setPicked] = useState<string | null>(null);
   const dates = weekDays(week);
@@ -212,7 +213,7 @@ export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow
             <AppButton key={d} variant="plain" aria-pressed={d === date} aria-label={new Date(`${d}T12:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })} className="h-16 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer" onClick={() => setPicked(d)}>
               <span className="text-xs text-stone-500 dark:text-stone-400">{weekday(d)}</span>
               <span className={`size-8 rounded-full grid place-items-center text-base font-semibold ${d === date ? (d === today ? 'bg-sky-500 text-white' : 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900') : d === today ? 'text-sky-600 dark:text-sky-400' : ''}`}>{Number(d.slice(8))}</span>
-              <Dots day={days[i]!} rooms={rooms} />
+              <Dots day={days[i]!} look={look} />
             </AppButton>
           ))}
         </div>
@@ -222,12 +223,12 @@ export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow
         <section aria-label={new Date(`${date}T12:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })} className={CARD}>
           {day.allDay.length > 0 && (
             <div className="border-b-[0.5px] border-separator">
-              <AllDay day={day} rooms={rooms} />
+              <AllDay day={day} look={look} />
             </div>
           )}
           <div className="grid grid-cols-[3rem_minmax(0,1fr)]">
             <HourLabels start={start} end={end} row={44} />
-            <DayColumn date={date} day={day} rooms={rooms} start={start} end={end} row={44} now={date === today ? now : null} onSlot={slot} />
+            <DayColumn date={date} day={day} look={look} start={start} end={end} row={44} now={date === today ? now : null} onSlot={slot} />
           </div>
         </section>
       </div>
@@ -243,14 +244,14 @@ export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow
             {dates.map((d) => (
               <span key={d} className="border-l-[0.5px] border-separator">
                 <DayHead date={d} today={today} />
-                {hasAllDay && <AllDay day={days[dates.indexOf(d)]!} rooms={rooms} />}
+                {hasAllDay && <AllDay day={days[dates.indexOf(d)]!} look={look} />}
               </span>
             ))}
           </div>
           <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
             <HourLabels start={start} end={end} row={40} />
             {dates.map((d, i) => (
-              <DayColumn key={d} date={d} day={days[i]!} rooms={rooms} start={start} end={end} row={40} now={d === today ? now : null} onSlot={slot} />
+              <DayColumn key={d} date={d} day={days[i]!} look={look} start={start} end={end} row={40} now={d === today ? now : null} onSlot={slot} />
             ))}
           </div>
         </section>
@@ -259,13 +260,13 @@ export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow
   );
 }
 
-/** A dot in each colour of the rooms a day has events in, as iOS's Calendar marks a day. */
-function Dots({ day, rooms }: { day: Day; rooms: Room[] }) {
-  const ids = [...new Set([...day.allDay.map((a) => a.room), ...day.blocks.flatMap((b) => b.rooms)])].slice(0, 4);
+/** A dot in each colour of the calendars a day has events in, as iOS's Calendar marks a day. */
+function Dots({ day, look }: { day: Day; look: Look }) {
+  const dots = [...new Set([...day.allDay.map((a) => a.event), ...day.blocks.map((b) => b.event)].map((e) => look.tone(e).dot))].slice(0, 4);
   return (
     <span aria-hidden className="h-1.5 flex gap-0.5">
-      {ids.map((id) => (
-        <span key={id} className={`size-1.5 rounded-full ${toneOf(rooms, id).dot}`} />
+      {dots.map((dot) => (
+        <span key={dot} className={`size-1.5 rounded-full ${dot}`} />
       ))}
     </span>
   );

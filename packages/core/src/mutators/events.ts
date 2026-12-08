@@ -6,6 +6,7 @@ import { eventFields, eventRooms, events, presentations, rooms } from '../schema
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 import { eventDescription, eventLocation, eventTime } from './presentations.ts';
 import { updateLinkedEvents } from './event-link.ts';
+import { calendarNow, firstCalendar } from './calendars.ts';
 import { mayChangeRental, requireRentalRight } from './rentals.ts';
 import { copyTemplate } from './templates.ts';
 
@@ -32,7 +33,21 @@ const details = {
   visibility: visibility.optional(),
   /** A template's day of the week, 0 Sunday to 6 Saturday, as a presentation template's; an event has none. */
   weekday: z.number().int().min(0).max(6).nullable().optional(),
+  /** The calendar it is in (docs/calendars.md); one removed means the one its events went to. */
+  calendarId: id.optional(),
 };
+
+/**
+ * The calendar an event is put in: the one named, as it is now (`calendarNow`), else its template's, else the church's
+ * first; a calendar named that is not there counts as none named.
+ */
+async function calendarOf(tx: Tx, named: string | undefined, template: EventRow | undefined): Promise<string | null> {
+  for (const c of [named, template?.calendarId]) {
+    const now = c ? await calendarNow(tx, c) : null;
+    if (now) return now;
+  }
+  return firstCalendar(tx);
+}
 
 type EventRow = typeof events.$inferSelect;
 
@@ -117,6 +132,7 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
     renterContact: t?.renterContact ?? null,
     // A template's own, a copied template's kept: the event made from one has its date instead.
     weekday: a.isTemplate ? pick('weekday') : null,
+    calendarId: await calendarOf(tx, a.calendarId, t),
     visibility: a.visibility ?? (t?.visibility as typeof a.visibility) ?? 'hidden',
     busyWord: null,
     presentationId: null,
@@ -185,6 +201,8 @@ export async function updateEvent(tx: Tx, a: z.output<typeof updateEventArgs>, c
   const { id: eventId, at, ...fields } = a;
   if (row.isTemplate && fields.date !== undefined) throw new MutationError('invalid-args', 'a template has no date');
   if (!row.isTemplate && fields.weekday !== undefined) throw new MutationError('invalid-args', 'only a template has a weekday');
+  // A calendar removed on another device meanwhile is the one its events went to; one not there changes nothing.
+  if (fields.calendarId !== undefined) fields.calendarId = (await calendarNow(tx, fields.calendarId)) ?? undefined;
   const set = { ...keepLength(row, fields), ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
   await tx
     .update(events)

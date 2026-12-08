@@ -58,6 +58,8 @@ export type Route =
   | { page: 'overlays' }
   | { page: 'labels' }
   | { page: 'rooms' }
+  /** The church's calendars (`/admin/calendars`, docs/calendars.md). */
+  | { page: 'calendars' }
   /** The CCLI report (`/admin/ccli-report`, CcliReport.razor). */
   | { page: 'ccliReport' }
   /** The Superadmin's organisations (`/admin/organizations`, Organizations.razor), and one of them. */
@@ -151,6 +153,7 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
     if (second === 'templates') return { page: 'templates' };
     if (second === 'labels') return { page: 'labels' };
     if (second === 'rooms') return { page: 'rooms' };
+    if (second === 'calendars') return { page: 'calendars' };
     if (second === 'ccli-report') return { page: 'ccliReport' };
     if (second === 'organizations') return third ? { page: 'org', id: third } : { page: 'orgs' };
     if (second === 'reports') return third ? { page: 'report', id: third } : { page: 'reports' };
@@ -198,7 +201,7 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
   return { page: 'presentations' };
 }
 
-const ADMIN_PAGES = new Set<Route['page']>(['songs', 'users', 'devices', 'bibles', 'images', 'audios', 'videos', 'customSlides', 'overlays', 'labels', 'rooms', 'ccliReport', 'themes', 'displays', 'about']);
+const ADMIN_PAGES = new Set<Route['page']>(['songs', 'users', 'devices', 'bibles', 'images', 'audios', 'videos', 'customSlides', 'overlays', 'labels', 'rooms', 'calendars', 'ccliReport', 'themes', 'displays', 'about']);
 
 /** The pages pushed in from a song's page. */
 export const SONG_PAGES = ['songHistory', 'songArrangements', 'songArrangement', 'songMaterials'] as const satisfies Route['page'][];
@@ -291,6 +294,8 @@ export function href(r: Route): string {
       return '/admin/settings';
     case 'rooms':
       return '/admin/rooms';
+    case 'calendars':
+      return '/admin/calendars';
     case 'ccliReport':
       return '/admin/ccli-report';
     case 'orgs':

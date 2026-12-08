@@ -4,7 +4,7 @@ import { schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 15;
+export const GLOBAL_SCHEMA_VERSION = 16;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -237,6 +237,12 @@ const publicLimitsDdl = [
   `CREATE INDEX IF NOT EXISTS screens_network ON screens (network, pin_expires)`,
 ];
 
+/**
+ * Version 16: the calendars a feed holds (docs/calendars.md; Lars, 2026-12-07), a JSON array of the
+ * organisation's calendar ids, null for all of them, those made later too.
+ */
+const feedCalendarsDdl = [`ALTER TABLE calendar_feeds ADD COLUMN calendars TEXT`, `ALTER TABLE public_calendars ADD COLUMN calendars TEXT`];
+
 const globalDdl = [
   membershipsDdl,
   ...accountDdl,
@@ -249,6 +255,7 @@ const globalDdl = [
   ...oauthDdl,
   ...calendarFeedsDdl,
   ...publicLimitsDdl,
+  ...feedCalendarsDdl,
 ];
 
 const globalMigrations: Record<number, string[]> = {
@@ -312,6 +319,8 @@ const globalMigrations: Record<number, string[]> = {
   14: calendarFeedsDdl,
   // Retired output codes, and the network of an unpaired screen.
   15: publicLimitsDdl,
+  // The calendars a member's link and the public one hold.
+  16: feedCalendarsDdl,
 };
 
 /**

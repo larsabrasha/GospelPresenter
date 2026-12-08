@@ -193,12 +193,13 @@ overlay's picture element or a theme's background as a picture the editor chose 
 | `update_overlay` | An overlay's name, or its elements written whole |
 | `delete_overlay` | An overlay, for good; its description asks the assistant to ask first |
 | `add_picture_from_url` | A picture from the web, made as the app makes one and kept ("Pictures") |
-| `list_events` | The events with a day from a date (today) to a date, the earliest first, with their first two fields filled; a query keeps those that hold it |
-| `get_event` | An event as its page shows it: when, rooms and place, description, note, who may see it, its fields, its presentation, the room clashes, a rental's renter |
+| `list_events` | The events with a day from a date (today) to a date, the earliest first, with their calendar and first two fields filled; a query keeps those that hold it, calendars those in them |
+| `get_event` | An event as its page shows it: when, rooms and place, description, note, who may see it, its calendar, its fields, its presentation, the room clashes, a rental's renter |
 | `list_rooms` | The rooms (Lokaler) |
-| `list_event_templates` | The templates a new event starts from, with their weekday |
-| `create_event` | An event, from a template or not, with its rooms; without a date, a template's weekday gives its next one |
-| `update_event` | Its title, day, times, place, description, note or who may see it; left out kept, null cleared |
+| `list_calendars` | The calendars ([calendars.md](calendars.md)), in their order, with how many events each holds |
+| `list_event_templates` | The templates a new event starts from, with their weekday and calendar |
+| `create_event` | An event, from a template or not, with its rooms and calendar; without a date, a template's weekday gives its next one |
+| `update_event` | Its title, day, times, place, description, note, who may see it or calendar; left out kept, null cleared |
 | `set_event_rooms` | The rooms an event takes, all of them |
 | `add_event_field`, `update_event_field` | A field of who does what, and who is in it, written whole |
 | `remove_event_field` | A field, for good; its description asks the assistant to ask first |

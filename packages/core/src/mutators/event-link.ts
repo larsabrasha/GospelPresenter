@@ -2,6 +2,7 @@ import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import { EVENT_LIMITS } from '../calendar.ts';
 import { events, presentations } from '../schema.ts';
 import type { MutatorCtx, Tx } from './base.ts';
+import { firstCalendar } from './calendars.ts';
 import { requireRentalRight } from './rentals.ts';
 
 // A presentation is what shows at an event, and its date is the event's (docs/planning.md, "One date"; Lars,
@@ -46,6 +47,7 @@ export async function eventFollowsPresentation(tx: Tx, presentationId: string, a
     isTemplate: false,
     deletedAt: null,
     updatedAt: at,
+    calendarId: await firstCalendar(tx),
   });
 }
 

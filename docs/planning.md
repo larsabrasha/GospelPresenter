@@ -61,17 +61,18 @@ en händelse." A row is a **händelse** (English: event).
   + is at the right of the capsule, as tall as it, as a computer has it at the right
   (Lars, 2026-12-07: it floated at the bottom right before, a second floating button beside the search of everything).
 - **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
-  the hours 08–22 (wider when an event begins earlier or ends later), each room a calendar of its own colour, ticked
+  the hours 08–22 (wider when an event begins earlier or ends later), each event in its calendar's colour
+  ([calendars.md](calendars.md); Lars, 2026-12-07, in place of its first room's), the rooms ticked
   in a list in a dropdown, under a chip that says which are shown, Alla lokaler, one room's name or how many (Lars,
-  2026-11-30, as iPhone's Calendar; the week the whole width), the events without a room a grey calendar of
-  their own; what is hidden is this device's. An event in two rooms is one block naming both, in the colour of its first room shown (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side
+  2026-11-30, as iPhone's Calendar; the week the whole width), the events without a room a list item of
+  their own; what is hidden is this device's. An event in two rooms is one block naming both (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
   hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
   and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. The week's
   number, its days under it, and ‹ Idag › at its right, in one capsule (Lars, 2026-12-07), are one row; the number and its days open a month, as iOS's Calendar's
   title, where a day chosen shows its week (Lars, 2026-12-07); the search, hidden until 🔍,
   searches and filters the week too, all but Datum (Lars, 2026-12-07; before, none stood over Vecka: 2026-11-30). A phone shows the week as a strip of days, a dot
-  in each room's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
+  in each calendar's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and
   the date is the event's. Ny presentation with a date (from a template too) makes the event with it: the
@@ -104,6 +105,8 @@ en händelse." A row is a **händelse** (English: event).
   whose event went to the trash offers Lägg i kalendern, making a new one.
 
 ## The calendar
+
+An event is in one of the church's calendars, such as Gudstjänster or Barn och unga: [calendars.md](calendars.md).
 
 - **An event**: a date, a start time, an end date and an end time when there are any, a title, a place, a description,
   its fields, its note, whether it is shown outside the church (below), and the presentation it is linked to, if any. Deleted, it goes

@@ -10,7 +10,9 @@ import { useConfirm } from '../../ui/Dialog.tsx';
 import { ACTION_ROW, Group, GROUP_ROW, SwitchRow } from '../../ui/Group.tsx';
 import { useServerBase } from '../../ui/serverBase.ts';
 import { useToast } from '../../ui/Toast.tsx';
+import { calendarsShown, useCalendars } from '../calendar/CalendarPill.tsx';
 import { webcalOf } from './CalendarFeeds.tsx';
+import { FeedCalendars } from './FeedCalendars.tsx';
 
 /**
  * Publik kalender, under Organisationen for an Admin (docs/planning.md, "Calendar feeds"): the church's events that are
@@ -24,6 +26,7 @@ export function PublicCalendar() {
   /** The link's path, null while off, an error's text, or undefined while loading. */
   const [state, setState] = useState<PublicCalendarState | { error: string } | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const churchCalendars = useCalendars();
   useEffect(() => {
     api<PublicCalendarState>('GET', '/api/org/public-calendar').then(
       (r) => setState(r.error ? { error: errorText(r) } : r.body),
@@ -31,9 +34,9 @@ export function PublicCalendar() {
     );
   }, []);
 
-  const set = async (on: boolean, replace = false) => {
+  const set = async (on: boolean, replace = false, calendars?: string[] | null) => {
     setBusy(true);
-    const r = await api<PublicCalendarState>('PUT', '/api/org/public-calendar', { on, replace }).catch(() => null);
+    const r = await api<PublicCalendarState>('PUT', '/api/org/public-calendar', { on, replace, ...(calendars !== undefined ? { calendars } : {}) }).catch(() => null);
     setBusy(false);
     if (!r) return toast(t('auth.offline'));
     if (r.error) return toast(errorText(r));
@@ -75,6 +78,12 @@ export function PublicCalendar() {
           </AppButton>
         )}
       </Group>
+      {/* Which calendars' events that are Publik it holds, while it is on and the church has two or more (docs/calendars.md). */}
+      {url && 'path' in state && calendarsShown(churchCalendars) && (
+        <Group title={t('calendarFeeds.which')} footer={t('publicCalendar.calendarsFooter')}>
+          <FeedCalendars calendars={churchCalendars} value={state.calendars} onChange={(v) => void set(true, false, v)} />
+        </Group>
+      )}
       {confirm.dialog}
     </>
   );

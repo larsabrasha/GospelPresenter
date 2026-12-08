@@ -40,6 +40,25 @@ export const events = sqliteTable('events', {
   renterContact: text('renter_contact'),
   /** A template's day of the week, 0 Sunday to 6 Saturday (schema 34): its events' date starts on the next one; null for none, always on an event. */
   weekday: integer('weekday'),
+  /**
+   * The calendar it is in (docs/calendars.md, schema 35), one each; a calendar removed names the one its
+   * events went to (`moved_to`), and none, or one not there, is the church's first.
+   */
+  calendarId: text('calendar_id'),
+});
+
+/**
+ * A calendar of the church's (docs/calendars.md; Lars, 2026-12-07): a name and a colour (0–7, the palette
+ * Vecka draws with), in an order an Admin keeps. Removed, it stays as a row naming the calendar its events went to
+ * (`movedTo`), so a calendar link that named it holds that one instead; such a row is shown nowhere.
+ */
+export const calendars = sqliteTable('calendars', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  color: integer('color').notNull(),
+  sort: integer('sort').notNull(),
+  movedTo: text('moved_to'),
+  updatedAt: integer('updated_at'),
 });
 
 /**

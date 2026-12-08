@@ -22,6 +22,8 @@ export interface IcsEvent {
   url: string | null;
   /** When it last changed (ms), or null. */
   updatedAt: number | null;
+  /** Its calendar's name (CATEGORIES), for a calendar app that shows it; none for a church with one calendar. */
+  category?: string | null;
 }
 
 export interface IcsCalendar {
@@ -96,6 +98,7 @@ function eventLines(e: IcsEvent, stamp: string, zone: string): string[] {
     ...times(e, zone),
     `SUMMARY:${icsEscape(e.title)}`,
     ...(e.location ? [`LOCATION:${icsEscape(e.location)}`] : []),
+    ...(e.category ? [`CATEGORIES:${icsEscape(e.category)}`] : []),
     ...(e.description ? [`DESCRIPTION:${icsEscape(e.description)}`] : []),
     ...(e.url ? [`URL:${e.url}`] : []),
     'END:VEVENT',

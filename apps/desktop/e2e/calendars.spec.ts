@@ -1,0 +1,181 @@
+// The church's calendars (docs/calendars.md): an Admin makes one under Inställningar, an event is moved to it from the
+// chip under its title or put there in Ny händelse, the start page's Kalendrar leaves a calendar out, a calendar link
+// holds only the calendars ticked, and a calendar removed moves its events to the one chosen. The names are made up.
+import { expect, test, type Page } from '@playwright/test';
+import { launch, type Desktop } from './apps.ts';
+import { closeAdmin, openAdmin, openPresentations, openStartSearch, setUpHost, startPage, newEventFrom } from './flows.ts';
+
+let host: Desktop | undefined;
+test.afterEach(async () => {
+  await host?.app.close();
+  host = undefined;
+});
+
+/** A picture for whoever checks the look by eye, when GP_SHOTS names a folder. */
+async function shot(page: Page, name: string) {
+  if (!process.env.GP_SHOTS) return;
+  await page.waitForTimeout(400); // a dialog fades in for 300 ms: the picture once it stands still
+  await page.screenshot({ path: `${process.env.GP_SHOTS}/${name}.png`, fullPage: true });
+}
+
+/** Kalendrar under Inställningar, and a new calendar `name` made there; Inställningar left open. */
+async function makeCalendar(page: Page, name: string) {
+  await openAdmin(page, 'Kalendrar');
+  await page.getByRole('button', { name: 'Ny kalender' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ny kalender' });
+  await dialog.getByLabel('Namn').fill(name);
+  await dialog.getByRole('button', { name: 'Skapa', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Kalendrar' })).toContainText(name);
+}
+
+/** Ny händelse with no template, titled `title`, put in calendar `calendar` in its second step when named. */
+async function eventIn(page: Page, title: string, calendar?: string) {
+  await openPresentations(page);
+  await startPage(page).click();
+  if (!calendar) return newEventFrom(page, /^Tom händelse/, title);
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Tom händelse/ }).click();
+  await page.getByRole('dialog').getByLabel('Titel').fill(title);
+  await page.getByRole('button', { name: 'Kalender: Kalender' }).click();
+  await page.getByRole('menuitemradio', { name: calendar }).click();
+  await expect(page.getByRole('button', { name: `Kalender: ${calendar}` })).toBeVisible();
+  await page.getByRole('button', { name: 'Skapa', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** The titles of the events of the feed at `url`, and their categories, fetched as a calendar app fetches it: no session. */
+async function feed(url: string): Promise<{ titles: string[]; categories: string[] }> {
+  const text = await (await fetch(url)).text();
+  const all = (key: string) => [...text.matchAll(new RegExp(`^${key}:(.*)$`, 'gm'))].map((m) => m[1]!.trim());
+  return { titles: all('SUMMARY'), categories: all('CATEGORIES') };
+}
+
+test('an Admin makes a calendar, and an event moved to it from the chip under its title is in it', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await shot(page, 'calendars');
+  await closeAdmin(page);
+  await eventIn(page, 'Tonårskväll');
+
+  // Act
+  await page.getByRole('button', { name: 'Kalender: Kalender' }).click();
+  await page.getByRole('menuitemradio', { name: 'Barn och unga' }).click();
+
+  // Assert: the chip says so, Lista names it after the title, and Kalendrar counts it.
+  await expect(page.getByRole('button', { name: 'Kalender: Barn och unga' })).toBeVisible();
+  await shot(page, 'calendars-event-chip');
+  await openPresentations(page);
+  await expect(page.getByRole('link', { name: /^Tonårskväll/ })).toHaveAccessibleName(/, Barn och unga/);
+  await openAdmin(page, 'Kalendrar');
+  await expect(page.getByRole('list', { name: 'Kalendrar' }).getByRole('listitem')).toHaveText([/^Kalender.*0 händelser/, /^Barn och unga.*1 händelse/]);
+});
+
+test('Kalendrar on the start page leaves out the events of a calendar unticked, in Lista and in Vecka', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await closeAdmin(page);
+  await eventIn(page, 'Gudstjänst');
+  await eventIn(page, 'Tonårskväll', 'Barn och unga');
+  await openPresentations(page);
+
+  // Act
+  await openStartSearch(page);
+  await page.getByRole('button', { name: /^Kalendrar:/ }).click();
+  await page.getByRole('dialog', { name: 'Kalendrar' }).getByRole('checkbox', { name: 'Kalender' }).uncheck();
+  await shot(page, 'calendars-filter');
+  await page.keyboard.press('Escape');
+
+  // Assert
+  await expect(page.getByRole('link', { name: /^Tonårskväll/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Vecka' }).click();
+  await expect(page.getByRole('link', { name: /^Tonårskväll/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toHaveCount(0);
+});
+
+test('a calendar link holds only the calendars ticked, each event naming its calendar', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await closeAdmin(page);
+  await eventIn(page, 'Gudstjänst');
+  await eventIn(page, 'Tonårskväll', 'Barn och unga');
+  await openAdmin(page, 'Mina inställningar');
+
+  // Act
+  await page.getByRole('button', { name: 'Skapa kalenderlänk' }).click();
+  const create = page.getByRole('dialog', { name: 'Skapa kalenderlänk' });
+  await create.getByRole('radio', { name: /^Alla händelser/ }).click();
+  await create.getByRole('group', { name: 'Vilka kalendrar' }).getByRole('checkbox', { name: 'Barn och unga' }).click();
+  await shot(page, 'calendars-feed-new');
+  await create.getByRole('button', { name: 'Skapa', exact: true }).click();
+  const created = page.getByRole('dialog', { name: 'Kalenderlänken är skapad' });
+  const url = await created.getByRole('textbox', { name: 'Kalenderlänk' }).inputValue();
+  await created.getByRole('button', { name: 'Stäng', exact: true }).click();
+
+  // Assert
+  expect(await feed(url)).toEqual({ titles: ['Tonårskväll'], categories: ['Barn och unga'] });
+  await expect(page.getByRole('list', { name: 'Kalenderlänkar' })).toContainText('Alla händelser · Barn och unga');
+});
+
+test('a calendar link changed afterwards holds the calendars chosen then, at the same address', async () => {
+  // Arrange: a link of every event in every calendar.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await closeAdmin(page);
+  await eventIn(page, 'Gudstjänst');
+  await eventIn(page, 'Tonårskväll', 'Barn och unga');
+  await openAdmin(page, 'Mina inställningar');
+  await page.getByRole('button', { name: 'Skapa kalenderlänk' }).click();
+  const create = page.getByRole('dialog', { name: 'Skapa kalenderlänk' });
+  await create.getByRole('radio', { name: /^Alla händelser/ }).click();
+  await create.getByRole('button', { name: 'Skapa', exact: true }).click();
+  const url = await page.getByRole('dialog', { name: 'Kalenderlänken är skapad' }).getByRole('textbox', { name: 'Kalenderlänk' }).inputValue();
+  await page.getByRole('dialog', { name: 'Kalenderlänken är skapad' }).getByRole('button', { name: 'Stäng', exact: true }).click();
+
+  // Act
+  await page.getByRole('button', { name: 'Ändra Min kalender' }).click();
+  const edit = page.getByRole('dialog', { name: 'Min kalender' });
+  await edit.getByRole('group', { name: 'Vilka kalendrar' }).getByRole('checkbox', { name: 'Kalender', exact: true }).click();
+  await shot(page, 'calendars-feed-edit');
+  await edit.getByRole('button', { name: 'Spara', exact: true }).click();
+  await expect(edit).toHaveCount(0);
+
+  // Assert
+  expect((await feed(url)).titles).toEqual(['Gudstjänst']);
+});
+
+test('a calendar removed moves its events to the calendar chosen', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await closeAdmin(page);
+  await eventIn(page, 'Tonårskväll', 'Barn och unga');
+  await openAdmin(page, 'Kalendrar');
+
+  // Act
+  await page.getByRole('button', { name: 'Fler val för Barn och unga' }).click();
+  await page.getByRole('menuitem', { name: 'Radera' }).click();
+  const remove = page.getByRole('dialog', { name: 'Ta bort Barn och unga?' });
+  await expect(remove.getByRole('radio', { name: 'Kalender' })).toHaveAttribute('aria-checked', 'true');
+  await shot(page, 'calendars-remove');
+  await remove.getByRole('button', { name: 'Radera', exact: true }).click();
+
+  // Assert: one calendar left, Tonårskväll in it, and nothing of calendars on the event's page.
+  await expect(page.getByRole('list', { name: 'Kalendrar' }).getByRole('listitem')).toHaveText([/^Kalender.*1 händelse/]);
+  await openPresentations(page);
+  await page.getByRole('link', { name: /^Tonårskväll/ }).click();
+  await expect(page.getByRole('button', { name: /^Kalender:/ })).toHaveCount(0);
+});

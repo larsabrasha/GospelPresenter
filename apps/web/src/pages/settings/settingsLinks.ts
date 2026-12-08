@@ -10,6 +10,7 @@ import {
   BookOpenIcon,
   BuildingIcon,
   BugIcon,
+  CalendarIcon,
   CcliReportIcon,
   CogIcon,
   DesktopIcon,
@@ -63,6 +64,7 @@ const ROUTES: Record<string, Pick<SettingsLink, 'route' | 'pages'>> = {
   overlays: { route: { page: 'overlays' }, pages: ['overlays', 'overlay'] },
   labels: { route: { page: 'labels' }, pages: ['labels'] },
   rooms: { route: { page: 'rooms' }, pages: ['rooms'] },
+  calendars: { route: { page: 'calendars' }, pages: ['calendars'] },
   displays: { route: { page: 'displays' }, pages: ['displays'] },
   themes: { route: { page: 'themes' }, pages: ['themes', 'theme'] },
   ccliReport: { route: { page: 'ccliReport' }, pages: ['ccliReport'] },
@@ -130,6 +132,7 @@ const GROUPS: { title: TextKey | null; rows: Row[] }[] = [
       row('devices', 'nav.devices', DevicesIcon, 'bg-teal-500', 'search.devices', 'intro.devices'),
       row('orgSettings', 'nav.orgSettings', CogIcon, 'bg-stone-500', 'search.orgSettings', 'intro.orgSettings'),
       row('rooms', 'rooms.title', BuildingIcon, 'bg-amber-600', 'search.rooms', 'intro.rooms'),
+      row('calendars', 'calendars.title', CalendarIcon, 'bg-red-500', 'search.calendars', 'intro.calendars'),
       row('orgs', 'nav.orgs', ViewGridIcon, 'bg-indigo-600', 'search.orgs'),
       row('reports', 'nav.reports', BugIcon, 'bg-red-500', 'search.reports'),
     ],
@@ -151,7 +154,7 @@ const MY_ROWS: Row[] = [
 const NEEDS: Record<string, Permission> = {
   bibles: 'ManageBibles', images: 'ViewImages', audios: 'ViewAudios', videos: 'ViewVideos', customSlides: 'ManagePresentations', overlays: 'ManageOverlays',
   labels: 'ManageSongs', displays: 'ManageRemoteDisplays', ccliReport: 'ViewCcliReport', users: 'ViewUsers', devices: 'ManageUsers',
-  orgSettings: 'ManageOrganizationSettings', rooms: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', reports: 'ManageOrganizations',
+  orgSettings: 'ManageOrganizationSettings', rooms: 'ManageOrganizationSettings', calendars: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', reports: 'ManageOrganizations',
 };
 
 /** Whether `role` (on a desktop host or not) may open the row: as the pages refuse the others, the list leaves them out. */

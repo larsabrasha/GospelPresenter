@@ -57,6 +57,19 @@ async function programs(sql: RunSql, from: string): Promise<Map<string, { type: 
   return out;
 }
 
+/**
+ * The church's calendars by id, their names (each removed one by the name of the one its events went to), and which
+ * are asked for: `chosen` null for all, else the ones named as they are now (docs/calendars.md).
+ */
+async function calendarsOf(sql: RunSql, chosen: unknown) {
+  const rows = await sql('SELECT id, name, moved_to FROM calendars', []);
+  const live = new Map(rows.filter((r) => r[2] === null).map((r) => [String(r[0]), String(r[1])]));
+  const now = new Map(rows.map((r) => [String(r[0]), r[2] === null ? String(r[0]) : String(r[2])]));
+  if (chosen !== null && chosen !== undefined && !(Array.isArray(chosen) && chosen.every((c) => typeof c === 'string'))) throw new MutationError('invalid-args', 'calendars');
+  const wanted = Array.isArray(chosen) ? new Set(chosen.flatMap((c: string) => now.get(c) ?? [])) : null;
+  return { names: live, wanted };
+}
+
 /** A part of a description: its heading and lines, or nothing when it has no lines. */
 const part = (heading: string, lines: string[]) => (lines.length ? [`${heading}:\n${lines.join('\n')}`] : []);
 
@@ -65,7 +78,8 @@ const part = (heading: string, lines: string[]) => (lines.length ? [`${heading}:
  * that are Publik, with their title, time, place and description only, never a field, a note, a renter or a link into
  * the app. `all` and `mine` (a member's own link: what they see signed in, `mine` only the events where a field holds
  * `userId` as a person): the description, then who takes part, the running order, the note, a rental's renter while
- * the church has Uthyrning on, and the event's address in the app under `baseUrl`. Past events from 30 days back.
+ * the church has Uthyrning on, and the event's address in the app under `baseUrl`. `calendars`: the ids of the
+ * calendars it holds, null or none for all (docs/calendars.md). Past events from 30 days back.
  */
 export async function calendarFeedView(args: unknown, sql: RunSql) {
   const a = argsOf(args);
@@ -76,8 +90,11 @@ export async function calendarFeedView(args: unknown, sql: RunSql) {
   const texts = TEXTS[a.language === 'en' ? 'en' : 'sv'];
   const baseUrl = filled(a.baseUrl) ? a.baseUrl.replace(/\/+$/, '') : null;
   const from = new Date(a.now - LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const all = (await eventsAndFields(sql, { today: from })).filter(({ e }) =>
-    scope === 'public' ? e.visibility === 'shown' : scope === 'all' || e.persons.includes(a.userId as string),
+  const calendars = await calendarsOf(sql, a.calendars);
+  const all = (await eventsAndFields(sql, { today: from })).filter(
+    ({ e }) =>
+      (scope === 'public' ? e.visibility === 'shown' : scope === 'all' || e.persons.includes(a.userId as string)) &&
+      (!calendars.wanted || (e.calendarId !== null && calendars.wanted.has(e.calendarId))),
   );
   const member = scope !== 'public';
   const items = member ? await programs(sql, from) : new Map<string, { type: string; title: string }[]>();
@@ -110,6 +127,8 @@ export async function calendarFeedView(args: unknown, sql: RunSql) {
       description: parts.join('\n\n') || null,
       url,
       updatedAt: typeof e.updatedAt === 'number' ? e.updatedAt : null,
+      // A church with one calendar shows nothing of calendars, its feeds neither.
+      category: calendars.names.size > 1 && e.calendarId ? (calendars.names.get(e.calendarId) ?? null) : null,
     };
   });
   const name = scope === 'mine' ? `${a.orgName} (${texts.mine})` : a.orgName;

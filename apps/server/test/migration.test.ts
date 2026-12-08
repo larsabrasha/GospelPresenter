@@ -258,6 +258,19 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
     expect(events.map((op) => (op.op === 'put' ? op.row.presentation_id : null))).toEqual(['P']);
   });
 
+  it("an older file's events go in the one calendar every church starts with, Kalender (35)", () => {
+    const file = fileWith(driver, [...before29, schemaMetaDdl, 'INSERT INTO _schema (one, version) VALUES (1, 28)', `INSERT INTO presentations (id, name, event_date, updated_at) VALUES ('P', 'Gudstjänst', '2026-11-29', 1)`]);
+
+    const f = openSqlite(file, driver);
+    nodeOrgStore(f);
+
+    expect([f.query('SELECT id, name, moved_to FROM calendars'), f.query('SELECT id, calendar_id FROM events')]).toEqual([
+      [{ id: 'calendar', name: 'Kalender', moved_to: null }],
+      [{ id: 'P', calendar_id: 'calendar' }],
+    ]);
+    f.close();
+  });
+
   it("the editor's reads use the indexes: a presentation's items, a song's parts and arrangements", () => {
     const f = openSqlite(fileWith(driver, []), driver);
     nodeOrgStore(f);

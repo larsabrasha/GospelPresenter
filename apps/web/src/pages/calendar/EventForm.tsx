@@ -10,6 +10,7 @@ import { PlusIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
+import { CalendarPill } from './CalendarPill.tsx';
 import { eventSuggestions, usePeople, type EventField, type EventPage as Page } from './data.ts';
 import { EventRooms } from './EventRooms.tsx';
 import { EventWhenRows, useEventSave } from './EventWhen.tsx';
@@ -20,8 +21,8 @@ import { VisibilityPill } from './VisibilityPill.tsx';
 // An event's fields (docs/planning.md), in its presentation's info sheet (Lars, 2026-11-29: what is edited there is
 // the event): its title, when and where, the description, the note for those in the church only, and who does what.
 // The event's page has its title, when and where in its header instead (EventHeader), and the rest here (EventBody).
-// Who may see it outside the church is a pill (VisibilityPill); `pill` puts it over the form, where there is no
-// header of the event's. Uthyrning, an experiment, has a group of its own after the note (Rentals.tsx). Every field
+// Who may see it outside the church is a pill (VisibilityPill), and so is its calendar (CalendarPill); `pill` puts them
+// over the form, where there is no header of the event's. Uthyrning, an experiment, has a group of its own after the note (Rentals.tsx). Every field
 // saves as it is changed.
 
 /** A card whose rows may open a list over it (FieldEntries): CARD without its overflow-hidden. */
@@ -32,7 +33,8 @@ export function EventForm({ page, pill = false, children }: { page: Page; pill?:
   return (
     <>
       {pill && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <CalendarPill eventId={page.id} calendarId={page.calendarId} />
           <VisibilityPill eventId={page.id} visibility={page.visibility} />
         </div>
       )}

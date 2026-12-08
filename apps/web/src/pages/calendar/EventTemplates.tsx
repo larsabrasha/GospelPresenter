@@ -6,6 +6,7 @@ import { ListLinkRow } from '../../ui/List.tsx';
 import { href, navigate } from '../../ui/router.ts';
 import { TemplateListPage } from '../TemplateListPage.tsx';
 import { scheduleLine } from '../templates.ts';
+import { calendarOf, calendarsShown, TitleWithCalendar, useCalendars } from './CalendarPill.tsx';
 import { CALENDAR_READS, DEFAULT_FIELDS, eventTemplates } from './data.ts';
 import { NEW_HOUR } from './NewEventDialog.tsx';
 
@@ -16,6 +17,7 @@ export function EventTemplates() {
   const db = useDb();
   const trySave = useTrySave();
   const templates = useDataReading(eventTemplates, [], CALENDAR_READS);
+  const list = useCalendars();
   const create = async () => {
     const id = newId();
     if (!(await trySave(db.mutate('createEvent', { id, title: t('eventTemplates.defaultName'), date: null, isTemplate: true, ...NEW_HOUR, at: Date.now() })))) return;
@@ -25,7 +27,7 @@ export function EventTemplates() {
   return (
     <TemplateListPage title={t('eventTemplates.title')} intro={t('eventTemplates.text')} onAdd={() => void create()} emptyTitle={t('eventTemplates.empty')} count={templates?.length}>
       {templates?.map((tp) => (
-        <ListLinkRow key={tp.id} href={href({ page: 'event', id: tp.id })} title={tp.title || t('calendar.untitled')} subtitle={[scheduleLine(tp), tp.where, tp.fields.join(', ')].filter(Boolean).join(' · ') || undefined} />
+        <ListLinkRow key={tp.id} href={href({ page: 'event', id: tp.id })} title={<TitleWithCalendar title={tp.title || t('calendar.untitled')} calendar={calendarsShown(list) ? calendarOf(list, tp.calendarId) : undefined} />} subtitle={[scheduleLine(tp), tp.where, tp.fields.join(', ')].filter(Boolean).join(' · ') || undefined} />
       ))}
     </TemplateListPage>
   );

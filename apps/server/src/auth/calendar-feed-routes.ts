@@ -1,7 +1,7 @@
 // Calendar feeds (docs/planning.md, "Calendar feeds"): a member makes, lists and deletes their own links under Mina
 // inställningar; an Admin turns the church's public link on or off, or gives it a new address, under Organisationen.
 import type { Hono } from 'hono';
-import { createCalendarFeedRequest, setPublicCalendarRequest, type PublicCalendar } from '@gp/core';
+import { createCalendarFeedRequest, setPublicCalendarRequest, updateCalendarFeedRequest, type PublicCalendar } from '@gp/core';
 import { body, fail, type AuthKit } from './kit.ts';
 
 export function calendarFeedRoutes(app: Hono, kit: AuthKit) {
@@ -20,10 +20,21 @@ export function calendarFeedRoutes(app: Hono, kit: AuthKit) {
       const a = await body(c, createCalendarFeedRequest);
       if (!a) return fail(c, 400, 'invalid-request');
       if (!(await mayMakeAdmin(c, caller))) return fail(c, 403, 'reauth-required');
-      const r = await accounts.calendarFeeds.create(caller.ctx.userId, caller.orgId, a.name, a.scope, a.language ?? 'sv');
+      const r = await accounts.calendarFeeds.create(caller.ctx.userId, caller.orgId, a.name, a.scope, a.language ?? 'sv', a.calendars ?? null);
       if (r === 'forbidden') return fail(c, 403, 'forbidden');
       if (r === 'limit') return fail(c, 409, 'limit');
       return c.json(r);
+    }),
+  );
+
+  // What a link names changes from any session: its secret stays, and so does what a stolen session could read with it.
+  app.patch(
+    '/api/auth/calendar-feeds/:id',
+    withCaller(null, async (c, caller) => {
+      const a = await body(c, updateCalendarFeedRequest);
+      if (!a) return fail(c, 400, 'invalid-request');
+      const r = await accounts.calendarFeeds.update(caller.ctx.userId, c.req.param('id')!, a);
+      return r === 'not-found' ? fail(c, 404, 'not-found') : c.json(r);
     }),
   );
 
@@ -37,7 +48,7 @@ export function calendarFeedRoutes(app: Hono, kit: AuthKit) {
 
   app.get(
     '/api/org/public-calendar',
-    withCaller('ManageOrganizationSettings', async (c, caller) => c.json({ path: await accounts.calendarFeeds.publicOf(caller.orgId) } satisfies PublicCalendar)),
+    withCaller('ManageOrganizationSettings', async (c, caller) => c.json((await accounts.calendarFeeds.publicOf(caller.orgId)) satisfies PublicCalendar)),
   );
 
   app.put(
@@ -45,7 +56,7 @@ export function calendarFeedRoutes(app: Hono, kit: AuthKit) {
     withCaller('ManageOrganizationSettings', async (c, caller) => {
       const a = await body(c, setPublicCalendarRequest);
       if (!a) return fail(c, 400, 'invalid-request');
-      return c.json({ path: await accounts.calendarFeeds.setPublic(caller.orgId, a.on, a.replace) } satisfies PublicCalendar);
+      return c.json((await accounts.calendarFeeds.setPublic(caller.orgId, a.on, a.replace, a.calendars)) satisfies PublicCalendar);
     }),
   );
 }

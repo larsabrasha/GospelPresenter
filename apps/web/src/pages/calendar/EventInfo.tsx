@@ -3,6 +3,7 @@ import { useDataReading } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { CalendarIcon } from '../../ui/icons.tsx';
 import { AddToCalendar } from './AddToCalendar.tsx';
+import { CalendarDot, calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
 import { CALENDAR_READS, eventPage, presentationEvent, whenLine } from './data.ts';
 import { EventForm } from './EventForm.tsx';
 
@@ -17,11 +18,14 @@ import { EventForm } from './EventForm.tsx';
 export function EventInfo({ presentation: p, manage, editing = false }: { presentation: Presentation; manage: boolean; editing?: boolean }) {
   const event = useDataReading((d) => presentationEvent(d, p.id), [p.id], CALENDAR_READS);
   const page = useDataReading((d) => (event ? eventPage(d, event.id) : Promise.resolve(null)), [event?.id ?? ''], CALENDAR_READS);
+  const list = useCalendars();
   if (event === undefined) return null;
   if (!event) return editing ? null : <AddToCalendar presentation={p} manage={manage} />;
   if (editing) return page ? <EventForm page={page} pill /> : null;
   const when = whenLine(event);
   const description = event.description && event.description !== p.description ? event.description : null;
+  // Its calendar, while the church has two or more (docs/calendars.md).
+  const calendar = calendarsShown(list) ? calendarOf(list, event.calendarId) : undefined;
   return (
     <section aria-label={t('presentation.inCalendar')} className="rounded-[1.375rem] bg-sheet-cell px-4 py-3.5 flex flex-col gap-3 text-[15px]" data-testid="event-info">
       <div className="flex items-start gap-3">
@@ -29,6 +33,13 @@ export function EventInfo({ presentation: p, manage, editing = false }: { presen
         <div className="min-w-0">
           <div className="font-medium">{when}</div>
           {event.where && <div className="text-stone-500 dark:text-stone-400">{event.where}</div>}
+          {calendar && (
+            <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400">
+              <CalendarDot color={calendar.color} className="size-2" />
+              <span className="sr-only">{`${t('event.calendar')}: `}</span>
+              <span className="truncate">{calendar.name}</span>
+            </div>
+          )}
         </div>
       </div>
       {description && <p className="whitespace-pre-line select-text">{description}</p>}

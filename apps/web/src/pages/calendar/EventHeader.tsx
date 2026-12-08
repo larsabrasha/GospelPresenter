@@ -7,6 +7,7 @@ import { ROUND_BACK } from '../../ui/glass.ts';
 import { Group } from '../../ui/Group.tsx';
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, MapPinIcon } from '../../ui/icons.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { CalendarPill } from './CalendarPill.tsx';
 import { whenLine, type EventPage } from './data.ts';
 import { PlaceField } from './EventForm.tsx';
 import { RoomClashes, RoomTicks } from './EventRooms.tsx';
@@ -49,6 +50,8 @@ export function EventHeader({ page, backHref }: { page: EventPage; backHref: str
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {/* The calendar first, while the church has two or more (docs/calendars.md). */}
+        <CalendarPill eventId={page.id} calendarId={page.calendarId} />
         <Chip label={t('event.whenOf', { when: whenLine(page) })} icon={<CalendarIcon className="size-4 shrink-0 text-stone-500 dark:text-stone-400" />} onClick={() => setOpen('when')}>
           {whenLine(page)}
         </Chip>

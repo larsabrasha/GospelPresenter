@@ -7,12 +7,14 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { CAPTION } from '../../ui/Group.tsx';
 import { FloatingInput } from '../../ui/Floating.tsx';
-import { CheckIcon, DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
+import { Dropdown } from '../../ui/Dropdown.tsx';
+import { CheckIcon, ChevronUpDownIcon, DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
 import { RowChevron } from '../../ui/List.tsx';
 import { GROUP, ICON_GROUP, Sheet, SHEET_ROW } from '../../ui/Sheet.tsx';
 import { navigate } from '../../ui/router.ts';
 import { localClock } from '../dashboard.ts';
-import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView, whenLine, whenText } from './data.ts';
+import { CalendarChoices, CalendarDot, calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
+import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView, whenLine, whenText, type Calendar } from './data.ts';
 import { useRentals } from './Rentals.tsx';
 import { WhenRows, type When } from './EventWhen.tsx';
 import type { SlotAt } from './WeekView.tsx';
@@ -50,6 +52,8 @@ interface Chosen {
   roomIds: string[];
   /** The template's day of the week: the date starts on its next one. */
   weekday: number | null;
+  /** The template's calendar; none for the church's first. */
+  calendarId?: string;
 }
 
 /**
@@ -60,6 +64,7 @@ export function NewEventDialog({ today, at, onClose, onPresentation }: { today: 
   // A rental's template is an Admin's while the church has rentals on (Rentals.tsx): the others are not offered it.
   const rentals = useRentals();
   const templates = useData(eventTemplates, [])?.filter((tp) => !(rentals.on && !rentals.manage && tp.renter !== null));
+  const list = useCalendars();
   const [chosen, setChosen] = useState<Chosen | null>(null);
   // From Vecka's free hour its day, its time an hour long, and its room; else the template's.
   const choose = (c: Omit<Chosen, 'time' | 'endTime' | 'roomIds'> & { time: string | null; endTime: string | null; roomIds: string[] }) =>
@@ -78,7 +83,9 @@ export function NewEventDialog({ today, at, onClose, onPresentation }: { today: 
         // from Vecka's free hour, whose day and time the event takes in their place (Lars, 2026-12-07: the template's
         // 11:00 read wrong over the 18:00 tapped).
         detail: at ? undefined : [whenLine(tp), tp.where].filter(Boolean).join(' · '),
-        run: () => choose({ title: tp.title, heading: tp.title || t('calendar.untitled'), template: tp.id, fields: [], presentation: !!tp.presentation, time: tp.time, endTime: tp.endTime, roomIds: tp.rooms.map((r) => r.id), weekday: tp.weekday }),
+        run: () => choose({ title: tp.title, heading: tp.title || t('calendar.untitled'), template: tp.id, fields: [], presentation: !!tp.presentation, time: tp.time, endTime: tp.endTime, roomIds: tp.rooms.map((r) => r.id), weekday: tp.weekday, calendarId: tp.calendarId }),
+        // Its calendar's colour before its name, while the church has two or more (docs/calendars.md).
+        dot: calendarsShown(list) ? calendarOf(list, tp.calendarId)?.color : undefined,
       }))
     : [{ key: 'default', title: t('calendar.defaultTemplate'), detail: at ? undefined : whenText({ ...NEW_HOUR, endDate: null }), run: () => choose({ title: t('calendar.defaultTemplate'), heading: t('calendar.defaultTemplate'), template: null, fields: DEFAULT_FIELDS, presentation: false, ...NEW_HOUR, roomIds: [], weekday: null }) }];
 
@@ -101,7 +108,7 @@ export function NewEventDialog({ today, at, onClose, onPresentation }: { today: 
 }
 
 /** A heading and its rows, each opening what it names. */
-function ChoiceList({ label, rows }: { label: string; rows: { key: string; title: string; detail?: string; icon?: ReactNode; run: () => void }[] }) {
+function ChoiceList({ label, rows }: { label: string; rows: { key: string; title: string; detail?: string; icon?: ReactNode; dot?: number; run: () => void }[] }) {
   return (
     <div className="space-y-1.5">
       <p className={CAPTION}>{label}</p>
@@ -110,6 +117,7 @@ function ChoiceList({ label, rows }: { label: string; rows: { key: string; title
           <li key={c.key}>
             <AppButton variant="plain" className={`w-full flex items-center gap-3.5 px-4 ${SHEET_ROW} py-2 text-left cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]`} onClick={c.run}>
               {c.icon && <span className="text-sky-600 dark:text-sky-400">{c.icon}</span>}
+              {c.dot !== undefined && <CalendarDot color={c.dot} />}
               <span className="flex-1 min-w-0">
                 <span className="block truncate">{c.title}</span>
                 {c.detail && <span className="block text-[13px] text-stone-500 dark:text-stone-400 truncate">{c.detail}</span>}
@@ -134,6 +142,8 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
   const [title, setTitle] = useState(chosen.title);
   const [when, setWhen] = useState<When>({ date: start, endDate: null, time: chosen.time || null, endTime: (chosen.time && chosen.endTime) || null });
   const [roomIds, setRoomIds] = useState(chosen.roomIds);
+  const list = useCalendars();
+  const [calendarId, setCalendarId] = useState(chosen.calendarId);
   const [busy, setBusy] = useState(false);
   // A new start keeps the length, as iOS's Calendar does.
   const change = (patch: Partial<When>) =>
@@ -148,7 +158,8 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
     const id = newId();
     const from = chosen.template ? { template: chosen.template, ...(chosen.presentation ? { presentationId: newId() } : {}) } : {};
     const times = { time: when.time, endTime: when.time && when.endTime ? when.endTime : null, endDate: when.endDate };
-    const ok = await trySave(db.mutate('createEvent', { id, title: title.trim(), date: when.date, ...from, ...times, at: stamp() }));
+    // The calendar chosen; none named gives the template's, else the church's first (the core decides).
+    const ok = await trySave(db.mutate('createEvent', { id, title: title.trim(), date: when.date, ...from, ...times, ...(calendarId ? { calendarId } : {}), at: stamp() }));
     for (const name of ok ? chosen.fields : []) await trySave(db.mutate('addEventField', { id: newId(), eventId: id, name }));
     // The template's rooms come with it; others chosen here take their place.
     if (ok && (roomIds.length || chosen.roomIds.length) && roomIds.join() !== chosen.roomIds.join()) await trySave(db.mutate('setEventRooms', { eventId: id, roomIds, at: stamp() }));
@@ -209,6 +220,32 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
           </ul>
         </div>
       )}
+      {/* Its calendar under the rooms, the template's to start with, while the church has two or more (docs/calendars.md). */}
+      {calendarsShown(list) && <CalendarRow list={list} chosen={calendarOf(list, calendarId)?.id} onChoose={setCalendarId} />}
     </Sheet>
+  );
+}
+
+/** Kalender, a row that opens the church's calendars, a tick on the one chosen. */
+function CalendarRow({ list, chosen, onChoose }: { list: Calendar[]; chosen: string | undefined; onChoose: (id: string) => void }) {
+  const calendar = calendarOf(list, chosen);
+  return (
+    <div className={GROUP}>
+      <Dropdown
+        className="w-full"
+        menuClassName="w-64 p-1.5 rounded-xl!"
+        button={{ 'aria-label': t('event.calendarOf', { name: calendar?.name ?? '' }), className: `w-full ${SHEET_ROW} px-4 flex items-center gap-3 text-left cursor-pointer` }}
+        trigger={
+          <>
+            <span className="flex-1">{t('event.calendar')}</span>
+            {calendar && <CalendarDot color={calendar.color} />}
+            <span className="truncate text-stone-500 dark:text-stone-400">{calendar?.name}</span>
+            <ChevronUpDownIcon className="size-4 shrink-0 text-stone-400" />
+          </>
+        }
+      >
+        <CalendarChoices list={list} chosen={calendar?.id} onChoose={onChoose} />
+      </Dropdown>
+    </div>
   );
 }

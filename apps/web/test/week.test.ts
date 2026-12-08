@@ -11,7 +11,7 @@ const NONE = new Set<string>();
 function event(over: Partial<EventRow>): EventRow {
   return {
     id: 'e', title: 'Gudstjänst', date: '2026-12-06', time: '11:00', endDate: null, endTime: '12:00', place: null, rooms: [],
-    where: null, description: null, note: null, visibility: 'hidden', presentation: null, renter: null, renterContact: null, weekday: null, ...over,
+    where: null, description: null, note: null, visibility: 'hidden', presentation: null, renter: null, renterContact: null, weekday: null, calendarId: 'calendar', ...over,
   };
 }
 const kyrksalen = { id: 'k', name: 'Kyrksalen' };

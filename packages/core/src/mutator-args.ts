@@ -29,6 +29,7 @@ export const MUTATOR_VERSIONS = {
   addEventField: 1, updateEventField: 1, moveEventField: 1, removeEventField: 1,
   linkEventPresentation: 1, createPresentationForEvent: 1, setTemplatePresentation: 1, createRoom: 1, renameRoom: 1, deleteRoom: 1, setEventRooms: 1, createEventFromPresentation: 1, importEvents: 1,
   setRentals: 1, setEventRental: 1,
+  createCalendar: 1, updateCalendar: 1, moveCalendar: 1, deleteCalendar: 1,
   probeWriteThenThrow: 1,
 } as const;
 
@@ -46,7 +47,7 @@ type FromItem = { from: string; id: string };
 type EventFields = { eventDate?: string | null; time?: string | null; location?: string | null; description?: string | null };
 type CalendarDetails = {
   title?: string; time?: string | null; endDate?: string | null; endTime?: string | null; place?: string | null;
-  description?: string | null; note?: string | null; visibility?: Visibility;
+  description?: string | null; note?: string | null; visibility?: Visibility; calendarId?: string;
 };
 export type ImportedEventArgs = {
   id: string; title: string; date: string; time: string | null; endDate: string | null; endTime: string | null;
@@ -177,6 +178,10 @@ interface AllMutatorArgs {
   setEventRental: { id: string; renter: string | null; contact?: string | null; at: number };
   createEventFromPresentation: { presentationId: string; eventId: string; at: number };
   importEvents: { events: ImportedEventArgs[]; at: number };
+  createCalendar: { id: string; name: string; color: number; at: number };
+  updateCalendar: { id: string; name?: string; color?: number; at: number };
+  moveCalendar: { id: string; to: number; at: number };
+  deleteCalendar: { id: string; moveTo: string; at: number };
   probeWriteThenThrow: { songId: string };
 }
 

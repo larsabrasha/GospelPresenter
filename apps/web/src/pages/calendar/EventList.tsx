@@ -8,7 +8,8 @@ import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, monthTitle } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
-import { whenText, type ListRow } from './data.ts';
+import { calendarOf, calendarsShown, TitleWithCalendar, useCalendars } from './CalendarPill.tsx';
+import { whenText, type Calendar, type ListRow } from './data.ts';
 import { useNewPresentationFor } from './NewPresentationFor.tsx';
 import { useRentals } from './Rentals.tsx';
 
@@ -43,7 +44,7 @@ export function PresentationButton({ e }: { e: Pick<ListRow, 'id' | 'title' | 'p
 }
 
 /** An event as a row of the start page's lists; `liveId` is the presentation this window presents. */
-function EventRow({ e, today, liveId, nav, rentals }: { e: ListRow; today: string; liveId?: string; nav?: HTMLAttributes<HTMLAnchorElement>; rentals: boolean }) {
+function EventRow({ e, today, liveId, nav, rentals, calendar }: { e: ListRow; today: string; liveId?: string; nav?: HTMLAttributes<HTMLAnchorElement>; rentals: boolean; calendar?: Calendar }) {
   // A rental's renter where another event has its first fields (Rentals.tsx), while the church has rentals on.
   const who = rentals && e.renter !== null ? e.renter || t('rental.title') : e.filled.map((f) => `${f.name}: ${f.text}`).join(' · ');
   const live = !!e.presentation && e.presentation.id === liveId;
@@ -51,7 +52,7 @@ function EventRow({ e, today, liveId, nav, rentals }: { e: ListRow; today: strin
     <ListLinkRow
       href={href({ page: 'event', id: e.id })}
       start={<DateTile date={e.date} />}
-      title={e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>}
+      title={<TitleWithCalendar title={e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>} calendar={calendar} />}
       subtitle={withToday(e.date === today, whenText(e), e.where, who)}
       subtitleTitle={e.date ? fullDate(e.date) : undefined}
       nav={nav}
@@ -81,14 +82,17 @@ export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: str
     months.at(-1)!.rows.push(r);
   }
   const starts = months.map((_, i) => months.slice(0, i).reduce((n, m) => n + m.rows.length, 0));
-  const list = useRovingList(rows.length);
+  const roving = useRovingList(rows.length);
   const rentals = useRentals().on;
+  // Each row's calendar's colour before its title, while the church has two or more (docs/calendars.md).
+  const list = useCalendars();
+  const calendarFor = (e: ListRow) => (calendarsShown(list) ? calendarOf(list, e.calendarId) : undefined);
   return (
-    <div className="space-y-5" onKeyDown={list.onKeyDown}>
+    <div className="space-y-5" onKeyDown={roving.onKeyDown}>
       {months.map((m, mi) => (
         <ListSection key={m.month} title={monthTitle(m.month, today)}>
           {m.rows.map((e, i) => (
-            <EventRow key={e.id} e={e} today={today} liveId={liveId} nav={list.item(starts[mi]! + i)} rentals={rentals} />
+            <EventRow key={e.id} e={e} today={today} liveId={liveId} nav={roving.item(starts[mi]! + i)} rentals={rentals} calendar={calendarFor(e)} />
           ))}
         </ListSection>
       ))}

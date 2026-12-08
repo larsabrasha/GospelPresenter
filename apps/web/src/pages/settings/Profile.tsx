@@ -134,7 +134,7 @@ export function Profile({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
           <SwitchRow title={t('superMode.title')} checked={me.role === 'superAdmin'} onChange={(on) => void setSuperMode(on).then((e) => e && toast(e))} />
         </Group>
       )}
-      <CalendarFeeds />
+      <CalendarFeeds orgId={me.orgId} />
       {me.mcp && <McpKeys />}
       {changing && <EmailDialog me={me} onMe={onMe} onClose={() => setChanging(false)} />}
     </>

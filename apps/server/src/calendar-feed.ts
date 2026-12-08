@@ -31,7 +31,7 @@ export function calendarFeedServeRoutes(resolve: (c: Context, secret: string) =>
       const r = secret ? await resolve(c, secret) : null;
       if (!r) return c.json({ error: 'not-found' }, 404);
       const { org, feed } = r;
-      const args = { scope: feed.scope, userId: feed.userId, orgName: feed.orgName, language: feed.language, baseUrl: appUrl || new URL(c.req.url).origin, now: Date.now() };
+      const args = { scope: feed.scope, userId: feed.userId, orgName: feed.orgName, language: feed.language, calendars: feed.calendars ?? null, baseUrl: appUrl || new URL(c.req.url).origin, now: Date.now() };
       const ics = await org.queue.run(() => org.store.core.view<string>('calendarFeedView', args, org.store.rows));
       // Never kept by a cache between: a deleted link must stop at once, and an event changed show at the next fetch.
       return c.body(ics, 200, { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': 'inline; filename="calendar.ics"' });

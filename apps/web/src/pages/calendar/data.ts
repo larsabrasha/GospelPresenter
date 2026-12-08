@@ -9,7 +9,7 @@ import { fullDate } from '../dashboard.ts';
 import { weekdayName } from '../templates.ts';
 
 /** The tables the calendar's views read: a page reads again when one of them changes. */
-export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms'];
+export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms', 'calendars'];
 
 export interface EventRow {
   id: string;
@@ -33,6 +33,8 @@ export interface EventRow {
   renterContact: string | null;
   /** A template's day of the week, 0 Sunday to 6 Saturday; null for none, and on an event. */
   weekday: number | null;
+  /** The calendar it is in (docs/calendars.md), the church's first while it names none. */
+  calendarId: string;
 }
 /** What the start page's filters read of a row: its members, its words. */
 export type Facets = { persons: string[]; search: string };
@@ -65,6 +67,8 @@ export interface StartFilter {
   query: string;
   /** A day picked in Kalender, `YYYY-MM-DD`. */
   day: string | null;
+  /** Kalendrar: the calendars left out (docs/calendars.md), none while the church has one. */
+  hidden?: ReadonlySet<string>;
 }
 
 /** Whether row `e` passes filter `f`, for the member `userId` (Mina). */
@@ -74,10 +78,16 @@ export const passes = (f: StartFilter, userId: string) => (e: EventRow & Facets)
     (!f.presentation || !!e.presentation) &&
     (!f.mine || e.persons.includes(userId)) &&
     (!f.rentals || e.renter !== null) &&
+    !f.hidden?.has(e.calendarId) &&
     words.every((w) => e.search.includes(w)) &&
     (!f.day || e.date === f.day)
   );
 };
+
+/** One of the church's calendars (docs/calendars.md): its colour 0–7, and how many events are in it. */
+export type Calendar = { id: string; name: string; color: number; events: number };
+/** The church's calendars in their order; the first is the one an event gets when nothing names one. */
+export const calendars = (db: ReadDb) => db.view<Calendar[]>('calendarsView', {});
 export const eventPage = (db: ReadDb, id: string) => db.view<EventPage | null>('eventView', { id });
 export const eventTemplates = (db: ReadDb) => db.view<(EventRow & { fields: string[] })[]>('eventTemplatesView', {});
 export const eventSuggestions = (db: ReadDb) => db.view<Suggestions>('eventSuggestionsView', {});

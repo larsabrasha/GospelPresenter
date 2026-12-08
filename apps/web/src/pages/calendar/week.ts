@@ -1,8 +1,8 @@
 import type { EventRow } from './data.ts';
 
 // Vecka on the start page (docs/planning.md, "Vecka"; Lars, 2026-11-30): the week's days, and each day's events laid
-// out as a calendar lays them, each room a calendar of its own: an event in two rooms is one block, in its first shown
-// room's colour (Lars, 2026-12-01), blocks that overlap stand side by side, and a room taken twice at once is a clash.
+// out as a calendar lays them: an event in two rooms is one block, in its calendar's colour (docs/calendars.md; Lars,
+// 2026-12-07; its first room's before), blocks that overlap stand side by side, and a room taken twice at once is a clash.
 
 /** The key of the calendar of events without a room. */
 export const NO_ROOM = '';
@@ -35,7 +35,7 @@ const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)
 /** An event's block on one day: from and to in minutes of the day, its lane among those beside it. */
 export interface Block {
   event: EventRow;
-  /** The first of `rooms`, whose colour the block takes. */
+  /** The first of `rooms`. */
   room: string;
   /** The event's rooms that are shown, or [NO_ROOM]. */
   rooms: string[];

@@ -18,6 +18,7 @@ import { usePageKeys } from '../ui/shortcuts.ts';
 import { useShortcutGroup, type ShortcutGroup } from '../ui/ShortcutHelp.tsx';
 import { usePhone } from '../ui/usePhone.ts';
 import { useLiveSessions, type LiveLink } from '../live/remote.ts';
+import { useCalendars } from './calendar/CalendarPill.tsx';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
 import { calendarList, calendarTable, CALENDAR_READS, eventCounts, passes, type Scope } from './calendar/data.ts';
 import { EventList } from './calendar/EventList.tsx';
@@ -29,7 +30,7 @@ import { EventsPrint } from './calendar/EventsPrint.tsx';
 import { usePrint } from '../ui/print.tsx';
 import { dateLabel, localToday, monthTitle } from './dashboard.ts';
 import { DateChip } from './DateChip.tsx';
-import { filtering, NO_FLAGS, StartSearch, useStartFlags } from './StartFilters.tsx';
+import { filtering, hiddenOf, NO_FLAGS, StartSearch, useStartFlags } from './StartFilters.tsx';
 import { useRentals } from './calendar/Rentals.tsx';
 import { START_VIEWS, StartCapsule, StartNew, StartViews, type StartView } from './StartHeader.tsx';
 import { UndatedRows } from './StartRows.tsx';
@@ -168,7 +169,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Uthyrningar counts only while the church has rentals on (calendar/Rentals.tsx).
   const rentals = useRentals().on;
   const onlyRentals = rentals && flags.rentals;
-  const filter = { presentation: flags.presentation, mine: flags.mine, rentals: onlyRentals, query, day: pickingDay ? day : null };
+  // Kalendrar, while the church has two or more (docs/calendars.md).
+  const churchCalendars = useCalendars();
+  const hidden = hiddenOf(flags, churchCalendars);
+  const filter = { presentation: flags.presentation, mine: flags.mine, rentals: onlyRentals, query, day: pickingDay ? day : null, hidden };
   // The search, hidden until 🔍, searches and filters Vecka too, all but Datum (Lars, 2026-12-07; before, Vecka had
   // none: 2026-11-30).
   const keep = passes(filter, userId);
@@ -203,14 +207,14 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const ownLive = useData((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation])?.find((p) => p.id === livePresentation);
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
   // The plain coming list, with the undated row at its top; a filter or a search shows what it finds.
-  const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && view !== 'week';
+  const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && !hidden.size && view !== 'week';
   // Nothing ahead in the plain list or table: a picture, as an empty page has, and the way to the next (Lars, 2026-12-07).
   const nothingAhead = plain && !flags.presentation && !!counts && counts.coming === 0 && !page?.undated.length;
-  const emptyText = plain ? t('start.noMatch') : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals ? t('presentations.noneThen') : t('start.noMatch');
+  const emptyText = plain ? t('start.noMatch') : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals && !hidden.size ? t('presentations.noneThen') : t('start.noMatch');
   const startCreating = (back?: () => void) => (templates?.length ? setPicking({ back }) : setCreating({ template: null, back }));
   // The search shows while opened, and while a filter is on, so a narrowed list says why; in any view but
   // an empty church's. Datum has no say over Vecka, which has its own days.
-  const searchShown = !empty && (searchOpen || filtering({ ...flags, calendar: pickingDay }, rentals));
+  const searchShown = !empty && (searchOpen || filtering({ ...flags, calendar: pickingDay }, rentals, hidden));
   // A filter changed keeps the search open, so the last one turned off does not close it with the filters.
   const changeFlags = (f: typeof flags) => {
     setSearchOpen(true);
@@ -289,7 +293,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
               <span className="flex items-center gap-2">{headingRow}</span>
             </PageHeader>
           )}
-          {searchShown && <StartSearch query={query} onQuery={setQuery} onClose={closeSearch} focus={searchOpen} flags={flags} onFlags={changeFlags} date={view !== 'week' && dateChip} rentals={rentals} />}
+          {searchShown && <StartSearch query={query} onQuery={setQuery} onClose={closeSearch} focus={searchOpen} flags={flags} onFlags={changeFlags} date={view !== 'week' && dateChip} rentals={rentals} calendars={churchCalendars} />}
         </div>
       </div>
       {ownLive && (

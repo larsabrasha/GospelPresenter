@@ -11,7 +11,7 @@ import { addEventFieldArgs, updateEventArgs } from './mutators/events.ts';
 import { setEventRentalArgs } from './mutators/rentals.ts';
 import { nextWeekday } from './calendar.ts';
 import { clockIn, dayIn } from './time-zone.ts';
-import { calendarListView, eventTemplatesView, eventView, rentalsView, roomClashesView, roomsView, timeZoneView } from './views/calendar.ts';
+import { calendarListView, calendarsView, eventTemplatesView, eventView, rentalsView, roomClashesView, roomsView, timeZoneView } from './views/calendar.ts';
 import { templatesView } from './views/lists.ts';
 import type { RunSql } from './views/sql.ts';
 
@@ -40,7 +40,7 @@ const rentalsOn = async (sql: RunSql) => (await rentalsView({}, sql)) === true;
 /** A rental's renter, only while the church has Uthyrning on, as the app shows it. */
 const rental = (e: Row, on: boolean) => (on ? { renter: e.renter ?? null, renterContact: e.renterContact ?? null } : {});
 
-const WHEN = ['id', 'title', 'date', 'time', 'endDate', 'endTime', 'where', 'visibility'];
+const WHEN = ['id', 'title', 'date', 'time', 'endDate', 'endTime', 'where', 'visibility', 'calendarId'];
 
 /** An event, out of the trash and no template, else `not-found`; as the event's page reads it, with its rooms' clashes. */
 async function event(sql: RunSql, eventId: string) {
@@ -68,6 +68,13 @@ async function requireRooms(sql: RunSql, roomIds: string[]) {
   const known = new Set(((await roomsView({}, sql)) as Row[]).map((r) => r.id));
   const unknown = roomIds.filter((r) => !known.has(r));
   if (unknown.length) throw new MutationError('not-found', `no such room: ${JSON.stringify(unknown)} (list_rooms)`);
+}
+
+/** The calendars named, each one of the church's, else `not-found` (the mutator would pass over one silently). */
+async function requireCalendars(sql: RunSql, calendarIds: (string | undefined)[]) {
+  const known = new Set(((await calendarsView({}, sql)) as Row[]).map((c) => c.id));
+  const unknown = calendarIds.filter((c): c is string => c !== undefined && !known.has(c));
+  if (unknown.length) throw new MutationError('not-found', `no such calendar: ${JSON.stringify(unknown)} (list_calendars)`);
 }
 
 /** The field and the event it is on, which must be one the tools reach. */
@@ -98,6 +105,7 @@ const details = {
   description: keeps(ev.description, 'What it is about'),
   note: keeps(ev.note, 'For those in the organisation only, never shown outside it'),
   visibility: visibility.optional(),
+  calendarId: id.optional().describe("The calendar it is in (list_calendars); left out keeps it, or for a new event its template's, else the first."),
 };
 
 export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
@@ -105,20 +113,25 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
     kind: 'read',
     description:
       "Lists the calendar's events that have a day from `from` (today if left out) to `to`, the earliest first: when, where, who may see it, " +
-      'its presentation, the first two fields filled (such as Predikant) and how many fields still miss someone. A query keeps those whose title, ' +
-      'place, description, note or fields hold it.',
+      'its calendar, its presentation, the first two fields filled (such as Predikant) and how many fields still miss someone. A query keeps those whose title, ' +
+      'place, description, note or fields hold it; calendarIds keeps those in one of these calendars.',
     args: z.object({
       from: date.optional(),
       to: date.optional(),
       query: z.string().trim().min(1).max(200).optional(),
+      calendarIds: z.array(id).min(1).max(30).optional().describe('Only the events in these calendars (list_calendars).'),
       limit: z.number().int().min(1).max(500).default(50).describe('At most this many (50 if left out).'),
     }),
     run: async (a, cx) => {
       const from = a.from ?? (await today(cx));
       const query = a.query?.toLocaleLowerCase('sv');
       const on = await rentalsOn(cx.sql);
+      // A removed calendar's id holds the one its events went to, as a calendar link's does.
+      const now = new Map((await cx.sql('SELECT id, COALESCE(moved_to, id) FROM calendars', [])).map((r) => [String(r[0]), String(r[1])]));
+      const wanted = a.calendarIds && new Set(a.calendarIds.map((c) => now.get(c) ?? c));
+      const inCalendar = (e: Row) => !wanted || wanted.has(String(e.calendarId));
       return ((await calendarListView({ all: true }, cx.sql)) as Row[])
-        .filter((e) => String(e.endDate ?? e.date) >= from && (!a.to || String(e.date) <= a.to) && (!query || String(e.search).includes(query)))
+        .filter((e) => String(e.endDate ?? e.date) >= from && (!a.to || String(e.date) <= a.to) && (!query || String(e.search).includes(query)) && inCalendar(e))
         .slice(0, a.limit)
         .map((e) => ({ ...pick(e, [...WHEN, 'presentation', 'filled', 'missing']), ...rental(e, on) }));
     },
@@ -137,12 +150,20 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
     args: z.object({}),
     run: (_a, cx) => roomsView({}, cx.sql),
   }),
+  list_calendars: tool({
+    kind: 'read',
+    description:
+      "Lists the organisation's calendars (such as Gudstjänster or Barn och unga) in their order, each with how many events are in it. Every event is in one; " +
+      'the first is the one a new event gets when nothing names one. An Admin keeps the list in the app.',
+    args: z.object({}),
+    run: (_a, cx) => calendarsView({}, cx.sql),
+  }),
   list_event_templates: tool({
     kind: 'read',
     description:
       "Lists the templates a new event can start from: their title, weekday (0 Sunday to 6 Saturday, or null), times, place, fields' names and the presentation template their events get.",
     args: z.object({}),
-    run: async (_a, cx) => ((await eventTemplatesView({}, cx.sql)) as Row[]).map((e) => pick(e, ['id', 'title', 'weekday', 'time', 'endTime', 'where', 'fields', 'presentation'])),
+    run: async (_a, cx) => ((await eventTemplatesView({}, cx.sql)) as Row[]).map((e) => pick(e, ['id', 'title', 'weekday', 'time', 'endTime', 'where', 'calendarId', 'fields', 'presentation'])),
   }),
   create_event: tool({
     kind: 'change',
@@ -159,6 +180,7 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
     }),
     run: async ({ templateId, roomIds, ...fields }, cx) => {
       if (roomIds) await requireRooms(cx.sql, roomIds);
+      await requireCalendars(cx.sql, [fields.calendarId]);
       const t = templateId ? ((await eventTemplatesView({}, cx.sql)) as Row[]).find((x) => x.id === templateId) : undefined;
       // The mutator passes over a template that is not there; an assistant is told.
       if (templateId && !t) throw new MutationError('not-found', 'no such event template');
@@ -176,10 +198,13 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
   update_event: tool({
     kind: 'change',
     description:
-      "Changes an event's title, day, times, place, description, note or who may see it. A start moved moves the end as far, unless the end is named too. " +
+      "Changes an event's title, day, times, place, description, note, who may see it or its calendar. A start moved moves the end as far, unless the end is named too. " +
       'Its presentation follows the title, day, time and place. Answers with the event after it.',
     args: z.object({ eventId: id, title: ev.title, date: date.optional(), ...details }),
-    run: ({ eventId, ...fields }, cx) => change(cx, eventId, 'updateEvent', { id: eventId, ...fields }),
+    run: async ({ eventId, ...fields }, cx) => {
+      await requireCalendars(cx.sql, [fields.calendarId]);
+      return change(cx, eventId, 'updateEvent', { id: eventId, ...fields });
+    },
   }),
   set_event_rooms: tool({
     kind: 'change',

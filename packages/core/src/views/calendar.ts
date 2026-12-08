@@ -9,7 +9,13 @@ import type { RunSql } from './sql.ts';
 /** An event's rooms (docs/planning.md, "Rooms"), by name, as a JSON array of {id, name}. */
 const ROOMS = `(SELECT json_group_array(json_object('id', id, 'name', name)) FROM (SELECT r.id, r.name FROM event_rooms er
   JOIN rooms r ON r.id = er.room_id WHERE er.event_id = e.id ORDER BY r.name, r.id))`;
-const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.note, e.visibility, e.presentation_id, e.updated_at, ${ROOMS}, e.renter, e.renter_contact, e.weekday`;
+/**
+ * An event's calendar (docs/calendars.md): the one it names, or the one that went to when removed; none, or
+ * one not there, the church's first.
+ */
+const CALENDAR = `COALESCE((SELECT COALESCE(c.moved_to, c.id) FROM calendars c WHERE c.id = e.calendar_id),
+  (SELECT c.id FROM calendars c WHERE c.moved_to IS NULL ORDER BY c.sort, c.id LIMIT 1))`;
+const EVENT_COLUMNS = `e.id, e.title, e.date, e.time, e.end_date, e.end_time, e.place, e.description, e.note, e.visibility, e.presentation_id, e.updated_at, ${ROOMS}, e.renter, e.renter_contact, e.weekday, ${CALENDAR}`;
 /** The linked presentation's name, when it is there and out of the trash. */
 const PRESENTATION_NAME = '(SELECT p.name FROM presentations p WHERE p.id = e.presentation_id AND p.deleted_at IS NULL)';
 
@@ -26,14 +32,14 @@ function roomsOf(json: unknown): { id: string; name: string }[] {
 /**
  * An event's row: its fields as the shells name them, its rooms, `where` (the rooms' names and then its place as
  * written, the one text to show), its presentation, if it is there, and its renter (a rental's; docs/planning.md,
- * "Rentals"), which the shells show only while the church has rentals on, and a template's weekday.
+ * "Rentals"), which the shells show only while the church has rentals on, a template's weekday, and its calendar.
  */
 function eventRow(r: unknown[]) {
-  const [id, title, date, time, endDate, endTime, place, description, note, visibility, presentationId, updatedAt, roomsJson, renter, renterContact, weekday, presentationName] = r;
+  const [id, title, date, time, endDate, endTime, place, description, note, visibility, presentationId, updatedAt, roomsJson, renter, renterContact, weekday, calendarId, presentationName] = r;
   const presentation = presentationId && typeof presentationName === 'string' ? { id: presentationId, name: presentationName } : null;
   const rooms = roomsOf(roomsJson);
   const where = [...rooms.map((x) => x.name), place].filter(Boolean).join(', ') || null;
-  return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt, renter: renter ?? null, renterContact: renterContact ?? null, weekday: typeof weekday === 'number' ? weekday : null };
+  return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt, renter: renter ?? null, renterContact: renterContact ?? null, weekday: typeof weekday === 'number' ? weekday : null, calendarId: typeof calendarId === 'string' ? calendarId : null };
 }
 
 /** A field's entries as stored, those that do not read left out. */
@@ -244,6 +250,20 @@ export async function eventCountsView(args: unknown, sql: RunSql) {
   const a = argsOf(args);
   const [coming, past] = await Promise.all([when({ today: a.today }), when({ today: a.today, past: true })].map(async (w) => Number((await sql(`SELECT count(*) FROM events e WHERE ${w.where}`, w.params))[0]?.[0] ?? 0)));
   return { coming, past };
+}
+
+/**
+ * `calendarsView`: the church's calendars in their order (docs/calendars.md), each with its colour and how
+ * many events are in it (out of the trash, not the templates), for Kalendrar, an event's calendar and the filters. The
+ * calendar's parts of the app show only while there are two or more.
+ */
+export async function calendarsView(args: unknown, sql: RunSql) {
+  argsOf(args);
+  const counts = new Map(
+    (await sql(`SELECT ${CALENDAR} AS c, count(*) FROM events e WHERE e.is_template = 0 AND e.deleted_at IS NULL GROUP BY c`, [])).map((r) => [String(r[0]), Number(r[1])]),
+  );
+  const rows = await sql('SELECT id, name, color FROM calendars WHERE moved_to IS NULL ORDER BY sort, id', []);
+  return rows.map(([id, name, color]) => ({ id: String(id), name: String(name), color: Number(color), events: counts.get(String(id)) ?? 0 }));
 }
 
 const minutes = (hhmm: unknown) => (typeof hhmm === 'string' && /^\d{2}:\d{2}/.test(hhmm) ? Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) : null);

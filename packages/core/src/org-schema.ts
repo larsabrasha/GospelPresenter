@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 34;
+export const SCHEMA_VERSION = 35;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -82,6 +82,21 @@ const roomsDdl = [
   'CREATE INDEX IF NOT EXISTS event_rooms_by_room ON event_rooms (room_id)',
 ];
 
+/** The calendar every church starts with, the same id on every device so the rows agree before they sync. */
+const FIRST_CALENDAR_ID = 'calendar';
+
+/**
+ * The church's calendars and the one each event is in (docs/calendars.md, schema 35): one, Kalender, to
+ * start with, every event and template in it. A new organisation is made with it too.
+ */
+const calendarsDdl = [
+  `CREATE TABLE IF NOT EXISTS calendars (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, color INTEGER NOT NULL, sort INTEGER NOT NULL,
+     moved_to TEXT, updated_at INTEGER)`,
+  'ALTER TABLE events ADD COLUMN calendar_id TEXT',
+  `INSERT OR IGNORE INTO calendars (id, name, color, sort, moved_to, updated_at) VALUES ('${FIRST_CALENDAR_ID}', 'Kalender', 0, 0, NULL, NULL)`,
+  `UPDATE events SET calendar_id = '${FIRST_CALENDAR_ID}' WHERE calendar_id IS NULL`,
+];
+
 const videoFilesDdl = `CREATE TABLE IF NOT EXISTS video_files (hash TEXT PRIMARY KEY NOT NULL, size INTEGER NOT NULL, received INTEGER NOT NULL,
      used_at INTEGER NOT NULL)`;
 
@@ -136,6 +151,7 @@ export const orgDdl: string[] = [
   ...eventRenterDdl,
   eventWeekdayDdl,
   ...roomsDdl,
+  ...calendarsDdl,
   ...orgIndexes,
 ];
 
@@ -267,6 +283,8 @@ export const orgMigrations: Record<number, string[]> = {
   33: eventRenterDdl,
   // A template's weekday, as presentation templates have one: Ny händelse's date starts on its next one (Lars, 2026-12-07).
   34: [eventWeekdayDdl],
+  // Calendars: an event is in one of the church's, which a calendar link may choose among (Lars, 2026-12-07).
+  35: calendarsDdl,
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

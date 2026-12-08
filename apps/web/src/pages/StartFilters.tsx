@@ -1,13 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
-import { CheckIcon, CloseIcon, DesktopIcon, KeyIcon, SearchIcon, UserIcon } from '../ui/icons.tsx';
-import { CHIP, CHIP_OFF, CHIP_ON } from '../ui/filterChip.ts';
+import { CheckIcon, ChevronDownIcon, CloseIcon, DesktopIcon, KeyIcon, SearchIcon, UserIcon } from '../ui/icons.tsx';
+import { CHIP, CHIP_OFF, CHIP_ON, POPOVER, usePopover } from '../ui/filterChip.ts';
 import { SimpleInput } from '../ui/SimpleInput.tsx';
+import { calendarsShown, CalendarTicks } from './calendar/CalendarPill.tsx';
+import type { Calendar } from './calendar/data.ts';
+import { toneOf } from './calendar/tones.ts';
 
 // The start page's filters (docs/planning.md, "One list"; Lars, 2026-11-28): a search, and quick filters that add up:
 // Datum (a month in a dropdown, DateChip; Välj dag before), Med presentation and Mina (Saknar folk went, Lars 2026-11-29: what is missing is
-// not to be pointed at). The quick filters are this device's, as the view is; the search is not kept. The search
+// not to be pointed at), and Kalendrar while the church has two calendars or more (docs/calendars.md), for Lista,
+// Tabell and Vecka alike. The quick filters are this device's, as the view is; the search is not kept. The search
 // opens from the capsule with the filters under it, and stays open while one is on (Lars, 2026-12-07; a computer as
 // a phone).
 
@@ -17,17 +21,20 @@ export interface StartFlags {
   mine: boolean;
   /** Uthyrningar, while the church has rentals on (calendar/Rentals.tsx). */
   rentals: boolean;
+  /** Kalendrar: the calendars left out (docs/calendars.md), so one made later shows; counted while the church has two or more. */
+  hiddenCalendars: string[];
 }
 type Flag = 'presentation' | 'mine' | 'rentals';
 /** No quick filter on: Rensa, and ✕ of the phone's search. */
-export const NO_FLAGS: StartFlags = { calendar: false, presentation: false, mine: false, rentals: false };
+export const NO_FLAGS: StartFlags = { calendar: false, presentation: false, mine: false, rentals: false, hiddenCalendars: [] };
 const KEY = 'start-filters';
 
 /** The quick filters, kept on this device; a browser that keeps nothing starts with none. */
 export function useStartFlags(): [StartFlags, (f: StartFlags) => void] {
   const [flags, setFlags] = useState<StartFlags>(() => {
     try {
-      return { ...NO_FLAGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<StartFlags>) };
+      const kept = { ...NO_FLAGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<StartFlags>) };
+      return { ...kept, hiddenCalendars: Array.isArray(kept.hiddenCalendars) ? kept.hiddenCalendars.filter((id) => typeof id === 'string') : [] };
     } catch {
       return NO_FLAGS;
     }
@@ -56,8 +63,47 @@ function Chip({ on, icon, onClick, children }: { on: boolean; icon: ReactNode; o
   );
 }
 
-/** Whether a quick filter narrows the list; Uthyrningar only while the church has rentals on. */
-export const filtering = (f: StartFlags, rentals: boolean) => f.calendar || f.presentation || f.mine || (rentals && f.rentals);
+/** Whether a quick filter narrows the list; Uthyrningar only while the church has rentals on, Kalendrar while `hidden` holds one. */
+export const filtering = (f: StartFlags, rentals: boolean, hidden: ReadonlySet<string>) => f.calendar || f.presentation || f.mine || (rentals && f.rentals) || hidden.size > 0;
+
+/**
+ * The calendars `f` leaves out that the church has, while it has two or more (docs/calendars.md: nothing of calendars
+ * shows with one): one removed, or another church's, is no filter.
+ */
+export const hiddenOf = (f: StartFlags, calendars: Calendar[] | undefined): ReadonlySet<string> =>
+  new Set(calendarsShown(calendars) ? f.hiddenCalendars.filter((id) => calendars.some((c) => c.id === id)) : []);
+
+/** Kalendrar (docs/calendars.md): a chip that says which are shown, as Vecka's rooms, opening the list to tick and Visa alla. */
+function CalendarFilter({ calendars, hidden, onHidden }: { calendars: Calendar[]; hidden: ReadonlySet<string>; onHidden: (ids: string[]) => void }) {
+  const { open, toggle, button, box, style } = usePopover(280);
+  const shown = calendars.filter((c) => !hidden.has(c.id));
+  const text = !hidden.size ? t('calendars.all') : shown.length === 1 ? shown[0]!.name : t('calendars.some', { n: shown.length });
+  const flip = (id: string) => onHidden(hidden.has(id) ? [...hidden].filter((x) => x !== id) : [...hidden, id]);
+  return (
+    <>
+      <AppButton variant="plain" ref={button} aria-haspopup="dialog" aria-expanded={open} className={`${CHIP} px-3.5 max-w-60 ${hidden.size ? CHIP_ON : CHIP_OFF}`} onClick={toggle}>
+        <span className="sr-only">{`${t('calendars.title')}: `}</span>
+        <span aria-hidden className="flex -space-x-0.5">
+          {shown.slice(0, 3).map((c) => (
+            <span key={c.id} className={`size-2 rounded-full ring-1 ring-surface ${toneOf(c.color).dot}`} />
+          ))}
+        </span>
+        <span className="truncate">{text}</span>
+        <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
+      </AppButton>
+      {open && (
+        <div ref={box} role="dialog" aria-label={t('calendars.title')} className={POPOVER} style={style}>
+          <CalendarTicks calendars={calendars} isOn={(id) => !hidden.has(id)} onFlip={flip} />
+          {hidden.size > 0 && (
+            <AppButton variant="plain" className="w-full px-2.5 py-1.5 rounded-lg text-left text-sm cursor-pointer text-sky-600 dark:text-sky-400 hover:bg-stone-200/60 dark:hover:bg-white/[0.06]" onClick={() => onHidden([])}>
+              {t('calendars.showAll')}
+            </AppButton>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
 
 /** The quick filters but Datum, in the order of the chips, each with its icon. */
 function flagsShown(rentals: boolean): { key: Flag; label: string; icon: ReactNode }[] {
@@ -68,9 +114,13 @@ function flagsShown(rentals: boolean): { key: Flag; label: string; icon: ReactNo
   ];
 }
 
-/** Datum (its chip and its dropdown, DateChip), the quick filters, and Rensa while one is on: under the search. */
-function FilterChips({ flags, onFlags, date, rentals, className }: { flags: StartFlags; onFlags: (f: StartFlags) => void; date: ReactNode; rentals: boolean; className: string }) {
-  const flip = (k: keyof StartFlags) => onFlags({ ...flags, [k]: !flags[k] });
+/** What the filters under the search show and change: the quick filters, Datum, and the church's calendars (Kalendrar while two or more). */
+type FilterProps = { flags: StartFlags; onFlags: (f: StartFlags) => void; date: ReactNode; rentals: boolean; calendars: Calendar[] | undefined };
+
+/** Datum (its chip and its dropdown, DateChip), the quick filters, Kalendrar, and Rensa while one is on: under the search. */
+function FilterChips({ flags, onFlags, date, rentals, calendars, className }: FilterProps & { className: string }) {
+  const flip = (k: Flag) => onFlags({ ...flags, [k]: !flags[k] });
+  const hidden = hiddenOf(flags, calendars);
   return (
     <div className={className}>
       {/* Each with its icon, so the row reads as one set of filters (Lars, 2026-11-28). */}
@@ -80,8 +130,9 @@ function FilterChips({ flags, onFlags, date, rentals, className }: { flags: Star
           {f.label}
         </Chip>
       ))}
+      {calendarsShown(calendars) && <CalendarFilter calendars={calendars} hidden={hidden} onHidden={(ids) => onFlags({ ...flags, hiddenCalendars: ids })} />}
       {/* Rensa while one is on, so it shows the list is narrowed, and the way back to all (Lars, 2026-11-30). */}
-      {filtering(flags, rentals) && (
+      {filtering(flags, rentals, hidden) && (
         <AppButton variant="plain" className="shrink-0 h-8 touch:h-9 px-2 text-sm cursor-pointer text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300" onClick={() => onFlags(NO_FLAGS)}>
           {t('start.clearFilters')}
         </AppButton>
@@ -95,7 +146,7 @@ function FilterChips({ flags, onFlags, date, rentals, className }: { flags: Star
  * 2026-12-07: not in ⋯; a computer as a phone). ✕ empties the search, turns the filters off and closes it; Escape empties the
  * field first, then does what ✕ does (one step at a time). `focus`: opened by 🔍, not shown for filters kept on.
  */
-export function StartSearch({ query, onQuery, onClose, focus, ...filters }: { query: string; onQuery: (q: string) => void; onClose: () => void; focus: boolean; flags: StartFlags; onFlags: (f: StartFlags) => void; date: ReactNode; rentals: boolean }) {
+export function StartSearch({ query, onQuery, onClose, focus, ...filters }: { query: string; onQuery: (q: string) => void; onClose: () => void; focus: boolean } & FilterProps) {
   return (
     <div className="pt-3 space-y-2">
       <div className="flex items-center gap-2 px-2">

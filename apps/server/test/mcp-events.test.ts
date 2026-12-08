@@ -178,6 +178,44 @@ for (const adapter of adapters) {
       expect([r.isError, r.value.error]).toEqual([true, 'not-found']);
     });
 
+    it('create_event puts the event in the calendar named, which list_events keeps (docs/calendars.md)', async () => {
+      const key = await keyOf('user');
+      await seed(['createCalendar', { id: 'C', name: 'Barn och unga', color: 1, at: 1 }]);
+
+      const made = await call<{ eventId: string }>(key, 'create_event', { title: 'Tonår', date: '2099-12-09', calendarId: 'C' });
+      const r = await call<Event[]>(key, 'list_events', { calendarIds: ['C'] });
+
+      expect(r.value.map((e) => e.id)).toEqual([made.value.eventId]);
+    });
+
+    it("list_events keeps, for a removed calendar's id, the events in the one it went to", async () => {
+      const key = await keyOf('user');
+      await seed(['createCalendar', { id: 'C', name: 'Barn och unga', color: 1, at: 1 }], ['deleteCalendar', { id: 'calendar', moveTo: 'C', at: 2 }]);
+      const made = await call<{ eventId: string }>(key, 'create_event', { title: 'Tonår', date: '2099-12-09' });
+
+      const r = await call<Event[]>(key, 'list_events', { calendarIds: ['calendar'] });
+
+      expect(r.value.map((e) => e.id)).toContain(made.value.eventId);
+    });
+
+    it('list_calendars lists the calendars, the one every church starts with first', async () => {
+      const key = await keyOf('user');
+      await seed(['createCalendar', { id: 'C', name: 'Barn och unga', color: 1, at: 1 }]);
+
+      const r = await call<{ name: string; events: number }[]>(key, 'list_calendars');
+
+      expect(r.value).toEqual([expect.objectContaining({ name: 'Kalender', events: 1 }), expect.objectContaining({ name: 'Barn och unga', events: 0 })]);
+    });
+
+    it('update_event refuses a calendar that is not there, rather than passing over it', async () => {
+      const key = await keyOf('user');
+      await seed();
+
+      const r = await call<{ error: string }>(key, 'update_event', { eventId: 'E', calendarId: 'X' });
+
+      expect([r.isError, r.value.error]).toEqual([true, 'not-found']);
+    });
+
     // ------------------------------------------------------------ changing one
 
     it('update_event moves the end with a start moved, as the app does', async () => {
