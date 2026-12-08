@@ -17,7 +17,8 @@ import { VisibilityPill } from './VisibilityPill.tsx';
 // An event's page's header (docs/planning.md; Lars, 2026-12-02, from a mockup): the title as the heading, typed in
 // where it stands, and under it a chip for each thing told of the event as a whole — when, where, a rental's renter,
 // who may see it — each opening what changes it. What is said once is changed in one place: no rows of the form for
-// the time and the place. On a phone the title stands under ‹, and the chips wrap.
+// the time and the place. As iOS 27's large title (Lars, 2026-12-07, variant D of a mockup): ‹ alone on its row, the
+// title and the chips under it from the column's edge, in line with the cards below; on a phone too, the chips wrapping.
 
 /** A chip under the title: outlined, its icon, its text and ▾, as the pills beside it. */
 const CHIP =
@@ -28,12 +29,14 @@ export function EventHeader({ page, backHref }: { page: EventPage; backHref: str
   const [open, setOpen] = useState<'when' | 'where' | null>(null);
   const close = () => setOpen(null);
   return (
-    <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <AppButton variant="plain" href={backHref} aria-label={t('common.back')} title={t('common.back')} className={`shrink-0 cursor-pointer ${ROUND_BACK}`}>
-        <ChevronLeftIcon className="size-5" />
-      </AppButton>
-      {/* Pulled out by its padding, so its text stands in line with the chips under it. */}
-      <div className="basis-full sm:basis-0 sm:flex-1 min-w-0 -mx-2">
+    <header className="flex flex-col gap-2">
+      <div className="mb-1">
+        <AppButton variant="plain" href={backHref} aria-label={t('common.back')} title={t('common.back')} className={`shrink-0 cursor-pointer ${ROUND_BACK}`}>
+          <ChevronLeftIcon className="size-5" />
+        </AppButton>
+      </div>
+      {/* Pulled out by its padding, so its text stands in line with the chips and the cards under it. */}
+      <div className="min-w-0 -mx-2">
         <AutoSaveField
           bare
           label={t('event.title')}
@@ -45,7 +48,7 @@ export function EventHeader({ page, backHref }: { page: EventPage; backHref: str
           inputClassName="h-10! px-2! rounded-lg text-2xl! font-bold hover:bg-stone-200/50 dark:hover:bg-white/[0.06] focus:bg-surface placeholder:text-stone-400 dark:placeholder:text-stone-500"
         />
       </div>
-      <div className="basis-full flex flex-wrap items-center gap-2 sm:pl-12">
+      <div className="flex flex-wrap items-center gap-2">
         <Chip label={t('event.whenOf', { when: whenLine(page) })} icon={<CalendarIcon className="size-4 shrink-0 text-stone-500 dark:text-stone-400" />} onClick={() => setOpen('when')}>
           {whenLine(page)}
         </Chip>
@@ -57,7 +60,7 @@ export function EventHeader({ page, backHref }: { page: EventPage; backHref: str
         <RentalPill renter={page.renter} />
         <VisibilityPill eventId={page.id} visibility={page.visibility} />
       </div>
-      <div className="basis-full sm:pl-12 empty:hidden">
+      <div className="empty:hidden">
         <RoomClashes page={page} className="px-1" />
       </div>
       {open === 'when' && (

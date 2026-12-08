@@ -47,10 +47,30 @@ export function ViewPicker({ value, onChange, className }: { value: View; onChan
   );
 }
 
+/** A segmented control's track, and a segment, the one chosen raised in white. */
+const TRACK = 'flex shrink-0 rounded-full bg-stone-200/80 dark:bg-raised p-0.5';
+const segment = (on: boolean) => `h-7 touch:h-9 flex items-center justify-center rounded-full cursor-pointer ${on ? 'bg-white dark:bg-raised-2 shadow-sm text-stone-800 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400'}`;
+
+/**
+ * A segmented control of words, where exactly one holds (Lars, 2026-12-07: Papperskorg's kinds and CCLI's filter were
+ * pills, which read as filters turned on and off). Scrolls sideways where the words do not fit a phone's width.
+ */
+export function TextSegmented<K extends string>({ label, options, value, onChange, className }: { label: string; options: { key: K; label: string }[]; value: K; onChange: (key: K) => void; className?: string }) {
+  return (
+    <span className={`${TRACK} self-start max-w-full overflow-x-auto [scrollbar-width:none] ${className ?? ''}`} role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <AppButton key={o.key} variant="plain" role="radio" aria-checked={value === o.key} className={`${segment(value === o.key)} px-3.5 text-sm whitespace-nowrap`} onClick={() => onChange(o.key)}>
+          {o.label}
+        </AppButton>
+      ))}
+    </span>
+  );
+}
+
 /** A segmented control of icons, each named for screen readers and as its tooltip: the views above, Kalender's Lista and Tabell. */
 export function IconSegmented<K extends string>({ label, options, value, onChange, className }: { label: string; options: { key: K; label: string; icon: ReactNode }[]; value: K; onChange: (key: K) => void; className?: string }) {
   return (
-    <span className={`flex shrink-0 rounded-full bg-stone-200/80 dark:bg-raised p-0.5 ${className ?? ''}`} role="radiogroup" aria-label={label}>
+    <span className={`${TRACK} ${className ?? ''}`} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <AppButton
           key={o.key}
@@ -59,7 +79,7 @@ export function IconSegmented<K extends string>({ label, options, value, onChang
           aria-checked={value === o.key}
           aria-label={o.label}
           title={o.label}
-          className={`h-7 w-9 touch:h-9 touch:w-10 flex items-center justify-center rounded-full cursor-pointer ${value === o.key ? 'bg-white dark:bg-raised-2 shadow-sm text-stone-800 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400'}`}
+          className={`${segment(value === o.key)} w-9 touch:w-10`}
           onClick={() => onChange(o.key)}
         >
           {o.icon}

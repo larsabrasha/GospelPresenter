@@ -6,11 +6,10 @@ import { RED_TINT, SKY_TINT } from './glass.ts';
  * The button styles of the current app (Components/AppButton.razor, ButtonVariant.cs).
  * `plain` has none, for a button that draws itself, such as a menu choice.
  */
-type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'cancel' | 'danger' | 'icon' | 'dangerIcon' | 'pill' | 'pillActive' | 'plain';
+type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'cancel' | 'danger' | 'icon' | 'dangerIcon' | 'plain';
 
 // One height for every button and chosen row: 36 px, 44 by touch (Lars, 2026-11-02).
 const PILL = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-sm h-9 touch:h-11 px-4 rounded-full cursor-pointer disabled:opacity-50 disabled:cursor-default';
-const TAB = 'flex-1 shrink-0 flex items-center justify-center gap-2 px-4 py-2 rounded-full text-sm cursor-pointer transition-all whitespace-nowrap';
 
 /** The classes of a variant, for an element that is not an AppButton but should look like one. */
 function buttonClasses(variant: ButtonVariant = 'primary', filled = false): string {
@@ -31,10 +30,6 @@ function buttonClasses(variant: ButtonVariant = 'primary', filled = false): stri
       return 'size-8 flex items-center justify-center rounded-full cursor-pointer hover:bg-raised-2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-300';
     case 'dangerIcon':
       return 'size-8 flex items-center justify-center rounded-full cursor-pointer text-red-500 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/60 disabled:opacity-50 disabled:cursor-default';
-    case 'pillActive':
-      return `${TAB} bg-white dark:bg-raised-2 dark:text-white shadow font-medium`;
-    case 'pill':
-      return `${TAB} hover:bg-raised-2 text-stone-500 dark:text-stone-400`;
     case 'plain':
       return '';
   }

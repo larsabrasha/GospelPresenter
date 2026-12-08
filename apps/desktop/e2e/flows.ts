@@ -45,6 +45,8 @@ export async function adminMenu(page: Page) {
     await bar.getByRole('link', { name: 'Inställningar', exact: true }).click();
   } else {
     // The bar's cog from a tablet's width; on a phone Inställningar is in the picture's menu (TopBar.tsx).
+    // The bar first: the cog and the picture show together, so the cog's absence then means a phone.
+    await expect(page.getByTestId('me')).toBeVisible();
     const cog = page.getByRole('navigation').getByRole('link', { name: 'Inställningar', exact: true }).first();
     if (await cog.isVisible()) await cog.click();
     else {

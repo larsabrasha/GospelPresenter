@@ -49,14 +49,19 @@ test('Kalender says what it is for; a sheet imported becomes events, and a cell 
 
   const table = page.getByRole('table');
   await expect(table.getByRole('link', { name: 'Gudstjänst' })).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveText(['Datum och tid', 'Händelse', 'Presentation', 'Predikan']);
-  await table.getByRole('button', { name: 'Lägg till Predikan på Fredagscafé' }).click();
+  await expect(table.getByRole('columnheader')).toHaveText(['Datum och tid', 'Händelse', 'Predikan', 'Presentation']);
+  // Fredagscafé has no Predikan: its cell is like the others, and the name typed there makes the field, the focus kept.
   const cell = table.getByRole('combobox', { name: 'Predikan, Fredagscafé' });
+  await expect(cell).toHaveAttribute('placeholder', '');
   await cell.fill('Erik Holm');
   await cell.press('Enter');
   await expect(table.getByText('Erik Holm')).toBeVisible();
+  await expect(cell).toBeFocused();
   await shot(page, 'calendar-table');
-  await page.getByRole('button', { name: 'Tidigare händelser (1)' }).click();
+  // The past only through the search (Lars, 2026-12-07: no list of its own).
+  await expect(table.getByRole('link', { name: 'Förra söndagen' })).toHaveCount(0);
+  await openStartSearch(page);
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('förra');
   await expect(table.getByRole('link', { name: 'Förra söndagen' })).toBeVisible();
 });
 
@@ -114,7 +119,7 @@ test('an event template naming a presentation template gives an event from + its
   await page.getByRole('dialog', { name: 'Skapa mall' }).getByRole('button', { name: 'Skapa', exact: true }).click();
   await addSongs(page, ['Härlig är jorden']);
   await page.goto(new URL('/calendar/templates', page.url()).href);
-  await page.getByRole('button', { name: 'Ny mall' }).click();
+  await page.getByRole('button', { name: 'Skapa mall' }).click();
   await page.getByLabel('Titel').fill('Gudstjänst');
   await page.getByRole('combobox', { name: 'Presentation', exact: true }).selectOption({ label: 'Söndag' });
   await expect(page.getByRole('combobox', { name: 'Presentation', exact: true })).toHaveValue(/.+/);
@@ -155,10 +160,13 @@ test('Ny händelse lists Mallar and Utan mall, then asks the date and times in a
   await shot(page, 'new-event-phone');
   await first.getByRole('list', { name: 'Utan mall' }).getByRole('button', { name: /^Tom händelse/ }).click();
   const second = page.getByRole('dialog', { name: 'Tom händelse' });
-  await expect(second.getByLabel('Börjar')).toHaveValue('11:00');
+  await expect(second.getByLabel('Tid', { exact: true })).toHaveValue('11:00');
   await expect(second.getByLabel('Titel')).toHaveValue('');
   await expect(second.getByRole('button', { name: 'Tillbaka' })).toBeVisible();
   await shot(page, 'new-event-when-phone');
+  // Hela dagen, as the event's Tid has it: no times (Lars, 2026-12-07).
+  await second.getByRole('switch', { name: 'Hela dagen' }).click();
+  await expect(second.getByLabel('Tid', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // Assert: back at the first step, nothing made.
@@ -191,7 +199,7 @@ test("an event template's Veckodag is named in Ny händelse, and the event's dat
   const page = host.page;
   await setUpHost(host);
   await page.goto(new URL('/calendar/templates', page.url()).href);
-  await page.getByRole('button', { name: 'Ny mall' }).click();
+  await page.getByRole('button', { name: 'Skapa mall' }).click();
   await page.getByLabel('Titel').fill('Gudstjänst');
   await page.getByRole('button', { name: /^Tid: / }).click();
   await page.getByRole('combobox', { name: 'Veckodag' }).selectOption({ label: 'Söndag' });
@@ -208,7 +216,7 @@ test("an event template's Veckodag is named in Ny händelse, and the event's dat
   await first.getByRole('button', { name: /^Gudstjänst/ }).click();
 
   // Assert: the coming Sunday, today while 11:00 is still to come.
-  await expect(page.getByRole('dialog', { name: 'Gudstjänst' }).getByLabel('Datum')).toHaveValue(fromToday(days));
+  await expect(page.getByRole('dialog', { name: 'Gudstjänst' }).getByLabel('Datum', { exact: true })).toHaveValue(fromToday(days));
 });
 
 test('"Med presentation" shows only the events that have a presentation, and is still chosen after a reload', async () => {
@@ -313,6 +321,55 @@ test('an event’s Anteckning, told to be seen only in the app, is kept', async 
   }
 });
 
+test('Lägg till medverkande adds a row above itself: Enter adds it, Escape takes it away, and the link stays', async () => {
+  // Arrange: a new event from Gudstjänst, its five fields.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await page.getByRole('button', { name: 'Ny händelse' }).first().click();
+  await newEventFrom(page, /^Gudstjänst/);
+  const link = page.getByRole('button', { name: 'Lägg till medverkande' });
+  const name = page.getByLabel('Medverkar som');
+
+  // Act: one added with Enter, one begun and taken away with Escape.
+  await link.click();
+  await name.fill('Kaffe');
+  await name.press('Enter');
+  await link.click();
+  await name.fill('Blommor');
+  await name.press('Escape');
+
+  // Assert: Kaffe is a row of its own, Blommor none, no field is left open, and the link is there for the next.
+  await expect(page.getByRole('combobox', { name: 'Kaffe' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Blommor' })).toHaveCount(0);
+  await expect(name).toHaveCount(0);
+  await expect(link).toBeVisible();
+});
+
+test('Lägg till medverkande adds the name typed when the row is left, after an Escape before it', async () => {
+  // Arrange: a new event from Gudstjänst, a row begun and taken away with Escape.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await page.getByRole('button', { name: 'Ny händelse' }).first().click();
+  await newEventFrom(page, /^Gudstjänst/);
+  const link = page.getByRole('button', { name: 'Lägg till medverkande' });
+  const name = page.getByLabel('Medverkar som');
+  await link.click();
+  await name.fill('Blommor');
+  await name.press('Escape');
+
+  // Act: another row, left by a click elsewhere.
+  await link.click();
+  await name.fill('Kaffe');
+  await name.blur();
+
+  // Assert: Kaffe is a row of its own.
+  await expect(page.getByRole('combobox', { name: 'Kaffe' })).toBeVisible();
+});
+
 test('Lokaler: a room made under Inställningar is taken by an event, and another there at the same time is warned of', async () => {
   // Arrange: Lillsalen, and Fika in it on today's 11–12.
   host = await launch();
@@ -383,8 +440,8 @@ test('a free hour tapped in Vecka books it: the event takes that hour and the ro
   await expect(page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('list', { name: 'Mallar' })).not.toContainText('11:00');
   await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
   const when = page.getByRole('dialog', { name: 'Gudstjänst' });
-  await expect(when.getByLabel('Börjar')).toHaveValue('14:00');
-  await expect(when.getByLabel('Slutar')).toHaveValue('15:00');
+  await expect(when.getByLabel('Tid', { exact: true })).toHaveValue('14:00');
+  await expect(when.getByLabel('Sluttid', { exact: true })).toHaveValue('15:00');
   await when.getByRole('button', { name: 'Lillsalen' }).click();
   await shot(page, 'new-event-when');
   await when.getByRole('button', { name: 'Skapa', exact: true }).click();
@@ -407,6 +464,28 @@ test('a free hour tapped in Vecka books it: the event takes that hour and the ro
       await page.getByRole('radio', { name: 'Vecka' }).click();
     }
   }
+});
+
+test("Vecka's title opens a month, and the day chosen there shows its week", async () => {
+  // Arrange: Vecka (an event first: an empty church shows no views), and the 15th of next month, whose ISO week is expected.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  const now = new Date();
+  const day = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 15));
+  const thursday = new Date(day.getTime() + (3 - ((day.getUTCDay() + 6) % 7)) * 86_400_000);
+  const week = Math.ceil(((thursday.getTime() - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
+
+  // Act
+  await page.getByRole('button', { name: /^Vecka \d+/ }).click();
+  const month = page.getByRole('dialog', { name: 'Gå till en dag' });
+  await month.getByRole('button', { name: 'Nästa månad' }).click();
+  await month.getByRole('button', { name: /^\S+ 15 / }).click();
+
+  // Assert: that week, and the month closed.
+  await expect(page.getByRole('button', { name: new RegExp(`^Vecka ${week}\\b`) })).toBeVisible();
+  await expect(month).toHaveCount(0);
 });
 
 test('a room unticked in Vecka hides its events, and ticked again shows them', async () => {

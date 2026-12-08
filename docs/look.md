@@ -16,7 +16,7 @@ the rest (`PageFill` in `ui/PageContainer.tsx`); full screen on a phone. Om Gosp
 is last in the menu, at its foot, as in those apps: the version, and links out, which the desktop app opens in
 the system browser. The shared components are in
 `apps/web/src/ui/`: `AppButton` with the current app's variants (the only place a `<button>` is made; the lint
-rule says so), `Dialog`, `Modal`, `FloatingInput`/`Select`/`Textarea`, `PillTabs`, the lists, `Dropdown` and
+rule says so), `Dialog`, `Modal`, `FloatingInput`/`Select`/`Textarea`, `TextSegmented`/`IconSegmented` (ViewPicker.tsx), the lists, `Dropdown` and
 `PageContainer`. The start page (`pages/Presentations.tsx`) is `Dashboard.razor`: Idag, Kommande and the rest.
 
 The presentation (step 2) is `Pages/Presentation.razor` and what it uses: the running order in a white side

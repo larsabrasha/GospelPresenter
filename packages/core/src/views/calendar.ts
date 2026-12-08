@@ -239,6 +239,13 @@ export async function roomsView(args: unknown, sql: RunSql) {
   return rows.map((r) => ({ id: String(r[0]), name: String(r[1]) })).toSorted((a, b) => a.name.localeCompare(b.name, 'sv') || (a.id < b.id ? -1 : 1));
 }
 
+/** `eventCountsView` {today}: how many events are coming and how many past, counted, not read (the start page's empty). */
+export async function eventCountsView(args: unknown, sql: RunSql) {
+  const a = argsOf(args);
+  const [coming, past] = await Promise.all([when({ today: a.today }), when({ today: a.today, past: true })].map(async (w) => Number((await sql(`SELECT count(*) FROM events e WHERE ${w.where}`, w.params))[0]?.[0] ?? 0)));
+  return { coming, past };
+}
+
 const minutes = (hhmm: unknown) => (typeof hhmm === 'string' && /^\d{2}:\d{2}/.test(hhmm) ? Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) : null);
 const dayOf = (iso: unknown) => (typeof iso === 'string' ? Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000 : 0);
 

@@ -11,7 +11,7 @@ import { CcliPicture } from '../ui/icons.tsx';
 import { GROUP_ROW, Group } from '../ui/Group.tsx';
 import { CARD } from '../ui/List.tsx';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
-import { PillTab, PillTabs } from '../ui/PillTabs.tsx';
+import { TextSegmented } from '../ui/ViewPicker.tsx';
 import { SWITCH } from '../ui/Toggle.tsx';
 import { cardKey, ccliCards, ccliFilters, matchesFilter, type CcliFilter } from './ccliReport.ts';
 
@@ -86,13 +86,7 @@ export function CcliReport({ role }: { role: Role }) {
         </label>
       </Group>
       <div className="px-5 pb-2">
-        <PillTabs label={t('ccli.filter')}>
-          {ccliFilters.map((f) => (
-            <PillTab key={f} active={filter === f} onClick={() => choose(f)}>
-              {t(f === 'all' ? 'ccli.all' : f === 'unreported' ? 'ccli.unreported' : 'ccli.reportedFilter')}
-            </PillTab>
-          ))}
-        </PillTabs>
+        <TextSegmented label={t('ccli.filter')} value={filter} onChange={choose} options={ccliFilters.map((f) => ({ key: f, label: t(f === 'all' ? 'ccli.all' : f === 'unreported' ? 'ccli.unreported' : 'ccli.reportedFilter') }))} />
       </div>
       {!data ? (
         <div className="loading-line px-7 py-4 text-stone-400">{loadingText()}</div>

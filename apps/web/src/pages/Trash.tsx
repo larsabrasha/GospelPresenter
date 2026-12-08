@@ -22,7 +22,7 @@ import { EmptySmall } from '../ui/Empty.tsx';
 import { DANGER_ROW, Group } from '../ui/Group.tsx';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
 import { SearchField } from '../ui/Picker.tsx';
-import { PillTab, PillTabs } from '../ui/PillTabs.tsx';
+import { TextSegmented } from '../ui/ViewPicker.tsx';
 import { SelectButtons, SelectionBar, Tick, useSelection } from '../ui/Selecting.tsx';
 import { TRASH_KINDS, type TrashKind } from '../ui/router.ts';
 import { useToast } from '../ui/Toast.tsx';
@@ -212,16 +212,12 @@ export function Trash({ kind: initialKind, role }: { kind: TrashKind | null; rol
           <>
             {/* Only the kinds that are in there: a tab that always says nothing is noise. */}
             {kinds.length > 1 && (
-              <PillTabs label={t('trash.title')}>
-                <PillTab active={activeKind === null} onClick={() => setKind(null)}>
-                  {t('trash.all')}
-                </PillTab>
-                {kinds.map((k) => (
-                  <PillTab key={k} active={activeKind === k} onClick={() => setKind(k)}>
-                    {t(`trash.kind.${k}`)}
-                  </PillTab>
-                ))}
-              </PillTabs>
+              <TextSegmented
+                label={t('trash.title')}
+                value={activeKind ?? 'all'}
+                onChange={(k) => setKind(k === 'all' ? null : k)}
+                options={[{ key: 'all' as const, label: t('trash.all') }, ...kinds.map((k) => ({ key: k, label: t(`trash.kind.${k}`) }))]}
+              />
             )}
             <SearchField
               value={search}

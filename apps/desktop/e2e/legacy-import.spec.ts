@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { bibleTextHash, LEGACY_ENTRIES, LEGACY_TABLES, makeZip, serializeBibleText, utf8Encode } from '@gp/core';
 import { launch, type Desktop } from './apps.ts';
-import { ANNA, closeAdmin, createSong, openAdmin, openPresentations, setUpHost } from './flows.ts';
+import { ANNA, closeAdmin, createSong, openAdmin, openPresentations, openStartSearch, setUpHost } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -61,9 +61,10 @@ test('an export from version 1 is imported into an empty organisation', async ()
   await expect(page.getByRole('list', { name: 'Inbjudna' })).toContainText('bo@kyrkan.se');
   await closeAdmin(page);
   await openPresentations(page);
-  // A past presentation: its event in Tabell's past (docs/planning.md: a presentation with a date is an event's).
+  // A past presentation: its event, found by the search in Tabell (docs/planning.md: a presentation with a date is an event's).
   await page.getByRole('radio', { name: 'Tabell' }).click();
-  await page.getByRole('button', { name: /^Tidigare händelser/ }).click();
+  await openStartSearch(page);
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('oktober');
   await expect(page.getByRole('table').getByRole('link', { name: 'Gudstjänst i oktober', exact: true })).toBeVisible();
 });
 

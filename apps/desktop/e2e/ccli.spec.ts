@@ -35,12 +35,12 @@ test('a song with a CCLI number shown for 10 seconds is listed, and its card is 
   const card = page.getByRole('region', { name: /^Gudstjänst \d{4}-\d{2}-\d{2}$/ });
   await expect(card).toContainText('Amazing Grace');
   await expect(card).toContainText('12345');
-  await page.getByRole('button', { name: 'Orapporterade' }).click();
+  await page.getByRole('radio', { name: 'Orapporterade' }).click();
   await card.getByRole('checkbox', { name: /^Rapporterad/ }).check();
   await expect(card).toBeVisible(); // stays until the filter changes
-  await page.getByRole('button', { name: 'Alla', exact: true }).click();
-  await page.getByRole('button', { name: 'Orapporterade' }).click();
+  await page.getByRole('radio', { name: 'Alla', exact: true }).click();
+  await page.getByRole('radio', { name: 'Orapporterade' }).click();
   await expect(card).toBeHidden();
-  await page.getByRole('button', { name: 'Rapporterade', exact: true }).click();
+  await page.getByRole('radio', { name: 'Rapporterade', exact: true }).click();
   await expect(card.getByRole('checkbox', { name: /^Rapporterad/ })).toBeChecked();
 });

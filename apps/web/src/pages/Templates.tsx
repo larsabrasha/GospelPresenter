@@ -3,20 +3,15 @@ import { useState } from 'react';
 import { useData, useDb } from '../db/react.tsx';
 import { listTemplates } from '../db/queries.ts';
 import { t } from '../i18n.ts';
-import { loadingText } from '../ui/playful.ts';
 import { newId } from '../ids.ts';
-import { AddButton } from '../ui/AddButton.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
 import { useSaveFailed, useTrySave } from '../ui/AutoSave.tsx';
 import { afterWrite } from '../ui/debounce.ts';
 import { Dialog, DialogButtons } from '../ui/Dialog.tsx';
-import { EmptyPicture, PICTURE } from '../ui/Empty.tsx';
-import { ChevronLeftIcon, TemplatesPicture } from '../ui/icons.tsx';
-import { CARD, ListCard, ListLinkRow } from '../ui/List.tsx';
-import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
+import { ListLinkRow } from '../ui/List.tsx';
 import { href, navigate } from '../ui/router.ts';
-import { ROUND_BACK } from '../ui/glass.ts';
 import { PresentationNameField } from './presentation-editor/PresentationNameField.tsx';
+import { TemplateListPage } from './TemplateListPage.tsx';
 
 interface TemplateFields {
   name: string;
@@ -110,41 +105,21 @@ export function EditTemplateDialog({ template, onClose }: { template: Presentati
 
 /**
  * Mallar (spec 03 screen 3, `/templates`): a page of its own beside the start page, opened from "Hantera mallar" in
- * Skapa presentation (Lars, 2026-11-02: a template opened from Inställningar felt out of place), with a round ‹ back
- * to the start page. The templates, each opening in the editor, and Skapa. For those who manage templates only (PRES-R4).
+ * Skapa presentation (Lars, 2026-11-02: a template opened from Inställningar felt out of place), laid out as
+ * Händelsemallar is (TemplateListPage). The templates, each opening in the editor, and Skapa. For those who manage
+ * templates only (PRES-R4).
  */
 export function Templates() {
   const templates = useData(listTemplates, []);
   const [creating, setCreating] = useState(false);
   return (
-    <PageContainer>
-      <a href={href({ page: 'presentations' })} aria-label={t('nav.backToPresentations')} title={t('nav.backToPresentations')} className={`self-start ml-2 ${ROUND_BACK}`}>
-        <ChevronLeftIcon className="size-5" />
-      </a>
-      <div className="space-y-1">
-        <PageHeader title={t('nav.templates')} large>
-          <AddButton label={t('common.create')} onClick={() => setCreating(true)} />
-        </PageHeader>
-        <p className="px-5 text-sm text-stone-500 dark:text-stone-400">{t('intro.templates')}</p>
-      </div>
-      {!templates && (
-        <div className={CARD}>
-          <div className="loading-line px-5 py-4 text-stone-400 text-sm">{loadingText()}</div>
-        </div>
-      )}
-      {templates && !templates.length && (
-        <EmptyPicture picture={<TemplatesPicture className={PICTURE} />} title={t('templates.empty')}>
-          <AppButton onClick={() => setCreating(true)}>{t('templates.createTitle')}</AppButton>
-        </EmptyPicture>
-      )}
-      {!!templates?.length && (
-        <ListCard label={t('nav.templates')}>
-          {templates.map((tp) => (
-            <ListLinkRow key={tp.id} href={href({ page: 'template', id: tp.id })} title={<span className="font-medium">{tp.name}</span>} />
-          ))}
-        </ListCard>
-      )}
+    <>
+      <TemplateListPage title={t('nav.templates')} intro={t('intro.templates')} onAdd={() => setCreating(true)} emptyTitle={t('templates.empty')} count={templates?.length}>
+        {templates?.map((tp) => (
+          <ListLinkRow key={tp.id} href={href({ page: 'template', id: tp.id })} title={<span className="font-medium">{tp.name}</span>} />
+        ))}
+      </TemplateListPage>
       {creating && <CreateTemplateDialog onClose={() => setCreating(false)} />}
-    </PageContainer>
+    </>
   );
 }

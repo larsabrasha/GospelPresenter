@@ -33,7 +33,7 @@ async function threePresentations(page: Page) {
   await openPresentations(page);
 }
 
-test('Lista shows what is planned by month under the church’s name, folds what has no date, and keeps the past behind a button', async () => {
+test('Lista shows what is planned by month under the church’s name, folds what has no date, and leaves the past out', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
@@ -45,8 +45,8 @@ test('Lista shows what is planned by month under the church’s name, folds what
   await expect(page.getByRole('link', { name: /^Utkast/ })).toHaveCount(0);
   await page.getByRole('button', { name: /1 utan datum/ }).click();
   await expect(page.getByRole('link', { name: /^Utkast/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Tidigare händelser (1)' }).click();
-  await expect(page.getByRole('link', { name: /^Förra veckan/ })).toBeVisible();
+  // The past is reached through Vecka, Datum and the search, not a button where the list ends (Lars, 2026-12-07).
+  await expect(page.getByRole('button', { name: /^Tidigare händelser/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Fler val' }).click();
   await page.getByRole('menuitem', { name: 'Presentationsmallar' }).click();
   await expect(page.getByRole('heading', { name: 'Presentationsmallar', exact: true })).toBeVisible();
@@ -86,7 +86,7 @@ test('Datum, a filter in a dropdown, chooses a past month or a day in it, says w
   await expect(datum).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('Tabell is the sheet of what is planned, and takes the past in when asked', async () => {
+test('Tabell is the sheet of what is planned, and shows the past a search finds', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
@@ -95,7 +95,8 @@ test('Tabell is the sheet of what is planned, and takes the past in when asked',
   const names = page.getByRole('table').getByRole('link', { name: /^(Nästa vecka|Förra veckan)$/ });
 
   await expect(names).toHaveText(['Nästa vecka']);
-  await page.getByRole('button', { name: 'Tidigare händelser (1)' }).click();
+  await openStartSearch(page);
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('förra');
   await expect(names).toHaveText(['Förra veckan']);
 });
 

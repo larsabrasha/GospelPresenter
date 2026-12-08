@@ -40,7 +40,7 @@ export type ListRow = EventRow & Facets & { filled: { name: string; text: string
 type Cell = { id: string; entries: FieldEntry[] };
 export type TableData = { columns: string[]; rows: (EventRow & Facets & { cells: Record<string, Cell> })[] };
 /** Which events a view reads: the coming or the past, a month's, a week's from its Monday (Vecka), or all of them (a search). */
-export type Scope = { today: string; past: boolean } | { month: string } | { week: string } | { all: true };
+export type Scope = { today: string; past?: boolean } | { month: string } | { week: string } | { all: true };
 export type EventField = { id: string; name: string; entries: FieldEntry[] };
 export type EventPage = Omit<EventRow, 'presentation'> & {
   presentation: { id: string; name: string; items: number } | null;
@@ -51,6 +51,8 @@ export type EventPage = Omit<EventRow, 'presentation'> & {
 export type Suggestions = { titles: string[]; places: string[]; fieldNames: string[]; texts: Record<string, string[]> };
 
 export const calendarList = (db: ReadDb, scope: Scope) => db.view<ListRow[]>('calendarListView', scope);
+/** How many events are coming and how many past, counted rather than read. */
+export const eventCounts = (db: ReadDb, today: string) => db.view<{ coming: number; past: number }>('eventCountsView', { today });
 export const calendarTable = (db: ReadDb, scope: Scope) => db.view<TableData>('calendarTableView', scope);
 
 /** The start page's filters (docs/planning.md, "One list"): each one on narrows the rows; all of them together. */

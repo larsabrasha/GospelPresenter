@@ -41,8 +41,9 @@ test('Skriv ut in the info sheet prints the running order with the songs’ text
   await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
   await addSongs(page, ['Härlig är jorden']);
   const info = await editInfo(page);
-  await info.getByLabel('Lägg till medverkande').fill('Predikan');
-  await info.getByLabel('Lägg till medverkande').press('Enter');
+  await info.getByRole('button', { name: 'Lägg till medverkande' }).click();
+  await info.getByLabel('Medverkar som').fill('Predikan');
+  await info.getByLabel('Medverkar som').press('Enter');
   await info.getByRole('combobox', { name: 'Predikan' }).fill('Ann');
   await page.getByRole('option', { name: /Anna/ }).click();
   await closeInfo(page);
@@ -67,8 +68,9 @@ test('Skriv ut in the start page’s ⋯ prints the list as a sheet, a column fo
   await setUpHost(host);
   await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
   const info = await editInfo(page);
-  await info.getByLabel('Lägg till medverkande').fill('Ljud');
-  await info.getByLabel('Lägg till medverkande').press('Enter');
+  await info.getByRole('button', { name: 'Lägg till medverkande' }).click();
+  await info.getByLabel('Medverkar som').fill('Ljud');
+  await info.getByLabel('Medverkar som').press('Enter');
   await expect(info.getByRole('combobox', { name: 'Ljud' })).toBeVisible();
   await closeInfo(page);
   await openPresentations(page);

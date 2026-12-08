@@ -1,11 +1,11 @@
 import { EVENT_LIMITS, FIELD_RULES, type FieldEntry } from '@gp/core';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
-import { CAPTION, Group, TEXT_ACTION } from '../../ui/Group.tsx';
+import { CAPTION, Group } from '../../ui/Group.tsx';
 import { PlusIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
@@ -82,10 +82,12 @@ function Fields({ page }: { page: Page }) {
   const people = usePeople();
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
   const [renaming, setRenaming] = useState<EventField | null>(null);
-  const [adding, setAdding] = useState('');
+  // The new row's name while it is typed (null: no new row); Escape closes it unsaved, the blur that follows skipped.
+  const [adding, setAdding] = useState<string | null>(null);
+  const escaped = useRef(false);
   const add = (name: string) => {
     const n = name.trim().slice(0, EVENT_LIMITS.fieldName);
-    setAdding('');
+    setAdding(null);
     if (n) void trySave(db.mutate('addEventField', { id: newId(), eventId: page.id, name: n }));
   };
   const setEntries = (f: EventField, entries: FieldEntry[]) => void trySave(db.mutate('updateEventField', { id: f.id, entries }));
@@ -111,24 +113,40 @@ function Fields({ page }: { page: Page }) {
             />
           </div>
         ))}
-        {!full && (
-          <form className="flex items-center gap-2 px-4 min-h-11" onSubmit={(e) => (e.preventDefault(), add(adding))}>
-            <PlusIcon className="size-4 text-sky-600 dark:text-sky-400" />
+        {/* Lägg till medverkande, a link (Lars, 2026-12-07, variant 1 of a mockup): a new row above it, its name typed where
+            the others' stand; Enter or leaving it adds it, empty or Escape takes it away, and the link stays under it. */}
+        {adding !== null && (
+          <div className="flex items-center gap-3 pl-4 pr-1 min-h-11 bg-sky-500/10">
             <input
-              aria-label={t('event.addField')}
-              placeholder={t('event.addField')}
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the link was pressed for this
+              autoFocus
+              aria-label={t('event.fieldName')}
               list={`names-${page.id}`}
               value={adding}
               onChange={withMaxChars(EVENT_LIMITS.fieldName, (e) => setAdding(e.target.value))}
-              className="flex-1 bg-transparent outline-none text-row py-2 placeholder:text-sky-600 dark:placeholder:text-sky-400"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  add(adding);
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation(); // one step: this row, not the page or the sheet
+                  escaped.current = true;
+                  setAdding(null);
+                }
+              }}
+              onBlur={() => (escaped.current ? (escaped.current = false) : add(adding))}
+              className="w-28 sm:w-36 shrink-0 -ml-1 px-1 rounded bg-surface text-row text-stone-900 dark:text-stone-100 outline-none ring-1 ring-sky-500"
             />
             <datalist id={`names-${page.id}`}>{(suggestions?.fieldNames ?? []).filter((n) => !page.fields.some((f) => f.name === n)).map((n) => <option key={n} value={n} />)}</datalist>
-            {adding.trim() && (
-              <AppButton type="submit" variant="plain" className={TEXT_ACTION}>
-                {t('presentation.add')}
-              </AppButton>
-            )}
-          </form>
+            <span className="text-row text-stone-400 dark:text-stone-500 truncate">{t('event.addName')}</span>
+          </div>
+        )}
+        {!full && (
+          <AppButton variant="plain" className="w-full flex items-center gap-2 px-4 min-h-11 text-left text-row text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer" onClick={() => ((escaped.current = false), setAdding(''))}>
+            <PlusIcon className="size-4 shrink-0" />
+            {t('event.addField')}
+          </AppButton>
         )}
       </div>
       {renaming && (

@@ -1,20 +1,20 @@
+import type { FieldEntry } from '@gp/core';
+import { useRef } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
-import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
-import { PlusIcon } from '../../ui/icons.tsx';
 import { CARD } from '../../ui/List.tsx';
 import { loadingText } from '../../ui/playful.ts';
 import { href } from '../../ui/router.ts';
-import { cellDate, fullDate, tileOf } from '../dashboard.ts';
+import { fullDate, tileOf } from '../dashboard.ts';
 import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Scope, type TableData } from './data.ts';
 import { PresentationButton } from './EventList.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
 
 // Tabell (docs/planning.md): the sheet the church had, a row per event and a column per task. The date and time stay
-// in view as it scrolls sideways; a cell is edited where it is, and one the event has no field for is grey, a click
-// adding it. A cell with nothing in it shows a grey dash (Lars, 2026-11-29: "saknas" sounded negative).
+// in view as it scrolls sideways, the presentation last; a cell is edited where it is, all alike: one the event has no
+// field for makes it with the first name typed, and an empty one is blank, as a sheet's (Lars, 2026-12-07).
 
 const TH = 'text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 px-2 py-2 whitespace-nowrap bg-surface';
 const TD = 'border-t-[0.5px] border-separator align-middle';
@@ -28,6 +28,17 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
   const rows = all?.rows.filter(keep);
   const data = all && rows ? { columns: all.columns.filter((c) => rows.some((r) => r.cells[c])), rows } : undefined;
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
+  // The field a missing cell made, by event and name, so a second change before the table reads it again writes there
+  // rather than making the field twice.
+  const made = useRef(new Map<string, string>());
+  const save = (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => {
+    const key = `${eventId}\u0000${name}`;
+    const id = cellId ?? made.current.get(key);
+    if (id) return void trySave(db.mutate('updateEventField', { id, entries }));
+    const fresh = newId();
+    made.current.set(key, fresh);
+    void trySave(db.mutate('addEventField', { id: fresh, eventId, name, entries })).then((ok) => ok || made.current.delete(key));
+  };
   if (!data) return <div className={CARD}><div className="loading-line px-4 py-3 text-stone-400">{loadingText()}</div></div>;
   // Nothing to show: the text in the page's reading column, where Lista has it (Lars, 2026-12-07), not the table's width.
   if (!data.rows.length)
@@ -43,12 +54,12 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
           <tr>
             <th className={`${TH} sticky left-0 z-10`}>{t('calendar.column.when')}</th>
             <th className={TH}>{t('calendar.column.title')}</th>
-            <th className={TH}>{t('calendar.column.screen')}</th>
             {data.columns.map((c) => (
               <th key={c} className={TH}>
                 {c}
               </th>
             ))}
+            <th className={TH}>{t('calendar.column.screen')}</th>
           </tr>
         </thead>
         <tbody>
@@ -58,9 +69,15 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
               <tr key={e.id}>
                 <td className={`${TD} sticky left-0 z-10 bg-surface`}>
                   <a href={href({ page: 'event', id: e.id })} title={e.date ? fullDate(e.date) : undefined} className="block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit hover:text-sky-600">
-                    <span className="text-[11px] font-semibold uppercase text-stone-500 dark:text-stone-400 mr-1">{tile?.weekday}</span>
-                    {e.date ? cellDate(e.date, today) : ''}
-                    <span className="text-stone-400"> · {e.time ?? t('event.allDay')}</span>
+                    {/* In columns of their own widths, so the days, the months and the times line up row under row
+                        (Lars, 2026-12-07): the weekday, the day's number to the right, the month, the time. */}
+                    <span className="inline-block w-9 text-[11px] font-semibold uppercase text-stone-500 dark:text-stone-400">{tile?.weekday}</span>
+                    <span className="inline-block w-[2ch] text-right">{tile?.day}</span>{' '}
+                    <span className="inline-block min-w-[4.5ch]">
+                      {tile?.month}
+                      {e.date && e.date.slice(0, 4) !== today.slice(0, 4) ? ` ${e.date.slice(0, 4)}` : ''}
+                    </span>
+                    <span className="text-stone-400 ml-2">{e.time ?? t('event.allDay')}</span>
                   </a>
                 </td>
                 <td className={TD}>
@@ -68,29 +85,29 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
                     {e.title || <span className="text-stone-400 font-normal">{t('calendar.untitled')}</span>}
                   </a>
                 </td>
-                {/* At the column's start, under its heading, as the fields' chips are (Lars, 2026-11-30). */}
-                <td className={`${TD} px-2`}>
-                  <PresentationButton e={e} />
-                </td>
                 {data.columns.map((c) => {
                   const cell = e.cells[c];
+                  const label = `${c}, ${e.title || t('calendar.untitled')}`;
+                  // One element whether the event has the field or not, so the focus stays as the first name typed
+                  // makes the field (Lars, 2026-12-07: every cell alike, no + where it is missing, no dash where empty).
                   return (
-                    <td key={c} className={`${TD} px-2 min-w-40 ${cell ? '' : 'bg-stone-100/70 dark:bg-white/[0.03]'}`}>
-                      {cell ? (
-                        <FieldEntries compact label={`${c}, ${e.title || t('calendar.untitled')}`} entries={cell.entries} people={people} texts={suggestions?.texts[c] ?? []} onChange={(entries) => void trySave(db.mutate('updateEventField', { id: cell.id, entries }))} />
-                      ) : (
-                        <AppButton
-                          variant="plain"
-                          aria-label={t('calendar.addFieldHere', { name: c, title: e.title || t('calendar.untitled') })}
-                          className="w-full h-8 grid place-items-center text-stone-300 hover:text-sky-600 dark:text-stone-600 cursor-pointer"
-                          onClick={() => void trySave(db.mutate('addEventField', { id: newId(), eventId: e.id, name: c }))}
-                        >
-                          <PlusIcon className="size-3.5" />
-                        </AppButton>
-                      )}
+                    <td key={c} className={`${TD} px-2 min-w-40`}>
+                      <FieldEntries
+                        compact
+                        label={label}
+                        entries={cell?.entries ?? []}
+                        people={people}
+                        texts={suggestions?.texts[c] ?? []}
+                        onChange={(entries) => save(e.id, c, cell?.id, entries)}
+                      />
                     </td>
                   );
                 })}
+                {/* The last column (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
+                    fields' chips are (Lars, 2026-11-30). */}
+                <td className={`${TD} px-2`}>
+                  <PresentationButton e={e} />
+                </td>
               </tr>
             );
           })}

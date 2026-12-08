@@ -112,8 +112,8 @@ export function FieldEntries({
           aria-autocomplete="list"
           value={query}
           // Empty, it says what goes in, as iOS's forms do (Lars, 2026-11-30: a dash did not say one could write there);
-          // a cell of Tabell keeps the dash, as a word in every empty cell would fill the table.
-          placeholder={entries.length ? '' : compact ? t('calendar.missingCell') : t('event.addName')}
+          // a cell of Tabell is blank, as a sheet's (Lars, 2026-12-07: a word or a dash in every empty cell filled it).
+          placeholder={entries.length || compact ? '' : t('event.addName')}
           onChange={withMaxChars(EVENT_LIMITS.entry, (e) => {
             setQuery(e.target.value);
             setAt(0);

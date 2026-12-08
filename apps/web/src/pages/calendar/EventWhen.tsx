@@ -14,14 +14,12 @@ export function useEventSave(id: string) {
 }
 
 /**
- * When the event is: Hela dagen, then Börjar and Slutar, each its date and time side by side, as Apple's Calendar
- * (Lars, 2026-11-28). In the presentation's info sheet a part of the form; on the event's page the sheet its time
- * chip opens (EventHeader). A template all day has neither: no date and no time. A template has its Veckodag first,
- * as a presentation template has, Ingen or a day from Monday (Lars, 2026-12-07): Ny händelse's date starts on its next one.
+ * When the event is: Hela dagen, then Börjar and Slutar (WhenRows). In the presentation's info sheet a part of the
+ * form; on the event's page the sheet its time chip opens (EventHeader). A template has its Veckodag first, Ingen or a
+ * day from Monday (Lars, 2026-12-07): Ny händelse's date starts on its next one.
  */
 export function EventWhenRows({ page }: { page: EventPage }) {
   const save = useEventSave(page.id);
-  const allDay = !page.time;
   return (
     <>
       {page.isTemplate && (
@@ -37,26 +35,47 @@ export function EventWhenRows({ page }: { page: EventPage }) {
           </PopUp>
         </div>
       )}
-      {/* Hela dagen, as iOS's Calendar: an event has times or is all day; no time is all day (Lars, 2026-11-28). Turned
-          off, it takes 11–12 to change, as iOS gives a new event an hour. */}
-      <SwitchRow quiet title={t('event.allDay')} checked={allDay} onChange={(on) => void save(on ? { time: null, endTime: null } : { time: '11:00', endTime: '12:00' })} />
-      {!(page.isTemplate && allDay) && (
+      <WhenRows when={page} template={page.isTemplate} onChange={(patch) => void save(patch)} />
+    </>
+  );
+}
+
+/** When an event is, as its fields hold it; a template's dates are null. */
+export interface When {
+  date: string | null;
+  endDate: string | null;
+  time: string | null;
+  endTime: string | null;
+}
+
+/** The hour turning Hela dagen off gives, as iOS gives a new event an hour. */
+const AN_HOUR = { time: '11:00', endTime: '12:00' };
+
+/**
+ * Hela dagen, then Börjar and Slutar, each its date and time side by side, as Apple's Calendar (Lars, 2026-11-28): the
+ * event's Tid and Ny händelse's second step, one and the same (Lars, 2026-12-07). An event has times or is all day; no
+ * time is all day. A template has no dates, and all day neither row. `hour`: the times turning Hela dagen off gives.
+ */
+export function WhenRows({ when, template = false, hour = AN_HOUR, onChange }: { when: When; template?: boolean; hour?: { time: string; endTime: string }; onChange: (patch: Partial<When>) => void }) {
+  const allDay = !when.time;
+  return (
+    <>
+      <SwitchRow quiet title={t('event.allDay')} checked={allDay} onChange={(on) => onChange(on ? { time: null, endTime: null } : hour)} />
+      {!(template && allDay) && (
         <>
           <div className={GROUP_ROW}>
             <span className={FIELD_LABEL}>{t('event.starts')}</span>
             <span className="flex items-center gap-2">
-              {!page.isTemplate && <PickerInput type="date" required aria-label={t('event.date')} value={page.date ?? ''} onValue={(v) => void save({ date: v })} />}
-              {!allDay && <PickerInput type="time" aria-label={t('event.time')} value={page.time ?? ''} onValue={(v) => void save({ time: v || null })} />}
+              {!template && <PickerInput type="date" required aria-label={t('event.date')} value={when.date ?? ''} onValue={(v) => onChange({ date: v })} />}
+              {!allDay && <PickerInput type="time" aria-label={t('event.time')} value={when.time ?? ''} onValue={(v) => onChange({ time: v || null })} />}
             </span>
           </div>
           <div className={GROUP_ROW}>
             <span className={FIELD_LABEL}>{t('event.ends')}</span>
             <span className="flex items-center gap-2">
               {/* No end date ends on the start's day, shown faint; an empty field would show today's (Lars, 2026-12-02). */}
-              {!page.isTemplate && (
-                <PickerInput type="date" aria-label={t('event.endDate')} muted={!page.endDate} value={page.endDate ?? page.date ?? ''} onValue={(v) => void save({ endDate: v || null })} />
-              )}
-              {!allDay && <PickerInput type="time" aria-label={t('event.endTime')} value={page.endTime ?? ''} onValue={(v) => void save({ endTime: v || null })} />}
+              {!template && <PickerInput type="date" aria-label={t('event.endDate')} muted={!when.endDate} value={when.endDate ?? when.date ?? ''} onValue={(v) => onChange({ endDate: v || null })} />}
+              {!allDay && <PickerInput type="time" aria-label={t('event.endTime')} value={when.endTime ?? ''} onValue={(v) => onChange({ endTime: v || null })} />}
             </span>
           </div>
         </>

@@ -37,7 +37,7 @@ en händelse." A row is a **händelse** (English: event).
 - **The start page** has the church's name as its title, and at its right Lista, Tabell and Vecka as icons (Tabell not
   on a phone), then the search and ⋯ in one capsule, then +, all as tall as the capsule (Lars, 2026-12-07: a computer
   as a phone has it, below); the title and the filters keep Lista's column in every view,
-  only Tabell's and Vecka's own content as wide as the window. ⋯ (Importera från Excel; for an Admin Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
+  only Tabell's and Vecka's own content as wide as the window. ⋯ (Importera från Excel and Skriv ut…; for an Admin, under a line, Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
   opens Ny händelse at once: no menu of presentation or event before it (Lars, 2026-11-29: fewer choices; a
   presentation without an event is rare), the template being the one choice, and Bara en presentation its last row.
   `n` does the same. A row opens its event; the button at its end, "Presentation", opens its presentation, and
@@ -68,7 +68,8 @@ en händelse." A row is a **händelse** (English: event).
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
   hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
   and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. The week's
-  number, its days under it, and ‹ Idag › at its right, in one capsule (Lars, 2026-12-07), are one row; the search, hidden until 🔍,
+  number, its days under it, and ‹ Idag › at its right, in one capsule (Lars, 2026-12-07), are one row; the number and its days open a month, as iOS's Calendar's
+  title, where a day chosen shows its week (Lars, 2026-12-07); the search, hidden until 🔍,
   searches and filters the week too, all but Datum (Lars, 2026-12-07; before, none stood over Vecka: 2026-11-30). A phone shows the week as a strip of days, a dot
   in each room's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
@@ -87,7 +88,7 @@ en händelse." A row is a **händelse** (English: event).
   taken away lets its event go; the event stays in
   the calendar, as an event has a date. An event has at most one presentation and a presentation at most one event.
 - **The link**, shown from both sides with the same icons. An event with a presentation shows a screen icon (a chip in
-  Lista, a column right after the title in Tabell) and, on its page, its **Program** (Lars, 2026-11-29: planning writes
+  Lista, the last column in Tabell; Lars, 2026-12-07: right after the title before) and, on its page, its **Program** (Lars, 2026-11-29: planning writes
   the order of the service, not slides for the wall): the presentation's running order, the same list and the same
   editing as on the presentation's page (Lars, 2026-11-29): Lägg till's every kind through the same dialogs, rows
   dragged into order, each row's menu (Lägg till efter, Kommentar, Arrangemang, Markera, Ta bort), what is added going
@@ -140,7 +141,9 @@ en händelse." A row is a **händelse** (English: event).
   links it to the template. A template may name a presentation template (Presentation on its page; Lars, 2026-11-29:
   Gudstjänst holds the usual tasks and makes the presentation): an event made from it gets a presentation from that
   template, named for the event, linked, so Ny händelse from Gudstjänst gives the tasks and the running order in one
-  tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯. While
+  tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯, a page laid out as
+  Presentationsmallar's (‹ alone, the large title with +, what they are for, the picture and Skapa mall while there are none;
+  Lars, 2026-12-07). While
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
   the device; no template is stored for a new organisation.
 - **The note** (Anteckning, schema 32; Lars, 2026-11-30): free text for those in the church only, never shown outside
@@ -168,23 +171,27 @@ en händelse." A row is a **händelse** (English: event).
   while it does, the form says so in amber ("Lillsalen är bokad 11:00–12:00 av Fika"): a warning, saved all the same,
   the first step towards letting rooms out. An event with a start and no end holds its room an hour; one all day, its
   days. A room deleted leaves the events that took it, which keep their text.
-- **Empty**: a field with no one in it shows a grey dash, in Tabell, on an event's page, in the info sheet and in the
-  printouts, and nothing points it out: no "2 saknas" on Lista's row and no filter for it (Lars, 2026-11-29: "saknas"
+- **Empty**: a field with no one in it shows a grey dash on an event's page, in the info sheet and in the printouts,
+  and is blank in Tabell, as a sheet's cell (Lars, 2026-12-07), and nothing points it out: no "2 saknas" on Lista's row and no filter for it (Lars, 2026-11-29: "saknas"
   sounded negative, and should not show at all). A field not needed is removed from the event, or holds "–".
 - **The views**: Lista (a row per event by month, a date tile, the time and place, the first filled fields,
   the presentation button) and, from a tablet's width, Tabell (the window's width, up to 1600 px) (the sheet: date and time kept in view while it scrolls sideways, the title,
-  the screen column, then a column per field name among the events shown, in the order they first come; a cell is
-  edited in place, and greyed where the event has no field of that name, a click adding it). On a phone, Lista only.
-  Past events behind "Tidigare händelser (n)", a quiet button where Lista or Tabell ends. An event's page (Lars, 2026-12-02, from a mockup:
+  a column per field name among the events shown, in the order they first come, then the presentation's (Lars, 2026-12-07); a cell is
+  edited in place, every cell alike: one where the event has no field of that name makes it with the first name typed;
+  Lars, 2026-12-07). On a phone, Lista only.
+  Lista and Tabell show what is to come; the past is reached through Vecka, Datum and the search, which finds it too
+  (Lars, 2026-12-07: a list of the past grows long; "Tidigare händelser (n)" at the list's end before). An event's page (Lars, 2026-12-02, from a mockup:
   the narrow form left most of a computer's screen empty, and told the time and the place in a dozen rows), in the
   page's column of 720 px: a header of the title, typed in where it stands as the heading ("Lägg till titel", focused,
-  while empty; on a phone under ‹), and under it a chip for each thing told of the event as a whole, which wrap: the
+  while empty; under ‹, which stands alone on its row as iOS 27's large title has it, the title and the chips in line
+  with the cards below: Lars, 2026-12-07), and under it a chip for each thing told of the event as a whole, which wrap: the
   day and the times, which open a sheet Tid (Hela dagen, Börjar, Slutar), the place, which opens Plats (the rooms,
   Annan plats), a rental's renter, and who may see it; the sheets save as they are changed, and ✕ closes them, as
   every sheet's (Lars, 2026-12-02: not Klar).
   A room taken by another event at the same time is warned of under the chips. Then, in one column read downwards:
   the description and the note (first, as a rental has only them), Uthyrning, "Vem gör
-  vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot), and "Presentation" ("På skärmen" until Lars, 2026-11-29; the link
+  vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot, a link that adds a row above it to name: Enter or leaving
+  it adds it, empty or Escape takes it away; Lars, 2026-12-07), and "Presentation" ("På skärmen" until Lars, 2026-11-29; the link
   above). A presentation's info sheet keeps the form of rows.
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Rentals** (Uthyrning; Lars, 2026-11-30, from a mockup; schema 33): an experiment, off for every church until a

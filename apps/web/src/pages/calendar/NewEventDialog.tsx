@@ -5,16 +5,16 @@ import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
-import { CAPTION, FIELD_LABEL, GROUP_ROW } from '../../ui/Group.tsx';
+import { CAPTION } from '../../ui/Group.tsx';
 import { FloatingInput } from '../../ui/Floating.tsx';
 import { CheckIcon, DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
 import { RowChevron } from '../../ui/List.tsx';
 import { GROUP, ICON_GROUP, Sheet, SHEET_ROW } from '../../ui/Sheet.tsx';
 import { navigate } from '../../ui/router.ts';
-import { PickerInput } from '../../ui/PickerInput.tsx';
 import { localClock } from '../dashboard.ts';
 import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView, whenLine, whenText } from './data.ts';
 import { useRentals } from './Rentals.tsx';
+import { WhenRows, type When } from './EventWhen.tsx';
 import type { SlotAt } from './WeekView.tsx';
 
 // Ny händelse (docs/planning.md, "Templates"), in two steps (Lars, 2026-12-07): first what it starts from, the church's
@@ -132,24 +132,23 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
   const trySave = useTrySave();
   const allRooms = useData(roomsView, []);
   const [title, setTitle] = useState(chosen.title);
-  const [date, setDate] = useState(start);
-  const [time, setTime] = useState(chosen.time);
-  const [endTime, setEndTime] = useState(chosen.endTime);
+  const [when, setWhen] = useState<When>({ date: start, endDate: null, time: chosen.time || null, endTime: (chosen.time && chosen.endTime) || null });
   const [roomIds, setRoomIds] = useState(chosen.roomIds);
   const [busy, setBusy] = useState(false);
   // A new start keeps the length, as iOS's Calendar does.
-  const moveStart = (next: string) => {
-    if (next && time && endTime && minutes(endTime) > minutes(time)) setEndTime(later(next, minutes(endTime) - minutes(time)));
-    setTime(next);
-  };
+  const change = (patch: Partial<When>) =>
+    setWhen((w) => {
+      const length = patch.time && patch.endTime === undefined && w.time && w.endTime && minutes(w.endTime) > minutes(w.time) ? minutes(w.endTime) - minutes(w.time) : null;
+      return { ...w, ...patch, ...(length !== null && patch.time ? { endTime: later(patch.time, length) } : {}) };
+    });
 
   const make = async () => {
-    if (busy || !date) return;
+    if (busy || !when.date) return;
     setBusy(true);
     const id = newId();
     const from = chosen.template ? { template: chosen.template, ...(chosen.presentation ? { presentationId: newId() } : {}) } : {};
-    const when = { time: time || null, endTime: time && endTime ? endTime : null };
-    const ok = await trySave(db.mutate('createEvent', { id, title: title.trim(), date, ...from, ...when, at: stamp() }));
+    const times = { time: when.time, endTime: when.time && when.endTime ? when.endTime : null, endDate: when.endDate };
+    const ok = await trySave(db.mutate('createEvent', { id, title: title.trim(), date: when.date, ...from, ...times, at: stamp() }));
     for (const name of ok ? chosen.fields : []) await trySave(db.mutate('addEventField', { id: newId(), eventId: id, name }));
     // The template's rooms come with it; others chosen here take their place.
     if (ok && (roomIds.length || chosen.roomIds.length) && roomIds.join() !== chosen.roomIds.join()) await trySave(db.mutate('setEventRooms', { eventId: id, roomIds, at: stamp() }));
@@ -164,7 +163,7 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
       back
       onClose={onBack}
       trailing={
-        <AppButton disabled={busy || !date} className="h-9 touch:h-10 px-4" onClick={() => void make()}>
+        <AppButton disabled={busy || !when.date} className="h-9 touch:h-10 px-4" onClick={() => void make()}>
           {t('common.create')}
         </AppButton>
       }
@@ -187,19 +186,9 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
           }}
         />
       </div>
-      {/* Börjar its date and time side by side, as the event's Tid has them (EventWhen.tsx). */}
+      {/* Hela dagen, Börjar and Slutar, as the event's Tid has them (WhenRows; Lars, 2026-12-07). */}
       <div className={GROUP}>
-        <div className={GROUP_ROW}>
-          <span className={FIELD_LABEL}>{t('event.starts')}</span>
-          <span className="flex items-center gap-2">
-            <PickerInput type="date" required aria-label={t('event.date')} value={date} onValue={setDate} />
-            <PickerInput type="time" aria-label={t('event.starts')} value={time} onValue={moveStart} />
-          </span>
-        </div>
-        <div className={GROUP_ROW}>
-          <span className={FIELD_LABEL}>{t('event.ends')}</span>
-          <PickerInput type="time" aria-label={t('event.ends')} value={endTime} onValue={setEndTime} />
-        </div>
+        <WhenRows when={when} hour={{ time: chosen.time || '11:00', endTime: chosen.endTime || '12:00' }} onChange={change} />
       </div>
       {/* Ticked as the event's Plats has them (EventRooms.tsx). */}
       {!!allRooms?.length && (

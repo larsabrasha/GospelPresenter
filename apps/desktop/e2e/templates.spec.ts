@@ -51,6 +51,9 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await expect(picker.getByRole('button', { name: 'Tom presentation' })).toBeVisible();
   await expect(picker.getByRole('link', { name: 'Hantera mallar' })).toHaveAttribute('href', '/templates');
   await picker.getByRole('button', { name: 'Söndag', exact: true }).click();
+  // ‹ goes back to the templates, one step (Lars, 2026-12-07).
+  await page.getByRole('dialog', { name: 'Skapa presentation' }).getByRole('button', { name: 'Tillbaka' }).click();
+  await picker.getByRole('button', { name: 'Söndag', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Skapa presentation' });
   await expect(details.getByLabel('Namn')).toHaveValue('Söndag');
   await expect(details.getByLabel('Datum')).toHaveCount(0);

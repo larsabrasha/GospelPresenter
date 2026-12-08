@@ -446,13 +446,13 @@ test('trash: a song in use is flagged and restored from the presentation; presen
   await expect(page.getByRole('link', { name: 'Papperskorg' })).toHaveCount(0);
   await openAdmin(page, 'Sånger');
   await page.getByRole('link', { name: 'Papperskorg' }).click();
-  await page.getByRole('button', { name: 'Presentationer' }).click();
+  await page.getByRole('radio', { name: 'Presentationer' }).click();
   // One of two, with 30 days left.
   const rows = page.getByRole('list', { name: 'Papperskorg' }).getByRole('listitem');
   await expect(rows).toHaveCount(1);
   await expect(page.getByTestId('trash-count')).toHaveText('1 sak av 2');
   await expect(rows.first()).toContainText('Presentation · 30 dagar kvar');
-  await page.getByRole('button', { name: 'Allt' }).click();
+  await page.getByRole('radio', { name: 'Allt' }).click();
   await expect(page.getByTestId('trash-count')).toHaveText('2 saker');
 
   // Restore the presentation; purge the song for good.

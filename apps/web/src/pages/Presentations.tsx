@@ -19,7 +19,7 @@ import { useShortcutGroup, type ShortcutGroup } from '../ui/ShortcutHelp.tsx';
 import { usePhone } from '../ui/usePhone.ts';
 import { useLiveSessions, type LiveLink } from '../live/remote.ts';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
-import { calendarList, calendarTable, CALENDAR_READS, passes, type Scope } from './calendar/data.ts';
+import { calendarList, calendarTable, CALENDAR_READS, eventCounts, passes, type Scope } from './calendar/data.ts';
 import { EventList } from './calendar/EventList.tsx';
 import { ImportDialog } from './calendar/ImportDialog.tsx';
 import { NewEventDialog } from './calendar/NewEventDialog.tsx';
@@ -40,11 +40,12 @@ import { detailsArgs, PresentationDetailsDialog } from './presentation-editor/Pr
  * "Skapa presentation", Bara en presentation of Ny händelse: the details dialog, prefilled (spec 03, PRES-A2). From a
  * template, its name (PRES-A3); no date, time or place, which are an event's (Lars, 2026-12-07).
  */
-function CreatePresentationDialog({ template, onClose }: { template: Presentation | null; onClose: () => void }) {
+function CreatePresentationDialog({ template, onClose, onBack }: { template: Presentation | null; onClose: () => void; onBack?: () => void }) {
   const db = useDb();
   const trySave = useTrySave();
   return (
     <PresentationDetailsDialog
+      onBack={onBack}
       initial={{
         name: template?.name ?? t('presentations.defaultName'),
         description: '',
@@ -158,12 +159,12 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState<string | null>(null);
   const [week, setWeek] = useState(mondayOf(today));
-  const [past, setPast] = useState(false);
   const searching = query.trim() !== '';
   // Kalender has no say in Vecka, which has its own days.
   const pickingDay = flags.calendar && view !== 'week';
-  // Vecka's week, a month's events under Kalender, every event while searching, else the coming or the past.
-  const scope: Scope = view === 'week' ? { week } : pickingDay ? { month } : searching ? { all: true } : { today, past };
+  // Vecka's week, a month's events under Kalender, every event while searching, else the coming: the past is reached
+  // through Vecka, Datum and the search, not a list of its own (Lars, 2026-12-07: it grows long).
+  const scope: Scope = view === 'week' ? { week } : pickingDay ? { month } : searching ? { all: true } : { today };
   // Uthyrningar counts only while the church has rentals on (calendar/Rentals.tsx).
   const rentals = useRentals().on;
   const onlyRentals = rentals && flags.rentals;
@@ -179,12 +180,13 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const shown = rows?.filter(keep);
   // The presentations without a date, as the core groups them (docs/view-models.md); how many events there are.
   const page = useData((db) => startPage(db, today), [today]);
-  const counts = useDataReading(async (db) => ({ coming: (await calendarList(db, { today, past: false })).length, past: (await calendarList(db, { today, past: true })).length }), [today], CALENDAR_READS);
+  const counts = useDataReading((db) => eventCounts(db, today), [today], CALENDAR_READS);
   const templates = useData(recentTemplates, []);
   const { sessions } = useLiveSessions(link);
-  const [picking, setPicking] = useState(false);
+  // Skapa's two steps, each with the step before it, if any, for its ‹ (Lars, 2026-12-07).
+  const [picking, setPicking] = useState<{ back?: () => void } | null>(null);
   // Skapa: the details dialog, blank (null) or from a template; first the picker when there are templates.
-  const [creating, setCreating] = useState<{ template: Presentation | null } | null>(null);
+  const [creating, setCreating] = useState<{ template: Presentation | null; back?: () => void } | null>(null);
   // Ny händelse: from + or `n` (true), or from a free hour in Vecka, with its day, time and room.
   const [newEvent, setNewEvent] = useState<boolean | SlotAt>(false);
   const [importing, setImporting] = useState(false);
@@ -193,17 +195,19 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Skriv ut…: what the list shows, its filters and month too, as the church's sheet (EventsPrint).
   const printList = async () => {
     const all = await calendarTable(store, scope);
-    const what = view === 'week' ? t('week.title', { n: weekNumber(week) }) : pickingDay ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : past ? t('print.past') : t('print.coming');
+    const what = view === 'week' ? t('week.title', { n: weekNumber(week) }) : pickingDay ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : t('print.coming');
     print(<EventsPrint title={`${orgName} · ${what}`} today={today} data={{ columns: all.columns, rows: all.rows.filter(keep) }} />);
   };
   const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId;
   // What this window presents may be past, or another month's: looked up among all.
   const ownLive = useData((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation])?.find((p) => p.id === livePresentation);
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
-  // The plain coming list: the undated row at its top and Tidigare at its end; a filter or a search shows what it finds.
+  // The plain coming list, with the undated row at its top; a filter or a search shows what it finds.
   const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && view !== 'week';
-  const emptyText = plain ? (past ? t('calendar.noPast') : t('calendar.noComing')) : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals ? t('presentations.noneThen') : t('start.noMatch');
-  const startCreating = () => (templates?.length ? setPicking(true) : setCreating({ template: null }));
+  // Nothing ahead in the plain list or table: a picture, as an empty page has, and the way to the next (Lars, 2026-12-07).
+  const nothingAhead = plain && !flags.presentation && !!counts && counts.coming === 0 && !page?.undated.length;
+  const emptyText = plain ? t('start.noMatch') : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals ? t('presentations.noneThen') : t('start.noMatch');
+  const startCreating = (back?: () => void) => (templates?.length ? setPicking({ back }) : setCreating({ template: null, back }));
   // The search shows while opened, and while a filter is on, so a narrowed list says why; in any view but
   // an empty church's. Datum has no say over Vecka, which has its own days.
   const searchShown = !empty && (searchOpen || filtering({ ...flags, calendar: pickingDay }, rentals));
@@ -300,22 +304,25 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         <TemplatePicker
           templates={templates}
           manage={manageTemplates}
-          onClose={() => setPicking(false)}
+          onClose={() => setPicking(null)}
+          onBack={picking.back}
           onPick={(template) => {
-            setPicking(false);
-            setCreating({ template });
+            const back = picking.back;
+            setPicking(null);
+            setCreating({ template, back: () => setPicking({ back }) });
           }}
         />
       )}
-      {creating && <CreatePresentationDialog template={creating.template} onClose={() => setCreating(null)} />}
+      {creating && <CreatePresentationDialog template={creating.template} onClose={() => setCreating(null)} onBack={creating.back && (() => (setCreating(null), creating.back?.()))} />}
       {newEvent && (
         <NewEventDialog
           today={today}
           at={typeof newEvent === 'object' ? newEvent : undefined}
           onClose={() => setNewEvent(false)}
           onPresentation={() => {
+            const from = newEvent;
             setNewEvent(false);
-            startCreating();
+            startCreating(() => setNewEvent(from));
           }}
         />
       )}
@@ -338,19 +345,16 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       )}
       {page && counts && !empty && (
         <div className="space-y-4">
-          {view === 'list' && plain && !past && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
+          {view === 'list' && plain && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && !!shown?.length && <EventList rows={shown} today={today} liveId={livePresentation} />}
-          {view === 'list' && shown && !shown.length && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}
-          {view === 'table' && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} emptyClassName={column} />}
-          {view === 'week' && shown && <WeekView rows={shown} week={week} onWeek={setWeek} today={today} onSlot={setNewEvent} />}
-          {/* The past where the list ends, a quiet button, not a link at the top (Lars, 2026-11-28). */}
-          {plain && (past || counts.past > 0) && (
-            <div className="flex justify-center">
-              <AppButton variant="plain" aria-pressed={past} className="h-9 px-4 rounded-full text-sm cursor-pointer bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2 text-stone-600 dark:text-stone-300" onClick={() => setPast(!past)}>
-                {past ? t('calendar.showComing') : t('calendar.showPast', { n: counts.past })}
-              </AppButton>
-            </div>
+          {nothingAhead && (
+            <EmptyPicture picture={<CalendarPicture />} title={t('calendar.noComing')} text={t('calendar.noComingText')}>
+              <AppButton onClick={() => setNewEvent(true)}>{t('calendar.new')}</AppButton>
+            </EmptyPicture>
           )}
+          {view === 'list' && shown && !shown.length && !nothingAhead && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}
+          {view === 'table' && !nothingAhead && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} emptyClassName={column} />}
+          {view === 'week' && shown && <WeekView rows={shown} week={week} onWeek={setWeek} today={today} onSlot={setNewEvent} />}
         </div>
       )}
     </PageContainer>
@@ -368,6 +372,22 @@ function PresentationsPicture() {
       <line x1="55" y1="70" x2="110" y2="70" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.3" />
       <line x1="55" y1="83" x2="100" y2="83" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.25" />
       <line x1="55" y1="96" x2="105" y2="96" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.2" />
+      <circle cx="155" cy="130" r="18" stroke="currentColor" strokeWidth="2" className="fill-stone-100 dark:fill-stone-800" />
+      <line x1="155" y1="121" x2="155" y2="139" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="146" y1="130" x2="164" y2="130" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** The start page's picture when nothing is planned ahead: a calendar's page with its days empty, and a plus. */
+function CalendarPicture() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 200 160" className="w-48 h-auto mb-6 text-stone-300 dark:text-stone-600" aria-hidden="true">
+      <rect x="35" y="22" width="120" height="118" rx="10" stroke="currentColor" strokeWidth="2" className="fill-stone-100 dark:fill-stone-800" />
+      <line x1="35" y1="50" x2="155" y2="50" stroke="currentColor" strokeWidth="2" />
+      <line x1="65" y1="14" x2="65" y2="30" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <line x1="125" y1="14" x2="125" y2="30" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      {[66, 88, 110].flatMap((y) => [55, 80, 105, 130].map((x) => <rect key={`${x}-${y}`} x={x - 7} y={y - 6} width="14" height="12" rx="3" fill="currentColor" opacity="0.25" />))}
       <circle cx="155" cy="130" r="18" stroke="currentColor" strokeWidth="2" className="fill-stone-100 dark:fill-stone-800" />
       <line x1="155" y1="121" x2="155" y2="139" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
       <line x1="146" y1="130" x2="164" y2="130" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />

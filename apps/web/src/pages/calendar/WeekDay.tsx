@@ -1,6 +1,6 @@
 import { locale, t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { GlobeIcon } from '../../ui/icons.tsx';
+import { DesktopIcon, GlobeIcon } from '../../ui/icons.tsx';
 import { href } from '../../ui/router.ts';
 import type { Room } from './data.ts';
 import { NO_ROOM, type Block, type Day } from './week.ts';
@@ -62,6 +62,12 @@ function EventBlock({ block, rooms, top, height }: { block: Block; rooms: Room[]
     >
       <span className="flex items-center gap-1 font-semibold min-w-0">
         <span className="truncate">{event.title || t('calendar.untitled')}</span>
+        {/* The screen of Lista's and Tabell's presentation button (Lars, 2026-12-07). */}
+        {event.presentation && (
+          <span role="img" aria-label={t('start.withPresentation')} title={t('start.withPresentation')} className="shrink-0">
+            <DesktopIcon className="size-3 opacity-70" />
+          </span>
+        )}
         {event.visibility === 'shown' && (
           <span role="img" aria-label={t('event.publicShort')} title={t('event.publicShort')} className="shrink-0">
             <GlobeIcon className="size-3 opacity-70" />

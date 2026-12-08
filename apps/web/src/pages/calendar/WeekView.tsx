@@ -6,7 +6,8 @@ import { CHIP, CHIP_OFF, CHIP_ON, POPOVER, usePopover } from '../../ui/filterChi
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons.tsx';
 import { CARD } from '../../ui/List.tsx';
 import { usePhone } from '../../ui/usePhone.ts';
-import { CALENDAR_READS, rooms as roomsView, type EventRow, type Room } from './data.ts';
+import { MonthFilter } from '../StartCalendar.tsx';
+import { calendarList, CALENDAR_READS, rooms as roomsView, type EventRow, type Room } from './data.ts';
 import { AllDay, DayColumn, HourLabels, roomName, toneOf } from './WeekDay.tsx';
 import { addDays, dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber, type Day } from './week.ts';
 
@@ -63,16 +64,51 @@ const shortDate = (iso: string, withYear = false) => new Date(`${iso}T12:00`).to
 const weekday = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { weekday: 'short' });
 
 /**
+ * The week's number and its days, a button that opens a month to choose a day from, as iOS's Calendar's title: the day
+ * chosen shows its week, and on a phone that day (Lars, 2026-12-07). The month opens at the week's.
+ */
+function WeekTitle({ week, today, onDay }: { week: string; today: string; onDay: (day: string) => void }) {
+  const { open, toggle, close, button, box, style } = usePopover(340);
+  const [month, setMonth] = useState(week.slice(0, 7));
+  // The month's own days with events, read while it is open: Vecka's rows hold only the week shown.
+  const monthRows = useDataReading((db) => (open ? calendarList(db, { month }) : Promise.resolve([])), [open, month], CALENDAR_READS);
+  const days = new Set((monthRows ?? []).flatMap((r) => (r.date ? [r.date] : [])));
+  return (
+    // The offset on the outer box, not the button: a negative margin there takes the padding off its width, and the dates were cut.
+    <div className="min-w-0 -ml-2">
+      <h2>
+        <AppButton
+          variant="plain"
+          ref={button}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className="block min-w-0 max-w-full px-2 py-0.5 rounded-lg text-left cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]"
+          onClick={() => (setMonth(week.slice(0, 7)), toggle())}
+        >
+          <span className="flex items-center gap-1 text-lg/6 font-semibold">
+            {t('week.title', { n: weekNumber(week) })}
+            <ChevronDownIcon className="size-4 opacity-60" />
+          </span>
+          <span className="block text-secondary font-normal text-stone-500 dark:text-stone-400 truncate">{`${shortDate(week)} – ${shortDate(addDays(week, 6), true)}`}</span>
+        </AppButton>
+      </h2>
+      {open && (
+        <div ref={box} role="dialog" aria-label={t('week.pickDay')} className={POPOVER} style={style}>
+          <MonthFilter month={month} onMonth={setMonth} day={null} onDay={(d) => (d && onDay(d), close())} today={today} days={days} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * One row (Lars, 2026-11-30: the calendar first): the week's number with its days under it, and ‹ Idag › in a capsule at the right,
  * `rooms` before them where the row has room for it.
  */
-function WeekNav({ week, today, onWeek, rooms }: { week: string; today: string; onWeek: (monday: string) => void; rooms?: ReactNode }) {
+function WeekNav({ week, today, onWeek, onDay, rooms }: { week: string; today: string; onWeek: (monday: string) => void; onDay: (day: string) => void; rooms?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 px-2">
-      <div className="min-w-0">
-        <h2 className="text-lg/6 font-semibold">{t('week.title', { n: weekNumber(week) })}</h2>
-        <p className="text-secondary text-stone-500 dark:text-stone-400 truncate">{`${shortDate(week)} – ${shortDate(addDays(week, 6), true)}`}</p>
-      </div>
+      <WeekTitle week={week} today={today} onDay={onDay} />
       <div className="shrink-0 flex items-center gap-1.5">
         {rooms && <span className="mr-3">{rooms}</span>}
         <span className="flex items-center rounded-full bg-stone-200/80 dark:bg-raised">
@@ -170,7 +206,7 @@ export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow
     const day = days[dates.indexOf(date)]!;
     return (
       <div className="space-y-3">
-        <WeekNav week={week} today={today} onWeek={onWeek} />
+        <WeekNav week={week} today={today} onWeek={onWeek} onDay={(d) => (onWeek(mondayOf(d)), setPicked(d))} />
         <div role="group" aria-label={t('week.days')} className="grid grid-cols-7 gap-0.5">
           {dates.map((d, i) => (
             <AppButton key={d} variant="plain" aria-pressed={d === date} aria-label={new Date(`${d}T12:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })} className="h-16 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer" onClick={() => setPicked(d)}>
@@ -200,7 +236,7 @@ export function WeekView({ rows, week, onWeek, today, onSlot }: { rows: EventRow
 
   return (
     <div className="space-y-3">
-        <WeekNav week={week} today={today} onWeek={onWeek} rooms={<RoomMenu rooms={rooms} hidden={hidden} onFlip={flip} />} />
+        <WeekNav week={week} today={today} onWeek={onWeek} onDay={(d) => onWeek(mondayOf(d))} rooms={<RoomMenu rooms={rooms} hidden={hidden} onFlip={flip} />} />
         <section aria-label={t('week.title', { n: weekNumber(week) })} className={CARD}>
           <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b-[0.5px] border-separator">
             <span />

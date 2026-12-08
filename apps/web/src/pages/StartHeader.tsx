@@ -36,8 +36,8 @@ interface MoreProps {
 }
 
 /**
- * ⋯: Importera från Excel, Skriv ut… (the list as it shows), and for an Admin the templates of presentations and of
- * events.
+ * ⋯: Importera från Excel, Skriv ut… (the list as it shows), and for an Admin, under a line, the templates of
+ * presentations and of events.
  */
 function StartMore({ onImport, onPrint, manageTemplates, buttonClassName }: MoreProps & { buttonClassName: string }) {
   return (
@@ -56,6 +56,8 @@ function StartMore({ onImport, onPrint, manageTemplates, buttonClassName }: More
       </AppButton>
       {manageTemplates && (
         <>
+          {/* What is done with the list, then where the templates are: two groups (Lars, 2026-12-07). */}
+          <div role="separator" className="h-px my-1 bg-separator" />
           <AppButton variant="plain" role="menuitem" className={MENU_ITEM} href={href({ page: 'templates' })}>
             <DocumentDuplicateIcon className="size-4" />
             {t('start.presentationTemplates')}
@@ -76,11 +78,12 @@ const HALF = 'relative h-8 w-10 touch:h-10 touch:w-11 grid place-items-center cu
 /**
  * On a phone, the search and ⋯ in one capsule, as iOS 27's bars group their buttons (Lars, 2026-12-06: calmer than two
  * round buttons). The search only where there is a list to search (`onSearch`), else ⋯ alone, round; it opens and
- * closes the search's row, lit while it is open.
+ * closes the search's row, lit while it is open. Grey as the bar's buttons, not blue (Lars, 2026-12-07): only + is the
+ * page's accent.
  */
 export function StartCapsule({ onSearch, searching, ...more }: MoreProps & { onSearch?: () => void; searching?: boolean }) {
   return (
-    <span className="flex shrink-0 items-center rounded-full bg-stone-200/80 dark:bg-raised text-sky-600 dark:text-sky-400">
+    <span className="flex shrink-0 items-center rounded-full bg-stone-200/80 dark:bg-raised text-stone-700 dark:text-stone-200">
       {onSearch && (
         <>
           <AppButton variant="plain" aria-label={t('start.search')} title={t('start.search')} aria-pressed={searching} className={`${HALF} rounded-l-full ${searching ? 'bg-stone-300/70 dark:bg-raised-2' : ''}`} onClick={onSearch}>
