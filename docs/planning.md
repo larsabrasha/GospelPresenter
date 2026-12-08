@@ -220,6 +220,20 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   "Sommarfest?") is kept in the description. A row with a date and nothing else is an event without a title. Imported
   events are Dölj publikt. Before anything is saved, the import shows how many events it read and the rows whose date it
   could not read, which it leaves out.
+- **Import from a calendar** (Lars, 2026-12-08, for a church's Google calendars): Importera från kalender in ⋯, beside
+  Importera från Excel. An address or a file: an `.ics` address (`webcal://` read as `https://`), a Google Calendar link
+  (each calendar it names, `src` or `cid`, read at its public address), or an `.ics` file chosen. An address is fetched
+  by the server (`POST /api/calendar-import`), as MCP's pictures are (https only, never this machine or a private
+  network, at most 5 MB and 20 seconds), since a browser may not read another site's calendar; the core reads the text
+  on the device (`eventsFromIcs`). Before anything is saved it shows each calendar read, its name and how many events,
+  ticked, and the calendar its events go to: the church's calendar of the same name, else for an Admin a new one of that
+  name, else the first. The events from today: each that ends today or later, and a repeating one as each time from
+  today to a year ahead or its own end (daily, weekly on its days, monthly on a day or a weekday such as the second
+  Sunday, yearly; every n; a count or a last day), its dates left out left out and a time moved as moved. A rule it
+  cannot read leaves the event out, named. Title, description and place as the file has them, the times in the church's
+  time zone, a day's event without a time, several days with an end date; imported events are Intern, as from Excel.
+  Each event's id comes from its UID and its start, so importing again adds only what is new (not what was put in the
+  trash); what changed in the other calendar is not changed here.
 
 ## Step 1
 

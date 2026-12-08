@@ -22,7 +22,10 @@ const TONES: Tone[] = [
 ];
 
 /** How many colours there are to choose from. */
-export const TONE_COUNT = TONES.length;
+const TONE_COUNT = TONES.length;
 
 /** Colour `color` (0–7); one out of range wraps, as an older device's might be. */
 export const toneOf = (color: number): Tone => TONES[((Math.trunc(color) % TONES.length) + TONES.length) % TONES.length]!;
+
+/** A new calendar's colour among `taken`'s: the first none has, else the next round. */
+export const freeColor = (taken: { color: number }[]) => Array.from({ length: TONE_COUNT }, (_, i) => i).find((i) => !taken.some((c) => c.color === i)) ?? taken.length % TONE_COUNT;

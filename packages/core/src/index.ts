@@ -35,3 +35,4 @@ export * from './chars.ts';
 export * from './calendar.ts';
 export { readSheet } from './sheet.ts';
 export { eventsFromSheet, type SheetEvents, type SheetMember } from './sheet-events.ts';
+export { eventsFromIcs, type IcsImport } from './ics-events.ts';

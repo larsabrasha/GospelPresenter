@@ -364,14 +364,20 @@ const importedEvent = z.object({
   endTime: eventTime,
   description: eventDescription,
   fields: z.array(z.object({ name: fieldName, entries })).max(EVENT_LIMITS.fieldsPerEvent),
+  place: eventLocation.optional(),
 });
-export const importEventsArgs = z.object({ events: z.array(importedEvent).max(EVENT_LIMITS.importAtOnce), at: z.number().int() });
-/** Importera från Excel: the events read from a sheet, their fields ids `{id}~{n}`; an id already here is left alone. */
+/** `calendarId`: the calendar they all go in (Importera från kalender); the church's first when left out. */
+export const importEventsArgs = z.object({ events: z.array(importedEvent).max(EVENT_LIMITS.importAtOnce), at: z.number().int(), calendarId: id.optional() });
+/**
+ * Importera från Excel or från kalender: the events read from a sheet or a calendar file, their fields ids `{id}~{n}`;
+ * an id already here, in the trash too, is left alone.
+ */
 export async function importEvents(tx: Tx, a: z.output<typeof importEventsArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageEvents');
   for (const e of a.events) {
     if (await eventOf(tx, e.id)) continue;
-    await createEvent(tx, { id: e.id, title: e.title, date: e.date, time: e.time, endDate: e.endDate, endTime: e.endTime, description: e.description, at: a.at }, ctx);
+    const where = { place: e.place ?? undefined, calendarId: a.calendarId };
+    await createEvent(tx, { id: e.id, title: e.title, date: e.date, time: e.time, endDate: e.endDate, endTime: e.endTime, description: e.description, ...where, at: a.at }, ctx);
     for (const [i, f] of e.fields.entries()) await tx.insert(eventFields).values({ id: `${e.id}~${i}`, eventId: e.id, name: f.name, sort: i, entries: JSON.stringify(f.entries) });
   }
 }

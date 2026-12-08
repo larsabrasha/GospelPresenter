@@ -194,3 +194,54 @@ test("the only calendar's ⋯ shows its menu whole, not cut to the row", async (
   // Assert: in view whole, its box clipped by no card (a click would scroll a cut menu to it, and pass).
   await expect(page.getByRole('menuitem', { name: 'Ändra kalender' })).toBeInViewport({ ratio: 1 });
 });
+
+/** The day `days` from today as iCalendar writes it, YYYYMMDD. */
+const icsDay = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
+
+test("a calendar's .ics file imported goes to a new calendar of its name, its repeats each an event", async () => {
+  // Arrange: a calendar of one event, one past and one repeating weekly three times.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'X-WR-CALNAME:Kyrkans program',
+    'BEGIN:VEVENT',
+    'UID:gudstjanst',
+    `DTSTART;TZID=Europe/Stockholm:${icsDay(5)}T110000`,
+    `DTEND;TZID=Europe/Stockholm:${icsDay(5)}T120000`,
+    'SUMMARY:Gudstjänst',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:forra',
+    `DTSTART;TZID=Europe/Stockholm:${icsDay(-10)}T110000`,
+    'SUMMARY:Förra veckan',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:bon',
+    `DTSTART;TZID=Europe/Stockholm:${icsDay(2)}T180000`,
+    'RRULE:FREQ=WEEKLY;COUNT=3',
+    'SUMMARY:Bönekväll',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  await openPresentations(page);
+  await page.getByRole('button', { name: 'Fler val' }).click();
+  await page.getByRole('menuitem', { name: 'Importera från kalender' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Importera från kalender' });
+
+  // Act
+  await dialog.getByTestId('ics-file').setInputFiles({ name: 'kyrkan.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) });
+  await expect(dialog.getByRole('listitem')).toContainText(['Kyrkans program4 händelser']);
+  await expect(dialog.getByLabel('Till kalender')).toHaveValue('');
+  await shot(page, 'calendars-ics-import');
+  await dialog.getByRole('button', { name: 'Importera 4' }).click();
+
+  // Assert: the coming events are in Lista, each named with the new calendar; Kalendrar counts them.
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toHaveAccessibleName(/, Kyrkans program/);
+  await expect(page.getByRole('link', { name: /^Bönekväll/ })).toHaveCount(3);
+  await expect(page.getByRole('link', { name: /^Förra veckan/ })).toHaveCount(0);
+  await openAdmin(page, 'Kalendrar');
+  await expect(page.getByRole('list', { name: 'Kalendrar' }).getByRole('listitem')).toHaveText([/^Kalender.*0 händelser/, /^Kyrkans program.*4 händelser/]);
+});

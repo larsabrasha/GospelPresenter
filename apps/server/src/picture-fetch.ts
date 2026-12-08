@@ -1,7 +1,8 @@
 // A picture fetched from the web for MCP (docs/mcp.md, "Pictures"): an assistant names an address, the server fetches
 // it. Only https, never this machine or the church's own network, so a key cannot make the server read what only it
 // can reach (a router's page, a desktop host's neighbours); at most 10 MB, read as it comes; a redirect followed only
-// to an address that passes the same checks, three at most.
+// to an address that passes the same checks, three at most. A calendar to import is fetched by the same checks
+// (calendar-import.ts), at most 5 MB.
 import { MEDIA_LIMITS, MutationError } from '@gp/core';
 
 export type FetchPicture = (url: string) => Promise<Uint8Array>;
@@ -79,9 +80,18 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array> {
 }
 
 /** The picture-fetching of a runtime: its fetch, and on Node its look-up of a host name's addresses. */
-export function webFetchPicture(o: FetchOptions = {}): FetchPicture {
+export const webFetchPicture = (o: FetchOptions = {}): FetchPicture => {
+  const get = webFetch(o);
+  return (address) => get(address, { accept: 'image/png, image/jpeg, image/webp, image/svg+xml', maxBytes: MEDIA_LIMITS.sourceBytes });
+};
+
+/** A fetch from the web by the checks above, for what `accept` names, at most `maxBytes` (a calendar's too). */
+export type WebFetch = (address: string, what: { accept: string; maxBytes: number }) => Promise<Uint8Array>;
+
+/** The web-fetching of a runtime: its fetch, and on Node its look-up of a host name's addresses. */
+export function webFetch(o: FetchOptions = {}): WebFetch {
   const get = o.fetch ?? fetch;
-  return async (address) => {
+  return async (address, what) => {
     let url = new URL(address);
     // One limit for every hop and the body, which the signal stops as it is read.
     const signal = AbortSignal.timeout(o.timeoutMs ?? FETCH_MS);
@@ -92,7 +102,7 @@ export function webFetchPicture(o: FetchOptions = {}): FetchPicture {
         const res = await get(url, {
           redirect: 'manual',
           signal,
-          headers: { accept: 'image/png, image/jpeg, image/webp, image/svg+xml', 'user-agent': 'GospelPresenter/2.0 (+https://gospelpresenter.com)' },
+          headers: { accept: what.accept, 'user-agent': 'GospelPresenter/2.0 (+https://gospelpresenter.com)' },
         });
         const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
         if (next) {
@@ -101,7 +111,7 @@ export function webFetchPicture(o: FetchOptions = {}): FetchPicture {
           continue;
         }
         if (!res.ok) throw new MutationError('fetch-failed', `${url.href} answered ${res.status}`);
-        return await readCapped(res, MEDIA_LIMITS.sourceBytes);
+        return await readCapped(res, what.maxBytes);
       } catch (e) {
         if (e instanceof MutationError) throw e;
         throw new MutationError('fetch-failed', signal.aborted ? `${url.href} took longer than ${(o.timeoutMs ?? FETCH_MS) / 1000} s` : `could not fetch ${url.href}`);

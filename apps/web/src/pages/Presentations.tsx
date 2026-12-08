@@ -22,6 +22,7 @@ import { useCalendars } from './calendar/CalendarPill.tsx';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
 import { calendarList, calendarTable, CALENDAR_READS, eventCounts, passes, type Scope } from './calendar/data.ts';
 import { EventList } from './calendar/EventList.tsx';
+import { IcsImportDialog } from './calendar/IcsImportDialog.tsx';
 import { ImportDialog } from './calendar/ImportDialog.tsx';
 import { NewEventDialog } from './calendar/NewEventDialog.tsx';
 import { mondayOf, weekNumber } from './calendar/week.ts';
@@ -193,7 +194,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const [creating, setCreating] = useState<{ template: Presentation | null; back?: () => void } | null>(null);
   // Ny händelse: from + or `n` (true), or from a free hour in Vecka, with its day, time and room.
   const [newEvent, setNewEvent] = useState<boolean | SlotAt>(false);
-  const [importing, setImporting] = useState(false);
+  // Importera: from an Excel sheet or from a calendar.
+  const [importing, setImporting] = useState<false | 'sheet' | 'calendar'>(false);
   const { print, printing } = usePrint();
   const store = useDb();
   // Skriv ut…: what the list shows, its filters and month too, as the church's sheet (EventsPrint).
@@ -256,7 +258,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       <StartCapsule
         onSearch={!empty ? () => (searchShown ? closeSearch() : setSearchOpen(true)) : undefined}
         searching={searchShown}
-        onImport={() => setImporting(true)}
+        onImport={() => setImporting('sheet')}
+        onImportCalendar={() => setImporting('calendar')}
         onPrint={() => void printList()}
         manageTemplates={manageTemplates}
       />
@@ -330,7 +333,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
           }}
         />
       )}
-      {importing && <ImportDialog today={today} onClose={() => setImporting(false)} />}
+      {importing === 'sheet' && <ImportDialog today={today} onClose={() => setImporting(false)} />}
+      {importing === 'calendar' && <IcsImportDialog today={today} admin={manageTemplates} onClose={() => setImporting(false)} />}
       {printing}
       {(!page || !counts) && (
         <div className={CARD}>
@@ -341,7 +345,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         <EmptyPicture picture={<PresentationsPicture />} title={funPick(t('calendar.emptyTitle'), [t('fun.presentationsEmpty1'), t('fun.presentationsEmpty2')])} text={t('calendar.emptyText')}>
           <div className="flex flex-wrap justify-center gap-2">
             <AppButton onClick={() => setNewEvent(true)}>{t('calendar.new')}</AppButton>
-            <AppButton variant="secondary" onClick={() => setImporting(true)}>
+            <AppButton variant="secondary" onClick={() => setImporting('sheet')}>
               {t('calendar.import')}
             </AppButton>
           </div>

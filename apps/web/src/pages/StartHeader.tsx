@@ -31,15 +31,16 @@ export function StartViews({ value, onChange, phone }: { value: StartView; onCha
 
 interface MoreProps {
   onImport: () => void;
+  onImportCalendar: () => void;
   onPrint: () => void;
   manageTemplates: boolean;
 }
 
 /**
- * ⋯: Importera från Excel, Skriv ut… (the list as it shows), and for an Admin, under a line, the templates of
- * presentations and of events.
+ * ⋯: Importera från Excel, Importera från kalender, Skriv ut… (the list as it shows), and for an Admin, under a line,
+ * the templates of presentations and of events.
  */
-function StartMore({ onImport, onPrint, manageTemplates, buttonClassName }: MoreProps & { buttonClassName: string }) {
+function StartMore({ onImport, onImportCalendar, onPrint, manageTemplates, buttonClassName }: MoreProps & { buttonClassName: string }) {
   return (
     <Dropdown
       menuClassName="min-w-60"
@@ -49,6 +50,10 @@ function StartMore({ onImport, onPrint, manageTemplates, buttonClassName }: More
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onImport}>
         <ArrowDownTrayIcon className="size-4" />
         {t('calendar.import')}
+      </AppButton>
+      <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onImportCalendar}>
+        <CalendarIcon className="size-4" />
+        {t('icsImport.title')}
       </AppButton>
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onPrint}>
         <PrinterIcon className="size-4" />

@@ -15,7 +15,7 @@ import { PageContainer, PageHeader } from '../../ui/PageContainer.tsx';
 import { useSortable } from '../../ui/sortable.ts';
 import { CalendarDot, useCalendars } from './CalendarPill.tsx';
 import type { Calendar } from './data.ts';
-import { TONE_COUNT, toneOf } from './tones.ts';
+import { freeColor, toneOf } from './tones.ts';
 
 /**
  * Kalendrar under Inställningar (docs/calendars.md; Lars, 2026-12-07), for an Admin, as Lokaler: the church's
@@ -100,9 +100,6 @@ export function Calendars() {
     </PageContainer>
   );
 }
-
-/** A new calendar's colour: the first no calendar has, else the next round. */
-const freeColor = (list: Calendar[]) => Array.from({ length: TONE_COUNT }, (_, i) => i).find((i) => !list.some((c) => c.color === i)) ?? list.length % TONE_COUNT;
 
 /** The colours' names, for screen readers and as the swatches' tooltips. */
 const COLOR_NAMES: TextKey[] = ['calendars.color0', 'calendars.color1', 'calendars.color2', 'calendars.color3', 'calendars.color4', 'calendars.color5', 'calendars.color6', 'calendars.color7'];

@@ -17,7 +17,8 @@ import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, pairingGuard, isApiPath, type Pairing } from './auth/index.ts';
 import { newSecret } from './crypto.ts';
 import { GoogleOidc, TEST_ISSUER_BUILD, type GoogleConfig } from './google.ts';
-import { webFetchPicture } from './picture-fetch.ts';
+import { webFetch, webFetchPicture } from './picture-fetch.ts';
+import { calendarImportRoutes } from './calendar-import.ts';
 import { threadPictureMaker } from './picture-thread.ts';
 import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql } from './global/index.ts';
 import { LiveHub, type LiveSocket } from './live-hub.ts';
@@ -389,6 +390,12 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
       makePicture: opts.pictureWorker ? threadPictureMaker(opts.pictureWorker) : undefined,
     }),
   );
+  // Importera från kalender: a calendar fetched by the checks a picture is, the host name looked up as for MCP.
+  const fetchCalendar = webFetch({
+    resolve: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
+    allowLoopback: TEST_ISSUER_BUILD && !!opts.pictureTestLoopback,
+  });
+  app.route('/', calendarImportRoutes(resolveCaller, () => fetchCalendar));
   app.route('/', screenStartRoutes({ screens, accounts, clientAddress }));
   app.route('/', screenPairRoutes(resolveCaller, { screens, accounts, clientAddress }));
   app.route(

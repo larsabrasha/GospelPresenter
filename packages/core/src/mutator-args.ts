@@ -52,6 +52,8 @@ type CalendarDetails = {
 export type ImportedEventArgs = {
   id: string; title: string; date: string; time: string | null; endDate: string | null; endTime: string | null;
   description: string | null; fields: { name: string; entries: FieldEntry[] }[];
+  /** Where, as written; a calendar file's LOCATION (docs/planning.md, "Import from a calendar"). */
+  place?: string | null;
 };
 type AudioType = 'audio/mpeg' | 'audio/wav' | 'audio/ogg' | 'audio/mp4' | 'audio/webm' | 'audio/x-m4a';
 
@@ -177,7 +179,7 @@ interface AllMutatorArgs {
   setRentals: { on: boolean };
   setEventRental: { id: string; renter: string | null; contact?: string | null; at: number };
   createEventFromPresentation: { presentationId: string; eventId: string; at: number };
-  importEvents: { events: ImportedEventArgs[]; at: number };
+  importEvents: { events: ImportedEventArgs[]; at: number; calendarId?: string };
   createCalendar: { id: string; name: string; color: number; at: number };
   updateCalendar: { id: string; name?: string; color?: number; at: number };
   moveCalendar: { id: string; to: number; at: number };

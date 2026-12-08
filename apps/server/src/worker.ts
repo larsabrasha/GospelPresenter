@@ -16,7 +16,8 @@ import { logServerErrors } from './server-error.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
 import { armLiveCheck, liveSocket, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
-import { webFetchPicture } from './picture-fetch.ts';
+import { webFetch, webFetchPicture } from './picture-fetch.ts';
+import { calendarImportRoutes } from './calendar-import.ts';
 import { PlayTokens } from './play-tokens.ts';
 import { Passkeys } from './webauthn.ts';
 import { lookupThrottled, WatchRegistry } from './watch.ts';
@@ -436,6 +437,9 @@ for (const [path, secretOf] of FEED_ROUTES) {
     return toOrg(c, feed.orgId, { 'x-feed': encodeURIComponent(JSON.stringify(feed)) });
   });
 }
+
+// Importera från kalender: fetched here, in the stateless Worker, for a signed-in member; no organisation's object.
+worker.route('/', calendarImportRoutes(async (c) => authenticate(c.req.raw, (await globals(c.env as Env)).accounts).then((caller) => (caller instanceof Response ? caller : { caller })), (c) => webFetch({ allowLoopback: TEST_ISSUER_BUILD && (c.env as Env).PICTURE_TEST_LOOPBACK === '1' })));
 
 // MCP (docs/mcp.md): the key, checked in D1, names its maker and organisation, whose object answers.
 worker.all('/api/mcp', async (c) => {
