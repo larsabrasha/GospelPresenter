@@ -178,7 +178,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   and is blank in Tabell, as a sheet's cell (Lars, 2026-12-07), and nothing points it out: no "2 saknas" on Lista's row and no filter for it (Lars, 2026-11-29: "saknas"
   sounded negative, and should not show at all). A field not needed is removed from the event, or holds "–".
 - **The views**: Lista (a row per event by month, a date tile, the time and place, the first filled fields,
-  the presentation button) and, from a tablet's width, Tabell (the window's width, up to 1600 px) (the sheet: date and time kept in view while it scrolls sideways, the title,
+  the presentation button) and, from a tablet's width, Tabell (the window's whole width; Lars, 2026-12-08: up to 1600 px before, it scrolled sideways with room at its sides) (the sheet: date and time kept in view while it scrolls sideways, the title,
   a column per field name among the events shown, in the order they first come, then the presentation's (Lars, 2026-12-07); a cell is
   edited in place, every cell alike: one where the event has no field of that name makes it with the first name typed;
   Lars, 2026-12-07; a click anywhere in a cell writes there, a hovered cell lightens and the one written in is framed in

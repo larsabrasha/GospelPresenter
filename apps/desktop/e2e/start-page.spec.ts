@@ -25,6 +25,15 @@ function monthCaption(date: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+/** The events of a sheet's `rows` (a header, then an event a row) imported from the start page, and Tabell open. */
+async function sheetInTable(page: Page, rows: string[]) {
+  await openPresentations(page);
+  await page.getByRole('button', { name: 'Importera från Excel' }).click();
+  await page.getByTestId('sheet-file').setInputFiles({ name: 'program.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) });
+  await page.getByRole('button', { name: `Importera ${rows.length - 1}` }).click();
+  await page.getByRole('radio', { name: 'Tabell' }).click();
+}
+
 /** Next week's, an undated and last week's presentation, and the start page open. */
 async function threePresentations(page: Page) {
   await createPresentation(page, 'Nästa vecka', fromToday(7));
@@ -129,12 +138,7 @@ test("a click anywhere in an empty cell of Tabell writes there, framed as a shee
   host = await launch();
   const page = host.page;
   await setUpHost(host);
-  await openPresentations(page);
-  const sheet = ['Datum och tid;Samling;Predikan', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind`, `${fromToday(14)} kl 11;Bönekväll;`].join('\n');
-  await page.getByRole('button', { name: 'Importera från Excel' }).click();
-  await page.getByTestId('sheet-file').setInputFiles({ name: 'program.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) });
-  await page.getByRole('button', { name: 'Importera 2' }).click();
-  await page.getByRole('radio', { name: 'Tabell' }).click();
+  await sheetInTable(page, ['Datum och tid;Samling;Predikan', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind`, `${fromToday(14)} kl 11;Bönekväll;`]);
   const field = page.getByRole('combobox', { name: 'Predikan, Bönekväll' });
   const cell = page.getByRole('cell').filter({ has: field });
 
@@ -156,12 +160,7 @@ test('an empty cell of Tabell is blank, and says "Lägg till namn" once written 
   host = await launch();
   const page = host.page;
   await setUpHost(host);
-  await openPresentations(page);
-  const sheet = ['Datum och tid;Samling;Predikan', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind`, `${fromToday(14)} kl 11;Bönekväll;`].join('\n');
-  await page.getByRole('button', { name: 'Importera från Excel' }).click();
-  await page.getByTestId('sheet-file').setInputFiles({ name: 'program.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) });
-  await page.getByRole('button', { name: 'Importera 2' }).click();
-  await page.getByRole('radio', { name: 'Tabell' }).click();
+  await sheetInTable(page, ['Datum och tid;Samling;Predikan', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind`, `${fromToday(14)} kl 11;Bönekväll;`]);
   const field = page.getByRole('combobox', { name: 'Predikan, Bönekväll' });
   const hint = () => field.evaluate((el) => getComputedStyle(el, '::placeholder').opacity);
   await expect(field).toHaveAttribute('placeholder', 'Lägg till namn');
@@ -172,6 +171,26 @@ test('an empty cell of Tabell is blank, and says "Lägg till namn" once written 
 
   // Assert
   await expect.poll(hint).toBe('1');
+});
+
+test('Tabell fills a wide window, its seven fields shown without scrolling sideways', async () => {
+  // Arrange: a window wider than the 1600 px Tabell was held to, and a church's seven fields.
+  host = await launch();
+  const page = host.page;
+  await page.setViewportSize({ width: 2400, height: 900 });
+  await setUpHost(host);
+  const fields = 'Mötesledare;Predikant;Musik;Förebedjare;Ljudtekniker;Bildtekniker;Äventyret';
+
+  // Act
+  await sheetInTable(page, [`Datum och tid;Samling;${fields}`, `${fromToday(7)} kl 11;Gudstjänst;A;B;C;D;E;F;G`]);
+
+  // Assert: the table's card is wider than 1600 px, and all it holds is in view.
+  const card = page.getByRole('table').locator('xpath=..');
+  await expect(page.getByRole('columnheader', { name: 'Äventyret' })).toBeVisible();
+  const { width, scrolls } = await card.evaluate((el) => ({ width: el.clientWidth, scrolls: el.scrollWidth > el.clientWidth }));
+  expect(width).toBeGreaterThan(1600);
+  expect(scrolls).toBe(false);
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/table-wide.png` });
 });
 
 test('the search finds an event by a name in its fields, past ones too', async () => {

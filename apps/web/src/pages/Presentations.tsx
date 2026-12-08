@@ -274,15 +274,16 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
     }
   });
 
-  // Tabell and Vecka take the window's width, up to a wide screen's, so many columns show without scrolling sideways
-  // (Lars, 2026-11-28); Lista keeps the reading column, and so do the title and the filters over every view (Lars,
-  // 2026-11-30: the top stays as on Lista).
+  // Tabell and Vecka take the window's width, Vecka up to a wide screen's, so many columns show without scrolling
+  // sideways (Lars, 2026-11-28; Tabell the whole width, Lars, 2026-12-08: it scrolled sideways with room at its sides);
+  // Lista keeps the reading column, and so do the title and the filters over every view (Lars, 2026-11-30: the top
+  // stays as on Lista).
   const wide = view !== 'list' && !empty;
   // Lista's column is 720 px with the container's 12 px padding inside it; here the padding is the column's own, so
   // the heading stays put as the views change (Lars, 2026-12-07). `mx-auto` for a block, where `self-center` does nothing.
   const column = wide ? 'w-full sm:w-180 sm:px-3 self-center mx-auto' : '';
   return (
-    <PageContainer maxWidthClass={wide ? 'sm:w-full max-w-[1600px]' : undefined}>
+    <PageContainer maxWidthClass={wide ? (view === 'table' ? 'sm:w-full' : 'sm:w-full max-w-[1600px]') : undefined}>
       <div className={column}>
         {/* One heading row at every width (Lars, 2026-12-07: a computer as a phone): the views, the capsule of the
             search and ⋯, and +; the search opens on a row of its own under it, the row staying. A phone has the
