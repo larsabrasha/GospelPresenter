@@ -87,7 +87,8 @@ Claude on a phone, once MCP is on for the person (a Superadmin turns it on under
 
 ## The tools
 
-In the core (`packages/core/src/mcp-tools.ts`), each with a zod schema that is also its JSON Schema in `tools/list`.
+In the core (`packages/core/src/mcp-tools.ts`, and beside it a file each for the songs, the looks and the calendar),
+each with a zod schema that is also its JSON Schema in `tools/list`.
 A read is the views the app reads; a change is a mutator, run in the organisation's queue in its own transaction, so it
 writes the change log and pokes the devices as a push does, and is refused as it would be in the app. A refusal (not
 found, no permission, a limit) or arguments that do not read come back as the tool's error (`isError`), which the
@@ -109,6 +110,16 @@ Bible text's and media's background and texts, each field kept that it leaves ou
 is; a built-in one is not changed. Themes need an Admin (`ManageThemes`), overlays any member. An overlay's elements are
 a slideshow page's (`docs/custom-slides.md`), on the 1920×1080 stage, written whole as the editor saves them; the tools'
 descriptions tell the assistant the 54 px the app keeps from the edges.
+
+The song library is in `packages/core/src/mcp-tools-songs.ts` (Lars, 2026-12-08, every tool of the song's page, its
+history too). A song from pasted text is split into parts by the assistant, each with a label, best one the church
+has (`list_song_labels`; another text makes a new label, as an import does): the server reads no text into parts.
+`create_song` is the import's mutation (`importSongs`, one song, all or nothing), so a song of the same name is added
+beside it; its arrangements name the parts by their place, as they have no ids yet. The rest are the mutators the song's
+page runs, so each change keeps the song's version first (SONG-R20), and `list_song_versions` and
+`restore_song_version` undo what an assistant did. A part or an arrangement removed comes back that way, so neither is
+`destructiveHint`; their descriptions ask the assistant to ask first, as `trash_song`'s does. A song in the trash, or a
+draft of the add dialog, is `not-found` to every tool. A change answers with the song as `get_song` gives it.
 
 The calendar is in `packages/core/src/mcp-tools-events.ts` (Lars, 2026-12-02: the tools had none of it, only the date,
 time and place of an event with a presentation). An event is read as its page reads it (`eventView`), with the other
@@ -165,6 +176,19 @@ overlay's picture element or a theme's background as a picture the editor chose 
 | `search_songs` | The songs that match name, author or lyrics, best first (SONG-R30's ranking); reads the library each call |
 | `list_songs` | The songs by name |
 | `get_song` | A song, its parts with their labels, its arrangements; not a trashed song or a draft |
+| `list_song_labels` | The labels a song's parts are given, in the church's order |
+| `create_song` | A song with its parts (label and text) and arrangements (places in the parts), in one mutation |
+| `update_song` | Its name, author, publisher, year or CCLI number; left out kept, null cleared |
+| `add_song_part` | A part, after another or last |
+| `update_song_part` | A part's label or text |
+| `move_song_part` | A part to a place among the song's |
+| `remove_song_part` | A part, from the song and its arrangements; its description asks the assistant to ask first |
+| `create_arrangement` | An arrangement: a name and the parts in the order sung, repeats kept |
+| `update_arrangement` | Its name or its order written whole |
+| `remove_arrangement` | An arrangement; its description asks the assistant to ask first |
+| `trash_song` | A song to the trash, restored there in the app; its description asks the assistant to ask first |
+| `list_song_versions` | The song as it was before its changes, newest first |
+| `restore_song_version` | The song as it was in a version, the song as it is kept first |
 | `list_presentations` | The presentations, latest date first |
 | `get_presentation` | A presentation and its running order |
 | `list_templates` | The templates, by name (a day, time and place are an event template's) |
@@ -213,8 +237,8 @@ overlay's picture element or a theme's background as a picture the editor chose 
 - The calendar: its templates, the members to pick in a field, moving a field, restoring an event from the trash, and
   Uthyrning turned on.
 
-- Songs and media (a song from pasted text, the media library's files and own slides into a presentation), then
-  overviews (when a song was last sung) and the old app's `get_bible_books`, `get_bible_chapters` and `search_bible`
+- Songs: their sheet music and links, the trash's restore, an import of files. Media (the media library's files and
+  own slides into a presentation), then overviews (when a song was last sung) and the old app's `get_bible_books`, `get_bible_chapters` and `search_bible`
   (TODO.md "MCP and a CLI"). The old app's `reorder_item_parts` and `remove_item_part` are a song's arrangement here.
 - Templates: reading and changing their running order.
 - OAuth tried with a real claude.ai connector and with Claude on a phone: built and tested against the server's tests and

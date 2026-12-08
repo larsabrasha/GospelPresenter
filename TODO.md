@@ -35,8 +35,8 @@ and the rest) inside the dialog, and are listed in the keyboard help.
 MCP is built as an experiment a Superadmin turns on per person, with 18 tools (docs/mcp.md): reading, making
 presentations and changing their running order. Left of the current app's: `get_bible_books`, `get_bible_chapters`
 and `search_bible` (`reorder_item_parts` and `remove_item_part` are an arrangement's in the new app). Next, as Lars
-chose on 2026-11-26: songs and media (a song made from pasted text, the media library's files and own slides into a
-presentation), then overviews (when a song was last sung) and the Bible's search; templates; OAuth for claude.ai's
+chose on 2026-11-26: songs (built 2026-12-08, `mcp-tools-songs.ts`) and media (the media library's files and own
+slides into a presentation), then overviews (when a song was last sung) and the Bible's search; templates; OAuth for claude.ai's
 connectors.
 
 A CLI is new, as `cli/` in Lars's bygg app: the same operations from a terminal (and scripts), with the same API

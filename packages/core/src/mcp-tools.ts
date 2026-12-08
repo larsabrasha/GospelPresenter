@@ -4,15 +4,14 @@
 import { z } from 'zod';
 import { FIELD_RULES, MAX_VERSES_PER_ITEM, MutationError } from './mutation.ts';
 import type { MutatorName } from './mutator-args.ts';
-import { prepareSong, rankSongs } from './search.ts';
 import { bibleItemTitle, type Verse } from './bible.ts';
 import { id, LOCALE, pick, tool, type McpToolContext, type McpToolInfo, type McpToolResult, type Row, type Tool } from './mcp-tool.ts';
 import { EVENT_TOOLS } from './mcp-tools-events.ts';
 import { LOOK_TOOLS } from './mcp-tools-looks.ts';
+import { SONG_TOOLS } from './mcp-tools-songs.ts';
 import { bibleView, verseSearchPlanView } from './views/slides-bible.ts';
 import { biblesView } from './views/lists-settings.ts';
 import { itemsView, presentationListView, templatesView } from './views/lists.ts';
-import { libraryLyrics, songPageView, songsView } from './views/lists-songs.ts';
 import type { RunSql } from './views/sql.ts';
 
 export type { ImportedPicture, McpToolContext, McpToolInfo, McpToolResult } from './mcp-tool.ts';
@@ -26,33 +25,7 @@ const eventTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('HH:MM'
 const eventLocation = z.string().max(FIELD_RULES.location.max);
 const eventDescription = z.string().max(FIELD_RULES.description.max);
 
-const songRow = (r: Row) => pick(r, ['id', 'name', 'author', 'ccli']);
 const presentationRow = (r: Row) => pick(r, ['id', 'name', 'eventDate', 'time', 'location', 'description', 'themeId']);
-
-/** The songs, by name; with a query, the ones that match, best first, as the songs page's search ranks them (SONG-R30). */
-async function songs(sql: RunSql, query: string | undefined, max: number) {
-  const all = (await songsView(LOCALE, sql)) as Row[];
-  if (!query?.trim()) return all.slice(0, max).map(songRow);
-  const lyrics = await libraryLyrics(sql);
-  const prepared = new Map(
-    all.map((s) => {
-      const parts = lyrics.get(String(s.id)) ?? [];
-      return [s, prepareSong({ name: String(s.name), author: String(s.author ?? ''), firstPart: parts[0] ?? '', lyrics: parts.join('\n') })];
-    }),
-  );
-  return rankSongs(all, (s) => prepared.get(s)!, query).slice(0, max).map(songRow);
-}
-
-/** A song's text part by part with each part's label, and its arrangements as orders of those parts. */
-async function song(sql: RunSql, songId: string) {
-  const page = (await songPageView({ id: songId }, sql)) as { song: Row | null; parts: Row[]; arrangements: Row[]; labels: Row[] };
-  // A trashed song, or a draft not yet made with Skapa, is in no list, so not here either.
-  if (!page.song || page.song.deletedAt !== null || page.song.draft !== null) throw new MutationError('not-found', 'no such song');
-  const labels = new Map(page.labels.map((l) => [l.id, l.text]));
-  const parts = page.parts.map((p) => ({ id: p.id, label: labels.get(p.labelId) ?? null, text: p.content }));
-  const arrangements = page.arrangements.map((a) => ({ id: a.id, name: a.name, partIds: JSON.parse(String(a.partIds)) as string[] }));
-  return { ...songRow(page.song), publisher: page.song.publisher ?? null, year: page.song.year ?? null, parts, arrangements };
-}
 
 /**
  * Refuses an id that is not a presentation outside the trash: the tools change presentations, never a template, which
@@ -129,24 +102,7 @@ async function requireAllItems(sql: RunSql, presentationId: string, itemIds: str
 const nullable = <T extends z.ZodType>(t: T, what: string) => t.nullable().optional().describe(`${what}; left out keeps it, null clears it.`);
 
 const TOOLS: Record<string, Tool<z.ZodType>> = {
-  search_songs: tool({
-    kind: 'read',
-    description: "Searches the organisation's song library by name, author and lyrics, best match first.",
-    args: z.object({ query: z.string().min(1).max(200), limit: limit(20, 100) }),
-    run: (a, cx) => songs(cx.sql, a.query, a.limit),
-  }),
-  list_songs: tool({
-    kind: 'read',
-    description: "Lists the organisation's songs by name.",
-    args: z.object({ limit: limit(200, 5000) }),
-    run: (a, cx) => songs(cx.sql, undefined, a.limit),
-  }),
-  get_song: tool({
-    kind: 'read',
-    description: "A song's details, its text part by part (each with its label, such as Vers 1 or Refräng), and its arrangements as orders of part ids.",
-    args: z.object({ songId: id }),
-    run: (a, cx) => song(cx.sql, a.songId),
-  }),
+  ...SONG_TOOLS,
   list_presentations: tool({
     kind: 'read',
     description: 'Lists the presentations (running orders of a service), the latest date first; those without a date last.',
