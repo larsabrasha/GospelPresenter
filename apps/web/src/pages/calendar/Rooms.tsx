@@ -8,7 +8,7 @@ import { useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { EmptySmall } from '../../ui/Empty.tsx';
 import { BuildingIcon } from '../../ui/icons.tsx';
-import { CARD } from '../../ui/List.tsx';
+import { MENU_CARD } from '../../ui/List.tsx';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
 import { PageContainer, PageHeader } from '../../ui/PageContainer.tsx';
@@ -43,7 +43,7 @@ export function Rooms() {
       </PageHeader>
       {list && !list.length && <EmptySmall icon={<BuildingIcon className="size-10 mb-3 text-stone-300 dark:text-stone-600" />} title={t('rooms.empty')} text={t('rooms.emptyText')} />}
       {!!list?.length && (
-        <ul className={CARD} aria-label={t('rooms.title')}>
+        <ul className={MENU_CARD} aria-label={t('rooms.title')}>
           {list.map((room) => (
             <li key={room.id} className="flex items-center gap-3 pl-5 pr-2 min-h-12 border-b-[0.5px] border-separator last:border-b-0">
               <span className="flex-1 min-w-0 truncate">{room.name}</span>

@@ -9,7 +9,7 @@ import { useTrySave } from '../../ui/AutoSave.tsx';
 import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
 import { FloatingInput } from '../../ui/Floating.tsx';
 import { CheckIcon, GripIcon } from '../../ui/icons.tsx';
-import { CARD } from '../../ui/List.tsx';
+import { MENU_CARD } from '../../ui/List.tsx';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { PageContainer, PageHeader } from '../../ui/PageContainer.tsx';
 import { useSortable } from '../../ui/sortable.ts';
@@ -43,13 +43,13 @@ export function Calendars() {
         <AddButton label={t('calendars.new')} onClick={() => setEditing(null)} />
       </PageHeader>
       {!!list?.length && (
-        <ul ref={listRef} className={CARD} aria-label={t('calendars.title')}>
+        <ul ref={listRef} className={MENU_CARD} aria-label={t('calendars.title')}>
           {list.map((c, i) => (
             <li
               key={c.id}
               data-sort-row
               style={rowStyle(i)}
-              className={`flex items-center gap-3 pr-2 min-h-12 bg-surface border-b-[0.5px] border-separator last:border-b-0 ${dragging === i ? 'shadow-lg' : ''}`}
+              className={`flex items-center gap-3 pr-2 min-h-12 bg-surface first:rounded-t-xl last:rounded-b-xl border-b-[0.5px] border-separator last:border-b-0 ${dragging === i ? 'shadow-lg' : ''}`}
               onKeyDown={(e) => {
                 if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
                 e.preventDefault();

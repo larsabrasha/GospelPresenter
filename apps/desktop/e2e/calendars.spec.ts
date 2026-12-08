@@ -179,3 +179,18 @@ test('a calendar removed moves its events to the calendar chosen', async () => {
   await page.getByRole('link', { name: /^Tonårskväll/ }).click();
   await expect(page.getByRole('button', { name: /^Kalender:/ })).toHaveCount(0);
 });
+
+test("the only calendar's ⋯ shows its menu whole, not cut to the row", async () => {
+  // Arrange: one calendar, one row; a card that clipped its rows cut the menu to a line (Lars, 2026-12-08).
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openAdmin(page, 'Kalendrar');
+
+  // Act
+  await page.getByRole('button', { name: 'Fler val för Kalender' }).click();
+  await shot(page, 'calendars-menu');
+
+  // Assert: in view whole, its box clipped by no card (a click would scroll a cut menu to it, and pass).
+  await expect(page.getByRole('menuitem', { name: 'Ändra kalender' })).toBeInViewport({ ratio: 1 });
+});

@@ -15,8 +15,14 @@ export function RowChevron() {
 // The current app's lists: a light card of rows, with an optional small
 // caption above (Components/Presentations/PresentationSection.razor, PresentationRow.razor).
 
+/**
+ * CARD unclipped, for rows with a ⋯ menu: a clipping card held the menu to itself, and one of a single row cut it to
+ * nothing (Lars, 2026-12-08, Kalendrar on staging). A row with a background rounds its own corners.
+ */
+export const MENU_CARD = 'bg-surface dark:text-stone-100 rounded-xl border-[0.5px] border-separator';
+
 /** The card the rows sit in; also the card for a block of content on a page. */
-export const CARD = 'bg-surface dark:text-stone-100 rounded-xl border-[0.5px] border-separator overflow-hidden';
+export const CARD = `${MENU_CARD} overflow-hidden`;
 
 export function ListCard({ children, label, className }: { children: ReactNode; label?: string; className?: string }) {
   return (
