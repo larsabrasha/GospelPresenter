@@ -46,7 +46,7 @@ en händelse." A row is a **händelse** (English: event).
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
 - **Search and quick filters**, under the title once 🔍 opens them (Lars, 2026-12-07; always shown before), each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
-  variant A of a mockup), a month above the list or the table, which then shows that month, or a day tapped in it, the
+  variant A of a mockup), a month above the list or the table (each week's number at its row's left; Lars, 2026-12-08), which then shows that month, or a day tapped in it, the
   past too, the chip showing what it has chosen ("December", "Idag", "tors 5 november") with ✕ while it is on; filters
   are white with a hairline, ✓ and light blue while on, and Rensa after them turns them all off; **Med presentation**, what the start page
   showed before; **Mina**, events with the signed-in member in a field as a person (Saknar folk, events with a field
@@ -181,7 +181,8 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   the presentation button) and, from a tablet's width, Tabell (the window's width, up to 1600 px) (the sheet: date and time kept in view while it scrolls sideways, the title,
   a column per field name among the events shown, in the order they first come, then the presentation's (Lars, 2026-12-07); a cell is
   edited in place, every cell alike: one where the event has no field of that name makes it with the first name typed;
-  Lars, 2026-12-07). On a phone, Lista only.
+  Lars, 2026-12-07; a click anywhere in a cell writes there, a hovered cell lightens and the one written in is framed in
+  blue, as a sheet's: Lars, 2026-12-08). On a phone, Lista only.
   Lista and Tabell show what is to come; the past is reached through Vecka, Datum and the search, which finds it too
   (Lars, 2026-12-07: a list of the past grows long; "Tidigare händelser (n)" at the list's end before). An event's page (Lars, 2026-12-02, from a mockup:
   the narrow form left most of a computer's screen empty, and told the time and the place in a dozen rows), in the

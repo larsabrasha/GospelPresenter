@@ -2,6 +2,7 @@ import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { ChevronLeftIcon, ChevronRightIcon } from '../ui/icons.tsx';
 import { CARD } from '../ui/List.tsx';
+import { weekNumber } from './calendar/week.ts';
 import { addMonths, calendarDays, fullDate, monthTitle, tileOf } from './dashboard.ts';
 
 const ROUND = 'size-9 touch:size-11 rounded-full flex items-center justify-center cursor-pointer text-sky-600 dark:text-sky-400 hover:bg-raised-2';
@@ -9,7 +10,8 @@ const ROUND = 'size-9 touch:size-11 rounded-full flex items-center justify-cente
 /**
  * Datum, a filter of the start page (docs/planning.md, "One list"; Lars, 2026-11-28), in its chip's dropdown (Lars,
  * 2026-11-30): a month at a time, Monday first, ‹ › to any month, the past too; a dot under a day with events (those the
- * other filters let through), blue ahead and grey behind. A tap on a day chooses that day, a second the month again.
+ * other filters let through), blue ahead and grey behind, and each week's number at its left. A tap on a day chooses
+ * that day, a second the month again.
  */
 export function MonthFilter({
   month,
@@ -48,7 +50,9 @@ export function MonthFilter({
           </AppButton>
         </span>
       </div>
-      <div className={`${CARD} p-2 grid grid-cols-7 text-center`} role="group" aria-label={monthTitle(month, today, true)}>
+      {/* Each row's week number at its left, narrow and grey (Lars, 2026-12-08), as Sweden counts weeks. */}
+      <div className={`${CARD} p-2 grid grid-cols-[1.5rem_repeat(7,minmax(0,1fr))] text-center`} role="group" aria-label={monthTitle(month, today, true)}>
+        <span aria-hidden="true" />
         {calendarDays(month)
           .slice(0, 7)
           .map((d) => (
@@ -56,9 +60,15 @@ export function MonthFilter({
               {tileOf(d).weekday}
             </span>
           ))}
-        {calendarDays(month).map((d) => {
+        {calendarDays(month).map((d, i) => {
           const inMonth = d.startsWith(month);
-          return (
+          const week = i % 7 === 0 && (
+            <span key={`w${d}`} title={t('week.title', { n: weekNumber(d) })} className="h-11 pt-2.5 text-[11px] tabular-nums text-stone-400 dark:text-stone-500">
+              {weekNumber(d)}
+            </span>
+          );
+          return [
+            week,
             <AppButton
               key={d}
               variant="plain"
@@ -71,8 +81,8 @@ export function MonthFilter({
                 {Number(d.slice(8))}
               </span>
               {inMonth && days.has(d) && <span className={`size-1.5 rounded-full ${d < today ? 'bg-stone-400' : 'bg-sky-500'}`} />}
-            </AppButton>
-          );
+            </AppButton>,
+          ];
         })}
       </div>
     </div>

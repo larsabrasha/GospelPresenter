@@ -86,6 +86,30 @@ test('Datum, a filter in a dropdown, chooses a past month or a day in it, says w
   await expect(datum).toHaveAttribute('aria-pressed', 'false');
 });
 
+test("Datum's month has each row's week number at its left, as Sweden counts weeks", async () => {
+  // Arrange: today's ISO week, the week of its Thursday.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await threePresentations(page);
+  const today = new Date(`${fromToday(0)}T12:00Z`);
+  const thursday = new Date(today.getTime() + (3 - ((today.getUTCDay() + 6) % 7)) * 86_400_000);
+  const week = Math.ceil(((thursday.getTime() - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
+  await openStartSearch(page);
+
+  // Act
+  await page.getByRole('button', { name: 'Datum', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Datum' });
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/start-date-weeks.png` });
+
+  // Assert: today's row starts with its week's number, on the same line as today.
+  const number = picker.getByTitle(`Vecka ${week}`, { exact: true });
+  await expect(number).toHaveText(String(week));
+  const todayLabel = today.toLocaleDateString('sv', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const [n, d] = await Promise.all([number.boundingBox(), picker.getByRole('button', { name: todayLabel, exact: true }).boundingBox()]);
+  expect(Math.abs(n!.y - d!.y)).toBeLessThan(4);
+});
+
 test('Tabell is the sheet of what is planned, and shows the past a search finds', async () => {
   host = await launch();
   const page = host.page;
@@ -98,6 +122,32 @@ test('Tabell is the sheet of what is planned, and shows the past a search finds'
   await openStartSearch(page);
   await page.getByRole('searchbox', { name: 'Sök' }).fill('förra');
   await expect(names).toHaveText(['Förra veckan']);
+});
+
+test("a click anywhere in an empty cell of Tabell writes there, framed as a sheet's cell", async () => {
+  // Arrange: two events from a sheet, the second with no Predikan, its cell empty.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openPresentations(page);
+  const sheet = ['Datum och tid;Samling;Predikan', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind`, `${fromToday(14)} kl 11;Bönekväll;`].join('\n');
+  await page.getByRole('button', { name: 'Importera från Excel' }).click();
+  await page.getByTestId('sheet-file').setInputFiles({ name: 'program.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) });
+  await page.getByRole('button', { name: 'Importera 2' }).click();
+  await page.getByRole('radio', { name: 'Tabell' }).click();
+  const field = page.getByRole('combobox', { name: 'Predikan, Bönekväll' });
+  const cell = page.getByRole('cell').filter({ has: field });
+
+  // Act: in the cell's corner, beside its field, not on it.
+  await cell.click({ position: { x: 3, y: 3 } });
+  await page.keyboard.type('Erik Holm');
+  await page.keyboard.press('Enter');
+
+  // Assert: the name is in the cell, the field still focused, and the cell framed.
+  await expect(cell).toContainText('Erik Holm');
+  await expect(field).toBeFocused();
+  await expect(cell).toHaveCSS('box-shadow', /inset/);
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/table-cell-focused.png` });
 });
 
 test('the search finds an event by a name in its fields, past ones too', async () => {

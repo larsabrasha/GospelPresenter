@@ -90,8 +90,17 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
                   const label = `${c}, ${e.title || t('calendar.untitled')}`;
                   // One element whether the event has the field or not, so the focus stays as the first name typed
                   // makes the field (Lars, 2026-12-07: every cell alike, no + where it is missing, no dash where empty).
+                  // The whole cell is where one writes, as a sheet's (Lars, 2026-12-08: an empty cell did not show it could
+                  // be written in): a click anywhere in it but on a chip goes to its field, hovered it lightens, and
+                  // written in it has a sheet's frame.
                   return (
-                    <td key={c} className={`${TD} px-2 min-w-40`}>
+                    <td
+                      key={c}
+                      className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
+                      onClick={(ev) => {
+                        if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
+                      }}
+                    >
                       <FieldEntries
                         compact
                         label={label}
