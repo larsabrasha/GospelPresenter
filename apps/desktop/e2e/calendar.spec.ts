@@ -52,7 +52,7 @@ test('Kalender says what it is for; a sheet imported becomes events, and a cell 
   await expect(table.getByRole('columnheader')).toHaveText(['Datum och tid', 'Händelse', 'Predikan', 'Presentation']);
   // Fredagscafé has no Predikan: its cell is like the others, and the name typed there makes the field, the focus kept.
   const cell = table.getByRole('combobox', { name: 'Predikan, Fredagscafé' });
-  await expect(cell).toHaveAttribute('placeholder', '');
+  await expect.poll(() => cell.evaluate((el) => getComputedStyle(el, '::placeholder').opacity)).toBe('0');
   await cell.fill('Erik Holm');
   await cell.press('Enter');
   await expect(table.getByText('Erik Holm')).toBeVisible();

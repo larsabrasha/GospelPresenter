@@ -140,6 +140,7 @@ test("a click anywhere in an empty cell of Tabell writes there, framed as a shee
 
   // Act: in the cell's corner, beside its field, not on it.
   await cell.click({ position: { x: 3, y: 3 } });
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/table-cell-empty-focused.png` });
   await page.keyboard.type('Erik Holm');
   await page.keyboard.press('Enter');
 
@@ -148,6 +149,29 @@ test("a click anywhere in an empty cell of Tabell writes there, framed as a shee
   await expect(field).toBeFocused();
   await expect(cell).toHaveCSS('box-shadow', /inset/);
   if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/table-cell-focused.png` });
+});
+
+test('an empty cell of Tabell is blank, and says "Lägg till namn" once written in', async () => {
+  // Arrange: an event from a sheet with an empty Predikan, beside one that has it.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openPresentations(page);
+  const sheet = ['Datum och tid;Samling;Predikan', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind`, `${fromToday(14)} kl 11;Bönekväll;`].join('\n');
+  await page.getByRole('button', { name: 'Importera från Excel' }).click();
+  await page.getByTestId('sheet-file').setInputFiles({ name: 'program.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) });
+  await page.getByRole('button', { name: 'Importera 2' }).click();
+  await page.getByRole('radio', { name: 'Tabell' }).click();
+  const field = page.getByRole('combobox', { name: 'Predikan, Bönekväll' });
+  const hint = () => field.evaluate((el) => getComputedStyle(el, '::placeholder').opacity);
+  await expect(field).toHaveAttribute('placeholder', 'Lägg till namn');
+  await expect.poll(hint).toBe('0');
+
+  // Act
+  await field.click();
+
+  // Assert
+  await expect.poll(hint).toBe('1');
 });
 
 test('the search finds an event by a name in its fields, past ones too', async () => {

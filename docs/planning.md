@@ -182,7 +182,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   a column per field name among the events shown, in the order they first come, then the presentation's (Lars, 2026-12-07); a cell is
   edited in place, every cell alike: one where the event has no field of that name makes it with the first name typed;
   Lars, 2026-12-07; a click anywhere in a cell writes there, a hovered cell lightens and the one written in is framed in
-  blue, as a sheet's: Lars, 2026-12-08). On a phone, Lista only.
+  blue, as a sheet's, an empty one then saying "Lägg till namn": Lars, 2026-12-08). On a phone, Lista only.
   Lista and Tabell show what is to come; the past is reached through Vecka, Datum and the search, which finds it too
   (Lars, 2026-12-07: a list of the past grows long; "Tidigare händelser (n)" at the list's end before). An event's page (Lars, 2026-12-02, from a mockup:
   the narrow form left most of a computer's screen empty, and told the time and the place in a dozen rows), in the

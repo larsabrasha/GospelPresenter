@@ -112,8 +112,9 @@ export function FieldEntries({
           aria-autocomplete="list"
           value={query}
           // Empty, it says what goes in, as iOS's forms do (Lars, 2026-11-30: a dash did not say one could write there);
-          // a cell of Tabell is blank, as a sheet's (Lars, 2026-12-07: a word or a dash in every empty cell filled it).
-          placeholder={entries.length || compact ? '' : t('event.addName')}
+          // a cell of Tabell is blank, as a sheet's (Lars, 2026-12-07: a word or a dash in every empty cell filled it),
+          // and says it once written in (Lars, 2026-12-08: a caret alone in a framed cell did not say one could write).
+          placeholder={entries.length ? '' : t('event.addName')}
           onChange={withMaxChars(EVENT_LIMITS.entry, (e) => {
             setQuery(e.target.value);
             setAt(0);
@@ -123,7 +124,7 @@ export function FieldEntries({
           onKeyDown={onKey}
           onBlur={addTyped}
           // The size of the field's name beside it and of the chips (Lars, 2026-11-30: as a form's label and value are).
-          className="flex-1 min-w-24 bg-transparent outline-none py-1 placeholder:text-stone-400 dark:placeholder:text-stone-500"
+          className={`flex-1 min-w-24 bg-transparent outline-none py-1 caret-sky-500 placeholder:text-stone-400 dark:placeholder:text-stone-500 ${compact ? 'placeholder:opacity-0 focus:placeholder:opacity-100' : ''}`}
         />
       )}
       {/* Under the field, moving with the page (a phone's keyboard moves it); fixed in a table, whose scrolling would cut
