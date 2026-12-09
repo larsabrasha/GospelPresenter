@@ -52,5 +52,8 @@ export function useRovingList(count: number, orientation: ListOrientation = 'ver
       focusNavItem(e.currentTarget, next);
     },
     item: (i: number) => ({ 'data-nav-index': i, tabIndex: i === stop ? 0 : -1, onFocus: () => setIndex(i) }),
+    /** The row Tab stops at, and the way to move it there, for rows memoised one by one (item(i) is new each render). */
+    stop,
+    setStop: setIndex,
   };
 }

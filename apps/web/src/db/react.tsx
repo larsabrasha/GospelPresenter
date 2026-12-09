@@ -69,7 +69,9 @@ function useDataOf<T>(load: (db: ReadDb) => Promise<T>, deps: readonly unknown[]
       void load(db).then((v) => {
         // The same data as before keeps the value it had: a change to a table this reads but not to what it shows (a
         // song's draft, behind a whole presentation) then draws nothing again (Lars, 2026-11-25: Skapa waited on it).
-        if (current && mine === run) setValue((was) => (sameData(was, v) ? was : v));
+        // A part that is the same keeps its identity too (`keepSame`), so a list of memoised rows draws again only those
+        // that changed (2026-12-09: one event synced drew the start page's 3 600 rows again).
+        if (current && mine === run) setValue((was) => keepSame(was, v));
       });
     };
     reload();
@@ -93,6 +95,23 @@ export function sameData(a: unknown, b: unknown): boolean {
   if (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype) return false;
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && sameData((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+const isPlain = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && Object.getPrototypeOf(x) === Object.prototype;
+const idOf = (x: unknown) => (isPlain(x) ? x.id : undefined);
+
+/**
+ * `next`, with what is the same data as in `was` kept as it was: `was` itself when all is, else each part of an array
+ * or a plain object, an array's rows matched by their `id` when they have one, else by place.
+ */
+export function keepSame<T>(was: unknown, next: T): T {
+  if (sameData(was, next)) return was as T;
+  if (Array.isArray(was) && Array.isArray(next)) {
+    const byId = new Map(was.filter((x) => idOf(x) !== undefined).map((x) => [idOf(x), x]));
+    return next.map((x, i) => keepSame(idOf(x) !== undefined ? byId.get(idOf(x)) : was[i], x)) as T;
+  }
+  if (isPlain(was) && isPlain(next)) return Object.fromEntries(Object.entries(next).map(([k, v]) => [k, keepSame(was[k], v)])) as T;
+  return next;
 }
 
 export function useDbStatus(): DbStatus | undefined {

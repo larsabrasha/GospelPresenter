@@ -14,6 +14,19 @@ export function localClock(now = new Date()): string {
   return `${localToday(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * A date formatter for the page's language and `o`, made once and kept: `toLocaleDateString` makes one at every call,
+ * about 40 µs, which a list of 3 600 events paid three times a row (2026-12-09); a kept one formats in under 1 µs.
+ */
+function format(o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale()} ${JSON.stringify(o)}`;
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.DateTimeFormat(locale(), o)));
+  return f;
+}
+
 function dateOf(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y!, m! - 1, d!);
@@ -27,14 +40,14 @@ function addDays(iso: string, days: number): string {
 
 /** "mån 4 maj", with the year when asked: the current app's "ddd d MMMM [yyyy]". */
 function shortDate(iso: string, withYear: boolean): string {
-  const parts = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) }).formatToParts(dateOf(iso));
+  const parts = format({ weekday: 'short', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) }).formatToParts(dateOf(iso));
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
   return [part('weekday').replace(/\.$/, ''), part('day'), part('month'), withYear ? part('year') : ''].filter(Boolean).join(' ');
 }
 
 /** "måndag 4 maj 2026", for the tooltip; without the year in Kommande, as the row (PresentationRow.razor). */
 export function fullDate(iso: string, withYear = true): string {
-  return dateOf(iso).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) });
+  return format({ weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) }).format(dateOf(iso));
 }
 
 /** A row's date: "Idag", "Imorgon", or the short date (Components/Presentations/PresentationRow.razor). */
@@ -47,20 +60,20 @@ export function dateLabel(date: string, today: string, withYear: boolean): strin
 /** A date tile's three lines: "sön", "15" and "nov". */
 export function tileOf(date: string): { weekday: string; day: string; month: string } {
   const d = dateOf(date);
-  const short = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(locale(), o).replace(/\.$/, '');
+  const short = (o: Intl.DateTimeFormatOptions) => format(o).format(d).replace(/\.$/, '');
   return { weekday: short({ weekday: 'short' }), day: String(d.getDate()), month: short({ month: 'short' }) };
 }
 
 /** A table cell's date: "27 nov", with the year when it is not today's ("4 maj 2025"). */
 export function cellDate(date: string, today: string): string {
   const other = date.slice(0, 4) !== today.slice(0, 4);
-  return dateOf(date).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(other ? { year: 'numeric' } : {}) }).replace('.', '');
+  return format({ day: 'numeric', month: 'short', ...(other ? { year: 'numeric' } : {}) }).format(dateOf(date)).replace('.', '');
 }
 
 /** A month's name in a sentence, `YYYY-MM`, as the language writes it ("november", "November"), with the year as monthTitle. */
 export function monthName(month: string, today: string, withYear = false): string {
   const year = withYear || month.slice(0, 4) !== today.slice(0, 4);
-  return dateOf(`${month}-01`).toLocaleDateString(locale(), { month: 'long', ...(year ? { year: 'numeric' } : {}) });
+  return format({ month: 'long', ...(year ? { year: 'numeric' } : {}) }).format(dateOf(`${month}-01`));
 }
 
 /** A month's caption, `YYYY-MM`: "November", with the year when it is not today's ("December 2025") or `withYear`. */

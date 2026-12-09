@@ -75,17 +75,16 @@ export interface StartFilter {
 }
 
 /** Whether row `e` passes filter `f`, for the member `userId` (Mina). */
-export const passes = (f: StartFilter, userId: string) => (e: EventRow & Facets) => {
+export const passes = (f: StartFilter, userId: string) => {
   const words = f.query.toLocaleLowerCase('sv').split(/\s+/).filter(Boolean);
-  return (
+  return (e: EventRow & Facets) =>
     (!f.presentation || !!e.presentation) &&
     (!f.mine || e.persons.includes(userId)) &&
     (!f.rentals || e.renter !== null) &&
     !f.hidden?.has(e.calendarId) &&
     (!f.rooms?.size || shownRooms(e, f.rooms).length > 0) &&
     words.every((w) => e.search.includes(w)) &&
-    (!f.day || e.date === f.day)
-  );
+    (!f.day || e.date === f.day);
 };
 
 /** One of the church's calendars (docs/calendars.md): its colour 0–7, and how many events are in it. */

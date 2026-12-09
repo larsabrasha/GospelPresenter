@@ -1,6 +1,7 @@
-import type { HTMLAttributes } from 'react';
+import { memo, type HTMLAttributes } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
+import { useGrowing } from '../../ui/growing.ts';
 import { SMALL_ACTION } from '../../ui/Group.tsx';
 import { DesktopIcon, GlobeIcon, PlusIcon } from '../../ui/icons.tsx';
 import { ListLinkRow, ListSection } from '../../ui/List.tsx';
@@ -42,11 +43,14 @@ export function PresentationButton({ e }: { e: Pick<ListRow, 'id' | 'title' | 'p
   );
 }
 
-/** An event as a row of the start page's lists; `liveId` is the presentation this window presents. */
-function EventRow({ e, today, liveId, nav, rentals }: { e: ListRow; today: string; liveId?: string; nav?: HTMLAttributes<HTMLAnchorElement>; rentals: boolean }) {
+/**
+ * An event as a row of the start page's lists; `live` when it is the presentation this window presents. Memoised, with
+ * its place in the roving list as plain values, so a list that changed in one row draws that row only (2026-12-09).
+ */
+const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, rentals }: { e: ListRow; today: string; live: boolean; index: number; stop: boolean; onStop: (i: number) => void; rentals: boolean }) {
   // A rental's renter where another event has its first fields (Rentals.tsx), while the church has rentals on.
   const who = rentals && e.renter !== null ? e.renter || t('rental.title') : e.filled.map((f) => `${f.name}: ${f.text}`).join(' · ');
-  const live = !!e.presentation && e.presentation.id === liveId;
+  const nav: HTMLAttributes<HTMLAnchorElement> & { 'data-nav-index': number } = { 'data-nav-index': index, tabIndex: stop ? 0 : -1, onFocus: () => onStop(index) };
   return (
     <ListLinkRow
       href={href({ page: 'event', id: e.id })}
@@ -70,28 +74,35 @@ function EventRow({ e, today, liveId, nav, rentals }: { e: ListRow; today: strin
       after={<PresentationButton e={e} />}
     />
   );
-}
+});
 
-/** Events a list per month, ↑ ↓ Home End running through them as one list. */
+/**
+ * Events a list per month, ↑ ↓ Home End running through them as one list; drawn from the top as far as it is seen
+ * (useGrowing), the rest as the page scrolls to them.
+ */
 export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: string; liveId?: string }) {
+  const { shown, list, room } = useGrowing<HTMLDivElement>(rows.length);
   const months: { month: string; rows: ListRow[] }[] = [];
-  for (const r of rows) {
+  for (const r of rows.slice(0, shown)) {
     const month = (r.date ?? '').slice(0, 7);
     if (months.at(-1)?.month !== month) months.push({ month, rows: [] });
     months.at(-1)!.rows.push(r);
   }
   const starts = months.map((_, i) => months.slice(0, i).reduce((n, m) => n + m.rows.length, 0));
-  const roving = useRovingList(rows.length);
+  const roving = useRovingList(shown);
   const rentals = useRentals().on;
   return (
-    <div className="space-y-5" onKeyDown={roving.onKeyDown}>
-      {months.map((m, mi) => (
-        <ListSection key={m.month} title={monthTitle(m.month, today)}>
-          {m.rows.map((e, i) => (
-            <EventRow key={e.id} e={e} today={today} liveId={liveId} nav={roving.item(starts[mi]! + i)}rentals={rentals} />
-          ))}
-        </ListSection>
-      ))}
+    <div>
+      <div ref={list} className="space-y-5" onKeyDown={roving.onKeyDown}>
+        {months.map((m, mi) => (
+          <ListSection key={m.month} title={monthTitle(m.month, today)}>
+            {m.rows.map((e, i) => (
+              <EventRow key={e.id} e={e} today={today} live={!!e.presentation && e.presentation.id === liveId} index={starts[mi]! + i} stop={starts[mi]! + i === roving.stop} onStop={roving.setStop} rentals={rentals} />
+            ))}
+          </ListSection>
+        ))}
+      </div>
+      <div ref={room} aria-hidden="true" />
     </div>
   );
 }

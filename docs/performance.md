@@ -84,7 +84,49 @@ The numbers move by 20 % or more from run to run; the second keystroke, "he", ju
 - **Indexes** on a presentation's items, a song's parts and arrangements, and the items showing a song
   (`orgIndexes` in `packages/core/src/schema.ts`).
 
+## The start page (2026-12-09)
+
+`apps/desktop/e2e/start-performance.spec.ts`, with 3 600 events (two a day over seven years, 1 000 of them coming,
+each with seven fields, four filled, a room and one of two calendars; a third with a presentation). Medians in ms
+as above; "Med presentation" is the filter, on and off; a search's first key reads every event, past too.
+
+| Flow                                                      | Before | After | Before, 4× | After, 4× |
+| --------------------------------------------------------- | -----: | ----: | ---------: | --------: |
+| Lista, from an event's page                               |    235 |    96 |      1 264 |        75 |
+| Lista, a search's first key                               |    884 |   108 |      5 355 |       177 |
+| Lista, a search narrowed to one event / widened again     | 34/671 |   3/5 |  176/4 218 |     17/28 |
+| Lista, the search emptied                                 |    608 |    36 |      3 861 |        75 |
+| Lista, Med presentation on / off                          | 49/165 |   5/4 |  311/1 086 |     31/29 |
+| Lista, an event changed on another device, until it shows |    265 |    43 |      1 417 |        56 |
+| Tabell, from an event's page                              |    521 |    89 |      2 188 |       137 |
+| Tabell, a search's first key                              |  2 044 |   132 |      8 862 |       249 |
+| Tabell, the search emptied                                |  1 858 |    50 |      8 030 |       124 |
+| Tabell, Med presentation on / off                         | 97/392 | 11/10 |  445/1 799 |     56/55 |
+| Tabell, an event changed on another device                |    460 |   100 |      2 121 |       127 |
+| Vecka, from an event's page                               |     70 |    73 |         45 |        31 |
+| Lista to Tabell / Tabell to Lista                         | 517/258 | 45/66 | 2 298/1 274 |     94/56 |
+| The window's start (a reload, until Lista shows)          |  1 958 | 1 515 |      2 973 |     1 616 |
+
+Vecka's week holds about 14 events, and its search and filters took 2-15 ms before and after.
+
+- **Lista and Tabell draw from their top as far as they are seen** (`useGrowing`, ui/growing.ts): the rows down to a
+  screen below the view, more as the page scrolls to them, and room kept under them, as tall as the rest would be by
+  the rows drawn, so the scrollbar is about the whole list's. Their rows are of different heights, so
+  `useWindowed`'s fixed height does not fit; a row once drawn stays. Tabell's 1 000 rows were 40 000 elements, each
+  cell a field to write in.
+- **A row is drawn again only when it changes.** Lista's and Tabell's rows are memoised, and a view read again keeps
+  what is the same as it was (`keepSame` in db/react.tsx, for every page): a change synced to one event drew all the
+  rows again before, and a filter turned off drew those it kept too.
+- **The dates are formatted by kept formatters** (`format` in pages/dashboard.ts): `toLocaleDateString` makes one at
+  every call, about 40 µs, three times a row.
+- **The start page reads less**: Tabell not Lista's rows as well, Datum's month only while its dropdown is open, and
+  the presentations without a date and the templates only when a presentation changes, not at every change.
+- The window's start is mostly the host's whole pull (above); its 22 000 changes also synced faster, as each page
+  of them no longer drew the list again.
+
 ## Left as it is
 
+- **A search's first key on the start page** reads every event with its fields from the database (about 100 ms
+  for 3 600 events, 2.5 MB); the keys after it filter what was read.
 - **A first pull of a big library on a new device** spends most of its time applying the rows (about 0.5 s for
   18 000 rows), mostly in the triggers that every write runs.

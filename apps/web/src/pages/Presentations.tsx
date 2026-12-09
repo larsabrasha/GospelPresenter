@@ -1,6 +1,6 @@
 import type { Presentation } from '@gp/core';
-import { useEffect, useState } from 'react';
-import { useData, useDataReading, useDb } from '../db/react.tsx';
+import { useEffect, useMemo, useState } from 'react';
+import { useDataReading, useDb } from '../db/react.tsx';
 import { itemsOf, listPresentations, recentTemplates } from '../db/queries.ts';
 import { startPage } from '../db/views.ts';
 import { locale, t } from '../i18n.ts';
@@ -198,17 +198,19 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const filter = { presentation: flags.presentation, mine: flags.mine, rentals: onlyRentals, query, day: pickingDay ? day : null, hidden, rooms: hiddenRooms };
   // The search, hidden until 🔍, searches and filters Vecka too, all but Datum (Lars, 2026-12-07; before, Vecka had
   // none: 2026-11-30).
-  const keep = passes(filter, userId);
-  const rows = useDataReading((db) => calendarList(db, scope), [JSON.stringify(scope)], CALENDAR_READS);
-  // The days with an event the filters other than the day let through, in the month Datum's dropdown shows, read whether
-  // Datum is on or not: its dots.
-  const monthRows = useDataReading((db) => calendarList(db, { month }), [month], CALENDAR_READS);
-  const days = new Set((monthRows ?? []).filter(passes({ ...filter, day: null }, userId)).map((e) => e.date ?? ''));
-  const shown = rows?.filter(keep);
+  // The same function while the filter is the same, so the rows and Tabell's memoised rows are not worked out again.
+  const filterKey = JSON.stringify({ ...filter, hidden: [...hidden], rooms: [...hiddenRooms] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `filterKey` is `filter` written out; its sets are new each render.
+  const keep = useMemo(() => passes(filter, userId), [filterKey, userId]);
+  // Lista's and Vecka's rows; Tabell reads its own (CalendarTable), so not these too (2026-12-09).
+  const listed = view !== 'table';
+  const rows = useDataReading((db) => (listed ? calendarList(db, scope) : Promise.resolve(undefined)), [listed, JSON.stringify(scope)], CALENDAR_READS);
+  const shown = useMemo(() => rows?.filter(keep), [rows, keep]);
   // The presentations without a date, as the core groups them (docs/view-models.md); how many events there are.
-  const page = useData((db) => startPage(db, today), [today]);
+  // Read again only when a presentation changes, not at every change in the church (2026-12-09).
+  const page = useDataReading((db) => startPage(db, today), [today], ['presentations']);
   const counts = useDataReading((db) => eventCounts(db, today), [today], CALENDAR_READS);
-  const templates = useData(recentTemplates, []);
+  const templates = useDataReading(recentTemplates, [], ['presentations']);
   const { sessions } = useLiveSessions(link);
   // Skapa's two steps, each with the step before it, if any, for its ‹ (Lars, 2026-12-07).
   const [picking, setPicking] = useState<{ back?: () => void } | null>(null);
@@ -228,7 +230,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   };
   const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId;
   // What this window presents may be past, or another month's: looked up among all.
-  const ownLive = useData((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation])?.find((p) => p.id === livePresentation);
+  const ownLive = useDataReading((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation], ['presentations'])?.find((p) => p.id === livePresentation);
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
   // The plain coming list, with the undated row at its top; a filter or a search shows what it finds.
   const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && !hidden.size && !hiddenRooms.size && view !== 'week';
@@ -262,7 +264,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       }}
       day={day}
       today={today}
-      days={days}
+      // Datum's dots: the days with an event the filters other than the day let through.
+      keep={passes({ ...filter, day: null }, userId)}
       onPick={(d) => {
         setDay(d);
         if (!flags.calendar) changeFlags({ ...flags, calendar: true });

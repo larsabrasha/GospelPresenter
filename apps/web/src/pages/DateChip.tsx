@@ -1,7 +1,9 @@
+import { useDataReading } from '../db/react.tsx';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { CHIP, CHIP_OFF, CHIP_ON, POPOVER, usePopover } from '../ui/filterChip.ts';
 import { CalendarIcon, CheckIcon, ChevronDownIcon, CloseIcon } from '../ui/icons.tsx';
+import { calendarList, CALENDAR_READS, type ListRow } from './calendar/data.ts';
 import { monthName } from './dashboard.ts';
 import { MonthFilter } from './StartCalendar.tsx';
 
@@ -16,7 +18,7 @@ export function DateChip({
   onMonth,
   day,
   today,
-  days,
+  keep,
   onPick,
   onClear,
 }: {
@@ -27,8 +29,8 @@ export function DateChip({
   onMonth: (month: string) => void;
   day: string | null;
   today: string;
-  /** The days of the month shown that have events. */
-  days: ReadonlySet<string>;
+  /** Whether an event counts for the month's dots: the filters other than the day let it through. */
+  keep: (e: ListRow) => boolean;
   /** A day chosen, or null for the whole month shown. */
   onPick: (day: string | null) => void;
   onClear: () => void;
@@ -63,7 +65,7 @@ export function DateChip({
       )}
       {open && (
         <div ref={box} role="dialog" aria-label={t('start.pickDay')} className={POPOVER} style={style}>
-          <MonthFilter month={month} onMonth={onMonth} day={day} onDay={pick} today={today} days={days} />
+          <MonthDays month={month} onMonth={onMonth} day={day} onDay={pick} today={today} keep={keep} />
           <AppButton variant="plain" className="w-full h-10 rounded-full text-[15px] cursor-pointer text-sky-600 dark:text-sky-400 hover:bg-sky-500/10" onClick={() => pick(null)}>
             {t('start.wholeMonth', { month: monthName(month, today) })}
           </AppButton>
@@ -71,4 +73,14 @@ export function DateChip({
       )}
     </span>
   );
+}
+
+/**
+ * The month in the dropdown, its days with an event marked: the month's events read only while it is open, not on
+ * every change to the start page (2026-12-09).
+ */
+function MonthDays({ keep, ...props }: Omit<Parameters<typeof MonthFilter>[0], 'days'> & { keep: (e: ListRow) => boolean }) {
+  const rows = useDataReading((db) => calendarList(db, { month: props.month }), [props.month], CALENDAR_READS);
+  const days = new Set((rows ?? []).filter(keep).map((e) => e.date ?? ''));
+  return <MonthFilter {...props} days={days} />;
 }

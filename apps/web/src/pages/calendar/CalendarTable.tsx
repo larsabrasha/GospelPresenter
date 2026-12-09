@@ -1,14 +1,15 @@
 import type { FieldEntry } from '@gp/core';
-import { useRef } from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { useTrySave } from '../../ui/AutoSave.tsx';
+import { useGrowing } from '../../ui/growing.ts';
 import { CARD } from '../../ui/List.tsx';
 import { loadingText } from '../../ui/playful.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, tileOf } from '../dashboard.ts';
-import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Scope, type TableData } from './data.ts';
+import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Person, type Scope, type TableData } from './data.ts';
 import { PresentationButton } from './EventList.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
 
@@ -19,26 +20,34 @@ import { FieldEntries } from './FieldEntries.tsx';
 const TH = 'text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 px-2 py-2 whitespace-nowrap bg-surface';
 const TD = 'border-t-[0.5px] border-separator align-middle';
 
-export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }: { scope: Scope; keep: (row: TableData['rows'][number]) => boolean; today: string; emptyText: string; emptyClassName?: string }) {
+export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }: { scope: Scope; keep: (row: Row) => boolean; today: string; emptyText: string; emptyClassName?: string }) {
   const db = useDb();
   const trySave = useTrySave();
   const people = usePeople();
   const all = useDataReading((d) => calendarTable(d, scope), [JSON.stringify(scope)], CALENDAR_READS);
-  // The rows the filters let through, and the columns those rows have.
-  const rows = all?.rows.filter(keep);
-  const data = all && rows ? { columns: all.columns.filter((c) => rows.some((r) => r.cells[c])), rows } : undefined;
+  // The rows the filters let through, and the columns those rows have: worked out again only when one of them changes,
+  // the columns the same array while they are the same names, so the rows kept are not drawn again (2026-12-09).
+  const rows = useMemo(() => all?.rows.filter(keep), [all, keep]);
+  const names = all && rows ? all.columns.filter((c) => rows.some((r) => r.cells[c])).join('\u0000') : '';
+  const columns = useMemo(() => (names ? names.split('\u0000') : []), [names]);
+  const data = all && rows ? { columns, rows } : undefined;
+  // Drawn from the top as far as it is seen, the rest as the page scrolls to them (useGrowing).
+  const { shown, list, room } = useGrowing<HTMLTableElement>(data?.rows.length ?? 0);
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
   // The field a missing cell made, by event and name, so a second change before the table reads it again writes there
   // rather than making the field twice.
   const made = useRef(new Map<string, string>());
-  const save = (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => {
-    const key = `${eventId}\u0000${name}`;
-    const id = cellId ?? made.current.get(key);
-    if (id) return void trySave(db.mutate('updateEventField', { id, entries }));
-    const fresh = newId();
-    made.current.set(key, fresh);
-    void trySave(db.mutate('addEventField', { id: fresh, eventId, name, entries })).then((ok) => ok || made.current.delete(key));
-  };
+  const save = useCallback(
+    (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => {
+      const key = `${eventId}\u0000${name}`;
+      const id = cellId ?? made.current.get(key);
+      if (id) return void trySave(db.mutate('updateEventField', { id, entries }));
+      const fresh = newId();
+      made.current.set(key, fresh);
+      void trySave(db.mutate('addEventField', { id: fresh, eventId, name, entries })).then((ok) => ok || made.current.delete(key));
+    },
+    [db, trySave],
+  );
   if (!data) return <div className={CARD}><div className="loading-line px-4 py-3 text-stone-400">{loadingText()}</div></div>;
   // Nothing to show: the text in the page's reading column, where Lista has it (Lars, 2026-12-07), not the table's width.
   if (!data.rows.length)
@@ -48,80 +57,93 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
       </div>
     );
   return (
-    <div className={`${CARD} overflow-x-auto`}>
-      <table className="w-full text-sm border-collapse" style={{ minWidth: `${28 + data.columns.length * 10}rem` }}>
-        <thead>
-          <tr>
-            <th className={`${TH} sticky left-0 z-10`}>{t('calendar.column.when')}</th>
-            <th className={TH}>{t('calendar.column.title')}</th>
-            {data.columns.map((c) => (
-              <th key={c} className={TH}>
-                {c}
-              </th>
+    <div>
+      <div className={`${CARD} overflow-x-auto`}>
+        <table ref={list} className="w-full text-sm border-collapse" style={{ minWidth: `${28 + data.columns.length * 10}rem` }}>
+          <thead>
+            <tr>
+              <th className={`${TH} sticky left-0 z-10`}>{t('calendar.column.when')}</th>
+              <th className={TH}>{t('calendar.column.title')}</th>
+              {data.columns.map((c) => (
+                <th key={c} className={TH}>
+                  {c}
+                </th>
+              ))}
+              <th className={TH}>{t('calendar.column.screen')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.slice(0, shown).map((e) => (
+              <TableRow key={e.id} e={e} columns={data.columns} today={today} people={people} texts={suggestions?.texts} onSave={save} />
             ))}
-            <th className={TH}>{t('calendar.column.screen')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.rows.map((e) => {
-            const tile = e.date ? tileOf(e.date) : null;
-            return (
-              <tr key={e.id}>
-                <td className={`${TD} sticky left-0 z-10 bg-surface`}>
-                  <a href={href({ page: 'event', id: e.id })} title={e.date ? fullDate(e.date) : undefined} className="block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit hover:text-sky-600">
-                    {/* In columns of their own widths, so the days, the months and the times line up row under row
-                        (Lars, 2026-12-07): the weekday, the day's number to the right, the month, the time. */}
-                    <span className="inline-block w-9 text-[11px] font-semibold uppercase text-stone-500 dark:text-stone-400">{tile?.weekday}</span>
-                    <span className="inline-block w-[2ch] text-right">{tile?.day}</span>{' '}
-                    <span className="inline-block min-w-[4.5ch]">
-                      {tile?.month}
-                      {e.date && e.date.slice(0, 4) !== today.slice(0, 4) ? ` ${e.date.slice(0, 4)}` : ''}
-                    </span>
-                    <span className="text-stone-400 ml-2">{e.time ?? t('event.allDay')}</span>
-                  </a>
-                </td>
-                <td className={TD}>
-                  <a href={href({ page: 'event', id: e.id })} className="block px-2 py-2 font-medium no-underline text-inherit hover:text-sky-600 min-w-40">
-                    {e.title || <span className="text-stone-400 font-normal">{t('calendar.untitled')}</span>}
-                  </a>
-                </td>
-                {data.columns.map((c) => {
-                  const cell = e.cells[c];
-                  const label = `${c}, ${e.title || t('calendar.untitled')}`;
-                  // One element whether the event has the field or not, so the focus stays as the first name typed
-                  // makes the field (Lars, 2026-12-07: every cell alike, no + where it is missing, no dash where empty).
-                  // The whole cell is where one writes, as a sheet's (Lars, 2026-12-08: an empty cell did not show it could
-                  // be written in): a click anywhere in it but on a chip goes to its field, hovered it lightens, and
-                  // written in it has a sheet's frame.
-                  return (
-                    <td
-                      key={c}
-                      className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
-                      onClick={(ev) => {
-                        if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
-                      }}
-                    >
-                      <FieldEntries
-                        compact
-                        label={label}
-                        entries={cell?.entries ?? []}
-                        people={people}
-                        texts={suggestions?.texts[c] ?? []}
-                        onChange={(entries) => save(e.id, c, cell?.id, entries)}
-                      />
-                    </td>
-                  );
-                })}
-                {/* The last column (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
-                    fields' chips are (Lars, 2026-11-30). */}
-                <td className={`${TD} px-2`}>
-                  <PresentationButton e={e} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
+      <div ref={room} aria-hidden="true" />
     </div>
   );
 }
+
+type Row = TableData['rows'][number];
+
+/**
+ * An event as a row of Tabell: its date and time, its title, a cell per column, its presentation last. Memoised, so a
+ * change synced to one event, or a filter that keeps the rest, draws no other row again (2026-12-09).
+ */
+const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSave }: { e: Row; columns: string[]; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void }) {
+  const tile = e.date ? tileOf(e.date) : null;
+  return (
+    <tr>
+      <td className={`${TD} sticky left-0 z-10 bg-surface`}>
+        <a href={href({ page: 'event', id: e.id })} title={e.date ? fullDate(e.date) : undefined} className="block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit hover:text-sky-600">
+          {/* In columns of their own widths, so the days, the months and the times line up row under row
+              (Lars, 2026-12-07): the weekday, the day's number to the right, the month, the time. */}
+          <span className="inline-block w-9 text-[11px] font-semibold uppercase text-stone-500 dark:text-stone-400">{tile?.weekday}</span>
+          <span className="inline-block w-[2ch] text-right">{tile?.day}</span>{' '}
+          <span className="inline-block min-w-[4.5ch]">
+            {tile?.month}
+            {e.date && e.date.slice(0, 4) !== today.slice(0, 4) ? ` ${e.date.slice(0, 4)}` : ''}
+          </span>
+          <span className="text-stone-400 ml-2">{e.time ?? t('event.allDay')}</span>
+        </a>
+      </td>
+      <td className={TD}>
+        <a href={href({ page: 'event', id: e.id })} className="block px-2 py-2 font-medium no-underline text-inherit hover:text-sky-600 min-w-40">
+          {e.title || <span className="text-stone-400 font-normal">{t('calendar.untitled')}</span>}
+        </a>
+      </td>
+      {columns.map((c) => {
+        const cell = e.cells[c];
+        const label = `${c}, ${e.title || t('calendar.untitled')}`;
+        // One element whether the event has the field or not, so the focus stays as the first name typed
+        // makes the field (Lars, 2026-12-07: every cell alike, no + where it is missing, no dash where empty).
+        // The whole cell is where one writes, as a sheet's (Lars, 2026-12-08: an empty cell did not show it could
+        // be written in): a click anywhere in it but on a chip goes to its field, hovered it lightens, and
+        // written in it has a sheet's frame.
+        return (
+          <td
+            key={c}
+            className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
+            onClick={(ev) => {
+              if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
+            }}
+          >
+            <FieldEntries
+              compact
+              label={label}
+              entries={cell?.entries ?? []}
+              people={people}
+              texts={texts?.[c] ?? []}
+              onChange={(entries) => onSave(e.id, c, cell?.id, entries)}
+            />
+          </td>
+        );
+      })}
+      {/* The last column (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
+          fields' chips are (Lars, 2026-11-30). */}
+      <td className={`${TD} px-2`}>
+        <PresentationButton e={e} />
+      </td>
+    </tr>
+  );
+});
