@@ -29,8 +29,8 @@ Built in the core and the server (schema 35, global schema 16, the feeds, MCP) a
   calendars as Intern and Publik open their two. A presentation's info sheet has a row Kalender.
 - **Ny händelse**: the templates show their calendar's colour; the second step has a row Kalender under Lokaler, the
   template's to start with.
-- **The start page**: the calendar's colour before the title in Lista, and a filter Kalendrar among the filters under
-  🔍, a list to tick, for Lista, Tabell and Vecka alike, kept on the device as the other filters are.
+- **The start page**: a filter Kalendrar among the filters under 🔍, a list to tick, for Lista, Tabell and Vecka alike,
+  kept on the device as the other filters are; Lista has no colour before the title (Lars, 2026-12-08: it did not fit there).
 - **Vecka** colours its blocks by calendar (Lars, 2026-12-07, in place of by room), with one calendar too: then they are
   all one colour. The rooms stay a filter, each block names its rooms, and a room taken twice at once is still ringed in
   red with Krock.

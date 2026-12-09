@@ -63,11 +63,9 @@ test('an Admin makes a calendar, and an event moved to it from the chip under it
   await page.getByRole('button', { name: 'Kalender: Kalender' }).click();
   await page.getByRole('menuitemradio', { name: 'Barn och unga' }).click();
 
-  // Assert: the chip says so, Lista names it after the title, and Kalendrar counts it.
+  // Assert: the chip says so, and Kalendrar counts it.
   await expect(page.getByRole('button', { name: 'Kalender: Barn och unga' })).toBeVisible();
   await shot(page, 'calendars-event-chip');
-  await openPresentations(page);
-  await expect(page.getByRole('link', { name: /^Tonårskväll/ })).toHaveAccessibleName(/, Barn och unga/);
   await openAdmin(page, 'Kalendrar');
   await expect(page.getByRole('list', { name: 'Kalendrar' }).getByRole('listitem')).toHaveText([/^Kalender.*0 händelser/, /^Barn och unga.*1 händelse/]);
 });
@@ -237,9 +235,9 @@ test("a calendar's .ics file imported goes to a new calendar of its name, its re
   await shot(page, 'calendars-ics-import');
   await dialog.getByRole('button', { name: 'Importera 4' }).click();
 
-  // Assert: the coming events are in Lista, each named with the new calendar; Kalendrar counts them.
+  // Assert: the coming events are in Lista, and Kalendrar counts them in the new calendar.
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toHaveAccessibleName(/, Kyrkans program/);
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Bönekväll/ })).toHaveCount(3);
   await expect(page.getByRole('link', { name: /^Förra veckan/ })).toHaveCount(0);
   await openAdmin(page, 'Kalendrar');

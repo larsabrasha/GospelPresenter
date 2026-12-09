@@ -7,6 +7,7 @@ import type { ReadDb } from '../../db/share.ts';
 import { t } from '../../i18n.ts';
 import { fullDate } from '../dashboard.ts';
 import { weekdayName } from '../templates.ts';
+import { shownRooms } from './week.ts';
 
 /** The tables the calendar's views read: a page reads again when one of them changes. */
 export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms', 'calendars'];
@@ -69,6 +70,8 @@ export interface StartFilter {
   day: string | null;
   /** Kalendrar: the calendars left out (docs/calendars.md), none while the church has one. */
   hidden?: ReadonlySet<string>;
+  /** Lokaler: the rooms left out, NO_ROOM for the events without one; an event shows while one of its rooms does. */
+  rooms?: ReadonlySet<string>;
 }
 
 /** Whether row `e` passes filter `f`, for the member `userId` (Mina). */
@@ -79,6 +82,7 @@ export const passes = (f: StartFilter, userId: string) => (e: EventRow & Facets)
     (!f.mine || e.persons.includes(userId)) &&
     (!f.rentals || e.renter !== null) &&
     !f.hidden?.has(e.calendarId) &&
+    (!f.rooms?.size || shownRooms(e, f.rooms).length > 0) &&
     words.every((w) => e.search.includes(w)) &&
     (!f.day || e.date === f.day)
   );

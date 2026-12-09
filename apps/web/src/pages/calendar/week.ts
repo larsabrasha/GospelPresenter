@@ -54,7 +54,8 @@ export interface Day {
 }
 
 /** The event's rooms not hidden; an event shows while one of its rooms does. */
-const shownRooms = (e: EventRow, hidden: ReadonlySet<string>) => (e.rooms.length ? e.rooms.map((r) => r.id) : [NO_ROOM]).filter((r) => !hidden.has(r));
+/** The rooms of `e` not in `hidden`, [NO_ROOM] standing for none: none left, and Lokaler hides it. */
+export const shownRooms = (e: Pick<EventRow, 'rooms'>, hidden: ReadonlySet<string>) => (e.rooms.length ? e.rooms.map((r) => r.id) : [NO_ROOM]).filter((r) => !hidden.has(r));
 
 /**
  * Day `date` of `events`, the rooms in `hidden` left out. An event without an end lasts an hour; one that goes on to

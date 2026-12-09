@@ -27,7 +27,7 @@ export function CalendarDot({ color, className = 'size-2.5' }: { color: number; 
 }
 
 /**
- * A row's title with its calendar's colour before it (Lista, Händelsemallar); the calendar named after the title for
+ * A row's title with its calendar's colour before it (Händelsemallar); the calendar named after the title for
  * screen readers, so a row is still found by the title it starts with. The title alone without one.
  */
 export function TitleWithCalendar({ title, calendar }: { title: ReactNode; calendar: Calendar | undefined }) {

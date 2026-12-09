@@ -20,7 +20,7 @@ import { usePhone } from '../ui/usePhone.ts';
 import { useLiveSessions, type LiveLink } from '../live/remote.ts';
 import { useCalendars } from './calendar/CalendarPill.tsx';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
-import { calendarList, calendarTable, CALENDAR_READS, eventCounts, passes, type Scope } from './calendar/data.ts';
+import { calendarList, calendarTable, CALENDAR_READS, eventCounts, passes, rooms as roomsView, type Room, type Scope } from './calendar/data.ts';
 import { EventList } from './calendar/EventList.tsx';
 import { IcsImportDialog } from './calendar/IcsImportDialog.tsx';
 import { ImportDialog } from './calendar/ImportDialog.tsx';
@@ -31,7 +31,7 @@ import { EventsPrint } from './calendar/EventsPrint.tsx';
 import { usePrint } from '../ui/print.tsx';
 import { dateLabel, localToday, monthTitle } from './dashboard.ts';
 import { DateChip } from './DateChip.tsx';
-import { filtering, hiddenOf, NO_FLAGS, StartSearch, useStartFlags } from './StartFilters.tsx';
+import { filtering, hiddenOf, NO_FLAGS, roomsHiddenOf, StartSearch, useStartFlags } from './StartFilters.tsx';
 import { useRentals } from './calendar/Rentals.tsx';
 import { START_VIEWS, StartCapsule, StartNew, StartViews, type StartView } from './StartHeader.tsx';
 import { UndatedRows } from './StartRows.tsx';
@@ -133,6 +133,9 @@ function LiveNow({ link, ownSessionId }: { link: LiveLink; ownSessionId: string 
 }
 
 /** The start page's keys in the help dialog (Dashboard.razor's scope). */
+/** No rooms, one array so the filters do not change with each render while they load. */
+const NO_ROOMS: Room[] = [];
+
 const KEYS: ShortcutGroup = {
   title: t('shortcuts.group.dashboard'),
   lines: [
@@ -173,7 +176,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Kalendrar, while the church has two or more (docs/calendars.md).
   const churchCalendars = useCalendars();
   const hidden = hiddenOf(flags, churchCalendars);
-  const filter = { presentation: flags.presentation, mine: flags.mine, rentals: onlyRentals, query, day: pickingDay ? day : null, hidden };
+  // Lokaler, while the church has a room: the events in none of the rooms shown left out, in Vecka the rooms too.
+  const churchRooms = useDataReading(roomsView, [], CALENDAR_READS) ?? NO_ROOMS;
+  const hiddenRooms = roomsHiddenOf(flags, churchRooms);
+  const filter = { presentation: flags.presentation, mine: flags.mine, rentals: onlyRentals, query, day: pickingDay ? day : null, hidden, rooms: hiddenRooms };
   // The search, hidden until 🔍, searches and filters Vecka too, all but Datum (Lars, 2026-12-07; before, Vecka had
   // none: 2026-11-30).
   const keep = passes(filter, userId);
@@ -209,14 +215,16 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const ownLive = useData((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation])?.find((p) => p.id === livePresentation);
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
   // The plain coming list, with the undated row at its top; a filter or a search shows what it finds.
-  const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && !hidden.size && view !== 'week';
+  const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && !hidden.size && !hiddenRooms.size && view !== 'week';
   // Nothing ahead in the plain list or table: a picture, as an empty page has, and the way to the next (Lars, 2026-12-07).
   const nothingAhead = plain && !flags.presentation && !!counts && counts.coming === 0 && !page?.undated.length;
-  const emptyText = plain ? t('start.noMatch') : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals && !hidden.size ? t('presentations.noneThen') : t('start.noMatch');
+  const emptyText = plain ? t('start.noMatch') : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals && !hidden.size && !hiddenRooms.size ? t('presentations.noneThen') : t('start.noMatch');
   const startCreating = (back?: () => void) => (templates?.length ? setPicking({ back }) : setCreating({ template: null, back }));
-  // The search shows while opened, and while a filter is on, so a narrowed list says why; in any view but
+  // On a phone the search shows while opened, and while a filter is on, so a narrowed list says why; on a computer
+  // always (Lars, 2026-12-08); in any view but
   // an empty church's. Datum has no say over Vecka, which has its own days.
-  const searchShown = !empty && (searchOpen || filtering({ ...flags, calendar: pickingDay }, rentals, hidden));
+  const narrowed = filtering({ ...flags, calendar: pickingDay }, rentals, hidden, hiddenRooms);
+  const searchShown = !empty && (!phone || searchOpen || narrowed);
   // A filter changed keeps the search open, so the last one turned off does not close it with the filters.
   const changeFlags = (f: typeof flags) => {
     setSearchOpen(true);
@@ -256,7 +264,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       {/* On a phone the rest at the right, the views or not. */}
       <span className="flex-1" />
       <StartCapsule
-        onSearch={!empty ? () => (searchShown ? closeSearch() : setSearchOpen(true)) : undefined}
+        onSearch={!empty && phone ? () => (searchShown ? closeSearch() : setSearchOpen(true)) : undefined}
         searching={searchShown}
         onImport={() => setImporting('sheet')}
         onImportCalendar={() => setImporting('calendar')}
@@ -286,7 +294,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
     <PageContainer maxWidthClass={wide ? (view === 'table' ? 'sm:w-full' : 'sm:w-full max-w-[1600px]') : undefined}>
       <div className={column}>
         {/* One heading row at every width (Lars, 2026-12-07: a computer as a phone): the views, the capsule of the
-            search and ⋯, and +; the search opens on a row of its own under it, the row staying. A phone has the
+            search and ⋯, and +; the search on a row of its own under it, opened by 🔍 on a phone and always there on a
+            computer (Lars, 2026-12-08), the row staying. A phone has the
             church's name in the bar (TopBar.tsx), the row close under it where the title would have stood. */}
         {phone && <h1 className="sr-only">{orgName}</h1>}
         <div className={phone ? '-mt-5' : ''}>
@@ -294,10 +303,11 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
             <div className="flex items-center gap-2 px-2">{headingRow}</div>
           ) : (
             <PageHeader title={orgName} large>
-              <span className="flex items-center gap-2">{headingRow}</span>
+              {/* At the right as far out as the search's ✕ under it (Lars, 2026-12-08). */}
+              <span className="flex items-center gap-2 -mr-3">{headingRow}</span>
             </PageHeader>
           )}
-          {searchShown && <StartSearch query={query} onQuery={setQuery} onClose={closeSearch} focus={searchOpen} flags={flags} onFlags={changeFlags} date={view !== 'week' && dateChip} rentals={rentals} calendars={churchCalendars} />}
+          {searchShown && <StartSearch query={query} onQuery={setQuery} onClose={closeSearch} focus={searchOpen} x={phone ? 'close' : query || narrowed ? 'clear' : null} flags={flags} onFlags={changeFlags} date={view !== 'week' && dateChip} rentals={rentals} calendars={churchCalendars} rooms={churchRooms} />}
         </div>
       </div>
       {ownLive && (
@@ -363,7 +373,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
           )}
           {view === 'list' && shown && !shown.length && !nothingAhead && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}
           {view === 'table' && !nothingAhead && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} emptyClassName={column} />}
-          {view === 'week' && shown && <WeekView rows={shown} week={week} onWeek={setWeek} today={today} onSlot={setNewEvent} />}
+          {view === 'week' && shown && <WeekView rows={shown} week={week} onWeek={setWeek} today={today} onSlot={setNewEvent} hidden={hiddenRooms} />}
         </div>
       )}
     </PageContainer>

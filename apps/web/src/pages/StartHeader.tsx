@@ -8,7 +8,8 @@ import { IconSegmented } from '../ui/ViewPicker.tsx';
 // The start page's heading row (docs/planning.md, "One list"; Lars, 2026-11-28): Lista, Tabell and Vecka as icons
 // (Kalender is a filter), ⋯ for what is done seldom, and + for Ny händelse. Since variant D of a mockup (Lars,
 // 2026-12-06; a computer as a phone, 2026-12-07) the views, then a capsule of the search and ⋯, then +, all as tall
-// as the capsule; the search opens with the filters under it. A phone has the church's name in the bar in place of a
+// as the capsule; on a phone the search opens with the filters under it, on a computer they are always there and the
+// capsule is ⋯ alone (Lars, 2026-12-08). A phone has the church's name in the bar in place of a
 // heading, and Inställningar in the picture's menu.
 
 export type StartView = 'list' | 'table' | 'week';
@@ -107,9 +108,10 @@ export function StartCapsule({ onSearch, searching, ...more }: MoreProps & { onS
  * gives the event its presentation, and Bara en presentation is the dialog's last row).
  */
 export function StartNew({ onClick }: { onClick: () => void }) {
-  // At the right of the capsule, as tall as it; on a phone not floating, the foot left to the search of everything
+  // At the right of the capsule, as tall as it, as far from it as the views are (Lars, 2026-12-08: too tight at 8 px);
+  // on a phone not floating, the foot left to the search of everything
   // (Lars, 2026-12-07).
-  const className = 'size-8 touch:size-10 shrink-0 rounded-full grid place-items-center cursor-pointer bg-sky-500 hover:bg-sky-600 text-white';
+  const className = 'ml-2 size-8 touch:size-10 shrink-0 rounded-full grid place-items-center cursor-pointer bg-sky-500 hover:bg-sky-600 text-white';
   return (
     <AppButton variant="plain" className={className} aria-label={t('start.new')} title={t('calendar.new')} data-new="" onClick={onClick}>
       <PlusIcon className="size-5" strokeWidth={2.25} />

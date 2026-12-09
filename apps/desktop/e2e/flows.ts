@@ -91,8 +91,13 @@ export async function newPresentation(page: Page) {
   await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Bara en presentation/ }).click();
 }
 
-/** The start page's search and its filters under it, hidden until 🔍 in the heading row's capsule. */
-export const openStartSearch = (page: Page) => page.getByRole('button', { name: 'Sök', exact: true }).click();
+/** The start page's search and its filters under it: always there on a computer, on a phone hidden until 🔍 in the capsule. */
+export async function openStartSearch(page: Page) {
+  const field = page.getByRole('searchbox', { name: 'Sök' });
+  const button = page.getByRole('button', { name: 'Sök', exact: true });
+  await expect(field.or(button)).toBeVisible();
+  if (!(await field.isVisible())) await button.click();
+}
 
 /** In Ny händelse, the template or row `name` (the first step), then Skapa with its times (the second). */
 export async function newEventFrom(page: Page, name: RegExp, title?: string) {

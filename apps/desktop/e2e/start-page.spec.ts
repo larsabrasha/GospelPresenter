@@ -290,3 +290,30 @@ test('on a phone a filter on keeps the search open, through a reload, until its 
   await page.getByRole('button', { name: 'Sök', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('on a computer the search and its filters are always there, ✕ only while something is to empty, + as far right as it', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Nästa vecka', fromToday(7));
+  await openPresentations(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const clear = page.getByRole('button', { name: 'Töm sökningen' });
+  const before = await clear.count();
+
+  // Act
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('ingen sådan');
+  const plusBox = await page.getByRole('button', { name: 'Ny', exact: true }).boundingBox();
+  const clearBox = await clear.boundingBox();
+  await clear.click();
+
+  // Assert: no 🔍 to open it, the filters under it, + over ✕, and ✕ empties the field and goes, the search staying.
+  expect(before).toBe(0);
+  await expect(page.getByRole('button', { name: 'Sök', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Med presentation' })).toBeVisible();
+  expect(Math.abs((plusBox?.x ?? 0) + (plusBox?.width ?? 0) - (clearBox?.x ?? 99) - (clearBox?.width ?? 0))).toBeLessThan(1);
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveValue('');
+  await expect(clear).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Nästa vecka/ })).toBeVisible();
+});

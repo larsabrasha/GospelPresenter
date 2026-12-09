@@ -44,15 +44,18 @@ en händelse." A row is a **händelse** (English: event).
   "+ Presentation" makes one with the event's title, from a presentation template picked when there are any, and opens
   it (Lars, 2026-11-28; the same button is Tabell's column Presentation; Lars, 2026-11-30: not Skärm). Presentations without a date fold into one row at the top of Lista. An
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
-- **Search and quick filters**, under the title once 🔍 opens them (Lars, 2026-12-07; always shown before), each with its icon, adding up: a search through the titles, places, descriptions and what
+- **Search and quick filters**, under the title, always on a computer (Lars, 2026-12-08: behind 🔍 from 2026-12-07, and always before), on a phone once 🔍 opens them; its ✕ on a computer empties the search and turns the filters off, shown while there is something to empty; each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
   variant A of a mockup), a month above the list or the table (each week's number at its row's left; Lars, 2026-12-08), which then shows that month, or a day tapped in it, the
   past too, the chip showing what it has chosen ("December", "Idag", "tors 5 november") with ✕ while it is on; filters
   are white with a hairline, ✓ and light blue while on, and Rensa after them turns them all off; **Med presentation**, what the start page
   showed before; **Mina**, events with the signed-in member in a field as a person (Saknar folk, events with a field
-  missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at). The quick filters are this device's, as the view is; the search is not kept.
+  missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at); **Lokaler**, while the church
+  has a room (Lars, 2026-12-08: beside Kalendrar, over Vecka alone before), the rooms ticked in a list in a dropdown
+  under a chip that says which are shown, Alla lokaler, one room's name or how many, the events without a room a box
+  of their own (Utan lokal), an event shown while one of its rooms is, in Lista, Tabell and Vecka alike. The quick filters are this device's, as the view is; the search is not kept.
 - **On a phone** (Lars, 2026-12-06, variant D of a mockup: the page took too much room, and the search is seldom
-  used; the heading row and the search the same on a computer since 2026-12-07) the church's name is in the bar beside the logo, in place of the app's name, and Inställningar in the picture's
+  used; the heading row the same on a computer since 2026-12-07, the search not since 2026-12-08) the church's name is in the bar beside the logo, in place of the app's name, and Inställningar in the picture's
   menu under the name rather than a cog (Lars, 2026-12-07; in ⋯ before). Under the bar one row: Lista and Vecka at its left, and at its right the search and ⋯ in one capsule (calmer
   than two round buttons). The search opens as a field on a row of its own under it, that row staying (Lars,
   2026-12-06), and the filters under it as chips, not in ⋯ (Lars, 2026-12-07). It stays open while a filter is on,
@@ -62,10 +65,8 @@ en händelse." A row is a **händelse** (English: event).
   (Lars, 2026-12-07: it floated at the bottom right before, a second floating button beside the search of everything).
 - **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
   the hours 08–22 (wider when an event begins earlier or ends later), each event in its calendar's colour
-  ([calendars.md](calendars.md); Lars, 2026-12-07, in place of its first room's), the rooms ticked
-  in a list in a dropdown, under a chip that says which are shown, Alla lokaler, one room's name or how many (Lars,
-  2026-11-30, as iPhone's Calendar; the week the whole width), the events without a room a list item of
-  their own; what is hidden is this device's. An event in two rooms is one block naming both (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side
+  ([calendars.md](calendars.md); Lars, 2026-12-07, in place of its first room's), the rooms Lokaler leaves out
+  hidden (among the filters since Lars, 2026-12-08; a chip over the week before, as iPhone's Calendar: 2026-11-30). An event in two rooms is one block naming both (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
   hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
   and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. The week's
