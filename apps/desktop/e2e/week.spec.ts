@@ -219,3 +219,60 @@ test('the search on a phone searches Vecka too, with the filters but Datum', asy
   await page.getByRole('searchbox', { name: 'Sök' }).fill('fika');
   await expect(fika.first()).toBeVisible();
 });
+
+test('Markera alla under Lokaler is half ticked while some rooms are, and ticked shows them all', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  await untickRoom(page, 'Lillsalen');
+  const all = page.getByRole('dialog', { name: 'Lokaler' }).getByRole('checkbox', { name: 'Markera alla' });
+  const half = await all.evaluate((box: HTMLInputElement) => box.indeterminate);
+
+  // Act
+  await all.click();
+
+  // Assert
+  expect(half).toBe(true);
+  await expect(all).toBeChecked();
+  await expect(page.getByRole('link', { name: /^Fika/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Lokaler:/ })).toContainText('Alla lokaler');
+});
+
+test('Markera alla under Lokaler unticks every room, so one ticked then shows alone', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  await openStartSearch(page);
+  await page.getByRole('button', { name: /^Lokaler:/ }).click();
+  const list = page.getByRole('dialog', { name: 'Lokaler' });
+
+  // Act
+  await list.getByRole('checkbox', { name: 'Markera alla' }).click();
+  await list.getByRole('checkbox', { name: 'Utan lokal' }).check();
+
+  // Assert: Fika, in Lillsalen, left out with Utan lokal alone.
+  await expect(list.getByRole('checkbox', { name: 'Lillsalen' })).not.toBeChecked();
+  await expect(page.getByRole('link', { name: /^Fika/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Lokaler:/ })).toContainText('Utan lokal');
+});
+
+test('the filters wrap on a narrow computer, so Rensa after them is whole', async () => {
+  // Arrange: Lista, with Datum, a room's long name in the chip, and Rensa after it.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page, ['Stora salen med orgel och scen']);
+  await page.getByRole('radio', { name: 'Lista' }).click();
+  await untickRoom(page, 'Utan lokal');
+  await page.keyboard.press('Escape');
+
+  // Act
+  await page.setViewportSize({ width: 660, height: 900 });
+
+  // Assert
+  await expect(page.getByRole('button', { name: 'Rensa' })).toBeInViewport({ ratio: 1 });
+});

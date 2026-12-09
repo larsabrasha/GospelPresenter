@@ -291,7 +291,7 @@ test('on a phone a filter on keeps the search open, through a reload, until its 
   await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('on a computer the search and its filters are always there, ✕ only while something is to empty, + as far right as it', async () => {
+test('on a computer the search and its filters are always there, without ✕, Escape emptying the field, + as far right as it', async () => {
   // Arrange
   host = await launch();
   const page = host.page;
@@ -299,21 +299,45 @@ test('on a computer the search and its filters are always there, ✕ only while 
   await createPresentation(page, 'Nästa vecka', fromToday(7));
   await openPresentations(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  const clear = page.getByRole('button', { name: 'Töm sökningen' });
-  const before = await clear.count();
+  const field = page.getByRole('searchbox', { name: 'Sök' });
 
   // Act
-  await page.getByRole('searchbox', { name: 'Sök' }).fill('ingen sådan');
+  await field.fill('ingen sådan');
   const plusBox = await page.getByRole('button', { name: 'Ny', exact: true }).boundingBox();
-  const clearBox = await clear.boundingBox();
-  await clear.click();
+  // The grey pill the field fills (SimpleInput), its padding inside it.
+  const fieldBox = await field.locator('..').boundingBox();
+  await field.press('Escape');
 
-  // Assert: no 🔍 to open it, the filters under it, + over ✕, and ✕ empties the field and goes, the search staying.
-  expect(before).toBe(0);
+  // Assert: no 🔍 to open it and no ✕ to close it, the filters under it, + over the field's end, and Escape empties it.
   await expect(page.getByRole('button', { name: 'Sök', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Stäng sökningen' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Med presentation' })).toBeVisible();
-  expect(Math.abs((plusBox?.x ?? 0) + (plusBox?.width ?? 0) - (clearBox?.x ?? 99) - (clearBox?.width ?? 0))).toBeLessThan(1);
-  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveValue('');
-  await expect(clear).toHaveCount(0);
+  expect(Math.abs((plusBox?.x ?? 0) + (plusBox?.width ?? 0) - (fieldBox?.x ?? 99) - (fieldBox?.width ?? 0))).toBeLessThan(2);
+  await expect(field).toHaveValue('');
   await expect(page.getByRole('link', { name: /^Nästa vecka/ })).toBeVisible();
+});
+
+test('the address names the view, the search and the filters, so it opened again shows them over the device’s', async () => {
+  // Arrange: Tabell, a search and Med presentation, the address kept; then Lista and nothing, as the device's.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Nästa vecka', fromToday(7));
+  await openPresentations(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('radio', { name: 'Tabell' }).click();
+  await page.getByRole('searchbox', { name: 'Sök' }).fill('nästa');
+  await page.getByRole('button', { name: 'Med presentation' }).click();
+  await expect(page).toHaveURL(/view=table&q=n%C3%A4sta&presentation=1$/);
+  const bookmark = page.url();
+  await page.getByRole('button', { name: 'Rensa' }).click();
+  await page.getByRole('radio', { name: 'Lista' }).click();
+
+  // Act
+  await page.goto(bookmark);
+
+  // Assert
+  await expect(page.getByRole('radio', { name: 'Tabell' })).toBeChecked();
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveValue('nästa');
+  await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'true');
 });

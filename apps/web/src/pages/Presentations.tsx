@@ -1,5 +1,5 @@
 import type { Presentation } from '@gp/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useData, useDataReading, useDb } from '../db/react.tsx';
 import { itemsOf, listPresentations, recentTemplates } from '../db/queries.ts';
 import { startPage } from '../db/views.ts';
@@ -13,7 +13,7 @@ import { ChevronRightIcon } from '../ui/icons.tsx';
 import { CARD, ROW_HOVER } from '../ui/List.tsx';
 import { useStoredChoice } from '../ui/SortMenu.tsx';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
-import { href, navigate } from '../ui/router.ts';
+import { currentRoute, href, navigate } from '../ui/router.ts';
 import { usePageKeys } from '../ui/shortcuts.ts';
 import { useShortcutGroup, type ShortcutGroup } from '../ui/ShortcutHelp.tsx';
 import { usePhone } from '../ui/usePhone.ts';
@@ -33,7 +33,8 @@ import { dateLabel, localToday, monthTitle } from './dashboard.ts';
 import { DateChip } from './DateChip.tsx';
 import { filtering, hiddenOf, NO_FLAGS, roomsHiddenOf, StartSearch, useStartFlags } from './StartFilters.tsx';
 import { useRentals } from './calendar/Rentals.tsx';
-import { START_VIEWS, StartCapsule, StartNew, StartViews, type StartView } from './StartHeader.tsx';
+import { StartCapsule, StartNew, StartViews } from './StartHeader.tsx';
+import { readStartUrl, START_VIEWS, startSearch, type StartView } from './startUrl.ts';
 import { UndatedRows } from './StartRows.tsx';
 import { TemplatePicker } from './TemplatePicker.tsx';
 import { detailsArgs, PresentationDetailsDialog } from './presentation-editor/PresentationDetailsDialog.tsx';
@@ -154,15 +155,30 @@ const KEYS: ShortcutGroup = {
 export function Presentations({ link, ownSessionId, manageTemplates, orgName, userId }: { link: LiveLink; ownSessionId: string; manageTemplates: boolean; orgName: string; userId: string }) {
   const today = localToday();
   const phone = usePhone();
+  // What the address names (startUrl.ts; Lars, 2026-12-09: to be bookmarked), read once; else this device's.
+  const [named] = useState(() => readStartUrl(location.search));
   // Lista, Tabell or Vecka, this device's, as a library's view (Lars, 2026-11-27); Tabell not on a phone.
-  const [stored, setView] = useStoredChoice('presentations-view', START_VIEWS);
-  const view: StartView = phone && stored === 'table' ? 'list' : (stored as StartView);
-  const [flags, setFlags] = useStartFlags();
-  const [query, setQuery] = useState('');
-  // The search opens from the capsule, with the filters under it (StartFilters.tsx).
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [day, setDay] = useState<string | null>(null);
+  const [stored, storeView] = useStoredChoice('presentations-view', START_VIEWS);
+  const [namedView, setNamedView] = useState(named?.view);
+  const chosen = namedView ?? (stored as StartView);
+  const view: StartView = phone && chosen === 'table' ? 'list' : chosen;
+  const setView = (v: string) => {
+    setNamedView(undefined);
+    storeView(v);
+  };
+  const [flags, setFlags] = useStartFlags(named?.flags);
+  const [query, setQuery] = useState(named?.query ?? '');
+  // The search opens from the capsule, with the filters under it (StartFilters.tsx); a search named is open.
+  const [searchOpen, setSearchOpen] = useState(!!named?.query);
+  const [month, setMonth] = useState(named?.date?.slice(0, 7) ?? today.slice(0, 7));
+  const [day, setDay] = useState<string | null>(named?.date?.length === 10 ? named.date : null);
+  // The address follows what the page shows, without a step in the history of its own; after each render, so a link
+  // to the bare start page while it is open (the logo) gets it back.
+  const search = startSearch({ view, query, flags, date: day ?? month });
+  useEffect(() => {
+    // Only while the address is the start page's: Inställningar opens over it at its own.
+    if (currentRoute().page === 'presentations' && location.search !== search) history.replaceState(history.state, '', location.pathname + search + location.hash);
+  });
   const [week, setWeek] = useState(mondayOf(today));
   const searching = query.trim() !== '';
   // Kalender has no say in Vecka, which has its own days.
@@ -307,7 +323,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
               <span className="flex items-center gap-2 -mr-3">{headingRow}</span>
             </PageHeader>
           )}
-          {searchShown && <StartSearch query={query} onQuery={setQuery} onClose={closeSearch} focus={searchOpen} x={phone ? 'close' : query || narrowed ? 'clear' : null} flags={flags} onFlags={changeFlags} date={view !== 'week' && dateChip} rentals={rentals} calendars={churchCalendars} rooms={churchRooms} />}
+          {searchShown && <StartSearch query={query} onQuery={setQuery} onClose={closeSearch} focus={searchOpen} closable={phone} flags={flags} onFlags={changeFlags} date={view !== 'week' && dateChip} rentals={rentals} calendars={churchCalendars} rooms={churchRooms} />}
         </div>
       </div>
       {ownLive && (

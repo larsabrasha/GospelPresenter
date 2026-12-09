@@ -7,6 +7,7 @@ import { SimpleInput } from '../ui/SimpleInput.tsx';
 import { calendarsShown, CalendarTicks } from './calendar/CalendarPill.tsx';
 import type { Calendar, Room } from './calendar/data.ts';
 import { RoomFilter, roomIds } from './calendar/RoomFilter.tsx';
+import { TickAll } from './calendar/TickAll.tsx';
 import { toneOf } from './calendar/tones.ts';
 
 // The start page's filters (docs/planning.md, "One list"; Lars, 2026-11-28): a search, and quick filters that add up:
@@ -35,9 +36,10 @@ const KEY = 'start-filters';
 /** A kept list of ids, or none: kept by another version, it may be anything. */
 const keptIds = (kept: unknown): string[] => (Array.isArray(kept) ? kept.filter((id) => typeof id === 'string') : []);
 
-/** The quick filters, kept on this device; a browser that keeps nothing starts with none. */
-export function useStartFlags(): [StartFlags, (f: StartFlags) => void] {
+/** The quick filters, kept on this device, or `named` by the address (startUrl.ts); a browser that keeps nothing starts with none. */
+export function useStartFlags(named?: StartFlags): [StartFlags, (f: StartFlags) => void] {
   const [flags, setFlags] = useState<StartFlags>(() => {
+    if (named) return named;
     try {
       const kept = { ...NO_FLAGS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<StartFlags>) };
       return { ...kept, hiddenCalendars: keptIds(kept.hiddenCalendars), hiddenRooms: keptIds(kept.hiddenRooms) };
@@ -82,7 +84,7 @@ export const hiddenOf = (f: StartFlags, calendars: Calendar[] | undefined): Read
 /** The rooms `f` leaves out that the church has, and Utan lokal, while it has rooms: one deleted is no filter. */
 export const roomsHiddenOf = (f: StartFlags, rooms: Room[]): ReadonlySet<string> => new Set(rooms.length ? f.hiddenRooms.filter((id) => roomIds(rooms).includes(id)) : []);
 
-/** Kalendrar (docs/calendars.md): a chip that says which are shown, as Lokaler, opening the list to tick and Visa alla. */
+/** Kalendrar (docs/calendars.md): a chip that says which are shown, as Lokaler, opening the list to tick under Markera alla. */
 function CalendarFilter({ calendars, hidden, onHidden }: { calendars: Calendar[]; hidden: ReadonlySet<string>; onHidden: (ids: string[]) => void }) {
   const { open, toggle, button, box, style } = usePopover(280);
   const shown = calendars.filter((c) => !hidden.has(c.id));
@@ -102,12 +104,8 @@ function CalendarFilter({ calendars, hidden, onHidden }: { calendars: Calendar[]
       </AppButton>
       {open && (
         <div ref={box} role="dialog" aria-label={t('calendars.title')} className={POPOVER} style={style}>
+          <TickAll all={!hidden.size} none={!shown.length} onAll={(on) => onHidden(on ? [] : calendars.map((c) => c.id))} />
           <CalendarTicks calendars={calendars} isOn={(id) => !hidden.has(id)} onFlip={flip} />
-          {hidden.size > 0 && (
-            <AppButton variant="plain" className="w-full px-2.5 py-1.5 rounded-lg text-left text-sm cursor-pointer text-sky-600 dark:text-sky-400 hover:bg-stone-200/60 dark:hover:bg-white/[0.06]" onClick={() => onHidden([])}>
-              {t('calendars.showAll')}
-            </AppButton>
-          )}
         </div>
       )}
     </>
@@ -154,13 +152,12 @@ function FilterChips({ flags, onFlags, date, rentals, calendars, rooms, classNam
 
 /**
  * The search under the heading row, as Mail's: the field and ✕, and the filters under them (Lars, 2026-12-07: not in
- * ⋯). On a phone it is there while open (`x` 'close'): ✕ empties the search, turns the filters off and closes it. On a
- * computer it is always there (Lars, 2026-12-08), and ✕ (`x` 'clear') does the same but stays, shown only while there is
- * something to empty (null). Escape empties the field first, then does what ✕ does (one step at a time). `focus`:
- * opened by 🔍, not shown for filters kept on.
+ * ⋯). On a phone it is there while open (`closable`): ✕ empties the search, turns the filters off and closes it. On a
+ * computer it is always there (Lars, 2026-12-08), without ✕ (Lars, 2026-12-09: one way to clear each thing; the
+ * field's own ⓧ empties it, Rensa turns the filters off). Escape empties the field first, then turns the filters off and,
+ * on a phone, closes it (one step at a time). `focus`: opened by 🔍, not shown for filters kept on.
  */
-export function StartSearch({ query, onQuery, onClose, focus, x, ...filters }: { query: string; onQuery: (q: string) => void; onClose: () => void; focus: boolean; x: 'close' | 'clear' | null } & FilterProps) {
-  const xLabel = x === 'close' ? t('start.closeSearch') : t('start.clearSearch');
+export function StartSearch({ query, onQuery, onClose, focus, closable, ...filters }: { query: string; onQuery: (q: string) => void; onClose: () => void; focus: boolean; closable: boolean } & FilterProps) {
   return (
     <div className="pt-3 space-y-2">
       <div className="flex items-center gap-2 px-2">
@@ -180,14 +177,15 @@ export function StartSearch({ query, onQuery, onClose, focus, x, ...filters }: {
           }}
           className="flex-1 h-8! touch:h-10! bg-stone-200/80! dark:bg-raised!"
         />
-        {x && (
-          <AppButton variant="plain" aria-label={xLabel} title={xLabel} className="size-8 touch:size-10 shrink-0 rounded-full grid place-items-center cursor-pointer bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2 text-stone-600 dark:text-stone-300" onClick={onClose}>
+        {closable && (
+          <AppButton variant="plain" aria-label={t('start.closeSearch')} title={t('start.closeSearch')} className="size-8 touch:size-10 shrink-0 rounded-full grid place-items-center cursor-pointer bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2 text-stone-600 dark:text-stone-300" onClick={onClose}>
             <CloseIcon className="size-4" />
           </AppButton>
         )}
       </div>
-      {/* Scrolled sideways to the screen's edges, with room after the last. */}
-      <FilterChips {...filters} className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-3 px-5 after:content-[''] after:w-3 after:shrink-0" />
+      {/* On a phone scrolled sideways to the screen's edges, with room after the last; wrapped from a tablet's width, so
+          Rensa is never cut at the column's edge (Lars, 2026-12-09). */}
+      <FilterChips {...filters} className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-3 px-5 after:content-[''] after:w-3 after:shrink-0 sm:flex-wrap sm:after:hidden" />
     </div>
   );
 }

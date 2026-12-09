@@ -44,7 +44,7 @@ en händelse." A row is a **händelse** (English: event).
   "+ Presentation" makes one with the event's title, from a presentation template picked when there are any, and opens
   it (Lars, 2026-11-28; the same button is Tabell's column Presentation; Lars, 2026-11-30: not Skärm). Presentations without a date fold into one row at the top of Lista. An
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
-- **Search and quick filters**, under the title, always on a computer (Lars, 2026-12-08: behind 🔍 from 2026-12-07, and always before), on a phone once 🔍 opens them; its ✕ on a computer empties the search and turns the filters off, shown while there is something to empty; each with its icon, adding up: a search through the titles, places, descriptions and what
+- **Search and quick filters**, under the title, always on a computer (Lars, 2026-12-08: behind 🔍 from 2026-12-07, and always before), on a phone once 🔍 opens them, on a computer without ✕ (Lars, 2026-12-09: one way to clear each thing, the field's own ⓧ its text and Rensa the filters; Escape the one, then the other); each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
   variant A of a mockup), a month above the list or the table (each week's number at its row's left; Lars, 2026-12-08), which then shows that month, or a day tapped in it, the
   past too, the chip showing what it has chosen ("December", "Idag", "tors 5 november") with ✕ while it is on; filters
@@ -53,7 +53,13 @@ en händelse." A row is a **händelse** (English: event).
   missing someone, went: Lars, 2026-11-29, what is missing is not to be pointed at); **Lokaler**, while the church
   has a room (Lars, 2026-12-08: beside Kalendrar, over Vecka alone before), the rooms ticked in a list in a dropdown
   under a chip that says which are shown, Alla lokaler, one room's name or how many, the events without a room a box
-  of their own (Utan lokal), an event shown while one of its rooms is, in Lista, Tabell and Vecka alike. The quick filters are this device's, as the view is; the search is not kept.
+  of their own (Utan lokal), an event shown while one of its rooms is, in Lista, Tabell and Vecka alike. Kalendrar's and
+  Lokaler's lists start with Markera alla (Lars, 2026-12-09; Kalendrar had Visa alla after its list before): ticked
+  while all are, half while some are, a tick turning them all on and, with all on, off. On a computer the filters wrap
+  rather than scroll sideways, so Rensa is never cut (Lars, 2026-12-09). The quick filters are this device's, as the view is; the search is not kept. The view, the search and
+  the filters, Datum's month or day too, are also in the address, to be bookmarked (Lars, 2026-12-09; `startUrl.ts`):
+  an address that names them shows them over the device's, and the page writes what it shows into it without a step
+  in the history; Vecka's week is not in it.
 - **On a phone** (Lars, 2026-12-06, variant D of a mockup: the page took too much room, and the search is seldom
   used; the heading row the same on a computer since 2026-12-07, the search not since 2026-12-08) the church's name is in the bar beside the logo, in place of the app's name, and Inställningar in the picture's
   menu under the name rather than a cog (Lars, 2026-12-07; in ⋯ before). Under the bar one row: Lista and Vecka at its left, and at its right the search and ⋯ in one capsule (calmer

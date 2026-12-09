@@ -4,6 +4,7 @@ import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { Dropdown, MENU_ITEM } from '../../ui/Dropdown.tsx';
+import { TICK_ROW } from '../../ui/filterChip.ts';
 import { CheckIcon, ChevronDownIcon } from '../../ui/icons.tsx';
 import { calendars as calendarsView, CALENDAR_READS, type Calendar } from './data.ts';
 import { toneOf } from './tones.ts';
@@ -47,7 +48,7 @@ export function CalendarTicks({ calendars, isOn, onFlip }: { calendars: Calendar
     <ul aria-label={t('calendars.title')} className="space-y-0.5">
       {calendars.map((c) => (
         <li key={c.id}>
-          <label className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]">
+          <label className={TICK_ROW}>
             <input type="checkbox" className="size-4 cursor-pointer" style={{ accentColor: toneOf(c.color).accent }} checked={isOn(c.id)} onChange={() => onFlip(c.id)} />
             <span className="truncate">{c.name}</span>
           </label>

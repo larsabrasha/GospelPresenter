@@ -1,9 +1,10 @@
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { CHIP, CHIP_OFF, CHIP_ON, POPOVER, usePopover } from '../../ui/filterChip.ts';
+import { CHIP, CHIP_OFF, CHIP_ON, POPOVER, TICK_ROW, usePopover } from '../../ui/filterChip.ts';
 import { ChevronDownIcon } from '../../ui/icons.tsx';
 import type { Room } from './data.ts';
 import { NO_ROOM } from './week.ts';
+import { TickAll } from './TickAll.tsx';
 import { roomName } from './WeekDay.tsx';
 
 // Lokaler among the start page's filters (docs/planning.md, "Search and quick filters"; Lars, 2026-12-08: beside
@@ -20,7 +21,7 @@ function RoomChecks({ rooms, hidden, onFlip }: { rooms: Room[]; hidden: Readonly
     <ul aria-label={t('rooms.title')} className="space-y-0.5">
       {roomIds(rooms).map((id) => (
         <li key={id}>
-          <label className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]">
+          <label className={TICK_ROW}>
             <input type="checkbox" className="size-4 cursor-pointer" checked={!hidden.has(id)} onChange={() => onFlip(id)} />
             <span className="truncate">{roomName(rooms, id)}</span>
           </label>
@@ -45,6 +46,7 @@ export function RoomFilter({ rooms, hidden, onHidden }: { rooms: Room[]; hidden:
       </AppButton>
       {open && (
         <div ref={box} role="dialog" aria-label={t('rooms.title')} className={POPOVER} style={style}>
+          <TickAll all={!hidden.size} none={!shown.length} onAll={(on) => onHidden(on ? [] : roomIds(rooms))} />
           <RoomChecks rooms={rooms} hidden={hidden} onFlip={flip} />
         </div>
       )}

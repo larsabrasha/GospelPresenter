@@ -53,3 +53,6 @@ export function usePopover(width: number) {
   const style = at ? { top: at.top, left: at.left, width, maxWidth: 'calc(100vw - 16px)' } : undefined;
   return { open: !!at, toggle, close: () => setAt(null), button, box, style };
 }
+
+/** A row of a dropdown's list of boxes to tick (Kalendrar, Lokaler): the box and its name, lit under the pointer. */
+export const TICK_ROW = 'flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]';

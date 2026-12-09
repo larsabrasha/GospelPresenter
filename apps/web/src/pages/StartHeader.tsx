@@ -4,6 +4,7 @@ import { Dropdown, MENU_ITEM } from '../ui/Dropdown.tsx';
 import { ArrowDownTrayIcon, CalendarIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, PrinterIcon, SearchIcon, TableCellsIcon } from '../ui/icons.tsx';
 import { href } from '../ui/router.ts';
 import { IconSegmented } from '../ui/ViewPicker.tsx';
+import type { StartView } from './startUrl.ts';
 
 // The start page's heading row (docs/planning.md, "One list"; Lars, 2026-11-28): Lista, Tabell and Vecka as icons
 // (Kalender is a filter), ⋯ for what is done seldom, and + for Ny händelse. Since variant D of a mockup (Lars,
@@ -12,8 +13,6 @@ import { IconSegmented } from '../ui/ViewPicker.tsx';
 // capsule is ⋯ alone (Lars, 2026-12-08). A phone has the church's name in the bar in place of a
 // heading, and Inställningar in the picture's menu.
 
-export type StartView = 'list' | 'table' | 'week';
-export const START_VIEWS: StartView[] = ['list', 'table', 'week'];
 
 /** The views as icons; a phone has no room for Tabell's columns, so Lista and Vecka there. */
 export function StartViews({ value, onChange, phone }: { value: StartView; onChange: (v: StartView) => void; phone: boolean }) {
