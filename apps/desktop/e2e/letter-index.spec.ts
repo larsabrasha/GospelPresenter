@@ -12,7 +12,9 @@ test.afterEach(async () => {
 });
 
 const LETTERS = 'ABCDEFGHIJKLMNOPRSTUVWYÅÄÖ'.split('');
-const song = (letter: string) => ({ name: `${letter}-sång.pro`, mimeType: 'application/octet-stream', buffer: Buffer.from(pro({ name: `${letter}-sång`, groups: [{ id: 'v', name: 'Verse 1', slides: [letter] }] })) });
+const song = (name: string) => ({ name: `${name}.pro`, mimeType: 'application/octet-stream', buffer: Buffer.from(pro({ name, groups: [{ id: 'v', name: 'Verse 1', slides: [name] }] })) });
+/** Three songs a letter: more than a long list draws at first (ui/growing.ts), so the last letters are not drawn yet. */
+const SONGS = LETTERS.flatMap((letter) => [1, 2, 3].map((n) => song(`${letter}-sång ${n}`)));
 
 test('a finger dragged down the index jumps Sånger to the letter under it, shown big while it is held', async () => {
   host = await launch();
@@ -23,7 +25,7 @@ test('a finger dragged down the index jumps Sånger to the letter under it, show
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await page.setViewportSize({ width: 390, height: 844 });
   await openAdmin(page, 'Sånger');
-  await page.getByTestId('pro-file').setInputFiles(LETTERS.map(song));
+  await page.getByTestId('pro-file').setInputFiles(SONGS);
   const index = page.getByRole('navigation', { name: 'Register' });
   await expect(index.getByRole('button')).toHaveCount(LETTERS.length);
   // Scrolled to the list's start, once nothing slides any more, the index stands at the top of the screen.
@@ -45,4 +47,12 @@ test('a finger dragged down the index jumps Sånger to the letter under it, show
   expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   await page.mouse.up();
   await expect(index.locator('[aria-hidden="true"]')).toHaveCount(0);
+
+  // A letter not drawn yet is drawn, and jumped to, at a finger put on it.
+  const last = (await index.getByRole('button', { name: 'Ö', exact: true }).boundingBox())!;
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByRole('heading', { name: 'Ö', exact: true })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Ö-sång 3' })).toBeInViewport();
 });

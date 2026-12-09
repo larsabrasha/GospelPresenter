@@ -124,6 +124,32 @@ Vecka's week holds about 14 events, and its search and filters took 2-15 ms befo
 - The window's start is mostly the host's whole pull (above); its 22 000 changes also synced faster, as each page
   of them no longer drew the list again.
 
+## The libraries (2026-12-09)
+
+`apps/desktop/e2e/library-performance.spec.ts`, with Sånger's 3 000 songs, each with an author and a verse; Bilder,
+Videor, Ljud, Biblar, Bildspel and Överlägg are drawn by the same page (ui/Library.tsx). Medians in ms as above; each
+flow starts from Sånger opened afresh.
+
+| Flow                                                       | Before | After | Before, 4× | After, 4× |
+| ---------------------------------------------------------- | -----: | ----: | ---------: | --------: |
+| Opened from Teman                                          |    192 |    20 |        767 |        44 |
+| A search (one song left)                                   |    264 |    25 |      1 031 |        26 |
+| The search emptied                                         |    186 |     5 |        744 |        18 |
+| Välj on / off                                              | 127/208 |  3/4 |    502/887 |     11/13 |
+| A song changed on another device, until it shows           |    116 |    39 |        324 |        41 |
+| Scrolled to the end, every row drawn                       |      – |   240 |          – |       877 |
+| A song changed on another device, every row drawn          |    116 |   112 |        324 |       339 |
+
+- **A library draws from its top as far as it is seen**, as the start page's Lista (`useGrowing`): 3 000 songs were
+  3 000 rows, each with its ⋯ menu, drawn again at every tick in Välj. With Sånger's letters, the sections are cut
+  where the rows drawn end; a letter jumped to in the index along the edge (a touch screen's) draws the rows down to it
+  first.
+- **The items are found, sorted and put in sections only when the items, the search or the order change**, not at
+  every draw.
+- The rows are not memoised: the pages hand a library new functions at every draw, which a row would have to be
+  told to ignore, a search's highlight among them. Once a library is scrolled to its end, every row drawn, a change
+  costs what it did before.
+
 ## Left as it is
 
 - **A search's first key on the start page** reads every event with its fields from the database (about 100 ms

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { t } from '../i18n.ts';
 import { AppButton } from './AppButton.tsx';
 import { useTrySave } from './AutoSave.tsx';
@@ -22,6 +23,7 @@ import { HoldMenu } from './RemoveMenu.tsx';
 import { SelectButtons, SelectionBar, Tick, useSelection } from './Selecting.tsx';
 import { SortMenu, useStoredChoice } from './SortMenu.tsx';
 import { useToast } from './Toast.tsx';
+import { FIRST, useGrowing } from './growing.ts';
 
 // Sånger, Biblar, Bilder, Ljud and Videor alike (Lars, 2026-11-04: "härma iOS 27"): the title, the search under it,
 // the items as a list (Files) or a grid (Photos), how many in grey under them, and + floating at the bottom right.
@@ -116,13 +118,35 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
   const [chosenView, setView] = useView(`${p.testId}:layout`, p.layout);
   const view: View = p.switchable ? chosenView : p.layout;
   const sort = p.sorts?.find((s) => s.key === sortKey);
-  const found = p.search ? p.search.shown : p.items?.filter((i) => matches(query, i.name, ...(p.words?.(i) ?? [])));
-  // A search keeps its own order, best hit first, as Sånger's does.
-  const shown = sort && !(p.search && searching(query)) ? found?.toSorted(sort.compare) : found;
   const searchingNow = searching(query);
-  const sections = p.sections && shown && !searchingNow && (!p.sorts || sort?.sections) ? p.sections(shown) : null;
-  /** The items as they stand on the page, for a Shift-click's range. */
-  const order = (sections ? sections.flatMap((s) => s.items) : (shown ?? [])).map((i) => i.id);
+  // Found, sorted and put in sections only when the items, the search or the order change, not at every draw (a tick in
+  // Välj, a menu opened): 3 000 songs sorted took 10 ms, at a tablet's speed 40. The page's functions are new at every
+  // draw but do the same, so they are not among what is watched.
+  const { shown, sections, order } = useMemo(() => {
+    const found = p.search ? p.search.shown : p.items?.filter((i) => matches(query, i.name, ...(p.words?.(i) ?? [])));
+    // A search keeps its own order, best hit first, as Sånger's does.
+    const sorted = sort && !(p.search && searchingNow) ? found?.toSorted(sort.compare) : found;
+    const parts = p.sections && sorted && !searchingNow && (!p.sorts || sort?.sections) ? p.sections(sorted) : null;
+    // The items as they stand on the page, for a Shift-click's range.
+    return { shown: sorted, sections: parts, order: (parts ? parts.flatMap((s) => s.items) : (sorted ?? [])).map((i) => i.id) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's functions do the same at every draw (above).
+  }, [p.items, p.search?.shown, query, sort?.key]);
+  // Drawn from the top as far as it is seen and a screen more, the rest as the page scrolls to them (ui/growing.ts).
+  const grow = useGrowing<HTMLDivElement>(shown?.length ?? 0);
+  const drawnSections = useMemo(() => {
+    let left = grow.shown;
+    return sections?.flatMap((s) => {
+      const items = s.items.slice(0, Math.max(0, left));
+      left -= s.items.length;
+      return items.length ? [{ ...s, items }] : [];
+    });
+  }, [sections, grow.shown]);
+  /** A letter's section, drawn first if it is not yet, at the top of the view. */
+  const jump = (key: string) => {
+    const at = sections!.findIndex((s) => s.key === key);
+    flushSync(() => grow.drawTo(sections!.slice(0, at + 1).reduce((n, s) => n + s.items.length, FIRST)));
+    document.getElementById(`${p.testId}-${key}`)?.scrollIntoView({ block: 'start' });
+  };
   const pickedItems = (p.items ?? []).filter((i) => picked.has(i.id));
   const lookedIndex = looking ? (shown ?? []).findIndex((i) => i.id === looking) : -1;
   const lookedAt = lookedIndex >= 0 ? { item: shown![lookedIndex]!, before: shown![lookedIndex - 1], after: shown![lookedIndex + 1] } : null;
@@ -373,24 +397,29 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
         </EmptySmall>
       )}
       {!!p.items?.length && shown && !shown.length && (p.noMatch ? <p className="px-5 text-sm text-stone-400">{p.noMatch}</p> : <NoMatch query={query} />)}
-      {sections && !!sections.length ? (
-        <div className="flex gap-1">
-          <ul className="flex-1 min-w-0 space-y-4" aria-label={p.title}>
-            {sections.map((s) => (
-              <li key={s.key} id={`${p.testId}-${s.key}`} className="space-y-1.5 scroll-mt-4">
-                <h2 className={CAPTION}>{s.title}</h2>
-                {list(s.items)}
-              </li>
-            ))}
-          </ul>
-          {/* The index along the edge, as Contacts' on an iPhone: a tap or a drag jumps to the caption. Only on a touch
-              screen, where a long list is slow to scroll; with a mouse or a trackpad, as Contacts on a Mac, there is none. */}
-          {shown!.length >= INDEX_FROM && (
-            <LetterIndex sections={sections} label={t('songs.index')} jump={(key) => document.getElementById(`${p.testId}-${key}`)?.scrollIntoView({ block: 'start' })} />
-          )}
+      {!!shown?.length && (
+        <div>
+          <div ref={grow.list}>
+            {sections && drawnSections && !!sections.length ? (
+              <div className="flex gap-1">
+                <ul className="flex-1 min-w-0 space-y-4" aria-label={p.title}>
+                  {drawnSections.map((s) => (
+                    <li key={s.key} id={`${p.testId}-${s.key}`} className="space-y-1.5 scroll-mt-4">
+                      <h2 className={CAPTION}>{s.title}</h2>
+                      {list(s.items)}
+                    </li>
+                  ))}
+                </ul>
+                {/* The index along the edge, as Contacts' on an iPhone: a tap or a drag jumps to the caption. Only on a touch
+                    screen, where a long list is slow to scroll; with a mouse or a trackpad, as Contacts on a Mac, there is none. */}
+                {shown.length >= INDEX_FROM && <LetterIndex sections={sections} label={t('songs.index')} jump={jump} />}
+              </div>
+            ) : (
+              list(shown.slice(0, grow.shown), p.title)
+            )}
+          </div>
+          <div ref={grow.room} aria-hidden="true" />
         </div>
-      ) : (
-        !!shown?.length && list(shown, p.title)
       )}
       {/* The count after the last row, as Photos has it, where a long library ends; a short one shows its count itself
           (Lars, 2026-11-05: "1 bild" alone in the middle of the page). */}

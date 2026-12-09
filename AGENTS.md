@@ -45,7 +45,8 @@ timing specs go flaky under load).
   the page, component or text changed finds them; a spec a `docs/scenarios.md` row names for it counts too.
 - `journeys.spec.ts` only when a change crosses features on a Sunday: live, the outputs, sync, presenting.
 - `performance.spec.ts` only when a change can change speed: long lists, search, sync, the database, startup;
-  `start-performance.spec.ts` the same for the start page's Lista, Tabell and Vecka.
+  `start-performance.spec.ts` the same for the start page's Lista, Tabell and Vecka, `library-performance.spec.ts` for
+  the libraries (ui/Library.tsx).
 - The whole suite only for a change every page shares: `ui/` building blocks, the router, the db schema, sync,
   the desktop host.
 - The answer says which specs ran, and which were left out.

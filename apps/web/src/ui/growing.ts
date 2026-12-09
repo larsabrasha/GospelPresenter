@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 // A long list drawn from its top only as far as it is seen (2026-12-09: Tabell's 1 000 coming events took half a second
 // to draw, at a tablet's speed two and a half): the rows down to a screen below the view at once, more as the page
@@ -7,11 +7,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 // stays, so what was drawn keeps its focus and its state.
 
 /** Rows drawn at first, whatever the view. */
-const FIRST = 30;
+export const FIRST = 30;
 
 /**
- * How many of `count` rows to draw (`shown`), and two refs: `list`, round the rows drawn, and `room`, an empty element
- * after it, given the height of the rows not drawn.
+ * How many of `count` rows to draw (`shown`), two refs: `list`, round the rows drawn, and `room`, an empty element
+ * after it, given the height of the rows not drawn; and `drawTo`, which draws at least so many (a jump down the list).
  */
 export function useGrowing<T extends HTMLElement>(count: number) {
   const [drawn, setDrawn] = useState(FIRST);
@@ -38,5 +38,6 @@ export function useGrowing<T extends HTMLElement>(count: number) {
       removeEventListener('resize', measure);
     };
   }, [count, shown]);
-  return { shown, list, room };
+  const drawTo = useCallback((n: number) => setDrawn((was) => Math.max(was, n)), []);
+  return { shown, list, room, drawTo };
 }
