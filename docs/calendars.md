@@ -31,8 +31,8 @@ Built in the core and the server (schema 35, global schema 16, the feeds, MCP) a
   template's to start with.
 - **The start page**: a filter Kalendrar among the filters, a list to tick under Markera alla, for Lista, Tabell and Vecka alike,
   kept on the device as the other filters are. Lista and Tabell show each row in its calendar's colour while the church
-  has two or more: a faint tint over the row and a stripe at its left, Tabell's on its date and time that stay in view
-  (Lars, 2026-12-10, from a mockup, in place of a column Kalender: the colours are soon learnt); no dot before the title
+  has two or more: a faint tint over the row (Lars, 2026-12-10, from a mockup, in place of a column Kalender: the colours
+  are soon learnt; no stripe at its left, Lars the same day); no dot before the title
   (Lars, 2026-12-08: it did not fit there). The calendar's name is said to a screen reader after the title.
 - **Vecka** colours its blocks by calendar (Lars, 2026-12-07, in place of by room), with one calendar too: then they are
   all one colour. The rooms stay a filter, each block names its rooms, and a room taken twice at once is still ringed in

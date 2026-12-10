@@ -58,7 +58,8 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
     },
     [db, trySave],
   );
-  if (!data) return <div className={CARD}><div className="loading-line px-4 py-3 text-stone-400">{loadingText()}</div></div>;
+  // The rows wait for the calendars too, so each is drawn in its colour at once, not white first (Lars, 2026-12-10).
+  if (!data || !allCalendars) return <div className={CARD}><div className="loading-line px-4 py-3 text-stone-400">{loadingText()}</div></div>;
   // Nothing to show: the text in the page's reading column, where Lista has it (Lars, 2026-12-07), not the table's width.
   if (!data.rows.length)
     return (
@@ -115,14 +116,12 @@ type Row = TableData['rows'][number];
  */
 const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSave, calendar }: { e: Row; columns: string[]; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined }) {
   const tile = e.date ? tileOf(e.date) : null;
-  // The calendar's tint on every cell, a row's own background being a cell's in a table; the stripe on the first,
-  // which stays in view as the table scrolls sideways (and keeps its surface under the tint, so nothing shows through).
-  const tone = calendar && toneOf(calendar.color);
-  const first = tone && rowLook(tone);
-  const rest = tone && rowLook(tone, false);
+  // The calendar's tint on every cell, a row's own background being a cell's in a table; the sticky first keeps its
+  // surface under the tint, so nothing shows through it as the table scrolls sideways.
+  const look = calendar && rowLook(toneOf(calendar.color));
   return (
     <tr>
-      <td className={`${TD} sticky left-0 z-10 bg-surface`} style={first}>
+      <td className={`${TD} sticky left-0 z-10 bg-surface`} style={look}>
         <a href={href({ page: 'event', id: e.id })} title={e.date ? fullDate(e.date) : undefined} className="block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit hover:text-sky-600">
           {/* In columns of their own widths, so the days, the months and the times line up row under row
               (Lars, 2026-12-07): the weekday, a Sunday's red as Lista's (Lars, 2026-12-10), the day's number to the
@@ -136,7 +135,7 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
           <span className="text-stone-400 ml-2">{e.time ?? t('event.allDay')}</span>
         </a>
       </td>
-      <td className={TD} style={rest}>
+      <td className={TD} style={look}>
         <a href={href({ page: 'event', id: e.id })} className="block px-2 py-2 font-medium no-underline text-inherit hover:text-sky-600 min-w-40">
           {e.title || <span className="text-stone-400 font-normal">{t('calendar.untitled')}</span>}
           {calendar && <span className="sr-only">{`, ${calendar.name}`}</span>}
@@ -153,7 +152,7 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
         return (
           <td
             key={c}
-            style={rest}
+            style={look}
             className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
             onClick={(ev) => {
               if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
@@ -172,7 +171,7 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
       })}
       {/* The last column (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
           fields' chips are (Lars, 2026-11-30). */}
-      <td className={`${TD} px-2`} style={rest}>
+      <td className={`${TD} px-2`} style={look}>
         <PresentationButton e={e} />
       </td>
     </tr>

@@ -17,7 +17,8 @@ export function RowChevron() {
 
 /**
  * CARD unclipped, for rows with a ⋯ menu: a clipping card held the menu to itself, and one of a single row cut it to
- * nothing (Lars, 2026-12-08, Kalendrar on staging). A row with a background rounds its own corners.
+ * nothing (Lars, 2026-12-08, Kalendrar on staging). A row with a background rounds its own corners, as the card's
+ * inside is round (its radius less its 0.5px border: a whole radius left a white sliver at the corner, 2026-12-10).
  */
 export const MENU_CARD = 'bg-surface dark:text-stone-100 rounded-xl border-[0.5px] border-separator';
 
@@ -70,7 +71,7 @@ export function ListLinkRow({
 }) {
   return (
     // The row is the hover's, edge to edge, the control after the link too (Lars, 2026-11-07: it stopped short of it).
-    <li style={style} className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-xl last:rounded-b-xl ${ROW_HOVER}`}>
+    <li style={style} className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-[calc(var(--radius-xl)-0.5px)] last:rounded-b-[calc(var(--radius-xl)-0.5px)] ${ROW_HOVER}`}>
       <a
         {...nav}
         href={href}

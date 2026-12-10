@@ -231,6 +231,9 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId;
   // What this window presents may be past, or another month's: looked up among all.
   const ownLive = useDataReading((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation], ['presentations'])?.find((p) => p.id === livePresentation);
+  // Drawn once the calendars are read too: before, a row showed white, or an event of a calendar unticked showed, for
+  // the moment until they were (Lars, 2026-12-10).
+  const ready = page && counts && churchCalendars;
   const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
   // The plain coming list, with the undated row at its top; a filter or a search shows what it finds.
   const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && !hidden.size && !hiddenRooms.size && view !== 'week';
@@ -368,7 +371,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       {importing === 'sheet' && <ImportDialog today={today} onClose={() => setImporting(false)} />}
       {importing === 'calendar' && <IcsImportDialog today={today} admin={manageTemplates} onClose={() => setImporting(false)} />}
       {printing}
-      {(!page || !counts) && (
+      {!ready && (
         <div className={CARD}>
           <div className="loading-line px-4 py-3 text-stone-400">{loadingText()}</div>
         </div>
@@ -383,7 +386,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
           </div>
         </EmptyPicture>
       )}
-      {page && counts && !empty && (
+      {ready && !empty && (
         <div className={sheet ? 'flex-1 min-h-0 flex flex-col space-y-4' : 'space-y-4'}>
           {view === 'list' && plain && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && !!shown?.length && <EventList rows={shown} today={today} liveId={livePresentation} />}

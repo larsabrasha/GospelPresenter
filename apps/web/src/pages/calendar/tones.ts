@@ -34,9 +34,6 @@ export const freeColor = (taken: { color: number }[]) => Array.from({ length: TO
 
 /**
  * A row of Lista or Tabell in its calendar's colour (Lars, 2026-12-10, from a mockup): a faint tint laid over the row's
- * own background, so its hover and a sticky cell's surface still show under it, and a stripe of the colour at its left.
+ * own background, so its hover and a sticky cell's surface still show under it; no stripe at its left (Lars, 2026-12-10).
  */
-export const rowLook = (tone: Tone, stripe = true): CSSProperties => ({
-  backgroundImage: `linear-gradient(${tone.accent}14, ${tone.accent}14)`,
-  ...(stripe ? { boxShadow: `inset 4px 0 0 ${tone.accent}` } : {}),
-});
+export const rowLook = (tone: Tone): CSSProperties => ({ backgroundImage: `linear-gradient(${tone.accent}14, ${tone.accent}14)` });
