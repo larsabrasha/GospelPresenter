@@ -47,5 +47,18 @@ export const EVENT_LIMITS = {
 /** What an entry says: its text, or the person's name. */
 export const entryText = (e: FieldEntry): string => ('person' in e ? e.name : e.text);
 
+/** A field's entries as stored (JSON), those that do not read left out. */
+export function entriesOf(json: unknown): FieldEntry[] {
+  let v: unknown;
+  try {
+    v = typeof json === 'string' ? JSON.parse(json) : [];
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(v)) return [];
+  const isEntry = (e: Record<string, unknown>) => typeof e.text === 'string' || (typeof e.person === 'string' && typeof e.name === 'string');
+  return v.filter((e): e is FieldEntry => typeof e === 'object' && e !== null && isEntry(e as Record<string, unknown>));
+}
+
 /** Whether a field still needs someone: nothing is in it (docs/planning.md, "Missing"). */
 export const isMissing = (entries: readonly FieldEntry[]): boolean => entries.length === 0;

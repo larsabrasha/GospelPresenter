@@ -122,3 +122,68 @@ export type SongSnapshot = z.infer<typeof snapshotSchema>;
 export function parseSongSnapshot(data: string): SongSnapshot {
   return snapshotSchema.parse(readStoredJson(data));
 }
+
+/**
+ * At most this many versions per event and per presentation; the oldest go (docs/planning.md, "History"). Fewer than
+ * a song's: an event passes, and every version is on every device.
+ */
+export const HISTORY_VERSION_LIMIT = 20;
+
+/**
+ * An event's or a dated presentation's history is kept until this many days after its (last) day; then it goes, and
+ * none is kept again. A presentation without a date keeps its history.
+ */
+export const HISTORY_DAYS = 30;
+
+const entrySchema = z.union([z.object({ person: z.string(), name: z.string() }), z.object({ text: z.string() })]);
+const eventSnapshotSchema = z.object({
+  title: z.string(),
+  date: z.string().nullable(),
+  time: z.string().nullable(),
+  endDate: z.string().nullable(),
+  endTime: z.string().nullable(),
+  place: z.string().nullable(),
+  rooms: z.array(z.object({ id: z.string(), name: z.string() })),
+  description: z.string().nullable(),
+  note: z.string().nullable(),
+  visibility: z.string(),
+  calendarId: z.string().nullable(),
+  renter: z.string().nullable(),
+  renterContact: z.string().nullable(),
+  fields: z.array(z.object({ id: z.string(), name: z.string(), entries: z.array(entrySchema) })),
+});
+
+/** What an event's version keeps: what it holds, its rooms by name as they were, and its fields in order. */
+export type EventSnapshot = z.infer<typeof eventSnapshotSchema>;
+
+export function parseEventSnapshot(data: string): EventSnapshot {
+  return eventSnapshotSchema.parse(readStoredJson(data));
+}
+
+const presentationSnapshotSchema = z.object({
+  name: z.string(),
+  eventDate: z.string().nullable(),
+  time: z.string().nullable(),
+  location: z.string().nullable(),
+  description: z.string().nullable(),
+  themeId: z.string().nullable(),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      type: z.enum(['song', 'bible', 'image', 'audio', 'video', 'custom', 'header']),
+      title: z.string(),
+      sourceId: z.string(),
+      arrangementId: z.string().nullable(),
+      content: z.string().nullable(),
+      overlayId: z.string().nullable(),
+      note: z.string().nullable(),
+    }),
+  ),
+});
+
+/** What a presentation's version keeps: its details and theme, and its running order, each item whole, in order. */
+export type PresentationSnapshot = z.infer<typeof presentationSnapshotSchema>;
+
+export function parsePresentationSnapshot(data: string): PresentationSnapshot {
+  return presentationSnapshotSchema.parse(readStoredJson(data));
+}

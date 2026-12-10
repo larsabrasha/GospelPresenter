@@ -1,7 +1,7 @@
 import { blob, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { calendars, eventFields, eventRooms, events, rooms } from './schema-events.ts';
+import { calendars, eventFields, eventRooms, events, eventVersions, rooms } from './schema-events.ts';
 
-export { calendars, eventFields, eventRooms, events, rooms };
+export { calendars, eventFields, eventRooms, events, eventVersions, rooms };
 
 // An organisation's synced tables (spec 02 and 03, milestone 1 subset). Every
 // synced table has a single text primary key `id`, so the change log and the
@@ -175,6 +175,20 @@ export const presentationItems = sqliteTable('presentation_items', {
   /** A comment on the item for those who run it ("Solosång, men texten ska visas ändå"), shown in the running order
    * only, never on a screen (spec 03 2f); null for none. */
   note: text('note'),
+});
+
+/**
+ * A presentation as it was before a change (docs/planning.md, "History"; Lars, 2026-12-10): its details, theme and
+ * running order, as JSON (`PresentationSnapshot`). Only the server writes these, as an event's (`event_versions`).
+ */
+export const presentationVersions = sqliteTable('presentation_versions', {
+  id: text('id').primaryKey(),
+  presentationId: text('presentation_id')
+    .notNull()
+    .references(() => presentations.id),
+  userId: text('user_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+  data: text('data').notNull(),
 });
 
 /**
@@ -423,6 +437,7 @@ export const schema = {
   ccliEntries,
   presentations,
   presentationItems,
+  presentationVersions,
   bibles,
   orgSettings,
   images,
@@ -436,6 +451,7 @@ export const schema = {
   eventFields,
   rooms,
   eventRooms,
+  eventVersions,
   bibleTexts,
   bibleBlobs,
   mediaBlobs,
@@ -445,7 +461,7 @@ export const schema = {
 };
 
 /** Synced tables in parent-before-child order. */
-export const syncedTables = [labels, songs, songParts, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, themes, calendars, events, eventFields, rooms, eventRooms];
+export const syncedTables = [labels, songs, songParts, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, themes, calendars, events, eventFields, rooms, eventRooms, eventVersions, presentationVersions];
 
 export type Label = typeof labels.$inferSelect;
 export type Song = typeof songs.$inferSelect;

@@ -37,6 +37,9 @@ export type Route =
   | { page: 'presentation'; id: string; remote?: boolean; session?: string | null }
   /** An event's page, or an event template's (`/calendar/{id}`). */
   | { page: 'event'; id: string }
+  /** An event's history (`/calendar/{id}/history`), pushed in from its page as a song's is. */
+  | { page: 'eventHistory'; id: string }
+  | { page: 'presentationHistory'; id: string }
   /** The event templates (`/calendar/templates`), for an Admin. */
   | { page: 'eventTemplates' }
   /** A member as a field names them (`/calendar/people/{id}`): their coming events. */
@@ -174,6 +177,7 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
   if (first === 'songs' && id) return { page: 'song', id };
   // `/live/{id}` was the address while presenting until 2026-10-30, with `remote=1`; its links still open.
   if ((first === 'presentations' || first === 'live') && id) {
+    if (first === 'presentations' && third === 'history') return { page: 'presentationHistory', id };
     const remote = query.get('remote');
     if (remote !== 'true' && remote !== '1') return { page: 'presentation', id };
     return { page: 'presentation', id, remote: true, session: query.get('session') };
@@ -182,6 +186,7 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
   if (first === 'calendar') {
     if (id === 'templates') return { page: 'eventTemplates' };
     if (id === 'people' && third) return { page: 'person', id: third };
+    if (id && third === 'history') return { page: 'eventHistory', id };
     // `/calendar` alone was Kalender's own page: the start page has the events now (docs/planning.md, "One list").
     return id ? { page: 'event', id } : { page: 'presentations' };
   }
@@ -251,6 +256,8 @@ export function href(r: Route): string {
       if (r.remote && r.session) q.set('session', r.session);
       return q.size ? `/presentations/${encodeURIComponent(r.id)}?${q}` : `/presentations/${encodeURIComponent(r.id)}`;
     }
+    case 'presentationHistory':
+      return `/presentations/${encodeURIComponent(r.id)}/history`;
     case 'overlay':
       return `/admin/overlays/${encodeURIComponent(r.id)}`;
     case 'customSlides':
@@ -267,6 +274,8 @@ export function href(r: Route): string {
       return `/templates/${encodeURIComponent(r.id)}`;
     case 'event':
       return `/calendar/${encodeURIComponent(r.id)}`;
+    case 'eventHistory':
+      return `/calendar/${encodeURIComponent(r.id)}/history`;
     case 'eventTemplates':
       return '/calendar/templates';
     case 'person':

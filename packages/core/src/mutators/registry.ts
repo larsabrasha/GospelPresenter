@@ -213,6 +213,8 @@ import {
 import { createCalendar, createCalendarArgs, deleteCalendar, deleteCalendarArgs, moveCalendar, moveCalendarArgs, updateCalendar, updateCalendarArgs } from './calendars.ts';
 import { createRoom, createRoomArgs, deleteRoom, deleteRoomArgs, renameRoom, renameRoomArgs, setEventRooms, setEventRoomsArgs } from './rooms.ts';
 import { setEventRental, setEventRentalArgs, setRentals, setRentalsArgs } from './rentals.ts';
+import { restoreEventVersion, restoreEventVersionArgs } from './event-history.ts';
+import { restorePresentationVersion, restorePresentationVersionArgs } from './presentation-history.ts';
 import { setRemoteControlArgs, setRemoteControl, setTimeZone, setTimeZoneArgs } from './org-settings.ts';
 import {
   createDisplayArgs,
@@ -369,6 +371,8 @@ export const mutators = {
   deleteCalendar: m(deleteCalendarArgs, deleteCalendar),
   setRentals: m(setRentalsArgs, setRentals),
   setEventRental: m(setEventRentalArgs, setEventRental),
+  restoreEventVersion: m(restoreEventVersionArgs, restoreEventVersion),
+  restorePresentationVersion: m(restorePresentationVersionArgs, restorePresentationVersion),
   createEventFromPresentation: m(createEventFromPresentationArgs, createEventFromPresentation),
   importEvents: m(importEventsArgs, importEvents),
   probeWriteThenThrow: m(probeArgs, probeWriteThenThrow),

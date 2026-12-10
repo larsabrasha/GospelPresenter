@@ -23,8 +23,8 @@ const [orgTables, orgIndexes] = (() => {
 })();
 const orgDdl = [...orgTables, ...orgIndexes];
 
-/** Today's tables as a file before version 31 had them: no rooms. */
-const before31 = orgDdl.filter((s) => !/ (rooms|event_rooms)\b/.test(s));
+/** Today's tables as a file before version 31 had them: no rooms, nor an event's history (36). */
+const before31 = orgDdl.filter((s) => !/ (rooms|event_rooms|event_versions|presentation_versions)\b/.test(s));
 
 /** Today's tables as a file before version 29 had them: no events. */
 const before29 = before31.filter((s) => !/ (events|event_fields)\b/.test(s));
@@ -247,7 +247,7 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
       schemaMetaDdl,
       'INSERT INTO _schema (one, version) VALUES (1, 28)',
       ...serverSyncDdl,
-      ...serverChangeTriggers().filter((s) => !/ON (events|event_fields|rooms|event_rooms)\b|sync_(events|event_fields|rooms|event_rooms)_/.test(s)),
+      ...serverChangeTriggers().filter((s) => !/ON (events|event_fields|rooms|event_rooms|event_versions|presentation_versions)\b|sync_(events|event_fields|rooms|event_rooms|event_versions|presentation_versions)_/.test(s)),
       `INSERT INTO presentations (id, name, event_date, updated_at) VALUES ('P', 'Gudstjänst', '2026-11-29', 1)`,
     ]);
 

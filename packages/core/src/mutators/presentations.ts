@@ -2,9 +2,10 @@ import { and, asc, count, eq, gt, gte, max, ne, sql } from 'drizzle-orm';
 import { FIELD_RULES, MAX_VERSES_PER_ITEM } from '../mutation.ts';
 import { z } from 'zod';
 import { BIBLE_ITEM_LIMITS, BIBLE_LIMITS, bibleItemTitle, splitBibleSlides, type BibleItemContent } from '../bible.ts';
-import { overlays, presentationItems, presentations, songArrangements, songs } from '../schema.ts';
+import { overlays, presentationItems, presentations, presentationVersions, songArrangements, songs } from '../schema.ts';
 import { ORIGINAL_ARRANGEMENT } from '../slides.ts';
 import { eventFollowsPresentation, titleFollowsName } from './event-link.ts';
+import { keepPresentationVersion } from './presentation-versions.ts';
 import { requireTheme } from './themes.ts';
 import { id, LIMITS, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 
@@ -49,6 +50,7 @@ export const renamePresentationArgs = z.object({ id, name });
 /** Renames a presentation; a template is renamed with `updateTemplate`. */
 export async function renamePresentation(tx: Tx, a: z.output<typeof renamePresentationArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManagePresentations');
+  await keepPresentationVersion(tx, a.id, ctx);
   await tx
     .update(presentations)
     .set({ name: a.name, updatedAt: changedAt(ctx) })
@@ -72,11 +74,13 @@ export async function updatePresentation(tx: Tx, a: z.output<typeof updatePresen
   }
   const { id: presentationId, ...fields } = a;
   const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
-  if (Object.keys(set).length)
+  if (Object.keys(set).length) {
+    await keepPresentationVersion(tx, presentationId, ctx);
     await tx
       .update(presentations)
       .set({ ...set, updatedAt: changedAt(ctx) })
       .where(and(eq(presentations.id, presentationId), eq(presentations.isTemplate, false)));
+  }
   // Its date, time and place are its event's: written there too, the event made or let go (docs/planning.md).
   if (['eventDate', 'time', 'location'].some((k) => k in set)) await eventFollowsPresentation(tx, presentationId, changedAt(ctx), ctx);
   if ('name' in set) await titleFollowsName(tx, presentationId, changedAt(ctx), ctx);
@@ -86,7 +90,7 @@ export async function updatePresentation(tx: Tx, a: z.output<typeof updatePresen
  * The arrangement if it is one of the song's, or Original (its parts in their own order, SONG-R58), else null: the item
  * then shows the song's default, its first arrangement.
  */
-async function ownArrangement(tx: Tx, songId: string, arrangementId: string | null | undefined): Promise<string | null> {
+export async function ownArrangement(tx: Tx, songId: string, arrangementId: string | null | undefined): Promise<string | null> {
   if (!arrangementId) return null;
   if (arrangementId === ORIGINAL_ARRANGEMENT) return ORIGINAL_ARRANGEMENT;
   const [arr] = await tx
@@ -159,6 +163,7 @@ export async function changePresentation(tx: Tx, presentationId: string, ctx: Mu
   const [p] = await tx.select({ isTemplate: presentations.isTemplate }).from(presentations).where(eq(presentations.id, presentationId));
   if (!p) throw new MutationError('not-found', 'presentation not found');
   if (p.isTemplate) requirePermission(ctx, 'ManageTemplates');
+  await keepPresentationVersion(tx, presentationId, ctx);
   await tx.update(presentations).set({ updatedAt: changedAt(ctx) }).where(eq(presentations.id, presentationId));
 }
 
@@ -410,6 +415,7 @@ export async function purgeRows(tx: Tx, presentationId: string, isTemplate: bool
     .where(and(eq(presentations.id, presentationId), eq(presentations.isTemplate, isTemplate)));
   if (!p) return; // already gone (or of the other kind): nothing to do
   if (p.deletedAt === null) throw new MutationError('not-in-trash', `${isTemplate ? 'template' : 'presentation'} is not in the trash`);
+  await tx.delete(presentationVersions).where(eq(presentationVersions.presentationId, presentationId));
   await tx.delete(presentationItems).where(eq(presentationItems.presentationId, presentationId));
   await tx.delete(presentations).where(eq(presentations.id, presentationId));
 }

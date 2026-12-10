@@ -85,6 +85,21 @@ export const rooms = sqliteTable('rooms', {
   updatedAt: integer('updated_at'),
 });
 
+/**
+ * An event as it was before a change (docs/planning.md, "History"; Lars, 2026-12-10): what it holds, its rooms and its
+ * fields, as JSON (`EventSnapshot`). Only the server writes these, as it does a song's (`song_versions`); `userId` is
+ * whose change it was kept before, `createdAt` when that change came.
+ */
+export const eventVersions = sqliteTable('event_versions', {
+  id: text('id').primaryKey(),
+  eventId: text('event_id')
+    .notNull()
+    .references(() => events.id),
+  userId: text('user_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+  data: text('data').notNull(),
+});
+
 /** A room an event (or a template) takes, its id `{event id}~{room id}`, the same on every device. */
 export const eventRooms = sqliteTable('event_rooms', {
   id: text('id').primaryKey(),

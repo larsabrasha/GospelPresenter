@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 35;
+export const SCHEMA_VERSION = 36;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -97,6 +97,20 @@ const calendarsDdl = [
   `UPDATE events SET calendar_id = '${FIRST_CALENDAR_ID}' WHERE calendar_id IS NULL`,
 ];
 
+/** An event's history (docs/planning.md, "History", schema 36): as it was before each change, as `song_versions` a song's. */
+const eventVersionsDdl = [
+  `CREATE TABLE IF NOT EXISTS event_versions (id TEXT PRIMARY KEY NOT NULL, event_id TEXT NOT NULL REFERENCES events(id),
+     user_id TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS event_versions_by_event ON event_versions (event_id, created_at)',
+];
+
+/** A presentation's history (docs/planning.md, "History", schema 36), as an event's. */
+const presentationVersionsDdl = [
+  `CREATE TABLE IF NOT EXISTS presentation_versions (id TEXT PRIMARY KEY NOT NULL, presentation_id TEXT NOT NULL
+     REFERENCES presentations(id), user_id TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS presentation_versions_by_presentation ON presentation_versions (presentation_id, created_at)',
+];
+
 const videoFilesDdl = `CREATE TABLE IF NOT EXISTS video_files (hash TEXT PRIMARY KEY NOT NULL, size INTEGER NOT NULL, received INTEGER NOT NULL,
      used_at INTEGER NOT NULL)`;
 
@@ -152,6 +166,8 @@ export const orgDdl: string[] = [
   eventWeekdayDdl,
   ...roomsDdl,
   ...calendarsDdl,
+  ...eventVersionsDdl,
+  ...presentationVersionsDdl,
   ...orgIndexes,
 ];
 
@@ -285,6 +301,8 @@ export const orgMigrations: Record<number, string[]> = {
   34: [eventWeekdayDdl],
   // Calendars: an event is in one of the church's, which a calendar link may choose among (Lars, 2026-12-07).
   35: calendarsDdl,
+  // An event's and a presentation's history, as a song's: what each was before a change (Lars, 2026-12-10).
+  36: [...eventVersionsDdl, ...presentationVersionsDdl],
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

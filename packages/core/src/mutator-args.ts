@@ -28,7 +28,7 @@ export const MUTATOR_VERSIONS = {
   createEvent: 1, updateEvent: 1, trashEvent: 1, restoreEvent: 1, purgeEvent: 1,
   addEventField: 1, updateEventField: 1, moveEventField: 1, removeEventField: 1,
   linkEventPresentation: 1, createPresentationForEvent: 1, setTemplatePresentation: 1, createRoom: 1, renameRoom: 1, deleteRoom: 1, setEventRooms: 1, createEventFromPresentation: 1, importEvents: 1,
-  setRentals: 1, setEventRental: 1,
+  setRentals: 1, setEventRental: 1, restoreEventVersion: 1, restorePresentationVersion: 1,
   createCalendar: 1, updateCalendar: 1, moveCalendar: 1, deleteCalendar: 1,
   probeWriteThenThrow: 1,
 } as const;
@@ -178,6 +178,8 @@ interface AllMutatorArgs {
   setEventRooms: { eventId: string; roomIds: string[]; at: number };
   setRentals: { on: boolean };
   setEventRental: { id: string; renter: string | null; contact?: string | null; at: number };
+  restoreEventVersion: { eventId: string; versionId: string; at: number };
+  restorePresentationVersion: { presentationId: string; versionId: string; at: number };
   createEventFromPresentation: { presentationId: string; eventId: string; at: number };
   importEvents: { events: ImportedEventArgs[]; at: number; calendarId?: string };
   createCalendar: { id: string; name: string; color: number; at: number };

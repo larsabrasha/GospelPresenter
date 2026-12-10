@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { can } from '../permissions.ts';
-import { audios, customSlides, images, presentationItems, presentations, songs, videos } from '../schema.ts';
+import { audios, customSlides, images, presentationItems, presentations, presentationVersions, songs, videos } from '../schema.ts';
 import { TRASH_RETENTION_MS } from '../trash.ts';
 import type { MutatorCtx, Tx } from './base.ts';
 import { deleteSongRows } from './songs.ts';
@@ -40,7 +40,9 @@ async function purgeTrashedUntil(tx: Tx, cutoff: number, ctx: MutatorCtx) {
     if (!can(ctx.role, permission)) continue;
     // A subquery, not a list of ids: a Durable Object binds at most 100 values a statement.
     const expired = and(eq(presentations.isTemplate, isTemplate), isNotNull(presentations.deletedAt), lte(presentations.deletedAt, cutoff));
-    await tx.delete(presentationItems).where(inArray(presentationItems.presentationId, tx.select({ id: presentations.id }).from(presentations).where(expired)));
+    const gone = tx.select({ id: presentations.id }).from(presentations).where(expired);
+    await tx.delete(presentationVersions).where(inArray(presentationVersions.presentationId, gone));
+    await tx.delete(presentationItems).where(inArray(presentationItems.presentationId, gone));
     await tx.delete(presentations).where(expired);
   }
   // Events and their templates, as presentations and theirs (docs/planning.md).

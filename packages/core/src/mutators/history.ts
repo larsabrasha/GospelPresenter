@@ -6,6 +6,7 @@ import { parsePartIds } from '../slides.ts';
 import { id, MutationError, requirePermission, type MutatorCtx, type Tx, isNewArrangement, keepOriginal } from './base.ts';
 import { ensureLabel } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
+import { keepVersion, type VersionRows } from './versions.ts';
 
 // Song history (spec 02 SONG-R20–R23 as decided in D9 and on 2026-10-31). Before the server runs a
 // change to a song, it keeps the song as it was: the whole song, so a restore brings back its fields,
@@ -48,28 +49,19 @@ async function snapshotOf(tx: Tx, songId: string): Promise<SongSnapshot | null> 
  */
 export async function keepSongVersion(tx: Tx, songId: string, ctx: MutatorCtx, always = false) {
   if (ctx.now === undefined) return;
-  const now = ctx.now;
   const snapshot = await snapshotOf(tx, songId);
   // A song with no parts yet is a new one being written: nothing in it to go back to.
   if (!snapshot?.parts.length) return;
-  const data = JSON.stringify(snapshot);
-  const [newest] = await tx
-    .select({ userId: songVersions.userId, createdAt: songVersions.createdAt, data: songVersions.data })
-    .from(songVersions)
-    .where(eq(songVersions.songId, songId))
-    .orderBy(desc(songVersions.createdAt), desc(songVersions.id))
-    .limit(1);
-  if (newest?.data === data) return;
-  if (newest && !always && newest.userId === ctx.userId && now - newest.createdAt < SONG_VERSION_WINDOW_MS) return;
-  let versionId = `${songId}@${now}`;
-  for (let n = 2; (await tx.select({ id: songVersions.id }).from(songVersions).where(eq(songVersions.id, versionId))).length; n++) versionId = `${songId}@${now}:${n}`;
-  await tx.insert(songVersions).values({ id: versionId, songId, userId: ctx.userId, createdAt: now, name: snapshot.name, data });
-  const kept = await tx
-    .select({ id: songVersions.id })
-    .from(songVersions)
-    .where(eq(songVersions.songId, songId))
-    .orderBy(desc(songVersions.createdAt), desc(songVersions.id));
-  for (const v of kept.slice(SONG_VERSION_LIMIT)) await tx.delete(songVersions).where(eq(songVersions.id, v.id));
+  const newestFirst = [desc(songVersions.createdAt), desc(songVersions.id)];
+  const rows: VersionRows = {
+    newest: async () =>
+      (await tx.select({ userId: songVersions.userId, createdAt: songVersions.createdAt, data: songVersions.data }).from(songVersions).where(eq(songVersions.songId, songId)).orderBy(...newestFirst).limit(1))[0],
+    has: async (versionId) => (await tx.select({ id: songVersions.id }).from(songVersions).where(eq(songVersions.id, versionId))).length > 0,
+    ids: async () => (await tx.select({ id: songVersions.id }).from(songVersions).where(eq(songVersions.songId, songId)).orderBy(...newestFirst)).map((v) => v.id),
+    insert: async (v) => void (await tx.insert(songVersions).values({ ...v, songId, name: snapshot.name })),
+    remove: async (versionId) => void (await tx.delete(songVersions).where(eq(songVersions.id, versionId))),
+  };
+  await keepVersion(rows, songId, JSON.stringify(snapshot), ctx, { limit: SONG_VERSION_LIMIT, windowMs: SONG_VERSION_WINDOW_MS, always });
 }
 
 /** `keepSongVersion` for a change that names a part. */

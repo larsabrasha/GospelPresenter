@@ -2,13 +2,15 @@ import { and, asc, count, eq, isNotNull, isNull, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { EVENT_LIMITS, VISIBILITIES } from '../calendar.ts';
 import { FIELD_RULES } from '../mutation.ts';
-import { eventFields, eventRooms, events, presentations, rooms } from '../schema.ts';
+import { eventFields, eventRooms, events, eventVersions, presentations, rooms } from '../schema.ts';
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
 import { eventDescription, eventLocation, eventTime } from './presentations.ts';
 import { updateLinkedEvents } from './event-link.ts';
 import { calendarNow, firstCalendar } from './calendars.ts';
 import { mayChangeRental, requireRentalRight } from './rentals.ts';
 import { copyTemplate } from './templates.ts';
+import { keepEventVersion } from './event-versions.ts';
+import { keepPresentationVersion } from './presentation-versions.ts';
 
 // ------------------------------------------------------------------ the calendar (docs/planning.md)
 
@@ -67,13 +69,22 @@ export async function editable(tx: Tx, eventId: string, ctx: MutatorCtx): Promis
   return row;
 }
 
+/** `editable`, the event then kept in its history as it is (event-versions.ts): for a change to what it holds. */
+export async function changeable(tx: Tx, eventId: string, ctx: MutatorCtx): Promise<EventRow | undefined> {
+  const row = await editable(tx, eventId, ctx);
+  if (row) await keepEventVersion(tx, eventId, ctx);
+  return row;
+}
+
 /**
  * The linked presentation takes the event's date, time and place (docs/planning.md, "One date"), and its title and
  * description (Lars, 2026-11-29: one name and one description): a blank title leaves the name it has, as a
  * presentation needs one, and an event with no description leaves the presentation's, which the info sheet shows then.
  */
-async function followPresentation(tx: Tx, row: EventRow, at: number) {
+async function followPresentation(tx: Tx, row: EventRow, at: number, ctx: MutatorCtx) {
   if (!row.presentationId || row.isTemplate) return;
+  // A change to the presentation too: kept in its history as it was (presentation-versions.ts).
+  await keepPresentationVersion(tx, row.presentationId, ctx);
   const named = row.title.trim();
   await tx
     .update(presentations)
@@ -88,9 +99,9 @@ async function whereOf(tx: Tx, row: EventRow): Promise<string | null> {
 }
 
 /** An event's rooms changed, or a room's name: its presentation takes the place anew. */
-export async function placeChanged(tx: Tx, eventId: string, at: number) {
+export async function placeChanged(tx: Tx, eventId: string, at: number, ctx: MutatorCtx) {
   const row = await eventOf(tx, eventId);
-  if (row) await followPresentation(tx, row, at);
+  if (row) await followPresentation(tx, row, at, ctx);
 }
 
 async function nextSort(tx: Tx, eventId: string): Promise<{ n: number; sort: number }> {
@@ -150,7 +161,7 @@ export async function createEvent(tx: Tx, a: z.output<typeof createEventArgs>, c
   if (!(await copyTemplate(tx, presentation, ctx))) return;
   await tx.update(events).set({ presentationId: a.presentationId }).where(eq(events.id, a.id));
   // Its place with the template's rooms in it, as the event has them.
-  await placeChanged(tx, a.id, a.at);
+  await placeChanged(tx, a.id, a.at, ctx);
 }
 
 export const setTemplatePresentationArgs = z.object({ id, presentationId: id.nullable(), at: z.number().int() });
@@ -196,7 +207,7 @@ export const updateEventArgs = z.object({ id, ...details, date: isoDate.optional
  * presentation follows the date, time and place. A template has no date.
  */
 export async function updateEvent(tx: Tx, a: z.output<typeof updateEventArgs>, ctx: MutatorCtx) {
-  const row = await editable(tx, a.id, ctx);
+  const row = await changeable(tx, a.id, ctx);
   if (!row) return;
   const { id: eventId, at, ...fields } = a;
   if (row.isTemplate && fields.date !== undefined) throw new MutationError('invalid-args', 'a template has no date');
@@ -208,7 +219,7 @@ export async function updateEvent(tx: Tx, a: z.output<typeof updateEventArgs>, c
     .update(events)
     .set({ ...set, updatedAt: at })
     .where(eq(events.id, eventId));
-  if (['date', 'time', 'place', 'title', 'description'].some((k) => k in set)) await followPresentation(tx, { ...row, ...set } as EventRow, at);
+  if (['date', 'time', 'place', 'title', 'description'].some((k) => k in set)) await followPresentation(tx, { ...row, ...set } as EventRow, at, ctx);
 }
 
 export const trashEventArgs = z.object({ id, at: z.number().int() });
@@ -232,6 +243,7 @@ export async function purgeEvent(tx: Tx, a: z.output<typeof purgeEventArgs>, ctx
 }
 
 async function deleteEventRows(tx: Tx, eventId: string) {
+  await tx.delete(eventVersions).where(eq(eventVersions.eventId, eventId));
   await tx.delete(eventFields).where(eq(eventFields.eventId, eventId));
   await tx.delete(eventRooms).where(eq(eventRooms.eventId, eventId));
   await tx.delete(events).where(eq(events.id, eventId));
@@ -254,16 +266,17 @@ export async function addEventField(tx: Tx, a: z.output<typeof addEventFieldArgs
   if (!(await editable(tx, a.eventId, ctx))) return;
   const [existing] = await tx.select({ id: eventFields.id }).from(eventFields).where(eq(eventFields.id, a.id));
   if (existing) return;
+  await keepEventVersion(tx, a.eventId, ctx);
   const { n, sort } = await nextSort(tx, a.eventId);
   limit(n >= EVENT_LIMITS.fieldsPerEvent, 'fields');
   await tx.insert(eventFields).values({ id: a.id, eventId: a.eventId, name: a.name, sort, entries: JSON.stringify(a.entries ?? []) });
 }
 
-/** The field and the event it is on, by one who may change that event. */
+/** The field and the event it is on, by one who may change that event, which is kept in its history first. */
 async function editableField(tx: Tx, fieldId: string, ctx: MutatorCtx) {
   const [field] = await tx.select().from(eventFields).where(eq(eventFields.id, fieldId));
   if (!field) return undefined;
-  return (await editable(tx, field.eventId, ctx)) ? field : undefined;
+  return (await changeable(tx, field.eventId, ctx)) ? field : undefined;
 }
 
 export const updateEventFieldArgs = z.object({ id, name: fieldName.optional(), entries: entries.optional() });
@@ -306,7 +319,7 @@ async function presentationOf(tx: Tx, presentationId: string) {
 async function link(tx: Tx, row: EventRow, presentationId: string, at: number, ctx: MutatorCtx) {
   await updateLinkedEvents(tx, and(eq(events.presentationId, presentationId), ne(events.id, row.id)), { presentationId: null, updatedAt: at }, ctx);
   await tx.update(events).set({ presentationId, updatedAt: at }).where(eq(events.id, row.id));
-  await followPresentation(tx, { ...row, presentationId }, at);
+  await followPresentation(tx, { ...row, presentationId }, at, ctx);
 }
 
 export const linkEventPresentationArgs = z.object({ eventId: id, presentationId: id.nullable(), at: z.number().int() });

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { EVENT_LIMITS } from '../calendar.ts';
 import { eventRooms, rooms } from '../schema.ts';
 import { id, limit, requirePermission, type MutatorCtx, type Tx } from './base.ts';
-import { editable, placeChanged } from './events.ts';
+import { changeable, placeChanged } from './events.ts';
 
 // The church's rooms (docs/planning.md, "Rooms"; Lars, 2026-11-29): a name each, kept by an Admin, and the ones an
 // event (or a template) takes, beside its place as free text.
@@ -24,7 +24,7 @@ export const renameRoomArgs = z.object({ id, name: roomName, at: z.number().int(
 export async function renameRoom(tx: Tx, a: z.output<typeof renameRoomArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageOrganizationSettings');
   await tx.update(rooms).set({ name: a.name, updatedAt: a.at }).where(eq(rooms.id, a.id));
-  for (const e of await tx.select({ eventId: eventRooms.eventId }).from(eventRooms).where(eq(eventRooms.roomId, a.id))) await placeChanged(tx, e.eventId, a.at);
+  for (const e of await tx.select({ eventId: eventRooms.eventId }).from(eventRooms).where(eq(eventRooms.roomId, a.id))) await placeChanged(tx, e.eventId, a.at, ctx);
 }
 
 export const deleteRoomArgs = z.object({ id, at: z.number().int() });
@@ -34,7 +34,7 @@ export async function deleteRoom(tx: Tx, a: z.output<typeof deleteRoomArgs>, ctx
   const taken = await tx.select({ eventId: eventRooms.eventId }).from(eventRooms).where(eq(eventRooms.roomId, a.id));
   await tx.delete(eventRooms).where(eq(eventRooms.roomId, a.id));
   await tx.delete(rooms).where(eq(rooms.id, a.id));
-  for (const e of taken) await placeChanged(tx, e.eventId, a.at);
+  for (const e of taken) await placeChanged(tx, e.eventId, a.at, ctx);
 }
 
 export const setEventRoomsArgs = z.object({ eventId: id, roomIds: z.array(id).max(EVENT_LIMITS.rooms), at: z.number().int() });
@@ -43,11 +43,11 @@ export const setEventRoomsArgs = z.object({ eventId: id, roomIds: z.array(id).ma
  * `{event id}~{room id}`); a room not there is passed over.
  */
 export async function setEventRooms(tx: Tx, a: z.output<typeof setEventRoomsArgs>, ctx: MutatorCtx) {
-  if (!(await editable(tx, a.eventId, ctx))) return;
+  if (!(await changeable(tx, a.eventId, ctx))) return;
   const wanted = [...new Set(a.roomIds)];
   const there = wanted.length ? await tx.select({ id: rooms.id }).from(rooms).where(inArray(rooms.id, wanted)) : [];
   const ids = there.map((r) => r.id);
   await tx.delete(eventRooms).where(and(eq(eventRooms.eventId, a.eventId), ids.length ? notInArray(eventRooms.roomId, ids) : undefined));
   for (const roomId of ids) await tx.insert(eventRooms).values({ id: `${a.eventId}~${roomId}`, eventId: a.eventId, roomId }).onConflictDoNothing();
-  await placeChanged(tx, a.eventId, a.at);
+  await placeChanged(tx, a.eventId, a.at, ctx);
 }

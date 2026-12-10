@@ -30,6 +30,8 @@ import { Output } from './pages/Output.tsx';
 import { PresentationEditor } from './pages/presentation-editor/index.ts';
 import { Presentations } from './pages/Presentations.tsx';
 import { EventPage } from './pages/calendar/EventPage.tsx';
+import { EventHistory } from './pages/calendar/EventHistory.tsx';
+import { PresentationHistory } from './pages/presentation-editor/PresentationHistory.tsx';
 import { RentalRight } from './pages/calendar/Rentals.tsx';
 import { EventTemplates } from './pages/calendar/EventTemplates.tsx';
 import { PersonPage } from './pages/calendar/PersonPage.tsx';
@@ -209,6 +211,10 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
           <Live key={`${under.id}:${under.remote ? (under.session ?? 'remote') : 'own'}`} id={under.id} role={me.role} live={live} link={link} audio={playback.audio} video={playback.video} sessionId={sessionId} remote={under.remote} session={under.session} />
         ) : under.page === 'event' ? (
           <EventPage key={under.id} id={under.id} />
+        ) : under.page === 'eventHistory' ? (
+          <EventHistory key={under.id} id={under.id} />
+        ) : under.page === 'presentationHistory' ? (
+          <PresentationHistory key={under.id} id={under.id} link={link} />
         ) : under.page === 'eventTemplates' ? (
           can(me.role, 'ManageTemplates') ? <EventTemplates /> : <Refused text={t('templates.forbidden')} />
         ) : under.page === 'person' ? (

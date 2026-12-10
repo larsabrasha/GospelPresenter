@@ -3,7 +3,8 @@ import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
-import { DANGER_ROW, Group } from '../../ui/Group.tsx';
+import { DANGER_ROW, Group, OpeningRow } from '../../ui/Group.tsx';
+import { ClockIcon } from '../../ui/icons.tsx';
 import { DetailHeader, PageContainer } from '../../ui/PageContainer.tsx';
 import { loadingText } from '../../ui/playful.ts';
 import { href, navigate } from '../../ui/router.ts';
@@ -62,6 +63,12 @@ export function EventPage({ id }: { id: string }) {
       <EventHeader page={page} backHref={back} />
       {page.isTemplate && <p className="px-4 -mt-2 text-sm text-stone-500 dark:text-stone-400">{t('event.template')}</p>}
       <EventBody page={page}>{page.isTemplate ? <TemplatePresentation page={page} /> : <EventProgram page={page} />}</EventBody>
+      {/* Its history (docs/planning.md, "History"), as a song's page opens its own; a template keeps none. */}
+      {!page.isTemplate && (
+        <Group>
+          <OpeningRow icon={{ icon: ClockIcon, colour: 'bg-stone-500' }} label={t('history.title')} href={href({ page: 'eventHistory', id })} testId="event-history" />
+        </Group>
+      )}
       <Group>
         <AppButton variant="plain" className={DANGER_ROW} onClick={remove}>
           {page.isTemplate ? t('event.deleteTemplate') : t('event.delete')}

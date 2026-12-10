@@ -3,6 +3,7 @@ import { EVENT_LIMITS } from '../calendar.ts';
 import { events, presentations } from '../schema.ts';
 import type { MutatorCtx, Tx } from './base.ts';
 import { firstCalendar } from './calendars.ts';
+import { keepEventVersion } from './event-versions.ts';
 import { requireRentalRight } from './rentals.ts';
 
 // A presentation is what shows at an event, and its date is the event's (docs/planning.md, "One date"; Lars,
@@ -25,6 +26,7 @@ export async function eventFollowsPresentation(tx: Tx, presentationId: string, a
     .where(and(eq(events.presentationId, p.id), eq(events.isTemplate, false), isNull(events.deletedAt)));
   if (linked) {
     await requireRentalRight(tx, linked.renter, ctx);
+    if (p.eventDate) await keepEventVersion(tx, linked.id, ctx);
     if (p.eventDate) await tx.update(events).set({ date: p.eventDate, time: p.time, place: p.location, updatedAt: at }).where(eq(events.id, linked.id));
     else await tx.update(events).set({ presentationId: null, updatedAt: at }).where(eq(events.id, linked.id));
     return;
@@ -64,6 +66,11 @@ export async function titleFollowsName(tx: Tx, presentationId: string, at: numbe
  * one way a presentation's change reaches its events (finding 13 of docs/security-review.md).
  */
 export async function updateLinkedEvents(tx: Tx, where: SQL | undefined, set: Partial<typeof events.$inferInsert>, ctx: MutatorCtx) {
-  for (const e of await tx.select({ renter: events.renter }).from(events).where(where)) await requireRentalRight(tx, e.renter, ctx);
+  // The link itself is not in an event's history; what the event holds, its title, is (event-versions.ts).
+  const holds = 'title' in set;
+  for (const e of await tx.select({ id: events.id, renter: events.renter }).from(events).where(where)) {
+    await requireRentalRight(tx, e.renter, ctx);
+    if (holds) await keepEventVersion(tx, e.id, ctx);
+  }
   await tx.update(events).set(set).where(where);
 }

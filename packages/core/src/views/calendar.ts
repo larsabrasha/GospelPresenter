@@ -1,6 +1,6 @@
 // The calendar's views (docs/planning.md): Kalender's Lista and Tabell, an event's page, the templates, what typing in a
 // field offers, a person's coming events, and the event a presentation is linked to. Worked out once for every shell.
-import { entryText, isMissing, type FieldEntry } from '../calendar.ts';
+import { entriesOf, entryText, isMissing, type FieldEntry } from '../calendar.ts';
 import { MutationError, RENTALS_SETTING } from '../mutation.ts';
 import { TIME_ZONE_SETTING, timeZoneOf } from '../time-zone.ts';
 import { argsOf, idOf, isObj, type Obj } from './serde.ts';
@@ -40,18 +40,6 @@ function eventRow(r: unknown[]) {
   const rooms = roomsOf(roomsJson);
   const where = [...rooms.map((x) => x.name), place].filter(Boolean).join(', ') || null;
   return { id, title, date, time, endDate, endTime, place, rooms, where, description, note, visibility, presentation, updatedAt, renter: renter ?? null, renterContact: renterContact ?? null, weekday: typeof weekday === 'number' ? weekday : null, calendarId: typeof calendarId === 'string' ? calendarId : null };
-}
-
-/** A field's entries as stored, those that do not read left out. */
-function entriesOf(json: unknown): FieldEntry[] {
-  let v: unknown;
-  try {
-    v = typeof json === 'string' ? JSON.parse(json) : [];
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(v)) return [];
-  return v.filter((e): e is FieldEntry => isObj(e) && (typeof e.text === 'string' || (typeof e.person === 'string' && typeof e.name === 'string')));
 }
 
 type Field = { id: string; eventId: string; name: string; entries: FieldEntry[] };
@@ -170,6 +158,21 @@ export async function eventView(args: unknown, sql: RunSql) {
   // The two columns after the event's and its presentation's name, the last of the row.
   const [isTemplate, deletedAt] = r.slice(-2);
   return { ...e, presentation: e.presentation ? { ...e.presentation, items } : null, isTemplate: Boolean(isTemplate), deletedAt: deletedAt ?? null, fields };
+}
+
+/** `eventHistoryView` {id}: an event's versions, newest first, each whose change it was kept before, when, and its JSON. */
+export async function eventHistoryView(args: unknown, sql: RunSql) {
+  return versionsOf(sql, 'event_versions', 'event_id', idOf(argsOf(args), 'id'));
+}
+
+/** `presentationHistoryView` {id}: the same for a presentation (docs/planning.md, "History"). */
+export async function presentationHistoryView(args: unknown, sql: RunSql) {
+  return versionsOf(sql, 'presentation_versions', 'presentation_id', idOf(argsOf(args), 'id'));
+}
+
+async function versionsOf(sql: RunSql, table: 'event_versions' | 'presentation_versions', owner: 'event_id' | 'presentation_id', ownerId: string) {
+  const rows = await sql(`SELECT id, user_id, created_at, data FROM ${table} WHERE ${owner} = ? ORDER BY created_at DESC, id DESC`, [ownerId]);
+  return rows.map(([id, userId, createdAt, data]) => ({ id: String(id), userId: String(userId), createdAt: Number(createdAt), data: String(data) }));
 }
 
 /**

@@ -5,13 +5,14 @@ import { RENTALS_SETTING } from '../mutation.ts';
 import { can } from '../permissions.ts';
 import { events, orgSettings } from '../schema.ts';
 import { id, MutationError, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
+import { keepEventVersion } from './event-versions.ts';
 
 // Uthyrning (docs/planning.md, "Rentals"; Lars, 2026-11-30): an experiment a Superadmin turns on for one church. While
 // it is on, an event with a renter is a rental, and only an Admin makes one or changes it (`editable` in events.ts asks
 // here, and so do a presentation's changes that reach its event, event-link.ts, and the trash's purge); while it is off, nothing of it shows and nothing of it is changed, and what was written stays.
 
 /** Whether the church has the experiment on. */
-async function rentalsOn(tx: Tx): Promise<boolean> {
+export async function rentalsOn(tx: Tx): Promise<boolean> {
   const [row] = await tx.select({ value: orgSettings.value }).from(orgSettings).where(eq(orgSettings.id, RENTALS_SETTING));
   return row?.value === 'on';
 }
@@ -48,6 +49,7 @@ export async function setEventRental(tx: Tx, a: z.output<typeof setEventRentalAr
   const [row] = await tx.select({ isTemplate: events.isTemplate }).from(events).where(eq(events.id, a.id));
   if (!row) return;
   requirePermission(ctx, row.isTemplate ? 'ManageTemplates' : 'ManageEvents');
+  await keepEventVersion(tx, a.id, ctx);
   const contact = a.renter === null ? { renterContact: null } : a.contact !== undefined ? { renterContact: a.contact } : {};
   await tx
     .update(events)

@@ -235,6 +235,34 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   edits such an event again. The contact is on every member's device, as all the church's data is (local-first): the
   app hides it from no one who sees the event. A rental's template is a template with the switch on.
 - **Sync and offline**: as everything else: the organisation's tables, mutators and views in `packages/core`.
+- **History** (Lars, 2026-12-10: as a song's, and as Google Docs' version history): an event's page opens Historik, a
+  row above Ta bort händelsen. Before the server runs a change to what an event holds (its title, times, place and
+  rooms, who may see it, its calendar, description, note, renter and contact, and its fields: their names, who is in
+  them and their order), it keeps the event as it was (`event_versions`, schema 36; event-versions.ts), as it keeps a
+  song: one person's changes within 30 minutes of the newest version make no new one, anyone else's do, and devices
+  write none. A change from the linked presentation (its name, date, time or place) keeps one too; the link itself and
+  the program are no part of it. The versions sync to every device, so the history reads offline; to keep that small,
+  an event keeps at most 20, and none once its last day is 30 days past: whenever the server keeps a version, the
+  history of every event past that goes (Lars chose this over a history kept on the server alone). A template and an
+  event in the trash keep none. The page lists the event as it is now (Nuvarande version) and then each version kept,
+  newest first by day, each with the time and the member whose change made it, and what that change was, "Predikan:
+  ~~Kalle~~ → Lisa"; the oldest kept says only that it is from before its time. Återställ, after a question, gives the
+  event the version: its fields with their ids, its rooms that are still there, its calendar or the one that took its
+  events; the renter and the contact only for an Admin while the church has rentals on. It keeps the event as it was
+  first, and the presentation follows as it follows any change. A rental a member may not change shows its history
+  without Återställ.
+  A presentation has its own history the same way (Lars, 2026-12-10), a row Historik in its info sheet that opens a
+  page of its own (`/presentations/{id}/history`). It keeps the presentation whole: its name, date, time, place,
+  description and theme, and its running order, each item with its title, note, arrangement and overlay
+  (`presentation_versions`, schema 36; presentation-versions.ts). Every change to these keeps one by the same rules,
+  a change from its event too; one 30 days past its date keeps none, and one without a date keeps at most the 20. The
+  page shows the running order's changes as short lines: "Lagt till: Härlig är jorden", "Tagit bort: Läsning",
+  "Flyttat: Psalm 1" (only the item moved, not those it passed), "Anteckning på Psalm 1: ~~Solo~~ → Kör". Återställ,
+  for everyone who may change presentations, gives back the items with their ids; one whose song, picture or slide
+  has gone for good since comes back shown as missing, as it is today, and an arrangement, overlay or theme removed
+  since is none. While the presentation is shown anywhere, the question says the running order changes on every
+  screen at once. The event and its presentation keep a history each: what they share (name, date, time, place)
+  shows in both, and a restore in one keeps a version in the other.
 - **Import**: a spreadsheet (xlsx or CSV; Google Sheets exported as either) with a header row: the first column is the
   date and time, the second the title, every other column a field, which an event gets where its cell is not empty. A
   cell is text, split on nothing; a cell that is exactly a member's full name is that person. Dates without a year
@@ -332,6 +360,10 @@ Availability and blocked-out dates, swapping a task with someone, scheduling peo
 task history and counts, permissions per field, phone numbers, a register of people without accounts, and inviting
 volunteers without accounts to sign in. A volunteer who only cleans or makes coffee needs no account: their name as
 text in a field, and the calendar link or an e-mail from someone who has one.
+
+An event's history thinned out as Time Machine does (every version of the last day, then one a day) in place of the
+20 newest: weighed and left until it is seen how the history is used (Lars, 2026-12-10). It would make a row's change
+span several people's, so a version would then need to keep all who changed it.
 
 ## Open
 

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ROUND_CLOSE } from '../../ui/glass.ts';
-import { CheckIcon, DocumentDuplicateIcon, MusicalNoteIcon, PencilIcon, PlusIcon, PrinterIcon, TrashIcon } from '../../ui/icons.tsx';
+import { CheckIcon, ClockIcon, DocumentDuplicateIcon, MusicalNoteIcon, PencilIcon, PlusIcon, PrinterIcon, TrashIcon } from '../../ui/icons.tsx';
+import { navigate } from '../../ui/router.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { EventInfo } from '../calendar/EventInfo.tsx';
 import { RemotePanel } from '../live/RemotePanel.tsx';
@@ -98,6 +99,12 @@ export function PresentationInfo({
           <MenuRow icon={<PrinterIcon className="size-5" />} onClick={onPrint}>
             {t('print.action')}
           </MenuRow>
+          {/* A template keeps no history (docs/planning.md, "History"). */}
+          {!p.isTemplate && (
+            <MenuRow icon={<ClockIcon className="size-5" />} onClick={() => navigate({ page: 'presentationHistory', id: p.id })}>
+              {t('history.title')}
+            </MenuRow>
+          )}
         </MenuGroup>
         {offline && <OfflineGroup presentation={p} />}
         {remote && <RemotePanel id={p.id} sessionId={remote.sessionId} always={remote.always} />}
