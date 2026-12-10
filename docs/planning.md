@@ -60,7 +60,8 @@ en händelse." A row is a **händelse** (English: event).
   rather than scroll sideways, so Rensa is never cut (Lars, 2026-12-09). The quick filters are this device's, as the view is; the search is not kept. The view, the search and
   the filters, Datum's month or day too, are also in the address, to be bookmarked (Lars, 2026-12-09; `startUrl.ts`):
   an address that names them shows them over the device's, and the page writes what it shows into it without a step
-  in the history; Vecka's week is not in it.
+  in the history, Lista unnamed as the default (Lars, 2026-12-10), so Lista with nothing on is the bare `/`; Vecka's
+  week is not in it.
 - **On a phone** (Lars, 2026-12-06, variant D of a mockup: the page took too much room, and the search is seldom
   used; the heading row the same on a computer since 2026-12-07, the search not since 2026-12-08) the church's name is in the bar beside the logo, in place of the app's name, and Inställningar in the picture's
   menu under the name rather than a cog (Lars, 2026-12-07; in ⋯ before). Under the bar one row: Lista and Vecka at its left, and at its right the search and ⋯ in one capsule (calmer

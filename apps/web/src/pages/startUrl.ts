@@ -3,7 +3,8 @@ import type { StartFlags } from './StartFilters.tsx';
 
 // The start page's view, search and filters in its address (docs/planning.md, "One list"; Lars, 2026-12-09: to be
 // bookmarked): `/?view=table&q=fika&date=2026-12&presentation=1&mine=1&rentals=1&hide-calendars=…&hide-rooms=…`. An
-// address with none of them is the start page as this device left it; the page then writes what it shows into it.
+// address with none of them is the start page as this device left it; the page then writes what it shows into it,
+// Lista, the default, unnamed (Lars, 2026-12-10: `?view=list` was noise), so Lista with nothing on is the bare `/`.
 
 export type StartView = 'list' | 'table' | 'week';
 export const START_VIEWS: StartView[] = ['list', 'table', 'week'];
@@ -45,13 +46,14 @@ export function readStartUrl(search: string): StartUrl | null {
   };
 }
 
-/** The address's query for `s`, the view always, so it names the start page as it is. */
+/** The address's query for `s`, empty for Lista with nothing on. */
 export function startSearch(s: StartUrl): string {
-  const p = new URLSearchParams({ view: s.view });
+  const p = new URLSearchParams();
+  if (s.view !== 'list') p.set('view', s.view);
   if (s.query) p.set('q', s.query);
   if (s.flags.calendar && s.date) p.set('date', s.date);
   for (const flag of ['presentation', 'mine', 'rentals'] as const) if (s.flags[flag]) p.set(flag, '1');
   if (s.flags.hiddenCalendars.length) p.set('hide-calendars', s.flags.hiddenCalendars.join(','));
   if (s.flags.hiddenRooms.length) p.set('hide-rooms', s.flags.hiddenRooms.map((id) => (id === NO_ROOM ? NONE : id)).join(','));
-  return `?${p.toString()}`;
+  return p.size ? `?${p.toString()}` : '';
 }

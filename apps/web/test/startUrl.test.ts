@@ -13,8 +13,12 @@ describe("the start page's address", () => {
     expect(readStartUrl('?other=1')).toBeNull();
   });
 
-  it('names the view always, so a bare start page is told from the device’s', () => {
-    expect(startSearch(plain)).toBe('?view=list');
+  it('is empty for Lista, the default, with nothing on', () => {
+    expect(startSearch(plain)).toBe('');
+  });
+
+  it('names a view other than Lista', () => {
+    expect(startSearch({ ...plain, view: 'week' })).toBe('?view=week');
   });
 
   it('reads back what it wrote: the view, the search, Datum’s day, the quick filters and the hidden calendars and rooms', () => {
@@ -29,7 +33,7 @@ describe("the start page's address", () => {
   });
 
   it('writes Utan lokal as none among the rooms hidden', () => {
-    expect(startSearch({ ...plain, flags: { ...plain.flags, hiddenRooms: [''] } })).toBe('?view=list&hide-rooms=none');
+    expect(startSearch({ ...plain, flags: { ...plain.flags, hiddenRooms: [''] } })).toBe('?hide-rooms=none');
   });
 
   it('leaves Datum off for a date it cannot read, and takes Lista for a view it does not know', () => {
