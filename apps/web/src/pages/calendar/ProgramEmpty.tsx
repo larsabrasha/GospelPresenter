@@ -12,8 +12,7 @@ import type { AddChoice } from '../presentation-editor/AddItemDialog.tsx';
 
 export function ProgramEmpty({ onAdd, onTemplate }: { onAdd: (choice: AddChoice) => void; onTemplate: (() => void) | null }) {
   return (
-    // CARD without its overflow-hidden: Lägg till's menu reaches past the card, not cut by it (Lars, 2026-11-30).
-    <div className={CARD.replace('overflow-hidden', '')}>
+    <div className={CARD}>
       <div className="px-8 pt-8 pb-7 flex flex-col items-center gap-2.5 text-center">
         <span aria-hidden className="size-13 rounded-full grid place-items-center bg-raised text-stone-400 dark:text-stone-500">
           <ListBulletIcon className="size-6" />

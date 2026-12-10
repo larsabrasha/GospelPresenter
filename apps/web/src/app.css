@@ -104,6 +104,13 @@
   h5 { @apply text-base/6; }
   h6 { @apply text-sm/4; }
 
+  /* Lines broken well everywhere (Lars, 2026-12-10: a centred text left a word alone under a full line): a heading's
+     lines balanced, a paragraph without one word alone on its last line, and centred text balanced as a whole. The
+     longhand, so `truncate` and `whitespace-nowrap` still keep a line whole; a browser without it breaks as before. */
+  :is(h1, h2, h3, h4, h5, h6) { text-wrap-style: balance; }
+  p { text-wrap-style: pretty; }
+  .text-center :is(p, h1, h2, h3, h4, h5, h6), :is(p, h1, h2, h3, h4, h5, h6).text-center { text-wrap-style: balance; }
+
   /* The shell: the page never scrolls, its content does (Layout/MainLayout.razor). */
   html { @apply h-dvh overscroll-none overflow-hidden bg-ground text-stone-900 dark:text-stone-100; }
   /* Light unless dark: index.html's `color-scheme: light dark` is only for the moment before this sheet. */

@@ -6,11 +6,10 @@ import type { ReactNode } from 'react';
 // card of their own: the card around them loses its background (app.css `[data-empty-list]`), so an empty list is
 // quiet and does not compete with an intro card above it (Lars, 2026-11-02). As Apple's empty states (Lars,
 // 2026-11-04): under the heading what the page is for, where no intro card says it, and the button for the first step.
-// Centred, its lines are balanced (`text-balance`): no last line of one word under a full one.
 
 /** What the page is for, in grey under the heading. */
 function Text({ text }: { text?: string }) {
-  return text ? <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-balance text-stone-400 dark:text-stone-500">{text}</p> : null;
+  return text ? <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-stone-400 dark:text-stone-500">{text}</p> : null;
 }
 
 /** The first step's buttons, under the text. */
@@ -23,7 +22,7 @@ export function EmptyPicture({ picture, title, text, children }: { picture: Reac
   return (
     <div data-empty-list className="flex flex-col items-center justify-center text-center px-6 py-12 select-none">
       {picture}
-      <h2 className="text-lg/7 font-semibold text-balance text-stone-500 dark:text-stone-400">{title}</h2>
+      <h2 className="text-lg/7 font-semibold text-stone-500 dark:text-stone-400">{title}</h2>
       <Text text={text} />
       <Actions>{children}</Actions>
     </div>
@@ -54,7 +53,7 @@ export function EmptySmall({
   return (
     <div data-empty-list className="flex flex-col items-center justify-center text-center text-sm py-12 px-6 select-none">
       {icon}
-      <p className="font-medium text-balance text-stone-500 dark:text-stone-400">{title}</p>
+      <p className="font-medium text-stone-500 dark:text-stone-400">{title}</p>
       <Text text={text} />
       <Actions>{children}</Actions>
       {dropHint && <p className="hidden pointer-fine:block mt-3 text-stone-400 dark:text-stone-500">{dropHint}</p>}
