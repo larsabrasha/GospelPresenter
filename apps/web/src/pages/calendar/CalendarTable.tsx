@@ -18,9 +18,12 @@ import { FieldEntries } from './FieldEntries.tsx';
 // in view as it scrolls sideways, the presentation last; a cell is edited where it is, all alike: one the event has no
 // field for makes it with the first name typed, and an empty one is blank, as a sheet's (Lars, 2026-12-07).
 
-const TH = 'text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 px-2 py-2 whitespace-nowrap bg-surface';
+// The columns' names kept at the top as the table scrolls (Lars, 2026-12-10), 2rem tall so a week's heading stops right
+// under them; a line under each drawn as a shadow, as a collapsed table's border stays where the row was.
+const TH = 'sticky top-0 z-20 h-8 text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 px-2 whitespace-nowrap bg-surface shadow-[inset_0_-0.5px_0_var(--color-separator)]';
 const TD = 'border-t-[0.5px] border-separator align-middle';
-const WEEK = 'text-left text-sm/5 font-semibold text-stone-500 dark:text-stone-400 px-2 pt-5 pb-2 border-t-[0.5px] border-separator bg-ground';
+// A week's heading kept under the columns' names while its events scroll by, the next one's covering it (Lars, 2026-12-10).
+const WEEK = 'sticky top-8 z-[15] text-left text-sm/5 font-semibold text-stone-500 dark:text-stone-400 px-2 pt-5 pb-2 bg-ground shadow-[inset_0_0.5px_0_var(--color-separator),inset_0_-0.5px_0_var(--color-separator)]';
 
 export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }: { scope: Scope; keep: (row: Row) => boolean; today: string; emptyText: string; emptyClassName?: string }) {
   const db = useDb();
@@ -58,13 +61,15 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
         <p className="px-5 text-sm text-stone-400">{emptyText}</p>
       </div>
     );
+  // A sheet's frozen panes (Lars, 2026-12-10: the columns' names kept in view): the card fills the page's height left
+  // and scrolls both ways itself, as a sticky row cannot stay at the page's top inside a box that scrolls sideways.
   return (
-    <div>
-      <div className={`${CARD} overflow-x-auto`}>
+    <div className="min-h-0 flex flex-col">
+      <div className={`${CARD} min-h-0 overflow-auto`}>
         <table ref={list} className="w-full text-sm border-collapse" style={{ minWidth: `${28 + data.columns.length * 10}rem` }}>
           <thead>
             <tr>
-              <th className={`${TH} sticky left-0 z-10`}>{t('calendar.column.when')}</th>
+              <th className={`${TH} left-0 z-30`}>{t('calendar.column.when')}</th>
               <th className={TH}>{t('calendar.column.title')}</th>
               {data.columns.map((c) => (
                 <th key={c} className={TH}>
@@ -89,8 +94,8 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
             </tbody>
           ))}
         </table>
+        <div ref={room} aria-hidden="true" />
       </div>
-      <div ref={room} aria-hidden="true" />
     </div>
   );
 }

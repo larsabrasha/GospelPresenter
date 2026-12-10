@@ -309,8 +309,10 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Lista's column is 720 px with the container's 12 px padding inside it; here the padding is the column's own, so
   // the heading stays put as the views change (Lars, 2026-12-07). `mx-auto` for a block, where `self-center` does nothing.
   const column = wide ? 'w-full sm:w-180 sm:px-3 self-center mx-auto' : '';
+  // Tabell as tall as the page's room under the heading, scrolling itself (CalendarTable).
+  const sheet = view === 'table' && wide;
   return (
-    <PageContainer maxWidthClass={wide ? (view === 'table' ? 'sm:w-full' : 'sm:w-full max-w-[1600px]') : undefined}>
+    <PageContainer maxWidthClass={wide ? (view === 'table' ? 'sm:w-full' : 'sm:w-full max-w-[1600px]') : undefined} className={sheet ? 'h-full' : undefined}>
       <div className={column}>
         {/* One heading row at every width (Lars, 2026-12-07: a computer as a phone): the views, the capsule of the
             search and ⋯, and +; the search on a row of its own under it, opened by 🔍 on a phone and always there on a
@@ -382,7 +384,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         </EmptyPicture>
       )}
       {page && counts && !empty && (
-        <div className="space-y-4">
+        <div className={sheet ? 'flex-1 min-h-0 flex flex-col space-y-4' : 'space-y-4'}>
           {view === 'list' && plain && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && !!shown?.length && <EventList rows={shown} today={today} liveId={livePresentation} />}
           {nothingAhead && (

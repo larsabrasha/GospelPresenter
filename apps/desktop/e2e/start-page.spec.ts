@@ -152,6 +152,36 @@ test("Tabell is by week, as Lista, each week's heading over its events, and a Su
   if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/table-weeks.png` });
 });
 
+test("Tabell keeps its columns' names, the week's heading and the dates in view as it scrolls, as a sheet's frozen panes", async () => {
+  // Arrange: more events than the window holds, each a day apart.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const rows = Array.from({ length: 40 }, (_, i) => `${fromToday(i + 1)} kl 11;Samling ${i + 1};Johan Lind`);
+  await sheetInTable(page, ['Datum och tid;Samling;Predikan', ...rows]);
+  const table = page.getByRole('table');
+  const header = table.getByRole('columnheader', { name: 'Händelse' });
+  const top = (await header.boundingBox())!.y;
+
+  // Act: the table scrolled down in its box (a hidden test window's wheel scrolls nothing).
+  await table.evaluate((t) => t.parentElement!.scrollBy(0, 1500));
+  await expect(table.getByRole('link', { name: 'Samling 1', exact: true })).not.toBeInViewport();
+
+  // Assert: the columns' names where they were, a week's heading right under them, and the page's heading in view,
+  // as the table scrolls in its own box.
+  const box = (await header.boundingBox())!;
+  expect(box.y).toBeCloseTo(top, 0);
+  const weeks = await table.locator('th[scope="rowgroup"]').evaluateAll((ths) => ths.map((th) => th.getBoundingClientRect().top));
+  expect(weeks.some((y) => Math.abs(y - (box.y + box.height)) < 1)).toBe(true);
+  await expect(page.getByRole('heading', { name: 'Lilla Kyrkan', exact: true })).toBeInViewport();
+  if (process.env.GP_SHOTS) {
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.screenshot({ path: `${process.env.GP_SHOTS}/table-frozen-${theme}.png` });
+    }
+  }
+});
+
 test("a click anywhere in an empty cell of Tabell writes there, framed as a sheet's cell", async () => {
   // Arrange: two events from a sheet, the second with no Predikan, its cell empty.
   host = await launch();
