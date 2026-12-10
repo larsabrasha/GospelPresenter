@@ -141,3 +141,9 @@ export function hoursOf(days: Day[]): { start: number; end: number } {
 
 /** A day's short name ("mån"), over its column or in a phone's strip. */
 export const weekday = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { weekday: 'short' });
+
+/** A weekday's name's colour: a Sunday's red, as an almanac's red days (Lars, 2026-12-10), the others grey. */
+export const weekdayColour = (iso: string) => (new Date(`${iso}T12:00`).getDay() === 0 ? 'text-red-600 dark:text-red-400' : 'text-stone-500 dark:text-stone-400');
+
+/** A Saturday's and a Sunday's column a shade darker in Vecka, as Apple's Calendar has them (Lars, 2026-12-10). */
+export const weekendTint = (iso: string) => ([0, 6].includes(new Date(`${iso}T12:00`).getDay()) ? 'bg-stone-950/[0.03] dark:bg-white/[0.03]' : '');

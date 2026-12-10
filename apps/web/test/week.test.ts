@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '../src/pages/calendar/data.ts';
-import { byWeek, dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
+import { byWeek, dayOf, hoursOf, mondayOf, NO_ROOM, weekdayColour, weekDays, weekendTint, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
 
 // Vecka's days and blocks (docs/planning.md, "Vecka"); the week's events are the core's `calendarListView` {week},
 // tested in packages/core/test/node/calendar.test.ts.
@@ -140,5 +140,41 @@ describe('rows by week, for Lista and Tabell', () => {
       ['2026-12-14', 1],
       ['', 2],
     ]);
+  });
+});
+
+describe("a weekday's colour", () => {
+  it('is red on a Sunday', () => {
+    // Act
+    const colour = weekdayColour('2026-12-13');
+
+    // Assert
+    expect(colour).toContain('text-red-600');
+  });
+
+  it('is grey on a Saturday', () => {
+    // Act
+    const colour = weekdayColour('2026-12-12');
+
+    // Assert
+    expect(colour).toContain('text-stone-500');
+  });
+});
+
+describe("the weekend's tint in Vecka", () => {
+  it('shades a Saturday', () => {
+    // Act
+    const tint = weekendTint('2026-12-12');
+
+    // Assert
+    expect(tint).not.toBe('');
+  });
+
+  it('leaves a Friday as it is', () => {
+    // Act
+    const tint = weekendTint('2026-12-11');
+
+    // Assert
+    expect(tint).toBe('');
   });
 });

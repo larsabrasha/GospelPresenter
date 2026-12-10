@@ -7,7 +7,7 @@ import { TRACK, useSwipe } from '../../ui/swipe.ts';
 import type { EventRow } from './data.ts';
 import { AllDay, DayColumn, HourLabels, type Look } from './WeekDay.tsx';
 import { WeekNav } from './WeekNav.tsx';
-import { addDays, dayOf, hoursOf, mondayOf, weekday, weekDays, type Day } from './week.ts';
+import { addDays, dayOf, hoursOf, mondayOf, weekday, weekdayColour, weekDays, type Day } from './week.ts';
 
 // Vecka on a phone (docs/planning.md, "Vecka"): the week as a strip of days, the day picked under it, as iOS's Calendar
 // shows them. Both are swiped (Lars, 2026-12-10, as iOS's): the strip to the week before or after, the same weekday
@@ -34,7 +34,7 @@ function Strip({ week, date, today, seen, days, look, onDay }: { week: string; d
     <div role={seen ? 'group' : undefined} aria-label={seen ? t('week.days') : undefined} inert={!seen} className="grid grid-cols-7 gap-0.5">
       {weekDays(week).map((d) => (
         <AppButton key={d} variant="plain" aria-pressed={d === date} aria-label={longDate(d)} className="h-16 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer" onClick={() => onDay(d)}>
-          <span className="text-xs text-stone-500 dark:text-stone-400">{weekday(d)}</span>
+          <span className={`text-xs ${weekdayColour(d)}`}>{weekday(d)}</span>
           <span className={`size-8 rounded-full grid place-items-center text-base font-semibold ${d === date ? (d === today ? 'bg-sky-500 text-white' : 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900') : d === today ? 'text-sky-600 dark:text-sky-400' : ''}`}>{Number(d.slice(8))}</span>
           <Dots day={days(d)} look={look} />
         </AppButton>

@@ -8,7 +8,7 @@ import { calendarOf, useCalendars } from './CalendarPill.tsx';
 import { toneOf } from './tones.ts';
 import { AllDay, DayColumn, HourLabels, type Look } from './WeekDay.tsx';
 import { roomIds } from './RoomFilter.tsx';
-import { dayOf, hoursOf, mondayOf, NO_ROOM, weekday, weekDays, weekNumber } from './week.ts';
+import { dayOf, hoursOf, mondayOf, NO_ROOM, weekday, weekdayColour, weekDays, weekendTint, weekNumber } from './week.ts';
 import { WeekNav } from './WeekNav.tsx';
 import { WeekPhone } from './WeekPhone.tsx';
 
@@ -39,7 +39,7 @@ function useMinuteOfDay(): number {
 function DayHead({ date, today }: { date: string; today: string }) {
   return (
     <span className="flex items-center justify-center gap-1.5 h-12">
-      <span className="text-[13px] text-stone-500 dark:text-stone-400">{weekday(date)}</span>
+      <span className={`text-[13px] ${weekdayColour(date)}`}>{weekday(date)}</span>
       <span className={`min-w-7 h-7 px-1 rounded-full grid place-items-center text-base font-semibold ${date === today ? 'bg-sky-500 text-white' : ''}`}>{Number(date.slice(8))}</span>
     </span>
   );
@@ -69,7 +69,7 @@ export function WeekView({ rows, week, onWeek, today, onSlot, hidden }: { rows: 
           <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b-[0.5px] border-separator">
             <span />
             {dates.map((d) => (
-              <span key={d} className="border-l-[0.5px] border-separator">
+              <span key={d} className={`border-l-[0.5px] border-separator ${weekendTint(d)}`}>
                 <DayHead date={d} today={today} />
                 {hasAllDay && <AllDay day={days[dates.indexOf(d)]!} look={look} />}
               </span>

@@ -72,6 +72,7 @@ en händelse." A row is a **händelse** (English: event).
   + is at the right of the capsule, as tall as it, as a computer has it at the right
   (Lars, 2026-12-07: it floated at the bottom right before, a second floating button beside the search of everything).
 - **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
+  Sunday's name red and Saturday's and Sunday's columns a shade darker, as Apple's Calendar has them (Lars, 2026-12-10),
   the hours 08–22 (wider when an event begins earlier or ends later), each event in its calendar's colour
   ([calendars.md](calendars.md); Lars, 2026-12-07, in place of its first room's), the rooms Lokaler leaves out
   hidden (among the filters since Lars, 2026-12-08; a chip over the week before, as iPhone's Calendar: 2026-11-30). An event in two rooms is one block naming both (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side

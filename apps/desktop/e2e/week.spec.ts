@@ -204,15 +204,16 @@ test('Vecka on a phone hides the search until 🔍, and has Lokaler among the fi
   await setUpHost(host);
   await weekWithFika(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  const before = await page.getByRole('searchbox', { name: 'Sök' }).count();
+  // No search on a phone until 🔍: waited for, as the page takes a moment to lay out the phone's top (it was read at
+  // once and failed when it had not yet).
+  await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveCount(0);
 
   // Act
   await untickRoom(page, 'Lillsalen');
   await shot(page, 'week-phone-rooms');
   await page.keyboard.press('Escape');
 
-  // Assert: no search until 🔍, Fika with Lillsalen, the chip says what is left, and the search stays while it is on.
-  expect(before).toBe(0);
+  // Assert: Fika, in Lillsalen, gone; the chip says what is left, and the search stays while it is on.
   await expect(page.getByRole('link', { name: /^Fika/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Lokaler:/ })).toContainText('Utan lokal');
   await expect(page.getByRole('searchbox', { name: 'Sök' })).toBeVisible();

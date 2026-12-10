@@ -4,7 +4,7 @@ import { DesktopIcon, GlobeIcon } from '../../ui/icons.tsx';
 import { href } from '../../ui/router.ts';
 import type { EventRow, Room } from './data.ts';
 import type { Tone } from './tones.ts';
-import { NO_ROOM, type Block, type Day } from './week.ts';
+import { NO_ROOM, weekendTint, type Block, type Day } from './week.ts';
 
 // One day of Vecka (docs/planning.md, "Vecka"): its hours, a button each to book a free one, the events' blocks in their
 // calendars' colours (docs/calendars.md; Lars, 2026-12-07, in place of their rooms'), each naming its rooms, and the
@@ -72,7 +72,7 @@ export function DayColumn({ date, day, look, start, end, row, now, onSlot }: { d
   const name = new Date(`${date}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
   const y = (m: number) => ((m - start * 60) / 60) * row;
   return (
-    <div className="relative border-l-[0.5px] border-separator" style={{ height: (end - start) * row }}>
+    <div className={`relative border-l-[0.5px] border-separator ${weekendTint(date)}`} style={{ height: (end - start) * row }}>
       {range(start, end).map((h) => (
         <AppButton
           key={h}
