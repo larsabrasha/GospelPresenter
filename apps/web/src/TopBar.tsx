@@ -288,7 +288,9 @@ export function TopBar({ me, warnings, title }: { me: Me; warnings: boolean; tit
                 {title}
               </span>
             ) : (
-              <span className="text-sm font-semibold uppercase tracking-wide whitespace-nowrap">
+              // Cut short where the bar is too narrow (a phone-wide Mac window, its traffic lights at the left), never
+              // under Beta.
+              <span className="text-sm font-semibold uppercase tracking-wide truncate">
                 <span className="text-sky-500">Gospel</span> <span className="text-sky-400">Presenter</span>
               </span>
             )}

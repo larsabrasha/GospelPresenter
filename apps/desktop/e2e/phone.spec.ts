@@ -3,7 +3,7 @@
 // the picture and Släck.
 import { expect, test, type Locator } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeInfo, createPresentation, createSong, dragTo, editInfo, openInfo, setUpHost } from './flows.ts';
+import { addSongs, closeInfo, createPresentation, createSong, dragTo, editInfo, newEventFrom, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -229,4 +229,25 @@ test('on a phone the presentation is one column before and while presenting; Lä
   // The same view stays, without the picture, ▶ back in the bar.
   await expect(picture).toHaveCount(0);
   await expect(start).toBeVisible();
+});
+
+test("in a phone-wide Mac window the app's name is cut short beside Beta, never under it", async () => {
+  // Arrange: an event's page, with the app's name in the bar (the start page shows the church's), the traffic lights
+  // taking the bar's left.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openPresentations(page);
+  await startPage(page).click();
+  await newEventFrom(page, /^Tom händelse/);
+
+  // Act: the window as wide as a phone.
+  await page.setViewportSize(PHONE);
+  await page.reload();
+
+  // Assert: the name ends before the badge begins.
+  const bar = page.locator('[data-window-bar]');
+  const name = (await bar.getByText('Presenter').locator('..').boundingBox())!;
+  const beta = (await bar.getByText('Beta', { exact: true }).boundingBox())!;
+  expect(name.x + name.width).toBeLessThanOrEqual(beta.x);
 });
