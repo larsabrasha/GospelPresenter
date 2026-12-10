@@ -215,7 +215,7 @@ export function PresentationEditor({
     // A opens the + menu, as a click from the keyboard: the first choice in focus, the arrows and ↵, or a number (Lars,
     // 2026-11-25). The menu of the + to be seen, the sidebar's or the floating one; with neither, Lägg till sång.
     else if (c.type === 'add') {
-      const plus = [...document.querySelectorAll<HTMLButtonElement>('[data-add-menu]')].find((b) => b.offsetParent !== null);
+      const plus = [...document.querySelectorAll<HTMLButtonElement>('[data-add-menu]')].find((b) => b.checkVisibility());
       if (plus) plus.click();
       else setAdding({ after: null, kind: 'songs' });
     }

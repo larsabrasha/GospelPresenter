@@ -86,7 +86,8 @@ function DialogFrame({
   const close = onClose;
   const trapTab = (e: React.KeyboardEvent) => {
     if (e.defaultPrevented) return; // Tab had a use inside (the slide editor's: the next element)
-    const all = [...box.current!.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
+    // What Tab itself reaches: shown, and not `visibility: hidden` (`offsetParent` passed over a `position: fixed` one).
+    const all = [...box.current!.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.checkVisibility({ visibilityProperty: true }) || x === document.activeElement);
     if (all.length === 0) return e.preventDefault();
     const first = all[0]!;
     const last = all[all.length - 1]!;

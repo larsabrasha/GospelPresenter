@@ -286,6 +286,27 @@ test('the app\'s keys: g and a letter go to a section, / searches it, the arrows
   await expect(page.getByTestId('live-panel')).toBeVisible();
 });
 
+test("Tab goes round a dialog's buttons: from the last to the first, and Shift+Tab back", async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett']]);
+  await page.locator('body').click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press('g');
+  await page.keyboard.press('s');
+  await expect(page.locator('[data-library-item]')).toHaveCount(1);
+  await page.keyboard.press('/');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Delete');
+  const buttons = page.getByRole('dialog', { name: 'Radera' }).getByRole('button');
+  await buttons.last().focus();
+
+  await page.keyboard.press('Tab');
+  await expect(buttons.first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(buttons.last()).toBeFocused();
+});
+
 test('⌘K searches everything: a song is added to the presentation open, opened elsewhere, and finds commands and Inställningar', async () => {
   host = await launch();
   const page = host.page;
