@@ -63,6 +63,22 @@ test('a song carries sheet music and links; the presentation gathers them for th
   await expect(viewer.getByRole('link', { name: 'Öppna i webbläsaren' })).toHaveCount(0);
 });
 
+test("a song's only material shows its ⋯ menu whole, not cut to its row", async () => {
+  // Arrange: one material, one row; the rounded group that clipped its rows cut the menu to a line (Lars, 2026-12-10).
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett']]);
+  await openMaterials(page);
+  await page.getByTestId('song-file').setInputFiles({ name: 'Piano.pdf', mimeType: 'application/pdf', buffer: onePagePdf() });
+
+  // Act
+  await page.getByRole('button', { name: 'Alternativ för Piano' }).click();
+
+  // Assert: in view whole, its box clipped by no group (a click would scroll a cut menu to it, and pass).
+  await expect(page.getByRole('menuitem', { name: 'Radera' })).toBeInViewport({ ratio: 1 });
+});
+
 test('another computer fetches a song\'s PDF when it is opened, and not before', async () => {
   host = await launch();
   await setUpHost(host);
