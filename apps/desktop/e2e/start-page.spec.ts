@@ -165,6 +165,8 @@ test("Tabell keeps its columns' names, the week's heading and the dates in view 
 
   // Act: the table scrolled down in its box (a hidden test window's wheel scrolls nothing).
   await table.evaluate((t) => t.parentElement!.scrollBy(0, 1500));
+  // scrollBy scrolls a box of overflow hidden too, which a wheel does not: the box must be one a person can scroll.
+  await expect(table.locator('..')).toHaveCSS('overflow-y', 'auto');
   await expect(table.getByRole('link', { name: 'Samling 1', exact: true })).not.toBeInViewport();
 
   // Assert: the columns' names where they were, a week's heading right under them, and the page's heading in view,

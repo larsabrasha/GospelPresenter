@@ -65,7 +65,9 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
   // and scrolls both ways itself, as a sticky row cannot stay at the page's top inside a box that scrolls sideways.
   return (
     <div className="min-h-0 flex flex-col">
-      <div className={`${CARD} min-h-0 overflow-auto`}>
+      {/* Each axis on its own: CARD's overflow-hidden wins over the shorthand overflow-auto, and the card scrolled for
+          no wheel (2026-12-10). */}
+      <div className={`${CARD} min-h-0 overflow-x-auto overflow-y-auto`}>
         <table ref={list} className="w-full text-sm border-collapse" style={{ minWidth: `${28 + data.columns.length * 10}rem` }}>
           <thead>
             <tr>
