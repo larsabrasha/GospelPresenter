@@ -165,7 +165,7 @@ export function QuickLook({
         </AppButton>
         <h2 className="flex-1 min-w-0 truncate text-center font-semibold">{name}</h2>
         {menu ? (
-          <Dropdown menuClassName="min-w-44 right-0" className="relative" button={{ className: ROUND, 'aria-label': t('images.more', { name }) }} trigger={<EllipsisIcon className="size-5" />}>
+          <Dropdown menuClassName="min-w-44" className="relative" button={{ className: ROUND, 'aria-label': t('images.more', { name }) }} trigger={<EllipsisIcon className="size-5" />}>
             {menu}
           </Dropdown>
         ) : (

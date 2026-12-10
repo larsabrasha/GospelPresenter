@@ -44,7 +44,7 @@ function ShapeMark() {
 /** Form in a computer's toolbar: the shapes, in a menu under it. */
 export function ShapeMenu({ className, onInsert }: { className: string; onInsert: (kind: NewKind) => void }) {
   return (
-    <Dropdown menuClassName="min-w-64 left-0" className="relative" button={{ className, 'aria-label': t('slideEditor.addShape'), title: t('slideEditor.shapes') }} trigger={<ShapeMark />}>
+    <Dropdown menuClassName="min-w-64" align="start" className="relative" button={{ className, 'aria-label': t('slideEditor.addShape'), title: t('slideEditor.shapes') }} trigger={<ShapeMark />}>
       <div className="grid grid-cols-3 gap-1 p-3">
         {SHAPES.map(([kind, key, look]) => (
           <AppButton key={kind} variant="plain" role="menuitem" aria-label={t(key)} title={t(key)} className={SHAPE_BUTTON} onClick={() => onInsert(kind)}>

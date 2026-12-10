@@ -3,7 +3,9 @@ import { AppButton } from './AppButton.tsx';
 
 /**
  * A menu that opens under its button, or above it when it does not fit
- * (Components/Dropdown.razor). A click
+ * (Components/Dropdown.razor). It is a popover, in the page's top layer, so no box around it that clips what overflows
+ * it can cut it, a sheet's rounded group included (Lars, 2026-12-10: Ny händelse's Kalender opened into nothing); its
+ * place is worked out here, under the button, its right edge at the button's (`align` start: its left). A click
  * outside, a choice in the menu or Escape closes it. `button` is the
  * button's own attributes: its label, its class. Opened from the keyboard,
  * focus moves to the first choice, the arrows move between the choices, and
@@ -15,50 +17,49 @@ export function Dropdown({
   children,
   menuClassName,
   className,
+  align = 'end',
 }: {
   button: ButtonHTMLAttributes<HTMLButtonElement> & { 'data-testid'?: string; 'data-add-menu'?: boolean };
   trigger: ReactNode;
   children: ReactNode;
   menuClassName?: string;
   className?: string;
+  align?: 'start' | 'end';
 }) {
   const [open, setOpen] = useState<false | 'mouse' | 'keyboard'>(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const items = () => [...(menuRef.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
 
   useEffect(() => {
     if (open === 'keyboard') menuRef.current?.querySelector<HTMLElement>(ITEMS)?.focus();
   }, [open]);
 
-  // A menu that would run off the bottom opens upward when there is more room
-  // above, and is cut to fit and scrolls otherwise (utils.js positionDropdown). The bottom is the window's, or a
-  // clipping box's around it: Inställningar's dialog cut the floating +'s menu off (Lars, 2026-11-02).
+  // Shown in the top layer and put by its button: under it, or above it when there is more room there, cut to fit and
+  // scrolled otherwise (utils.js positionDropdown), kept inside the window sideways. Put again as the page scrolls or the
+  // window changes, so it stays with its button.
   useLayoutEffect(() => {
     const menu = menuRef.current;
-    if (!open || !menu) return;
-    const margin = 8;
-    const room = visibleRoom(menu);
-    const rect = menu.getBoundingClientRect();
-    // Kept inside sideways too: a menu under a ⋯ at a grid's left edge ran off the screen (Lars, 2026-11-04), and in
-    // Inställningar's Videor it was cut by the list's scrolling box (Lars, 2026-11-06).
-    const shift = rect.left < room.left + margin ? room.left + margin - rect.left : rect.right > room.right - margin ? room.right - margin - rect.right : 0;
-    if (shift) menu.style.transform = `translateX(${shift}px)`;
-    if (rect.bottom <= room.bottom - margin) return;
-    const parent = menu.parentElement!.getBoundingClientRect();
-    const above = parent.top - room.top;
-    const below = room.bottom - parent.bottom;
-    if (above > below) {
-      Object.assign(menu.style, { top: 'auto', bottom: '100%', marginTop: '0', marginBottom: '0.25rem' });
-      if (rect.height > above - margin) Object.assign(menu.style, { maxHeight: `${above - margin}px`, overflowY: 'auto' });
-    } else {
-      Object.assign(menu.style, { maxHeight: `${below - margin}px`, overflowY: 'auto' });
-    }
-  }, [open]);
+    const anchor = root.current;
+    if (!open || !menu || !anchor) return;
+    if (!menu.matches(':popover-open')) menu.showPopover();
+    const again = () => place(menu, anchor, align);
+    again();
+    // A scroll inside the menu moves nothing.
+    const scrolled = (e: Event) => {
+      if (!menu.contains(e.target as Node)) again();
+    };
+    document.addEventListener('scroll', scrolled, true);
+    window.addEventListener('resize', again);
+    return () => {
+      document.removeEventListener('scroll', scrolled, true);
+      window.removeEventListener('resize', again);
+    };
+  }, [open, align]);
 
   // A press anywhere outside closes it. Listened for on the document rather than by a cover under the menu: a cover
   // inside a blurred sticky heading (backdrop-filter) is held to that heading, and a press beside it went through.
-  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
@@ -129,38 +130,39 @@ export function Dropdown({
         {trigger}
       </AppButton>
       {open && (
-        <>
-          <div
-            ref={menuRef}
-            className={`absolute top-full right-0 mt-1 z-[130] bg-white dark:bg-raised rounded-2xl shadow-lg border-[0.5px] border-stone-200 dark:border-stone-600 overflow-hidden ${menuClassName ?? ''}`}
-            role="menu"
-            onClick={() => close(open === 'keyboard')}
-          >
-            {children}
-          </div>
-        </>
+        <div
+          ref={menuRef}
+          // Manual: this component opens and closes it, a press outside and Escape included, as it did before.
+          popover="manual"
+          className={`m-0 text-inherit bg-white dark:bg-raised rounded-2xl shadow-lg border-[0.5px] border-stone-200 dark:border-stone-600 overflow-hidden ${menuClassName ?? ''}`}
+          role="menu"
+          onClick={() => close(open === 'keyboard')}
+        >
+          {children}
+        </div>
       )}
     </div>
   );
 }
 
-/** The part of the window `el` can be seen in: the window, cut by every box around it that clips what overflows it. */
-function visibleRoom(el: HTMLElement): { top: number; bottom: number; left: number; right: number } {
-  const room = { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
-  const clips = (overflow: string) => /hidden|auto|scroll|clip/.test(overflow);
-  for (let box = el.parentElement; box; box = box.parentElement) {
-    const style = getComputedStyle(box);
-    const r = box.getBoundingClientRect();
-    if (clips(style.overflowY)) {
-      room.top = Math.max(room.top, r.top);
-      room.bottom = Math.min(room.bottom, r.bottom);
-    }
-    if (clips(style.overflowX)) {
-      room.left = Math.max(room.left, r.left);
-      room.right = Math.min(room.right, r.right);
-    }
-  }
-  return room;
+/** Puts `menu` by `anchor`: under it, or above it when there is more room there, cut to fit; inside the window. */
+function place(menu: HTMLElement, anchor: HTMLElement, align: 'start' | 'end') {
+  const margin = 8;
+  const gap = 4;
+  Object.assign(menu.style, { inset: 'auto', maxHeight: '', overflowY: '' });
+  const a = anchor.getBoundingClientRect();
+  const { width, height } = menu.getBoundingClientRect();
+  const below = window.innerHeight - a.bottom - gap - margin;
+  const above = a.top - gap - margin;
+  const down = height <= below || below >= above;
+  const fits = Math.min(height, down ? below : above);
+  const x = align === 'start' ? a.left : a.right - width;
+  const left = Math.max(margin, Math.min(x, document.documentElement.clientWidth - margin - width));
+  Object.assign(menu.style, {
+    top: `${down ? a.bottom + gap : a.top - gap - fits}px`,
+    left: `${left}px`,
+    ...(fits < height ? { maxHeight: `${fits}px`, overflowY: 'auto' } : {}),
+  });
 }
 
 /** The choices the arrows move between, a ticked one included. */

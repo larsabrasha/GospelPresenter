@@ -207,7 +207,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
   const more = (item: T) =>
     p.manage && (
       <Dropdown
-        menuClassName="min-w-40 right-0"
+        menuClassName="min-w-40"
         className="relative shrink-0"
         button={{ className: 'size-8 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-raised-2 cursor-pointer', 'aria-label': t('images.more', { name: item.name }) }}
         trigger={<EllipsisIcon className="size-4" />}

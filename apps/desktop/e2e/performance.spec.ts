@@ -429,7 +429,8 @@ async function measureFlows(page: Page, runs: number): Promise<Flows> {
   // The presentation, from the start page; the first item is selected on open.
   f.openPresentation = await median(runs, async () => {
     await openPresentations(page);
-    await page.locator('a[href="/presentations/perf-p0"]').waitFor();
+    // The first: Visas just nu's card and its row's Presentation both lead there once it is live.
+    await page.locator('a[href="/presentations/perf-p0"]').first().waitFor();
     await helpers();
     return timeInPage(page, () => {
       window.gpGo(

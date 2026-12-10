@@ -193,6 +193,25 @@ test("the only calendar's ⋯ shows its menu whole, not cut to the row", async (
   await expect(page.getByRole('menuitem', { name: 'Ändra kalender' })).toBeInViewport({ ratio: 1 });
 });
 
+test("Ny händelse's Kalender shows its calendars whole, not cut to its row", async () => {
+  // Arrange: two calendars; the row's rounded group clipped the menu away, so a click did nothing (Lars, 2026-12-10).
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await closeAdmin(page);
+  await openPresentations(page);
+  await startPage(page).click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Tom händelse/ }).click();
+
+  // Act
+  await page.getByRole('button', { name: 'Kalender: Kalender' }).click();
+  await shot(page, 'new-event-calendar-menu');
+
+  // Assert: in view whole, its box clipped by no group (a click would scroll a cut menu to it, and pass).
+  await expect(page.getByRole('menuitemradio', { name: 'Barn och unga' })).toBeInViewport({ ratio: 1 });
+});
+
 /** The day `days` from today as iCalendar writes it, YYYYMMDD. */
 const icsDay = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
 

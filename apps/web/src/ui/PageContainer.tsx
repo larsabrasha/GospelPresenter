@@ -176,7 +176,7 @@ function Title({ title, menu, className }: { title: string; menu?: ReactNode; cl
     <h1 className={`${className.replace(/\btruncate\b/, '')} min-w-0`}>
       <Dropdown
         className="relative min-w-0"
-        menuClassName="min-w-48 left-0"
+        menuClassName="min-w-48" align="start"
         button={{ className: 'flex items-center gap-1 min-w-0 max-w-full px-1.5 py-1 rounded-lg cursor-pointer hover:bg-stone-200/70 dark:hover:bg-raised-2' }}
         trigger={
           <>
