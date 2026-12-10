@@ -163,8 +163,8 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   Gudstjänst holds the usual tasks and makes the presentation): an event made from it gets a presentation from that
   template, named for the event, linked, so Ny händelse from Gudstjänst gives the tasks and the running order in one
   tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯, a page laid out as
-  Presentationsmallar's (‹ alone, the large title with +, what they are for, the picture and Skapa mall while there are none;
-  Lars, 2026-12-07). While
+  Presentationsmallar's (Lars, 2026-12-07): ‹ and + in one row, under them the card a page in Inställningar has at its
+  top, an icon, the title and what they are for (Lars, 2026-12-10), then the picture and Skapa mall while there are none. While
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
   the device; no template is stored for a new organisation.
 - **The note** (Anteckning, schema 32; Lars, 2026-11-30): free text for those in the church only, never shown outside

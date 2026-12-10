@@ -25,7 +25,7 @@ export function EventTemplates() {
     navigate({ page: 'event', id });
   };
   return (
-    <TemplateListPage title={t('eventTemplates.title')} intro={t('eventTemplates.text')} onAdd={() => void create()} emptyTitle={t('eventTemplates.empty')} count={templates?.length}>
+    <TemplateListPage title={t('eventTemplates.title')} intro={t('eventTemplates.text')} colour="bg-pink-500" onAdd={() => void create()} emptyTitle={t('eventTemplates.empty')} count={templates?.length}>
       {templates?.map((tp) => (
         <ListLinkRow key={tp.id} href={href({ page: 'event', id: tp.id })} title={<TitleWithCalendar title={tp.title || t('calendar.untitled')} calendar={calendarsShown(list) ? calendarOf(list, tp.calendarId) : undefined} />} subtitle={[scheduleLine(tp), tp.where, tp.fields.join(', ')].filter(Boolean).join(' · ') || undefined} />
       ))}

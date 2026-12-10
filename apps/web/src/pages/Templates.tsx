@@ -114,7 +114,7 @@ export function Templates() {
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <TemplateListPage title={t('nav.templates')} intro={t('intro.templates')} onAdd={() => setCreating(true)} emptyTitle={t('templates.empty')} count={templates?.length}>
+      <TemplateListPage title={t('nav.templates')} intro={t('intro.templates')} colour="bg-violet-500" onAdd={() => setCreating(true)} emptyTitle={t('templates.empty')} count={templates?.length}>
         {templates?.map((tp) => (
           <ListLinkRow key={tp.id} href={href({ page: 'template', id: tp.id })} title={<span className="font-medium">{tp.name}</span>} />
         ))}
