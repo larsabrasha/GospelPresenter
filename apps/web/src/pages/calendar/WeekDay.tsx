@@ -37,7 +37,9 @@ export function HourLabels({ start, end, row }: { start: number; end: number; ro
 /** An event's block in its calendar's colour, naming its rooms; it opens the event. A room taken twice at once is ringed in red. */
 function EventBlock({ block, look, top, height }: { block: Block; look: Look; top: number; height: number }) {
   const { event } = block;
-  const meta = [event.time, block.rooms.map((id) => roomName(look.rooms, id)).join(', '), event.note].filter(Boolean).join(' · ');
+  // Its rooms named, none for an event without one (Lars, 2026-12-10: Utan lokal on its block was noise; the filter has it).
+  const where = block.rooms.filter((id) => id !== NO_ROOM).map((id) => roomName(look.rooms, id)).join(', ');
+  const meta = [event.time, where, event.note].filter(Boolean).join(' · ');
   return (
     <a
       href={href({ page: 'event', id: event.id })}

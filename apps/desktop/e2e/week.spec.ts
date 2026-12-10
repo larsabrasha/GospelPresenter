@@ -46,6 +46,26 @@ async function weekWithFika(page: Page, rooms = ['Lillsalen']) {
   await expect(page.getByRole('link', { name: /^Fika/ })).toBeVisible();
 }
 
+test('an event without a room shows its time alone in Vecka, not Utan lokal', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+
+  // Act: 14:00 on the week's first day, the built-in Gudstjänst, no room picked.
+  await page.getByRole('button', { name: /kl 14:00$/ }).first().click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
+  await page.getByRole('dialog', { name: 'Gudstjänst' }).getByRole('button', { name: 'Skapa', exact: true }).click();
+  await openCalendar(page);
+
+  // Assert
+  const block = page.getByRole('link', { name: /^Gudstjänst/ });
+  await expect(block).toContainText('14:00');
+  await expect(block).not.toContainText('Utan lokal');
+  await expect(page.getByRole('link', { name: /^Fika/ })).toContainText('Lillsalen');
+});
+
 test('a free hour tapped in Vecka books it: the event takes that hour and the room picked', async () => {
   // Arrange
   host = await launch();
