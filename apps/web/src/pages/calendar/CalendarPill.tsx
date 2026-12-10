@@ -22,6 +22,14 @@ export const calendarsShown = (list: Calendar[] | undefined): list is Calendar[]
 /** The calendar `id` names among `list`, the first when it names none there (as the core resolves one). */
 export const calendarOf = (list: Calendar[], id: string | null | undefined): Calendar | undefined => list.find((c) => c.id === id) ?? list[0];
 
+/**
+ * A calendar's colour as a thin, rounded bar, as Apple's Calendar marks an event in its list: beside the date of a row
+ * of Lista and Tabell (Lars, 2026-12-10, from a mockup, in place of a tint over the whole row).
+ */
+export function CalendarBar({ color, className }: { color: number; className: string }) {
+  return <span aria-hidden data-testid="calendar-bar" className={`shrink-0 w-[3px] rounded-full ${toneOf(color).dot} ${className}`} />;
+}
+
 /** A calendar's colour as a dot. */
 export function CalendarDot({ color, className = 'size-2.5' }: { color: number; className?: string }) {
   return <span aria-hidden className={`shrink-0 rounded-full ${toneOf(color).dot} ${className}`} />;

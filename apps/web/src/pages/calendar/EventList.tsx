@@ -9,9 +9,8 @@ import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
-import { calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
+import { CalendarBar, calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
 import { whenText, type Calendar, type ListRow } from './data.ts';
-import { rowLook, toneOf } from './tones.ts';
 import { byWeek, groupTitle } from './week.ts';
 import { useRentals } from './Rentals.tsx';
 
@@ -45,8 +44,12 @@ const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, r
   return (
     <ListLinkRow
       href={href({ page: 'event', id: e.id })}
-      style={calendar && rowLook(toneOf(calendar.color))}
-      start={<DateTile date={e.date} month={false} />}
+      start={
+        <>
+          <DateTile date={e.date} month={false} />
+          {calendar && <CalendarBar color={calendar.color} className="h-9" />}
+        </>
+      }
       title={
         <>
           {e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>}

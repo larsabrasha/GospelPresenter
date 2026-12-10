@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 
 // The eight colours a calendar takes (docs/calendars.md), 0 to 7 as the core keeps them (EVENT_LIMITS.calendarColors):
 // Vecka's blocks, Lista's and Tabell's rows, the dot in Ny händelse and the filters, and the tick of a calendar's box.
@@ -31,9 +30,3 @@ export const toneOf = (color: number): Tone => TONES[((Math.trunc(color) % TONES
 
 /** A new calendar's colour among `taken`'s: the first none has, else the next round. */
 export const freeColor = (taken: { color: number }[]) => Array.from({ length: TONE_COUNT }, (_, i) => i).find((i) => !taken.some((c) => c.color === i)) ?? taken.length % TONE_COUNT;
-
-/**
- * A row of Lista or Tabell in its calendar's colour (Lars, 2026-12-10, from a mockup): a faint tint laid over the row's
- * own background, so its hover and a sticky cell's surface still show under it; no stripe at its left (Lars, 2026-12-10).
- */
-export const rowLook = (tone: Tone): CSSProperties => ({ backgroundImage: `linear-gradient(${tone.accent}14, ${tone.accent}14)` });

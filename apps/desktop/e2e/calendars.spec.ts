@@ -97,7 +97,7 @@ test('Kalendrar on the start page leaves out the events of a calendar unticked, 
   await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toHaveCount(0);
 });
 
-test("Lista and Tabell show each event in its calendar's colour once the church has two calendars", async () => {
+test("Lista and Tabell mark each event with its calendar's colour once the church has two calendars", async () => {
   // Arrange: Gudstjänst in the first calendar, Barnkör in a second.
   host = await launch();
   const page = host.page;
@@ -106,24 +106,23 @@ test("Lista and Tabell show each event in its calendar's colour once the church 
   await closeAdmin(page);
   await eventIn(page, 'Gudstjänst');
   await eventIn(page, 'Barnkör', 'Barn och unga');
-  const look = (row: Locator) => row.evaluate((el) => getComputedStyle(el).backgroundImage);
+  const colour = (bar: Locator) => bar.evaluate((el) => getComputedStyle(el).backgroundColor);
 
   // Act
   await openPresentations(page);
 
-  // Assert: in Lista, each row tinted, the two apart.
+  // Assert: in Lista, a bar beside each date, the two in colours apart.
   const item = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: new RegExp(`^${title}`) }) });
-  const [service, choir] = await Promise.all([look(item('Gudstjänst')), look(item('Barnkör'))]);
-  expect(service).toContain('gradient');
+  const [service, choir] = await Promise.all([colour(item('Gudstjänst').getByTestId('calendar-bar')), colour(item('Barnkör').getByTestId('calendar-bar'))]);
   expect(choir).not.toBe(service);
   await shot(page, 'list-calendar-colours');
 
-  // Assert: in Tabell, each row's cells tinted too, the two apart.
+  // Assert: in Tabell, the same bar before each weekday.
   await page.getByRole('radio', { name: 'Tabell' }).click();
-  const cell = (title: string) => page.getByRole('table').getByRole('cell').filter({ has: page.getByRole('link', { name: new RegExp(`^${title}`) }) }).last();
-  const [serviceCell, choirCell] = await Promise.all([look(cell('Gudstjänst')), look(cell('Barnkör'))]);
-  expect(serviceCell).toContain('gradient');
-  expect(choirCell).not.toBe(serviceCell);
+  const row = (title: string) => page.getByRole('table').getByRole('row').filter({ has: page.getByRole('link', { name: new RegExp(`^${title}`) }) });
+  const [serviceRow, choirRow] = await Promise.all([colour(row('Gudstjänst').getByTestId('calendar-bar')), colour(row('Barnkör').getByTestId('calendar-bar'))]);
+  expect(serviceRow).toBe(service);
+  expect(choirRow).toBe(choir);
   await shot(page, 'table-calendar-colours');
 });
 

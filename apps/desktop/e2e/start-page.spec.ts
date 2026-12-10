@@ -184,6 +184,33 @@ test("Tabell keeps its columns' names, the week's heading and the dates in view 
   }
 });
 
+test('Tabell casts a shadow at the right of the date and time while it is scrolled sideways, none at its start', async () => {
+  // Arrange: a window narrower than the table, so it scrolls sideways.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await sheetInTable(page, ['Datum och tid;Samling;Predikan;Musik;Ljud', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind;Kören;Per`]);
+  await page.setViewportSize({ width: 800, height: 700 });
+  const table = page.getByRole('table');
+  const corner = table.getByRole('columnheader', { name: 'Datum och tid' });
+  const shadow = () => corner.evaluate((th) => getComputedStyle(th, '::after').opacity);
+  await expect.poll(shadow).toBe('0');
+
+  // Act
+  await table.evaluate((t) => t.parentElement!.scrollBy(200, 0));
+
+  // Assert: the shadow shows, and goes as the table is back at its start.
+  await expect.poll(shadow).toBe('1');
+  if (process.env.GP_SHOTS) {
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.screenshot({ path: `${process.env.GP_SHOTS}/table-sideways-${theme}.png` });
+    }
+  }
+  await table.evaluate((t) => t.parentElement!.scrollTo(0, 0));
+  await expect.poll(shadow).toBe('0');
+});
+
 test("a click anywhere in an empty cell of Tabell writes there, framed as a sheet's cell", async () => {
   // Arrange: two events from a sheet, the second with no Predikan, its cell empty.
   host = await launch();
