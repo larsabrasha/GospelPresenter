@@ -145,7 +145,8 @@ export async function importLegacy(file: Blob, progress: (p: LegacyProgress) => 
   if (!users.success) throw new LegacyImportError('not-export');
 
   progress({ step: 'users', done: 0, total: users.data.length });
-  const added = await api<LegacyImportResult['users']>('POST', '/api/import/users', users.data);
+  // No time limit on the import's calls: a church's whole export, sent and written, may take long.
+  const added = await api<LegacyImportResult['users']>('POST', '/api/import/users', users.data, { timeoutMs: null });
   if (added.error) throw new LegacyImportError('refused', said(added));
 
   const files = [...entries.values()].filter((e) => e.name.startsWith('blobs/') || e.name.startsWith('bibles/'));
@@ -163,7 +164,7 @@ export async function importLegacy(file: Blob, progress: (p: LegacyProgress) => 
   );
 
   progress({ step: 'rows', done: 0, total: 1 });
-  const imported = await api('POST', '/api/import/legacy', rows);
+  const imported = await api('POST', '/api/import/legacy', rows, { timeoutMs: null });
   if (imported.error) throw new LegacyImportError('refused', said(imported));
   return { manifest, users: added.body };
 }

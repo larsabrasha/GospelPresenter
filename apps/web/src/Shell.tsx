@@ -25,7 +25,7 @@ function toSignIn() {
  * the session is only forgotten here), and this device forgets it.
  */
 export async function signOut() {
-  await Promise.race([api('POST', '/api/auth/signout').catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
+  await api('POST', '/api/auth/signout', undefined, { timeoutMs: 3000 }).catch(() => undefined);
   toSignIn();
 }
 

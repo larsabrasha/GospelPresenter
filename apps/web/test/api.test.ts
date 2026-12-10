@@ -41,3 +41,39 @@ describe('api', () => {
     expect((await api('GET', '/api/x')).error).toBe('forbidden');
   });
 });
+
+describe("api's time limit", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A server that never answers: the call ends only when its signal gives it up. The signal each call had is kept. */
+  function silent(): (AbortSignal | undefined)[] {
+    const signals: (AbortSignal | undefined)[] = [];
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      signals.push(init.signal ?? undefined);
+      return new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+    });
+    return signals;
+  }
+
+  it('gives up a call the server does not answer in time, as a network failure', async () => {
+    silent();
+
+    await expect(api('GET', '/api/auth/state', undefined, { timeoutMs: 10 })).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('gives a call a time limit when none is asked for', async () => {
+    const signals = silent();
+
+    void api('GET', '/api/auth/state').catch(() => undefined);
+
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+  });
+
+  it('gives a call asked to have none no time limit', async () => {
+    const signals = silent();
+
+    void api('POST', '/api/import/legacy', {}, { timeoutMs: null });
+
+    expect(signals).toEqual([undefined]);
+  });
+});

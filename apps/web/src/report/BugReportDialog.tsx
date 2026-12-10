@@ -56,7 +56,8 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
   const send = async () => {
     setPhase('sending');
     try {
-      const r = await api('POST', '/api/reports', { text: text.trim(), shot: withShot ? shot : null, state });
+      // No time limit: a screenshot on a slow network may take longer than a call's 30 s to send.
+      const r = await api('POST', '/api/reports', { text: text.trim(), shot: withShot ? shot : null, state }, { timeoutMs: null });
       setPhase(r.error ? 'failed' : 'sent');
     } catch {
       setPhase('failed');
