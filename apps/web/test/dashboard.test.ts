@@ -15,8 +15,12 @@ describe('the start page', () => {
     expect(localToday(new Date(2026, 0, 1, 0, 30))).toBe('2026-01-01');
   });
 
-  it('gives a date tile the short weekday, the day and the short month', () => {
-    expect(tileOf('2026-11-15')).toEqual({ weekday: 'sön', day: '15', month: 'nov' });
+  it('gives a date tile the short weekday, the day and the short month, and marks a Sunday', () => {
+    expect(tileOf('2026-11-15')).toEqual({ weekday: 'sön', day: '15', month: 'nov', sunday: true });
+  });
+
+  it('marks no other weekday as a Sunday', () => {
+    expect(tileOf('2026-11-14').sunday).toBe(false);
   });
 
   it('names a month with a capital, and its year only when it is not this year or asked', () => {

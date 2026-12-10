@@ -193,7 +193,10 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
 - **Empty**: a field with no one in it shows a grey dash on an event's page, in the info sheet and in the printouts,
   and is blank in Tabell, as a sheet's cell (Lars, 2026-12-07), and nothing points it out: no "2 saknas" on Lista's row and no filter for it (Lars, 2026-11-29: "saknas"
   sounded negative, and should not show at all). A field not needed is removed from the event, or holds "–".
-- **The views**: Lista (a row per event by month, a date tile, the time and place, the first filled fields,
+- **The views**: Lista (a row per event by week, as activities come back week by week (Lars, 2026-12-10; by month
+  before), each heading the same from its left, "Vecka 50 · 7–13 dec", the year when not this year's, and "(denna
+  vecka)" or "(nästa vecka)" after it; a date tile of the weekday and the day, the month left to the heading, a
+  Sunday's weekday red as an almanac's red days (Lars, 2026-12-10), the time and place, the first filled fields,
   the presentation button) and, from a tablet's width, Tabell (the window's whole width; Lars, 2026-12-08: up to 1600 px before, it scrolled sideways with room at its sides) (the sheet: date and time kept in view while it scrolls sideways, the title,
   a column per field name among the events shown, those of the event templates first in the templates' order (by title)
   and each template's, the others after them in the order they first come (Lars, 2026-12-08: in the order they first

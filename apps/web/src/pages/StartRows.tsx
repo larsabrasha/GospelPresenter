@@ -34,20 +34,24 @@ const SHEET = `${TILE} bg-white dark:bg-raised ring-1 ring-inset ring-stone-950/
 /** A tile without a date: a calendar in grey on the sheet, as tall as a dated one. */
 const EMPTY_TILE = `${SHEET} h-14 text-stone-400 dark:text-stone-500`;
 
-/** The weekday in red, the day and the month, on white. A calendar for one without a date. */
-export function DateTile({ date }: { date: string | null | undefined }) {
+/**
+ * The weekday, the day and the month, on white; a Sunday's weekday red, as an almanac's red days, so the Sundays stand
+ * out down a list (Lars, 2026-12-10: every weekday red before). `month` false under a month's heading, which says it
+ * (Lista). A calendar for one without a date.
+ */
+export function DateTile({ date, month: withMonth = true }: { date: string | null | undefined; month?: boolean }) {
   if (!date)
     return (
       <span aria-hidden="true" className={EMPTY_TILE}>
         <CalendarIcon className="size-5" />
       </span>
     );
-  const { weekday, day, month } = tileOf(date);
+  const { weekday, day, month, sunday } = tileOf(date);
   return (
     <span aria-hidden="true" className={`${SHEET} h-14`}>
-      <span className="text-[10px]/3.5 font-bold uppercase tracking-wide text-red-600 dark:text-red-400">{weekday}</span>
+      <span className={`text-[10px]/3.5 font-bold uppercase tracking-wide ${sunday ? 'text-red-600 dark:text-red-400' : 'text-stone-500 dark:text-stone-400'}`}>{weekday}</span>
       <span className="text-lg/5 font-semibold tabular-nums">{day}</span>
-      <span className="text-[11px]/3.5 text-stone-500 dark:text-stone-400">{month}</span>
+      {withMonth && <span className="text-[11px]/3.5 text-stone-500 dark:text-stone-400">{month}</span>}
     </span>
   );
 }

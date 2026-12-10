@@ -1,4 +1,4 @@
-import { locale } from '../../i18n.ts';
+import { locale, t } from '../../i18n.ts';
 import type { EventRow } from './data.ts';
 
 // Vecka on the start page (docs/planning.md, "Vecka"; Lars, 2026-11-30): the week's days, and each day's events laid
@@ -31,7 +31,24 @@ export function weekNumber(monday: string): number {
   return Math.floor((thursday - yearStart) / 7) + 1;
 }
 
-const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/**
+ * A week's heading in Lista (docs/planning.md, "One list"; Lars, 2026-12-10: activities come back week by week), each
+ * the same from its left: "Vecka 50 · 7–13 dec", with the year when it is not today's, and "(denna vecka)" or
+ * "(nästa vecka)" after it to help.
+ */
+export function weekTitle(monday: string, today: string): string {
+  const sunday = addDays(monday, 6);
+  const year = sunday.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' as const } : {};
+  const at = (iso: string) => new Date(`${iso}T12:00`);
+  const range = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', ...year }).formatRange(at(monday), at(sunday)).replaceAll('.', '');
+  const n = weekNumber(monday);
+  const now = mondayOf(today);
+  if (monday === now) return t('week.headingThis', { n, range });
+  if (monday === addDays(now, 7)) return t('week.headingNext', { n, range });
+  return t('week.heading', { n, range });
+}
+
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** An event's block on one day: from and to in minutes of the day, its lane among those beside it. */
 export interface Block {

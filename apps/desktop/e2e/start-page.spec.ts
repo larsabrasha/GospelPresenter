@@ -1,5 +1,5 @@
 // The start page (docs/planning.md, "One list"): under the church's name, what happens as Lista or Tabell, each row an
-// event; Lista by month with presentations without a date folded and the past behind a button where it ends; Datum,
+// event; Lista by week with presentations without a date folded and the past behind a button where it ends; Datum,
 // a filter, a month above it, the past too; Tabell as a sheet; a search; the view and the filters are this device's.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
@@ -16,13 +16,6 @@ function fromToday(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** A month's caption as Lista writes it: "November", with the year when it is not this year's. */
-function monthCaption(date: string): string {
-  const d = new Date(`${date}T12:00`);
-  const name = d.toLocaleDateString('sv', { month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
-  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** The events of a sheet's `rows` (a header, then an event a row) imported from the start page, and Tabell open. */
@@ -42,14 +35,15 @@ async function threePresentations(page: Page) {
   await openPresentations(page);
 }
 
-test('Lista shows what is planned by month under the church’s name, folds what has no date, and leaves the past out', async () => {
+test('Lista shows what is planned by week under the church’s name, folds what has no date, and leaves the past out', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await threePresentations(page);
 
   await expect(page.getByRole('heading', { name: 'Lilla Kyrkan', exact: true })).toBeVisible();
-  await expect(page.getByRole('list', { name: monthCaption(fromToday(7)) }).getByRole('link', { name: /^Nästa vecka/ })).toBeVisible();
+  // Under its week's heading, which says it is next week's (Lars, 2026-12-10: by week, as activities come back).
+  await expect(page.getByRole('list', { name: /^Vecka \d+ · .+ \(nästa vecka\)$/ }).getByRole('link', { name: /^Nästa vecka/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Förra veckan/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Utkast/ })).toHaveCount(0);
   await page.getByRole('button', { name: /1 utan datum/ }).click();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '../src/pages/calendar/data.ts';
-import { dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber } from '../src/pages/calendar/week.ts';
+import { dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
 
 // Vecka's days and blocks (docs/planning.md, "Vecka"); the week's events are the core's `calendarListView` {week},
 // tested in packages/core/test/node/calendar.test.ts.
@@ -92,5 +92,23 @@ describe('a day of the week', () => {
     const early = dayOf([event({ time: '06:30', endTime: '07:30' })], '2026-12-06', NONE);
 
     expect([hoursOf([dayOf([event({})], '2026-12-06', NONE)]), hoursOf([early])]).toEqual([{ start: 8, end: 22 }, { start: 6, end: 22 }]);
+  });
+});
+
+describe("Lista's week headings", () => {
+  it('names the week, its days and its month, the same from the left', () => {
+    expect(weekTitle('2026-12-21', '2026-12-10')).toBe('Vecka 52 · 21–27 dec');
+  });
+
+  it('says (denna vecka) after this week', () => {
+    expect(weekTitle('2026-12-07', '2026-12-10')).toBe('Vecka 50 · 7–13 dec (denna vecka)');
+  });
+
+  it('says (nästa vecka) after the next', () => {
+    expect(weekTitle('2026-12-14', '2026-12-10')).toBe('Vecka 51 · 14–20 dec (nästa vecka)');
+  });
+
+  it('adds the year to a week of another year', () => {
+    expect(weekTitle('2027-01-04', '2026-12-10')).toBe('Vecka 1 · 4–10 jan 2027');
   });
 });

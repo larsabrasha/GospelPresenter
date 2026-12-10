@@ -7,9 +7,10 @@ import { DesktopIcon, GlobeIcon } from '../../ui/icons.tsx';
 import { ListLinkRow, ListSection } from '../../ui/List.tsx';
 import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
-import { fullDate, monthTitle } from '../dashboard.ts';
+import { fullDate } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
 import { whenText, type ListRow } from './data.ts';
+import { mondayOf, weekTitle } from './week.ts';
 import { useRentals } from './Rentals.tsx';
 
 // The start page's rows (docs/planning.md, "One list"): each an event, its tile, its title, when and where and the
@@ -42,7 +43,7 @@ const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, r
   return (
     <ListLinkRow
       href={href({ page: 'event', id: e.id })}
-      start={<DateTile date={e.date} />}
+      start={<DateTile date={e.date} month={false} />}
       title={e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>}
       subtitle={withToday(e.date === today, whenText(e), e.where, who)}
       subtitleTitle={e.date ? fullDate(e.date) : undefined}
@@ -65,27 +66,28 @@ const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, r
 });
 
 /**
- * Events a list per month, ↑ ↓ Home End running through them as one list; drawn from the top as far as it is seen
+ * Events a list per week (Lars, 2026-12-10: activities come back week by week; per month before), ↑ ↓ Home End
+ * running through them as one list; drawn from the top as far as it is seen
  * (useGrowing), the rest as the page scrolls to them.
  */
 export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: string; liveId?: string }) {
   const { shown, list, room } = useGrowing<HTMLDivElement>(rows.length);
-  const months: { month: string; rows: ListRow[] }[] = [];
+  const weeks: { monday: string; rows: ListRow[] }[] = [];
   for (const r of rows.slice(0, shown)) {
-    const month = (r.date ?? '').slice(0, 7);
-    if (months.at(-1)?.month !== month) months.push({ month, rows: [] });
-    months.at(-1)!.rows.push(r);
+    const monday = r.date ? mondayOf(r.date) : '';
+    if (weeks.at(-1)?.monday !== monday) weeks.push({ monday, rows: [] });
+    weeks.at(-1)!.rows.push(r);
   }
-  const starts = months.map((_, i) => months.slice(0, i).reduce((n, m) => n + m.rows.length, 0));
+  const starts = weeks.map((_, i) => weeks.slice(0, i).reduce((n, w) => n + w.rows.length, 0));
   const roving = useRovingList(shown);
   const rentals = useRentals().on;
   return (
     <div>
       <div ref={list} className="space-y-5" onKeyDown={roving.onKeyDown}>
-        {months.map((m, mi) => (
-          <ListSection key={m.month} title={monthTitle(m.month, today)}>
-            {m.rows.map((e, i) => (
-              <EventRow key={e.id} e={e} today={today} live={!!e.presentation && e.presentation.id === liveId} index={starts[mi]! + i} stop={starts[mi]! + i === roving.stop} onStop={roving.setStop} rentals={rentals} />
+        {weeks.map((w, wi) => (
+          <ListSection key={w.monday} title={w.monday ? weekTitle(w.monday, today) : t('presentations.undated')}>
+            {w.rows.map((e, i) => (
+              <EventRow key={e.id} e={e} today={today} live={!!e.presentation && e.presentation.id === liveId} index={starts[wi]! + i} stop={starts[wi]! + i === roving.stop} onStop={roving.setStop} rentals={rentals} />
             ))}
           </ListSection>
         ))}

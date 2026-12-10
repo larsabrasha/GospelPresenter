@@ -57,11 +57,11 @@ export function dateLabel(date: string, today: string, withYear: boolean): strin
   return shortDate(date, withYear);
 }
 
-/** A date tile's three lines: "sön", "15" and "nov". */
-export function tileOf(date: string): { weekday: string; day: string; month: string } {
+/** A date tile's three lines, "sön", "15" and "nov", and whether it is a Sunday. */
+export function tileOf(date: string): { weekday: string; day: string; month: string; sunday: boolean } {
   const d = dateOf(date);
   const short = (o: Intl.DateTimeFormatOptions) => format(o).format(d).replace(/\.$/, '');
-  return { weekday: short({ weekday: 'short' }), day: String(d.getDate()), month: short({ month: 'short' }) };
+  return { weekday: short({ weekday: 'short' }), day: String(d.getDate()), month: short({ month: 'short' }), sunday: d.getDay() === 0 };
 }
 
 /** A table cell's date: "27 nov", with the year when it is not today's ("4 maj 2025"). */
