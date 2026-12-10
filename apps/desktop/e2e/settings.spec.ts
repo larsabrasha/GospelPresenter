@@ -98,6 +98,20 @@ test('neither Escape nor a press outside closes Inställningar', async () => {
   await expect(page).toHaveURL(/\/admin\/songs$/);
 });
 
+test('Escapes in a row keep Inställningar open and the focus in its search field', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openAdmin(page, 'Sånger');
+  const search = adminDialog(page).getByRole('searchbox', { name: 'Sök i inställningar' });
+  await search.fill('sång');
+
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
+
+  await expect(adminDialog(page)).toBeVisible();
+  await expect(search).toBeFocused();
+});
+
 test('a link straight to a page of Inställningar opens it over the start page, which Stäng then shows', async () => {
   host = await launch();
   const page = host.page;

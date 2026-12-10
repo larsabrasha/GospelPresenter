@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom';
 // outside it inert, to the pointer, the keyboard and a screen reader alike, so no focus wanders behind it; Tab stays
 // in it. What it draws is unchanged: the <dialog> covers the window, see-through, and holds the dimmed page and the box
 // as before. The focus it had before comes back when it closes. Escape is the dialog's own keys', one step at a time
-// (docs/assumptions.md): the browser's own close on Escape is turned off.
+// (docs/assumptions.md): the browser's own close on Escape is turned off, by `closedby="none"` where the browser has it
+// (Chromium, Firefox), else by refusing its cancel and showing it again if it closes regardless.
 
 /** The modals open, the topmost last: what must show over them, and be used, is put in the topmost. */
 const stack: HTMLDialogElement[] = [];
@@ -113,6 +114,9 @@ export function ModalLayer({
       aria-label={label}
       aria-labelledby={labelledBy}
       inert={leaving}
+      // Never closed by the browser: Escapes in a row closed it regardless of onCancel below, and shown again by onClose
+      // it had lost the focus (2026-12-10: Inställningar's search field). Safari has no closedby, and keeps those two.
+      closedby="none"
       onKeyDown={keys}
       onCancel={(e) => e.preventDefault()}
       // Closed by the browser regardless (a second Escape with nothing pressed between): shown again while it is mounted.
