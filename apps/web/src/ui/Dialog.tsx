@@ -158,7 +158,7 @@ export function Dialog({
         <>
           {showClose && <CloseButton onClick={close} />}
           <div className={hideTitle ? 'p-3 space-y-2' : 'p-6 space-y-4'}>
-            <h2 id={titleId} className={hideTitle ? 'sr-only' : `font-semibold text-lg/7 ${showClose ? 'pr-8' : ''}`}>
+            <h2 id={titleId} className={hideTitle ? 'sr-only' : `font-semibold text-lg/7 text-balance ${showClose ? 'pr-8' : ''}`}>
               {title}
             </h2>
             {children}
@@ -342,7 +342,8 @@ export function useConfirm(): { dialog: ReactNode; ask: (o: AskOptions) => Promi
   // (Lars, 2026-11-07: ⌘. then ↵ ends a presentation).
   const dialog = open && (
     <Dialog title={open.title} onClose={() => done(false)} maxWidthClass={open.compact ? 'max-w-sm' : undefined}>
-      <p className={open.compact ? '' : 'text-sm text-stone-600 dark:text-stone-300'}>{emphasised(open.text, open.bold)}</p>
+      {/* `text-pretty`: no last line of one word; Firefox has none, and breaks as before. */}
+      <p className={`text-pretty ${open.compact ? '' : 'text-sm text-stone-600 dark:text-stone-300'}`}>{emphasised(open.text, open.bold)}</p>
       <DialogButtons>
         <AppButton variant="cancel" onClick={() => done(false)}>
           {t('common.cancel')}
