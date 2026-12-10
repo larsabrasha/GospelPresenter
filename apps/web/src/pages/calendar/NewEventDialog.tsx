@@ -58,7 +58,7 @@ interface Chosen {
 
 /**
  * `at`: a free hour tapped in Vecka (docs/planning.md, "Vecka"): its day and time over the template's, an hour long, and
- * the room shown, picked already.
+ * the room shown, picked already; a day of its all-day row, the day with no time.
  */
 export function NewEventDialog({ today, at, onClose, onPresentation }: { today: string; at?: SlotAt; onClose: () => void; onPresentation: () => void }) {
   // A rental's template is an Admin's while the church has rentals on (Rentals.tsx): the others are not offered it.
@@ -70,8 +70,8 @@ export function NewEventDialog({ today, at, onClose, onPresentation }: { today: 
   const choose = (c: Omit<Chosen, 'time' | 'endTime' | 'roomIds'> & { time: string | null; endTime: string | null; roomIds: string[] }) =>
     setChosen({
       ...c,
-      time: at?.time ?? c.time ?? '',
-      endTime: at?.time ? later(at.time, 60) : (c.endTime ?? ''),
+      time: at ? (at.time ?? '') : (c.time ?? ''),
+      endTime: at ? (at.time ? later(at.time, 60) : '') : (c.endTime ?? ''),
       roomIds: at?.roomIds.length ? at.roomIds : c.roomIds,
     });
 

@@ -17,8 +17,8 @@ import { WeekPhone } from './WeekPhone.tsx';
 // calendar), the rooms Lokaler hides left out (RoomFilter.tsx, among the filters); a phone shows the week as a strip
 // of days and one day under it. A free hour booked by a tap.
 
-/** Where a tap on a free hour books: the day, the hour, and the room when only one is shown. */
-export type SlotAt = { date: string; time: string; roomIds: string[] };
+/** Where a tap on a free hour books: the day, the hour (none from the all-day row), and the room when only one is shown. */
+export type SlotAt = { date: string; time: string | null; roomIds: string[] };
 
 const minuteOfDay = () => {
   const d = new Date();
@@ -57,8 +57,7 @@ export function WeekView({ rows, week, onWeek, today, onSlot, hidden }: { rows: 
   // A tap books the one room shown, if only one is; otherwise the dialog asks.
   const shown = roomIds(rooms).filter((id) => !hidden.has(id));
   const only = shown.length === 1 ? shown[0] : undefined;
-  const slot = (date: string, time: string) => onSlot({ date, time, roomIds: only && only !== NO_ROOM ? [only] : [] });
-  const hasAllDay = days.some((d) => d.allDay.length);
+  const slot = (date: string, time: string | null) => onSlot({ date, time, roomIds: only && only !== NO_ROOM ? [only] : [] });
 
   if (phone) return <WeekPhone rows={rows} week={week} onWeek={onWeek} today={today} hidden={hidden} look={look} now={now} onSlot={slot} />;
 
@@ -67,11 +66,14 @@ export function WeekView({ rows, week, onWeek, today, onSlot, hidden }: { rows: 
         <WeekNav week={week} today={today} onWeek={onWeek} onDay={(d) => onWeek(mondayOf(d))} />
         <section aria-label={t('week.title', { n: weekNumber(week) })} className={CARD}>
           <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b-[0.5px] border-separator">
-            <span />
+            {/* The all-day row's name at its left, as Apple's Calendar has it. */}
+            <span className="flex flex-col justify-end">
+              <span className="h-6 pr-2 text-right text-[11px]/6 text-stone-500 dark:text-stone-400">{t('week.allDay')}</span>
+            </span>
             {dates.map((d) => (
               <span key={d} className={`border-l-[0.5px] border-separator ${weekendTint(d)}`}>
                 <DayHead date={d} today={today} />
-                {hasAllDay && <AllDay day={days[dates.indexOf(d)]!} look={look} />}
+                <AllDay date={d} day={days[dates.indexOf(d)]!} look={look} onSlot={(date) => slot(date, null)} />
               </span>
             ))}
           </div>

@@ -67,9 +67,14 @@ function EventBlock({ block, look, top, height }: { block: Block; look: Look; to
   );
 }
 
+/** A day as a button to book it names it: "tors 10 dec". */
+const slotDay = (date: string) => new Date(`${date}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+
+const SLOT_FOCUS = 'focus-visible:outline-2 focus-visible:outline-sky-500 focus-visible:-outline-offset-2';
+
 /** Day `date`: a button per hour to book it, the blocks over them, and a red line at `now` (minutes) when it is today. */
 export function DayColumn({ date, day, look, start, end, row, now, onSlot }: { date: string; day: Day; look: Look; start: number; end: number; row: number; now: number | null; onSlot: (date: string, time: string) => void }) {
-  const name = new Date(`${date}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  const name = slotDay(date);
   const y = (m: number) => ((m - start * 60) / 60) * row;
   return (
     <div className={`relative border-l-[0.5px] border-separator ${weekendTint(date)}`} style={{ height: (end - start) * row }}>
@@ -78,7 +83,7 @@ export function DayColumn({ date, day, look, start, end, row, now, onSlot }: { d
           key={h}
           variant="plain"
           aria-label={t('week.slot', { day: name, time: hourText(h) })}
-          className="block w-full border-t-[0.5px] border-stone-950/5 dark:border-white/5 hover:bg-sky-500/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-500 focus-visible:-outline-offset-2"
+          className={`block w-full border-t-[0.5px] border-stone-950/5 dark:border-white/5 hover:bg-sky-500/10 cursor-pointer ${SLOT_FOCUS}`}
           style={{ height: row }}
           onClick={() => onSlot(date, hourText(h))}
         />
@@ -95,12 +100,23 @@ export function DayColumn({ date, day, look, start, end, row, now, onSlot }: { d
   );
 }
 
-/** The events of a day that have no time, as small links over its hours. */
-export function AllDay({ day, look }: { day: Day; look: Look }) {
+/**
+ * The events of a day that have no time, as small links over its hours; with `onSlot` (a computer's Vecka) the room
+ * around them a button that books an event without a time that day, as Apple's Calendar's all-day row (Lars, 2026-12-10).
+ */
+export function AllDay({ date, day, look, onSlot }: { date: string; day: Day; look: Look; onSlot?: (date: string) => void }) {
   return (
-    <div className="flex flex-col gap-0.5 p-0.5 min-w-0">
+    <div className="relative flex flex-col gap-0.5 p-0.5 min-w-0 min-h-6">
+      {onSlot && (
+        <AppButton
+          variant="plain"
+          aria-label={t('week.allDaySlot', { day: slotDay(date) })}
+          className={`absolute inset-0 hover:bg-sky-500/10 cursor-pointer ${SLOT_FOCUS}`}
+          onClick={() => onSlot(date)}
+        />
+      )}
       {day.allDay.map(({ event }) => (
-        <a key={event.id} href={href({ page: 'event', id: event.id })} className={`block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${look.tone(event).block}`}>
+        <a key={event.id} href={href({ page: 'event', id: event.id })} className={`relative block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${look.tone(event).block}`}>
           {event.title || t('calendar.untitled')}
         </a>
       ))}

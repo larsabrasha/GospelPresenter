@@ -105,6 +105,27 @@ test('a free hour tapped in Vecka books it: the event takes that hour and the ro
   }
 });
 
+test("a day of Vecka's all-day row clicked books an event without a time that day", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+
+  // Act: the all-day row's first day, then Gudstjänst, whose own 11:00 it does not take.
+  await page.getByRole('button', { name: /, hela dagen$/ }).first().click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
+  const when = page.getByRole('dialog', { name: 'Gudstjänst' });
+  await expect(when.getByRole('switch', { name: 'Hela dagen' })).toBeChecked();
+  await when.getByRole('button', { name: 'Skapa', exact: true }).click();
+
+  // Assert: the event has no time, and stands in the all-day row.
+  await expect(page.getByRole('button', { name: /^Tid: / })).toContainText('Hela dagen');
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toBeVisible();
+  await shot(page, 'week-all-day');
+});
+
 test("Vecka's title opens a month, and the day chosen there shows its week", async () => {
   // Arrange: Vecka (an event first: an empty church shows no views), and the 15th of next month, whose ISO week is expected.
   host = await launch();

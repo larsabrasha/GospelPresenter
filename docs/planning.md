@@ -77,8 +77,10 @@ en händelse." A row is a **händelse** (English: event).
   ([calendars.md](calendars.md); Lars, 2026-12-07, in place of its first room's), the rooms Lokaler leaves out
   hidden (among the filters since Lars, 2026-12-08; a chip over the week before, as iPhone's Calendar: 2026-11-30). An event in two rooms is one block naming both (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
-  hours; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
-  and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. The week's
+  hours, in that row on a computer; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
+  and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. On a computer
+  a row heldag stands under the days' names, as Apple's Calendar's all-day row, holding the events without a time; a
+  day of it clicked opens Ny händelse with that day and no time (Lars, 2026-12-10). The week's
   number, its days under it, and ‹ Idag › at its right, in one capsule (Lars, 2026-12-07), are one row; the number and its days open a month, as iOS's Calendar's
   title, where a day chosen shows its week (Lars, 2026-12-07); the search, hidden until 🔍,
   searches and filters the week too, all but Datum (Lars, 2026-12-07; before, none stood over Vecka: 2026-11-30). A phone shows the week as a strip of days, a dot

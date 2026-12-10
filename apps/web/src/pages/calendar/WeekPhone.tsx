@@ -96,7 +96,7 @@ export function WeekPhone({ rows, week, onWeek, today, hidden, look, now, onSlot
               <section key={d} aria-label={longDate(d)} inert={by !== 0} className={`${CARD} self-start`}>
                 {day.allDay.length > 0 && (
                   <div className="border-b-[0.5px] border-separator">
-                    <AllDay day={day} look={look} />
+                    <AllDay date={d} day={day} look={look} />
                   </div>
                 )}
                 <div className="grid grid-cols-[3rem_minmax(0,1fr)]">
