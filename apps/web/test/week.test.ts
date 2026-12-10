@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '../src/pages/calendar/data.ts';
-import { dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
+import { byWeek, dayOf, hoursOf, mondayOf, NO_ROOM, weekDays, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
 
 // Vecka's days and blocks (docs/planning.md, "Vecka"); the week's events are the core's `calendarListView` {week},
 // tested in packages/core/test/node/calendar.test.ts.
@@ -110,5 +110,35 @@ describe("Lista's week headings", () => {
 
   it('adds the year to a week of another year', () => {
     expect(weekTitle('2027-01-04', '2026-12-10')).toBe('Vecka 1 · 4–10 jan 2027');
+  });
+});
+
+describe('rows by week, for Lista and Tabell', () => {
+  it('puts a Saturday and the Sunday after it in one week, and the Monday after in the next', () => {
+    // Arrange
+    const rows = [{ date: '2026-12-19' }, { date: '2026-12-20' }, { date: '2026-12-21' }];
+
+    // Act
+    const weeks = byWeek(rows);
+
+    // Assert
+    expect(weeks.map((w) => [w.monday, w.rows.length])).toEqual([
+      ['2026-12-14', 2],
+      ['2026-12-21', 1],
+    ]);
+  });
+
+  it('keeps the rows without a date as one group of their own', () => {
+    // Arrange
+    const rows = [{ date: '2026-12-20' }, { date: null }, { date: null }];
+
+    // Act
+    const weeks = byWeek(rows);
+
+    // Assert
+    expect(weeks.map((w) => [w.monday, w.rows.length])).toEqual([
+      ['2026-12-14', 1],
+      ['', 2],
+    ]);
   });
 });

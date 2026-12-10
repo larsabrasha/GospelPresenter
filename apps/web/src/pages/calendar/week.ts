@@ -48,6 +48,20 @@ export function weekTitle(monday: string, today: string): string {
   return t('week.heading', { n, range });
 }
 
+/** Rows in date order cut into their weeks, by the week's Monday; those without a date one group, its Monday ''. */
+export function byWeek<R extends { date?: string | null }>(rows: R[]): { monday: string; rows: R[] }[] {
+  const weeks: { monday: string; rows: R[] }[] = [];
+  for (const r of rows) {
+    const monday = r.date ? mondayOf(r.date) : '';
+    if (weeks.at(-1)?.monday !== monday) weeks.push({ monday, rows: [] });
+    weeks.at(-1)!.rows.push(r);
+  }
+  return weeks;
+}
+
+/** A group's heading from byWeek: its week's, or Utan datum. */
+export const groupTitle = (monday: string, today: string) => (monday ? weekTitle(monday, today) : t('presentations.undated'));
+
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** An event's block on one day: from and to in minutes of the day, its lane among those beside it. */

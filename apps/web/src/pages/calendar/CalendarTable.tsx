@@ -11,6 +11,7 @@ import { href } from '../../ui/router.ts';
 import { fullDate, tileOf } from '../dashboard.ts';
 import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Person, type Scope, type TableData } from './data.ts';
 import { PresentationButton } from './EventList.tsx';
+import { byWeek, groupTitle } from './week.ts';
 import { FieldEntries } from './FieldEntries.tsx';
 
 // Tabell (docs/planning.md): the sheet the church had, a row per event and a column per task. The date and time stay
@@ -19,6 +20,7 @@ import { FieldEntries } from './FieldEntries.tsx';
 
 const TH = 'text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 px-2 py-2 whitespace-nowrap bg-surface';
 const TD = 'border-t-[0.5px] border-separator align-middle';
+const WEEK = 'text-left text-sm/5 font-semibold text-stone-500 dark:text-stone-400 px-2 pt-5 pb-2 border-t-[0.5px] border-separator bg-ground';
 
 export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }: { scope: Scope; keep: (row: Row) => boolean; today: string; emptyText: string; emptyClassName?: string }) {
   const db = useDb();
@@ -72,11 +74,20 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
               <th className={TH}>{t('calendar.column.screen')}</th>
             </tr>
           </thead>
-          <tbody>
-            {data.rows.slice(0, shown).map((e) => (
-              <TableRow key={e.id} e={e} columns={data.columns} today={today} people={people} texts={suggestions?.texts} onSave={save} />
-            ))}
-          </tbody>
+          {/* By week, as Lista (Lars, 2026-12-10): a row of the week's heading, kept at the left as the table
+              scrolls sideways, over the week's events. */}
+          {byWeek(data.rows.slice(0, shown)).map((w) => (
+            <tbody key={w.monday}>
+              <tr>
+                <th scope="rowgroup" colSpan={data.columns.length + 3} className={WEEK}>
+                  <span className="sticky left-2">{groupTitle(w.monday, today)}</span>
+                </th>
+              </tr>
+              {w.rows.map((e) => (
+                <TableRow key={e.id} e={e} columns={data.columns} today={today} people={people} texts={suggestions?.texts} onSave={save} />
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
       <div ref={room} aria-hidden="true" />
@@ -97,8 +108,9 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
       <td className={`${TD} sticky left-0 z-10 bg-surface`}>
         <a href={href({ page: 'event', id: e.id })} title={e.date ? fullDate(e.date) : undefined} className="block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit hover:text-sky-600">
           {/* In columns of their own widths, so the days, the months and the times line up row under row
-              (Lars, 2026-12-07): the weekday, the day's number to the right, the month, the time. */}
-          <span className="inline-block w-9 text-[11px] font-semibold uppercase text-stone-500 dark:text-stone-400">{tile?.weekday}</span>
+              (Lars, 2026-12-07): the weekday, a Sunday's red as Lista's (Lars, 2026-12-10), the day's number to the
+              right, the month, the time. */}
+          <span className={`inline-block w-9 text-[11px] font-semibold uppercase ${tile?.sunday ? 'text-red-600 dark:text-red-400' : 'text-stone-500 dark:text-stone-400'}`}>{tile?.weekday}</span>
           <span className="inline-block w-[2ch] text-right">{tile?.day}</span>{' '}
           <span className="inline-block min-w-[4.5ch]">
             {tile?.month}

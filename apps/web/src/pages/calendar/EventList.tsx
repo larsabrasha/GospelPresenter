@@ -10,7 +10,7 @@ import { href } from '../../ui/router.ts';
 import { fullDate } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
 import { whenText, type ListRow } from './data.ts';
-import { mondayOf, weekTitle } from './week.ts';
+import { byWeek, groupTitle } from './week.ts';
 import { useRentals } from './Rentals.tsx';
 
 // The start page's rows (docs/planning.md, "One list"): each an event, its tile, its title, when and where and the
@@ -72,12 +72,7 @@ const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, r
  */
 export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: string; liveId?: string }) {
   const { shown, list, room } = useGrowing<HTMLDivElement>(rows.length);
-  const weeks: { monday: string; rows: ListRow[] }[] = [];
-  for (const r of rows.slice(0, shown)) {
-    const monday = r.date ? mondayOf(r.date) : '';
-    if (weeks.at(-1)?.monday !== monday) weeks.push({ monday, rows: [] });
-    weeks.at(-1)!.rows.push(r);
-  }
+  const weeks = byWeek(rows.slice(0, shown));
   const starts = weeks.map((_, i) => weeks.slice(0, i).reduce((n, w) => n + w.rows.length, 0));
   const roving = useRovingList(shown);
   const rentals = useRentals().on;
@@ -85,7 +80,7 @@ export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: str
     <div>
       <div ref={list} className="space-y-5" onKeyDown={roving.onKeyDown}>
         {weeks.map((w, wi) => (
-          <ListSection key={w.monday} title={w.monday ? weekTitle(w.monday, today) : t('presentations.undated')}>
+          <ListSection key={w.monday} title={groupTitle(w.monday, today)}>
             {w.rows.map((e, i) => (
               <EventRow key={e.id} e={e} today={today} live={!!e.presentation && e.presentation.id === liveId} index={starts[wi]! + i} stop={starts[wi]! + i === roving.stop} onStop={roving.setStop} rentals={rentals} />
             ))}

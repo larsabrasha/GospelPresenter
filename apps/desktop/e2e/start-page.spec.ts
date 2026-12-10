@@ -1,7 +1,7 @@
 // The start page (docs/planning.md, "One list"): under the church's name, what happens as Lista or Tabell, each row an
 // event; Lista by week with presentations without a date folded and the past behind a button where it ends; Datum,
 // a filter, a month above it, the past too; Tabell as a sheet; a search; the view and the filters are this device's.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
 import { createPresentation, openPresentations, setUpHost, openStartSearch } from './flows.ts';
 
@@ -125,6 +125,31 @@ test('Tabell is the sheet of what is planned, and shows the past a search finds'
   await openStartSearch(page);
   await page.getByRole('searchbox', { name: 'Sök' }).fill('förra');
   await expect(names).toHaveText(['Förra veckan']);
+});
+
+test("Tabell is by week, as Lista, each week's heading over its events, and a Sunday's weekday red", async () => {
+  // Arrange: a Saturday and the Sunday after it, one week, and the next Sunday, another.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const sunday = 14 - new Date().getDay(); // next week's, so its Saturday is not today, which may be past
+  await sheetInTable(page, [
+    'Datum och tid;Samling',
+    `${fromToday(sunday - 1)} kl 10;Lördagsfika`,
+    `${fromToday(sunday)} kl 11;Gudstjänst`,
+    `${fromToday(sunday + 7)} kl 11;Nästa gudstjänst`,
+  ]);
+  const table = page.getByRole('table');
+
+  // Act
+  const headings = table.getByText(/^Vecka \d+ · /);
+
+  // Assert: two weeks, and the Sundays' weekday another colour than the Saturday's.
+  await expect(headings).toHaveCount(2);
+  const colour = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color);
+  const [saturday, sundayColour] = await Promise.all([colour(table.getByText('lör', { exact: true })), colour(table.getByText('sön', { exact: true }).first())]);
+  expect(sundayColour).not.toBe(saturday);
+  if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/table-weeks.png` });
 });
 
 test("a click anywhere in an empty cell of Tabell writes there, framed as a sheet's cell", async () => {
