@@ -4,6 +4,9 @@
 // focus by the keyboard, it takes the element's `title` away (so the browser's own does not show too), shows its own
 // after 300 ms (at once if another showed a moment ago), and gives the `title` back when the pointer or focus leaves.
 // None on a touch screen, where the finger covers it. A shortcut at a title's end, "(⌘K)", is shown fainter.
+// The tooltip is a manual popover, in the top layer: a z-index never shows over a modal <dialog> (ui/modal.tsx), so a
+// button's tooltip in Inställningar or an editor was hidden under it (2026-12-10). Outside the dialog it is inert, which
+// does no harm: it takes no pointer, and its text is the element's own name.
 
 /** How long the pointer rests before a tooltip shows; and how soon after one hides the next shows at once. */
 const DELAY_MS = 300;
@@ -78,14 +81,18 @@ export function installTooltips(): void {
     if (target !== el || !el.isConnected) return;
     tip ??= Object.assign(document.createElement('div'), {
       role: 'tooltip',
+      popover: 'manual',
+      // `inset-auto` and `overflow-visible` undo a popover's own style, which centres it in the window.
       className:
-        'fixed z-[1000] flex max-w-64 items-center gap-2 rounded-md bg-stone-800 px-2 py-1 text-xs text-white shadow-md pointer-events-none select-none dark:bg-stone-100 dark:text-stone-900',
+        'fixed inset-auto z-[1000] flex max-w-64 items-center gap-2 overflow-visible rounded-md bg-stone-800 px-2 py-1 text-xs text-white shadow-md pointer-events-none select-none dark:bg-stone-100 dark:text-stone-900',
     });
     const { text, keys } = splitKeys(title);
     tip.replaceChildren(Object.assign(document.createElement('span'), { textContent: text }));
     if (keys) tip.append(Object.assign(document.createElement('kbd'), { className: 'font-sans opacity-60', textContent: keys }));
     tip.style.visibility = 'hidden';
     document.body.append(tip);
+    // Shown before it is measured: a popover not shown is not drawn. A browser without popovers draws it in the page.
+    if (tip.showPopover && !tip.matches(':popover-open')) tip.showPopover();
     const at = tipPlace(el.getBoundingClientRect(), tip.getBoundingClientRect(), { width: innerWidth, height: innerHeight });
     Object.assign(tip.style, { left: `${at.left}px`, top: `${at.top}px`, visibility: '' });
   };
