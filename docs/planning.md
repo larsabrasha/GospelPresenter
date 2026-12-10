@@ -40,9 +40,10 @@ en händelse." A row is a **händelse** (English: event).
   only Tabell's and Vecka's own content as wide as the window. ⋯ (Importera från Excel and Skriv ut…; for an Admin, under a line, Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
   opens Ny händelse at once: no menu of presentation or event before it (Lars, 2026-11-29: fewer choices; a
   presentation without an event is rare), the template being the one choice, and Bara en presentation its last row.
-  `n` does the same. A row opens its event; the button at its end, "Presentation", opens its presentation, and
-  "+ Presentation" makes one with the event's title, from a presentation template picked when there are any, and opens
-  it (Lars, 2026-11-28; the same button is Tabell's column Presentation; Lars, 2026-11-30: not Skärm). Presentations without a date fold into one row at the top of Lista. An
+  `n` does the same. A row opens its event; the button at its end, "Presentation", opens its presentation, shown only
+  when it has one (Lars, 2026-11-28; the same button is Tabell's column Presentation and Vecka's screen; Lars,
+  2026-11-30: not Skärm; Lars, 2026-12-10: no "+ Presentation" on a row, a presentation is made from the event's
+  Program). Presentations without a date fold into one row at the top of Lista. An
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
 - **Search and quick filters**, under the title, always on a computer (Lars, 2026-12-08: behind 🔍 from 2026-12-07, and always before), on a phone once 🔍 opens them, on a computer without ✕ (Lars, 2026-12-09: one way to clear each thing, the field's own ⓧ its text and Rensa the filters; Escape the one, then the other); each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
@@ -107,8 +108,10 @@ en händelse." A row is a **händelse** (English: event).
   item added makes the presentation, with the event's title, linked; Börja från en mall… starts it from a presentation template
   instead (`EventProgram.tsx`). Empty, it says so as iOS shows an empty list (Lars, 2026-11-30, from a mockup): an
   icon, Inget program än, what belongs there in a sentence, Lägg till filled, and Börja från en mall… quieter under it
-  (`ProgramEmpty.tsx`). A picture item's pictures are edited in the presentation. A presentation
-  shows its event in its info sheet. One with a date
+  (`ProgramEmpty.tsx`). A picture item's pictures are edited in the presentation. Ta bort presentationen, at the foot of
+  the event's page above Ta bort händelsen, sends the presentation to the trash after a question, the event kept with
+  an empty Program (Lars, 2026-12-10); it is not unlinked, as a presentation with a date always has its event. A
+  presentation shows its event in its info sheet. One with a date
   whose event went to the trash offers Lägg i kalendern, making a new one.
 
 ## The calendar

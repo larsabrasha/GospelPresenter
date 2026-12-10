@@ -46,6 +46,8 @@ export function EventProgram({ page }: { page: EventPage }) {
   const { dialog, ask } = useConfirm();
   // The presentation made here a moment ago, before the event's page has read it.
   const [made, setMade] = useState<string | null>(null);
+  // Forgotten once the page has read it, so a presentation sent to the trash later leaves the Program empty.
+  if (made && page.presentation?.id === made) setMade(null);
   const presentationId = page.presentation?.id ?? made;
   const data = useDataReading((d) => (presentationId ? presentationPage(d, presentationId) : Promise.resolve(null)), [presentationId ?? ''], PRESENTATION_PAGE_READS);
   const [selectedId, setSelectedId] = useState<string | null>(null);

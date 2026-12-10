@@ -3,43 +3,31 @@ import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useGrowing } from '../../ui/growing.ts';
 import { SMALL_ACTION } from '../../ui/Group.tsx';
-import { DesktopIcon, GlobeIcon, PlusIcon } from '../../ui/icons.tsx';
+import { DesktopIcon, GlobeIcon } from '../../ui/icons.tsx';
 import { ListLinkRow, ListSection } from '../../ui/List.tsx';
 import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, monthTitle } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
 import { whenText, type ListRow } from './data.ts';
-import { useNewPresentationFor } from './NewPresentationFor.tsx';
 import { useRentals } from './Rentals.tsx';
 
 // The start page's rows (docs/planning.md, "One list"): each an event, its tile, its title, when and where and the
-// first filled fields. A tap opens the event; the button at its end goes straight to its
-// presentation, made first when it has none, so a Sunday is one tap (Lars, 2026-11-28).
+// first filled fields. A tap opens the event; the button at its end goes straight to its presentation, when it has one
+// (Lars, 2026-12-10: a row opens presentations, it makes none; the event's Program does).
 
 /**
- * The way from an event to its presentation: Presentation when it has one, + Presentation to make one with the event's
- * title, from a template picked when there are any, and open it. The word only from a tablet's width; on a phone the
- * icon, named for screen readers.
+ * The way from an event to its presentation, Presentation, when it has one; nothing when it has none. The word only
+ * from a tablet's width; on a phone the icon, named for screen readers.
  */
-export function PresentationButton({ e }: { e: Pick<ListRow, 'id' | 'title' | 'presentation'> }) {
-  const { start, picker } = useNewPresentationFor(e);
+export function PresentationButton({ e }: { e: Pick<ListRow, 'presentation'> }) {
   const p = e.presentation;
-  if (p)
-    return (
-      <AppButton variant="plain" href={href({ page: 'presentation', id: p.id })} aria-label={t('calendar.openPresentation', { name: p.name })} title={p.name} className={SMALL_ACTION}>
-        <DesktopIcon className="size-3.5" />
-        <span className="max-sm:hidden">{t('start.presentation')}</span>
-      </AppButton>
-    );
+  if (!p) return null;
   return (
-    <>
-      <AppButton variant="plain" aria-label={t('start.createFor', { title: e.title || t('calendar.untitled') })} title={t('event.createPresentation')} className={`${SMALL_ACTION} opacity-70 hover:opacity-100`} onClick={start}>
-        <PlusIcon className="size-3.5" />
-        <span className="max-sm:hidden">{t('start.presentation')}</span>
-      </AppButton>
-      {picker}
-    </>
+    <AppButton variant="plain" href={href({ page: 'presentation', id: p.id })} aria-label={t('calendar.openPresentation', { name: p.name })} title={p.name} className={SMALL_ACTION}>
+      <DesktopIcon className="size-3.5" />
+      <span className="max-sm:hidden">{t('start.presentation')}</span>
+    </AppButton>
   );
 }
 

@@ -243,6 +243,52 @@ test('"Med presentation" shows only the events that have a presentation, and is 
   await shot(page, 'start-filtered-phone');
 });
 
+test('a row opens its event’s presentation, in Lista and Tabell, and has no button where there is none', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Advent', fromToday(7), '11:00');
+  await openCalendar(page);
+  await page.getByRole('button', { name: 'Ny', exact: true }).click();
+  await newEventFrom(page, /^Tom händelse/, 'Fredagscafé');
+
+  // Act
+  await openCalendar(page);
+
+  // Assert: Lista, then Tabell
+  for (const view of ['Lista', 'Tabell']) {
+    await page.getByRole('radio', { name: view }).click();
+    await expect(page.getByRole('link', { name: 'Öppna presentationen Advent' }), view).toBeVisible();
+    await expect(page.getByText('Fredagscafé', { exact: true }), view).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Öppna presentationen/ }), view).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Skapa presentation/ }), view).toHaveCount(0);
+  }
+});
+
+test('Ta bort presentationen sends an event’s presentation to the trash, and the event stays with an empty Program', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Advent', fromToday(7), '11:00');
+  await openCalendar(page);
+  await page.getByRole('link', { name: /^Advent/ }).click();
+
+  // Act
+  await page.getByRole('button', { name: 'Ta bort presentationen' }).click();
+  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+
+  // Assert
+  await expect(page.getByRole('region', { name: 'Program' }).getByRole('heading', { name: 'Inget program än' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ta bort presentationen' })).toHaveCount(0);
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Advent/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Öppna presentationen/ })).toHaveCount(0);
+  await openAdmin(page, 'Papperskorg');
+  await expect(page.getByRole('list', { name: 'Papperskorg' }).getByRole('listitem')).toHaveText([/Advent/]);
+});
+
 test('Rensa shows while a filter is on, and turns every filter off', async () => {
   // Arrange: Med presentation and Mina on.
   host = await launch();
