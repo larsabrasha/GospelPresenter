@@ -115,10 +115,9 @@ en händelse." A row is a **händelse** (English: event).
   item added makes the presentation, with the event's title, linked; Börja från en mall… starts it from a presentation template
   instead (`EventProgram.tsx`). Empty, it says so as iOS shows an empty list (Lars, 2026-11-30, from a mockup): an
   icon, Inget program än, what belongs there in a sentence, Lägg till filled, and Börja från en mall… quieter under it
-  (`ProgramEmpty.tsx`). A picture item's pictures are edited in the presentation. Ta bort presentationen, at the foot of
-  the event's page above Ta bort händelsen, sends the presentation to the trash after a question, the event kept with
-  an empty Program (Lars, 2026-12-10); it is not unlinked, as a presentation with a date always has its event. A
-  presentation shows its event in its info sheet. One with a date
+  (`ProgramEmpty.tsx`). A picture item's pictures are edited in the presentation. The event's page offers no Ta bort presentationen
+  (Lars, 2026-12-10: tried beside Ta bort händelsen, it did not look well); a presentation goes to the trash from its
+  own page. A presentation shows its event in its info sheet. One with a date
   whose event went to the trash offers Lägg i kalendern, making a new one.
 
 ## The calendar

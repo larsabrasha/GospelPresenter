@@ -266,29 +266,6 @@ test('a row opens its event’s presentation, in Lista and Tabell, and has no bu
   }
 });
 
-test('Ta bort presentationen sends an event’s presentation to the trash, and the event stays with an empty Program', async () => {
-  // Arrange
-  host = await launch();
-  const page = host.page;
-  await setUpHost(host);
-  await createPresentation(page, 'Advent', fromToday(7), '11:00');
-  await openCalendar(page);
-  await page.getByRole('link', { name: /^Advent/ }).click();
-
-  // Act
-  await page.getByRole('button', { name: 'Ta bort presentationen' }).click();
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
-
-  // Assert
-  await expect(page.getByRole('region', { name: 'Program' }).getByRole('heading', { name: 'Inget program än' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ta bort presentationen' })).toHaveCount(0);
-  await openCalendar(page);
-  await expect(page.getByRole('link', { name: /^Advent/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Öppna presentationen/ })).toHaveCount(0);
-  await openAdmin(page, 'Papperskorg');
-  await expect(page.getByRole('list', { name: 'Papperskorg' }).getByRole('listitem')).toHaveText([/Advent/]);
-});
-
 test('Rensa shows while a filter is on, and turns every filter off', async () => {
   // Arrange: Med presentation and Mina on.
   host = await launch();
