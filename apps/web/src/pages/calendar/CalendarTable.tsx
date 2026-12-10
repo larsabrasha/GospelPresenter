@@ -9,7 +9,9 @@ import { CARD } from '../../ui/List.tsx';
 import { loadingText } from '../../ui/playful.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, tileOf } from '../dashboard.ts';
-import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Person, type Scope, type TableData } from './data.ts';
+import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Calendar, type Person, type Scope, type TableData } from './data.ts';
+import { rowLook, toneOf } from './tones.ts';
+import { calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
 import { PresentationButton } from './EventList.tsx';
 import { byWeek, groupTitle } from './week.ts';
 import { FieldEntries } from './FieldEntries.tsx';
@@ -39,6 +41,9 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
   // Drawn from the top as far as it is seen, the rest as the page scrolls to them (useGrowing).
   const { shown, list, room } = useGrowing<HTMLTableElement>(data?.rows.length ?? 0);
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
+  // Each row in its calendar's colour while the church has two or more, as Lista's (docs/calendars.md).
+  const allCalendars = useCalendars();
+  const calendars = calendarsShown(allCalendars) ? allCalendars : undefined;
   // The field a missing cell made, by event and name, so a second change before the table reads it again writes there
   // rather than making the field twice.
   const made = useRef(new Map<string, string>());
@@ -91,7 +96,7 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
                 </th>
               </tr>
               {w.rows.map((e) => (
-                <TableRow key={e.id} e={e} columns={data.columns} today={today} people={people} texts={suggestions?.texts} onSave={save} />
+                <TableRow key={e.id} e={e} columns={data.columns} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} />
               ))}
             </tbody>
           ))}
@@ -108,11 +113,16 @@ type Row = TableData['rows'][number];
  * An event as a row of Tabell: its date and time, its title, a cell per column, its presentation last. Memoised, so a
  * change synced to one event, or a filter that keeps the rest, draws no other row again (2026-12-09).
  */
-const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSave }: { e: Row; columns: string[]; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void }) {
+const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSave, calendar }: { e: Row; columns: string[]; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined }) {
   const tile = e.date ? tileOf(e.date) : null;
+  // The calendar's tint on every cell, a row's own background being a cell's in a table; the stripe on the first,
+  // which stays in view as the table scrolls sideways (and keeps its surface under the tint, so nothing shows through).
+  const tone = calendar && toneOf(calendar.color);
+  const first = tone && rowLook(tone);
+  const rest = tone && rowLook(tone, false);
   return (
     <tr>
-      <td className={`${TD} sticky left-0 z-10 bg-surface`}>
+      <td className={`${TD} sticky left-0 z-10 bg-surface`} style={first}>
         <a href={href({ page: 'event', id: e.id })} title={e.date ? fullDate(e.date) : undefined} className="block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit hover:text-sky-600">
           {/* In columns of their own widths, so the days, the months and the times line up row under row
               (Lars, 2026-12-07): the weekday, a Sunday's red as Lista's (Lars, 2026-12-10), the day's number to the
@@ -126,9 +136,10 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
           <span className="text-stone-400 ml-2">{e.time ?? t('event.allDay')}</span>
         </a>
       </td>
-      <td className={TD}>
+      <td className={TD} style={rest}>
         <a href={href({ page: 'event', id: e.id })} className="block px-2 py-2 font-medium no-underline text-inherit hover:text-sky-600 min-w-40">
           {e.title || <span className="text-stone-400 font-normal">{t('calendar.untitled')}</span>}
+          {calendar && <span className="sr-only">{`, ${calendar.name}`}</span>}
         </a>
       </td>
       {columns.map((c) => {
@@ -142,6 +153,7 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
         return (
           <td
             key={c}
+            style={rest}
             className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
             onClick={(ev) => {
               if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
@@ -160,7 +172,7 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
       })}
       {/* The last column (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
           fields' chips are (Lars, 2026-11-30). */}
-      <td className={`${TD} px-2`}>
+      <td className={`${TD} px-2`} style={rest}>
         <PresentationButton e={e} />
       </td>
     </tr>

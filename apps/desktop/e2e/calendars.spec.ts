@@ -1,7 +1,7 @@
 // The church's calendars (docs/calendars.md): an Admin makes one under Inställningar, an event is moved to it from the
 // chip under its title or put there in Ny händelse, the start page's Kalendrar leaves a calendar out, a calendar link
 // holds only the calendars ticked, and a calendar removed moves its events to the one chosen. The names are made up.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
 import { closeAdmin, openAdmin, openPresentations, openStartSearch, setUpHost, startPage, newEventFrom } from './flows.ts';
 
@@ -95,6 +95,36 @@ test('Kalendrar on the start page leaves out the events of a calendar unticked, 
   await page.getByRole('radio', { name: 'Vecka' }).click();
   await expect(page.getByRole('link', { name: /^Tonårskväll/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toHaveCount(0);
+});
+
+test("Lista and Tabell show each event in its calendar's colour once the church has two calendars", async () => {
+  // Arrange: Gudstjänst in the first calendar, Barnkör in a second.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await closeAdmin(page);
+  await eventIn(page, 'Gudstjänst');
+  await eventIn(page, 'Barnkör', 'Barn och unga');
+  const look = (row: Locator) => row.evaluate((el) => getComputedStyle(el).backgroundImage);
+
+  // Act
+  await openPresentations(page);
+
+  // Assert: in Lista, each row tinted, the two apart.
+  const item = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: new RegExp(`^${title}`) }) });
+  const [service, choir] = await Promise.all([look(item('Gudstjänst')), look(item('Barnkör'))]);
+  expect(service).toContain('gradient');
+  expect(choir).not.toBe(service);
+  await shot(page, 'list-calendar-colours');
+
+  // Assert: in Tabell, each row's cells tinted too, the two apart.
+  await page.getByRole('radio', { name: 'Tabell' }).click();
+  const cell = (title: string) => page.getByRole('table').getByRole('cell').filter({ has: page.getByRole('link', { name: new RegExp(`^${title}`) }) }).last();
+  const [serviceCell, choirCell] = await Promise.all([look(cell('Gudstjänst')), look(cell('Barnkör'))]);
+  expect(serviceCell).toContain('gradient');
+  expect(choirCell).not.toBe(serviceCell);
+  await shot(page, 'table-calendar-colours');
 });
 
 test('a calendar link holds only the calendars ticked, each event naming its calendar', async () => {

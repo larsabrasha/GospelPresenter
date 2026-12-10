@@ -9,7 +9,9 @@ import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
-import { whenText, type ListRow } from './data.ts';
+import { calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
+import { whenText, type Calendar, type ListRow } from './data.ts';
+import { rowLook, toneOf } from './tones.ts';
 import { byWeek, groupTitle } from './week.ts';
 import { useRentals } from './Rentals.tsx';
 
@@ -36,15 +38,22 @@ export function PresentationButton({ e }: { e: Pick<ListRow, 'presentation'> }) 
  * An event as a row of the start page's lists; `live` when it is the presentation this window presents. Memoised, with
  * its place in the roving list as plain values, so a list that changed in one row draws that row only (2026-12-09).
  */
-const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, rentals }: { e: ListRow; today: string; live: boolean; index: number; stop: boolean; onStop: (i: number) => void; rentals: boolean }) {
+const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, rentals, calendar }: { e: ListRow; today: string; live: boolean; index: number; stop: boolean; onStop: (i: number) => void; rentals: boolean; calendar: Calendar | undefined }) {
   // A rental's renter where another event has its first fields (Rentals.tsx), while the church has rentals on.
   const who = rentals && e.renter !== null ? e.renter || t('rental.title') : e.filled.map((f) => `${f.name}: ${f.text}`).join(' · ');
   const nav: HTMLAttributes<HTMLAnchorElement> & { 'data-nav-index': number } = { 'data-nav-index': index, tabIndex: stop ? 0 : -1, onFocus: () => onStop(index) };
   return (
     <ListLinkRow
       href={href({ page: 'event', id: e.id })}
+      style={calendar && rowLook(toneOf(calendar.color))}
       start={<DateTile date={e.date} month={false} />}
-      title={e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>}
+      title={
+        <>
+          {e.title || <span className="text-stone-400">{t('calendar.untitled')}</span>}
+          {/* The colour's calendar for a screen reader, after the title the row is found by. */}
+          {calendar && <span className="sr-only">{`, ${calendar.name}`}</span>}
+        </>
+      }
       subtitle={withToday(e.date === today, whenText(e), e.where, who)}
       subtitleTitle={e.date ? fullDate(e.date) : undefined}
       nav={nav}
@@ -76,13 +85,16 @@ export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: str
   const starts = weeks.map((_, i) => weeks.slice(0, i).reduce((n, w) => n + w.rows.length, 0));
   const roving = useRovingList(shown);
   const rentals = useRentals().on;
+  // Each row in its calendar's colour while the church has two or more (docs/calendars.md).
+  const all = useCalendars();
+  const calendars = calendarsShown(all) ? all : undefined;
   return (
     <div>
       <div ref={list} className="space-y-5" onKeyDown={roving.onKeyDown}>
         {weeks.map((w, wi) => (
           <ListSection key={w.monday} title={groupTitle(w.monday, today)}>
             {w.rows.map((e, i) => (
-              <EventRow key={e.id} e={e} today={today} live={!!e.presentation && e.presentation.id === liveId} index={starts[wi]! + i} stop={starts[wi]! + i === roving.stop} onStop={roving.setStop} rentals={rentals} />
+              <EventRow key={e.id} e={e} today={today} live={!!e.presentation && e.presentation.id === liveId} index={starts[wi]! + i} stop={starts[wi]! + i === roving.stop} onStop={roving.setStop} rentals={rentals} calendar={calendars && calendarOf(calendars, e.calendarId)} />
             ))}
           </ListSection>
         ))}

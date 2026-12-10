@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { ChevronRightIcon } from './icons.tsx';
 
 /**
@@ -52,6 +52,7 @@ export function ListLinkRow({
   end,
   after,
   nav,
+  style,
 }: {
   href: string;
   /** What goes before the title: a presentation's date tile. */
@@ -64,10 +65,12 @@ export function ListLinkRow({
   after?: ReactNode;
   /** Its place in a roving list (ui/listNav.ts `item(i)`). */
   nav?: HTMLAttributes<HTMLAnchorElement>;
+  /** The row's own look: an event's calendar colour (pages/calendar/tones.ts rowLook). */
+  style?: CSSProperties;
 }) {
   return (
     // The row is the hover's, edge to edge, the control after the link too (Lars, 2026-11-07: it stopped short of it).
-    <li className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-xl last:rounded-b-xl ${ROW_HOVER}`}>
+    <li style={style} className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-xl last:rounded-b-xl ${ROW_HOVER}`}>
       <a
         {...nav}
         href={href}
