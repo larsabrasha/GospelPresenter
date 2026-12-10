@@ -20,7 +20,7 @@ import { usePhone } from '../ui/usePhone.ts';
 import { useLiveSessions, type LiveLink } from '../live/remote.ts';
 import { useCalendars } from './calendar/CalendarPill.tsx';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
-import { calendarList, calendarTable, CALENDAR_READS, eventCounts, passes, rooms as roomsView, type Room, type Scope } from './calendar/data.ts';
+import { calendarList, calendarTable, calendarWeeks, CALENDAR_READS, eventCounts, passes, rooms as roomsView, type Room, type Scope } from './calendar/data.ts';
 import { EventList } from './calendar/EventList.tsx';
 import { IcsImportDialog } from './calendar/IcsImportDialog.tsx';
 import { ImportDialog } from './calendar/ImportDialog.tsx';
@@ -204,7 +204,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const keep = useMemo(() => passes(filter, userId), [filterKey, userId]);
   // Lista's and Vecka's rows; Tabell reads its own (CalendarTable), so not these too (2026-12-09).
   const listed = view !== 'table';
-  const rows = useDataReading((db) => (listed ? calendarList(db, scope) : Promise.resolve(undefined)), [listed, JSON.stringify(scope)], CALENDAR_READS);
+  const rows = useDataReading((db) => (!listed ? Promise.resolve(undefined) : view === 'week' ? calendarWeeks(db, week) : calendarList(db, scope)), [listed, view, JSON.stringify(scope)], CALENDAR_READS);
   const shown = useMemo(() => rows?.filter(keep), [rows, keep]);
   // The presentations without a date, as the core groups them (docs/view-models.md); how many events there are.
   // Read again only when a presentation changes, not at every change in the church (2026-12-09).

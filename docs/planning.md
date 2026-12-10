@@ -80,7 +80,12 @@ en händelse." A row is a **händelse** (English: event).
   number, its days under it, and ‹ Idag › at its right, in one capsule (Lars, 2026-12-07), are one row; the number and its days open a month, as iOS's Calendar's
   title, where a day chosen shows its week (Lars, 2026-12-07); the search, hidden until 🔍,
   searches and filters the week too, all but Datum (Lars, 2026-12-07; before, none stood over Vecka: 2026-11-30). A phone shows the week as a strip of days, a dot
-  in each calendar's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`).
+  in each calendar's colour under a day with events, and the day picked under it (`WeekView.tsx`, `week.ts`); the week's
+  title, ‹ Idag › and the strip stay at the top while the day scrolls under them (Lars, 2026-12-10). Both are swiped as
+  iOS's Calendar's (Lars, 2026-12-10; `WeekPhone.tsx`, `ui/swipe.ts`): the strip to the week before or after, the
+  same weekday picked in it, the day to the day before or after, into the next week from Sunday; the finger takes
+  them along, the next week or day seen beside as it moves, and let go a quarter of the way or flicked it goes on, else
+  back. So the next is there as it comes, Vecka reads the weeks either side of the one shown too.
 - **Empty**, it explains itself: "Planera det som händer", what it holds, Ny händelse and Importera från Excel (no "ni" or "vi" in the app's words: Lars, 2026-11-28). No setting turns the calendar on or off.
 - **A presentation is what shows at an event** (Lars, 2026-11-28): a presentation with a date has its event, and
   the date is the event's. Ny presentation with a date (from a template too) makes the event with it: the

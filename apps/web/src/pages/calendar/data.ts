@@ -7,7 +7,7 @@ import type { ReadDb } from '../../db/share.ts';
 import { t } from '../../i18n.ts';
 import { fullDate } from '../dashboard.ts';
 import { weekdayName } from '../templates.ts';
-import { shownRooms } from './week.ts';
+import { addDays, shownRooms } from './week.ts';
 
 /** The tables the calendar's views read: a page reads again when one of them changes. */
 export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms', 'calendars'];
@@ -54,6 +54,15 @@ export type EventPage = Omit<EventRow, 'presentation'> & {
 export type Suggestions = { titles: string[]; places: string[]; fieldNames: string[]; texts: Record<string, string[]> };
 
 export const calendarList = (db: ReadDb, scope: Scope) => db.view<ListRow[]>('calendarListView', scope);
+/**
+ * Vecka's rows: its week's and those of the weeks either side of it, so a phone's swipe shows the next week or day as it
+ * comes (Lars, 2026-12-10); an event in two of them once.
+ */
+export async function calendarWeeks(db: ReadDb, week: string): Promise<ListRow[]> {
+  const all = await Promise.all([-7, 0, 7].map((by) => calendarList(db, { week: addDays(week, by) })));
+  const seen = new Set<string>();
+  return all.flat().filter((r) => !seen.has(r.id) && !!seen.add(r.id));
+}
 /** How many events are coming and how many past, counted rather than read. */
 export const eventCounts = (db: ReadDb, today: string) => db.view<{ coming: number; past: number }>('eventCountsView', { today });
 export const calendarTable = (db: ReadDb, scope: Scope) => db.view<TableData>('calendarTableView', scope);

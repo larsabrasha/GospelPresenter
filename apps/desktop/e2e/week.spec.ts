@@ -218,6 +218,32 @@ test('Vecka on a phone hides the search until 🔍, and has Lokaler among the fi
   await expect(page.getByRole('searchbox', { name: 'Sök' })).toBeVisible();
 });
 
+test('Vecka on a phone keeps the week and its days at the top while the day scrolls under them', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  // A short phone, so Fika's day (its hours only) is longer than the screen.
+  await page.setViewportSize({ width: 390, height: 560 });
+  const days = page.getByRole('group', { name: 'Veckans dagar' });
+  await expect(days).toBeVisible();
+
+  // Act: the page scrolled to its end, the day's last hours.
+  const scrolled = await days.evaluate((el) => {
+    let s = el.parentElement;
+    while (s && getComputedStyle(s).overflowY !== 'auto') s = s.parentElement;
+    s!.scrollTop = s!.scrollHeight;
+    return s!.scrollTop;
+  });
+
+  // Assert: scrolled far past where the days stood, and they are still whole at the top.
+  expect(scrolled).toBeGreaterThan(400);
+  await expect(days).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Föregående vecka' })).toBeInViewport({ ratio: 1 });
+  if (process.env.GP_SHOT_STICKY) await page.screenshot({ path: process.env.GP_SHOT_STICKY });
+});
+
 test('the search on a phone searches Vecka too, with the filters but Datum', async () => {
   // Arrange
   host = await launch();

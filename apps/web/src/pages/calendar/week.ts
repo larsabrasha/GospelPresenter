@@ -1,3 +1,4 @@
+import { locale } from '../../i18n.ts';
 import type { EventRow } from './data.ts';
 
 // Vecka on the start page (docs/planning.md, "Vecka"; Lars, 2026-11-30): the week's days, and each day's events laid
@@ -106,3 +107,6 @@ export function hoursOf(days: Day[]): { start: number; end: number } {
   const end = Math.max(22, ...blocks.map((b) => Math.ceil(b.to / 60)));
   return { start, end };
 }
+
+/** A day's short name ("mån"), over its column or in a phone's strip. */
+export const weekday = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { weekday: 'short' });
