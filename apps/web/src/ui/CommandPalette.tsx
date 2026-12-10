@@ -8,14 +8,12 @@ import { searchSettings } from '../pages/settings/settingsLinks.ts';
 import { AppButton } from './AppButton.tsx';
 import { runCommand, SECTIONS, type AppCommand } from './appKeys.ts';
 import { Dialog } from './Dialog.tsx';
-import { LIFTED } from './glass.ts';
 import { CAPTION } from './Group.tsx';
-import { CalendarIcon, ChevronRightIcon, CogIcon, MusicalNoteIcon, PlusIcon, SearchIcon } from './icons.tsx';
+import { CalendarIcon, ChevronRightIcon, CogIcon, MusicalNoteIcon, PlusIcon } from './icons.tsx';
 import { matches } from './ListSearch.tsx';
 import { SearchField } from './Picker.tsx';
 import { Keys, keyLabel } from './ShortcutHelp.tsx';
 import { href, navigate } from './router.ts';
-import { ctrlLabel } from './shortcuts.ts';
 import { PalettePreview, type PreviewOf } from './PalettePreview.tsx';
 import { useToast } from './Toast.tsx';
 
@@ -332,44 +330,9 @@ function Palette({ me, host, onClose }: { me: Me; host: boolean; onClose: () => 
   );
 }
 
-/** The mounted search's way to open, for its button. */
-let openIt: (() => void) | null = null;
-
-/**
- * The search's button, a magnifier beside Inställningar's cog in the bars (Lars, 2026-11-05: a phone has no ⌘K);
- * `className` is the bar's round button.
- */
-export function SearchButton({ className, iconClassName }: { className: string; iconClassName: string }) {
-  const label = `${t('palette.title')} (${ctrlLabel('K')})`;
-  return (
-    <AppButton variant="plain" aria-label={t('palette.title')} title={label} className={className} onClick={() => openIt?.()}>
-      <SearchIcon className={iconClassName} />
-    </AppButton>
-  );
-}
-
-/**
- * On a phone the search floats at the bottom left, the + at the right, as iOS 26 puts search where the thumb is
- * (Lars, 2026-11-05: the bar at the top had no room); white and lifted, so the blue + stays the first.
- */
-export function FloatingSearchButton() {
-  return (
-    <SearchButton
-      className={`fixed z-10 left-7 bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer text-stone-700 dark:text-stone-200 ${LIFTED}`}
-      iconClassName="size-6"
-    />
-  );
-}
-
 /** ⌘K and the search it opens; mounted once, in the signed-in app. */
 export function CommandPalette({ me, host }: { me: Me; host: boolean }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    openIt = () => setOpen(true);
-    return () => {
-      openIt = null;
-    };
-  }, []);
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.repeat) return;
     e.preventDefault();

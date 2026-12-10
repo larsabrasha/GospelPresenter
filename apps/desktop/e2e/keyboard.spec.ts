@@ -314,8 +314,9 @@ test('⌘K searches everything: a song is added to the presentation open, opened
   await expect(order).toHaveCount(2);
   await expect(order.nth(1).getByTestId('live-dot')).toBeVisible();
 
-  // The bar's magnifier opens it too, as a phone, which has no ⌘K, needs; a command is found by its words.
-  await page.getByRole('button', { name: 'Sök i allt' }).click();
+  // No button opens it, only its keys (Lars, 2026-12-10: a power feature); a command is found by its words.
+  await expect(page.getByRole('button', { name: 'Sök i allt' })).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
   await field.fill('gå till');
   await expect(search.getByRole('group', { name: 'Kommandon' })).toBeVisible();
   await field.fill('teman');

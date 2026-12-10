@@ -112,11 +112,10 @@ goes to is not listed again. Where the window is wide the marked song's words or
 beside the list, fading in as the mark moves (`ui/PalettePreview.tsx`). The songs are found by the worker's search
 (docs/performance.md, 10–45 ms a key for 3 000 songs), the rest in the page; the last songs found stay until the next
 answer, so the list does not jump at each key, and ↵ pressed meanwhile waits for it, so it never takes a song of the
-query before. Bible passages and media are not found yet. Gå → Sök i allt in the desktop app's menu bar,
-and a magnifier for a touch screen, which has no ⌘K (Lars, 2026-11-05): beside Inställningar's cog in the start
-page's and the presentation's bars where the window is wide (`lg`), and below that floating at the bottom left,
-white and lifted, the blue + at the right, as iOS 26 puts search where the thumb is (the presentation's bar had no
-room). Opened on a phone the search stands at the top, above the keyboard, as iPhone's Spotlight. A command shows
+query before. Bible passages and media are not found yet. Gå → Sök i allt in the desktop app's menu bar opens
+it too; no button does (Lars, 2026-12-10: a power feature, reached by its keys; the magnifier in the bars and the
+one floating at a phone's bottom left, from 2026-11-05, drew the eye from what a page is for). Opened on a narrow
+screen the search stands at the top, as iPhone's Spotlight. A command shows
 its keys in grey at the right (`g s`, F5, `,`; the menu bar's ⌘ ones in the desktop app), not on a touch screen.
 
 The admin pages (step 4) are `Pages/Admin/*.razor`, `Trash.razor` and `Profile.razor`: each a title row and
