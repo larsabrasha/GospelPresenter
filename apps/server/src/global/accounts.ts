@@ -13,6 +13,7 @@ import { DesktopOwnerService } from './desktop-owner.ts';
 import { MemberService } from './members.ts';
 import { PairingService } from './pairing.ts';
 import { PasskeyService } from './passkeys.ts';
+import { SessionService } from './sessions.ts';
 import { SignInService } from './sign-in.ts';
 import type { GlobalSql } from './sql.ts';
 import { ThrottleService } from './throttle.ts';
@@ -41,6 +42,8 @@ export class Accounts {
   /** Confirming a person's own address, and the Superadmins' log. */
   readonly emails: EmailService;
   readonly signIn: SignInService;
+  /** One's own sessions under Mina inställningar (D23). */
+  readonly sessions: SessionService;
   readonly logins: LoginService;
   readonly passkeys: PasskeyService;
   readonly throttle: ThrottleService;
@@ -64,7 +67,9 @@ export class Accounts {
     opts: AccountOptions = {},
   ) {
     const now = (this.now = opts.now ?? Date.now);
-    this.members = new MemberService(sql, now, opts.sessionIdleMs ?? ACCOUNT_LIMITS.sessionIdleMs, opts.superAdmins ?? null);
+    const idleMs = opts.sessionIdleMs ?? ACCOUNT_LIMITS.sessionIdleMs;
+    this.members = new MemberService(sql, now, idleMs, opts.superAdmins ?? null);
+    this.sessions = new SessionService(sql, now, idleMs);
     this.emails = new EmailService(sql, now);
     this.invitations = new InvitationService(sql, now, this.emails);
     this.signIn = new SignInService(sql, now, this.invitations, this.emails);

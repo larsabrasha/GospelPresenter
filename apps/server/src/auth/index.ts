@@ -19,6 +19,7 @@ import { orgRoutes } from './org-routes.ts';
 import { pairingRoutes } from './pairing-routes.ts';
 import { passkeyRoutes } from './passkey-routes.ts';
 import { reportRoutes } from './report-routes.ts';
+import { sessionRoutes } from './session-routes.ts';
 import { signInRoutes } from './sign-in-routes.ts';
 import { userRoutes } from './user-routes.ts';
 
@@ -33,6 +34,7 @@ export function authRoutes(deps: AuthDeps) {
   signInRoutes(app, kit);
   passkeyRoutes(app, kit);
   loginRoutes(app, kit);
+  sessionRoutes(app, kit);
   accountRoutes(app, kit);
   userRoutes(app, kit);
   mcpKeyRoutes(app, kit);

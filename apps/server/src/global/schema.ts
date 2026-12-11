@@ -4,7 +4,7 @@ import { schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 16;
+export const GLOBAL_SCHEMA_VERSION = 17;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -243,6 +243,13 @@ const publicLimitsDdl = [
  */
 const feedCalendarsDdl = [`ALTER TABLE calendar_feeds ADD COLUMN calendars TEXT`, `ALTER TABLE public_calendars ADD COLUMN calendars TEXT`];
 
+/**
+ * Version 17: the sign-in a session belongs to (D23, Inloggade enheter; Lars, 2026-12-11). Switching organisation makes
+ * a session of the same sign-in, which the list shows as one device and Logga ut ends together. Null in a session made
+ * before: it is a sign-in of its own.
+ */
+const sessionSignInDdl = [`ALTER TABLE sessions ADD COLUMN sign_in_id TEXT`];
+
 const globalDdl = [
   membershipsDdl,
   ...accountDdl,
@@ -256,6 +263,7 @@ const globalDdl = [
   ...calendarFeedsDdl,
   ...publicLimitsDdl,
   ...feedCalendarsDdl,
+  ...sessionSignInDdl,
 ];
 
 const globalMigrations: Record<number, string[]> = {
@@ -321,6 +329,8 @@ const globalMigrations: Record<number, string[]> = {
   15: publicLimitsDdl,
   // The calendars a member's link and the public one hold.
   16: feedCalendarsDdl,
+  // The sign-in a session belongs to, for Inloggade enheter.
+  17: sessionSignInDdl,
 };
 
 /**

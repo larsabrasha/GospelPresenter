@@ -108,7 +108,8 @@ export class MemberService {
   /**
    * A new session token for a device. Beyond the cap, the least recently used
    * sessions are revoked (AUTH-R8). A session made by pairing names its paired
-   * device, so disconnecting the device ends it too.
+   * device, so disconnecting the device ends it too. A session of a sign-in made before (switching organisation)
+   * names it as `signInId`; a new sign-in is its own.
    */
   async createSession(
     userId: string,
@@ -117,15 +118,16 @@ export class MemberService {
     pairedDeviceId: string | null = null,
     signedInAt?: number,
     superUntil: number | null = null,
+    signInId?: string,
   ): Promise<{ token: string; sessionId: string }> {
     const token = newSecret('gpdt_');
     const id = newRowId();
     const now = this.now();
     await this.sql.batch([
       [
-        `INSERT INTO sessions (id, token_hash, user_id, org_id, device_name, created_at, last_used_at, paired_device_id, super_until)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, await sha256(token), userId, orgId, deviceName || 'App', signedInAt ?? now, now, pairedDeviceId, superUntil],
+        `INSERT INTO sessions (id, token_hash, user_id, org_id, device_name, created_at, last_used_at, paired_device_id, super_until, sign_in_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, await sha256(token), userId, orgId, deviceName || 'App', signedInAt ?? now, now, pairedDeviceId, superUntil, signInId ?? id],
       ],
       [
         `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND id NOT IN
@@ -240,12 +242,13 @@ export class MemberService {
    * member of is remembered.
    */
   async switchOrg(sessionId: string, userId: string, orgId: string): Promise<{ token: string; sessionId: string } | 'not-a-member'> {
-    const [s] = await this.sql.all('SELECT device_name, paired_device_id, created_at, super_until FROM sessions WHERE id = ? AND user_id = ?', [sessionId, userId]);
+    const [s] = await this.sql.all('SELECT device_name, paired_device_id, created_at, super_until, sign_in_id FROM sessions WHERE id = ? AND user_id = ?', [sessionId, userId]);
     if (!s) return 'not-a-member';
     const superUntil = s.super_until !== null && Number(s.super_until) > this.now() ? Number(s.super_until) : null;
     if (!(await this.roleIn(userId, orgId, superUntil !== null))) return 'not-a-member';
     await this.sql.run('UPDATE users SET last_org_id = ? WHERE id = ? AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ? AND org_id = ?)', [orgId, userId, userId, orgId]);
-    return this.createSession(userId, orgId, String(s.device_name), (s.paired_device_id as string | null) ?? null, Number(s.created_at), superUntil);
+    const signInId = (s.sign_in_id as string | null) ?? sessionId;
+    return this.createSession(userId, orgId, String(s.device_name), (s.paired_device_id as string | null) ?? null, Number(s.created_at), superUntil, signInId);
   }
 
   /** Every organisation by name, with its number of members (spec 01 `/admin/organizations`). */

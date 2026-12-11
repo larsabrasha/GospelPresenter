@@ -151,6 +151,23 @@ with the new role, and a removed user's next request gets 401. A signed-in devic
 its own database with no network; when the server refuses it, sync stops, local edits wait, and a
 strip under the top bar asks it to sign in again (SYNC-A15).
 
+**Inloggade enheter** (D23; Lars, 2026-12-11), under Mina inställningar: the person's devices, one row per sign-in
+(`GET /api/auth/sessions`, `apps/server/src/global/sessions.ts`). Switching organisation makes a new session of the same
+sign-in (`switchOrg`), named by `sessions.sign_in_id` (global schema 17), so a device shows once, with the organisations
+it acts in. A sign-in is listed while a session of it still lets the device in: not ended, used within the idle limit,
+and in an organisation the person is a member of or visits in superadminläge while that is on. The one asking comes
+first as Den här enheten, then the latest used, each with the name its device gave at sign-in and the days it signed in
+and was last used. Logga ut on another (`DELETE /api/auth/sessions/{id}`) ends every session of that sign-in, as signing
+out there would: its next request gets 401 and its live sockets are checked at once; an open poke socket stays until
+it closes. A device paired at a desktop host is disconnected too, as Enheter's Koppla från does, so it pairs again
+rather than staying listed as connected. This device signs out from the profile menu, as before.
+
+Who may: only a sign-in of the person's own, from the last ten minutes or a desktop host's own window, as making an
+Admin (`reauth-required` otherwise), so a stolen session cannot keep the owner's new sign-ins out. A paired device signs
+no other out (`forbidden`; the list says so, `mayEnd`): it was signed in by whoever paired it, and could otherwise sign
+the host's own window out, which then needs Google or a passkey again. Not built: an Admin ending anyone's in the
+organisation (D23's second half).
+
 The desktop host refuses every API request from a device it has not paired, on localhost too: only
 the static app and `/api/pair/status`, `/api/pair/claim` answer (and the sign-in above, from the host machine).
 Its own window's requests carry a host token that the Electron main process adds and no page sees. On

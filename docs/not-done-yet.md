@@ -10,7 +10,8 @@ swap: [Updating](lan-https-and-addresses.md#starting-the-app-without-the-host)):
 
 1. **Calendar subscriptions**: built on 2026-12-03 as calendar feeds of events ([planning.md](planning.md),
    "Calendar feeds"): a member's own links under Mina inställningar, all events or the ones they take part in, and
-   the church's public link under Organisationen. Left: a public page of the events, and moving 1.x's links.
+   the church's public link under Organisationen. Left: a public page of the events. 1.x's links are
+   not moved: no church used them (Lars, 2026-12-11).
 2. **Monitoring for super admins**: one page, not the current app's three (Enheter, Aktiva sessioner, Inloggade
    just nu): every device token with its user, app version and when it was last seen, and above it the
    organisations presenting now. The rewrite's Enheter is the host's paired devices only, and the sync sends the
@@ -19,8 +20,9 @@ swap: [Updating](lan-https-and-addresses.md#starting-the-app-without-the-host)):
    ([mcp.md](mcp.md)): keys, the endpoint, and tools to read songs, Bibles and presentations, make presentations and
    change their running order (2026-11-26). Left: songs and media, templates, the Bible's search, and OAuth for
    claude.ai's connectors.
-4. **Your own sessions**: listing and revoking your devices' sessions (D23; removing the user or pairing again are
-   the ways today).
+4. **Your own sessions**: built on 2026-12-11 as Inloggade enheter under Mina inställningar
+   ([sign-in-and-pairing.md](sign-in-and-pairing.md)): a person lists their sessions and signs another device out.
+   Left: an Admin ending anyone's in the organisation (D23).
 5. **Sign-in**: passkey autofill (conditional mediation: the sign-in page has a button, no username field); more
    than one Google account per user (ORG-R13 allows 5); removing a passkey ends the sessions it made (today
    removing a login ends no session; a new invite ends them all).

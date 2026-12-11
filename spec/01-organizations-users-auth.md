@@ -729,6 +729,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   app signed in as a super admin is always bound to their home organization.
 - **E12. Device sign-out is local only.** Signing out on a device does not revoke the token. No UI lists
   or revokes a user's own device tokens; only the REST endpoints exist. `/admin/devices` is read-only.
+  2.0 differs (D23, docs/sign-in-and-pairing.md, "Inloggade enheter"): a person lists their sessions under Mina
+  inställningar and signs another device out; an Admin's revoking in the organisation is not built.
 - **E13. `/culture` accepts any value.** It stores any string as `PreferredLanguage`, up to 1000 chars,
   without checking it is supported. It also requires a signed-in user: the login and landing pages
   have no language picker and follow `Accept-Language`.

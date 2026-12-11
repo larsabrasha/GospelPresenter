@@ -363,6 +363,31 @@ export interface PairStatus {
   dev: boolean;
 }
 
+/**
+ * A device signed in as the user, as Inloggade enheter under Mina inställningar lists it (D23): one sign-in, with the
+ * sessions it made in each organisation the device switched to.
+ */
+export interface OwnSession {
+  /** One of its sessions: ending it ends them all. */
+  id: string;
+  /** The name the device gave as it signed in ("iPhone", "Macintosh", a desktop app's computer). */
+  deviceName: string;
+  /** The organisations its sessions act in, the latest used first. */
+  orgNames: string[];
+  /** When the sign-in happened. */
+  createdAt: number;
+  lastUsedAt: number;
+  /** The sign-in of the device asking. */
+  current: boolean;
+}
+
+/** `GET /api/auth/sessions`. */
+export interface OwnSessions {
+  sessions: OwnSession[];
+  /** Whether the device asking may sign another out: not a device paired at a desktop host. */
+  mayEnd: boolean;
+}
+
 export interface PairedDevice {
   id: string;
   name: string;

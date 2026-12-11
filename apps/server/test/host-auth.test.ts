@@ -2,7 +2,7 @@
 // only the host's own window signs in, and every other device signs in by pairing (docs/sign-in-and-pairing.md).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
-import { PROTOCOL_VERSION, SCHEMA_VERSION, type Me, type PairClaimResponse, type PairStatus, type SignInResponse } from '@gp/core';
+import { PROTOCOL_VERSION, SCHEMA_VERSION, type Me, type OwnSessions, type PairClaimResponse, type PairStatus, type SignInResponse } from '@gp/core';
 import { socketProtocols } from '@gp/sync/client';
 import { pairingGuard } from '../src/auth/index.ts';
 import { Accounts, migrateGlobal } from '../src/global/index.ts';
@@ -238,6 +238,30 @@ describe.each(['better-sqlite3', 'node:sqlite'] as const)('desktop host pairing,
     expect((await req('DELETE', `/api/pair/devices/${ipad.id}`, { device: HOST, token: admin.token })).status).toBe(200);
     expect((await req('POST', '/api/sync/pull', { device, token: session.token, body: pull('ipad') })).body).toEqual({ error: 'device-not-paired' });
     expect((await req('GET', '/api/auth/me', { device: HOST, token: session.token })).status).toBe(401);
+  });
+
+  /** A device paired as Anna (the host's Admin), with its device token and session. */
+  async function pairedAsAnna() {
+    const { body: code } = await req<{ code: string }>('POST', '/api/pair/code', { device: HOST, token: admin.token, body: {} });
+    const paired = await req<PairClaimResponse>('POST', '/api/pair/claim', { body: { code: code.code, name: 'Telefonen' } });
+    return { device: paired.body.device, token: paired.body.session.token };
+  }
+
+  it('Inloggade enheter tells a paired device it signs no other device out', async () => {
+    const phone = await pairedAsAnna();
+
+    const r = await req<OwnSessions>('GET', '/api/auth/sessions', phone);
+
+    expect(r.body.mayEnd).toBe(false);
+  });
+
+  it("a paired device cannot sign the host's own window out, which keeps working (D23)", async () => {
+    const phone = await pairedAsAnna();
+    const hostWindow = (await req<OwnSessions>('GET', '/api/auth/sessions', { device: HOST, token: admin.token })).body.sessions.find((s) => s.current)!;
+
+    const r = await req('DELETE', `/api/auth/sessions/${hostWindow.id}`, phone);
+
+    expect([r.body, (await req('GET', '/api/auth/me', { device: HOST, token: admin.token })).status]).toEqual([{ error: 'forbidden' }, 200]);
   });
 
   it('a User at the host cannot make codes; five wrong guesses kill the code; a removed user\'s code pairs nothing', async () => {
