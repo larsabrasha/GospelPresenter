@@ -420,20 +420,30 @@ test('the address names the view, the search and the filters, so it opened again
   await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-/** Forty days of events, Lista scrolled down to the thirtieth, opened; the row, and how far its page is scrolled. */
+/**
+ * A hundred and twenty days of events, Lista scrolled down to the hundredth, far past the rows drawn at first
+ * (ui/growing.ts), opened; the row, and how far its page is scrolled.
+ */
 async function openedFromFar(page: Page) {
-  const rows = Array.from({ length: 40 }, (_, i) => `${fromToday(i + 1)} kl 11;Samling ${i + 1}`);
+  const rows = Array.from({ length: 120 }, (_, i) => `${fromToday(i + 1)} kl 11;Samling ${i + 1}`);
   await sheetInTable(page, ['Datum och tid;Samling', ...rows]);
   await page.getByRole('radio', { name: 'Lista' }).click();
-  const row = page.getByRole('link', { name: /^Samling 30\b/ });
-  await row.scrollIntoViewIfNeeded();
-  // The page's scroller: the row's nearest ancestor that scrolls.
-  const scrolled = () =>
-    row.evaluate((el) => {
+  const first = page.getByRole('link', { name: /^Samling 1\b/ });
+  // The page's scroller: the first row's nearest ancestor that scrolls.
+  const scroll = (by: number) =>
+    first.evaluate((el, step) => {
       let s = el.parentElement;
       while (s && getComputedStyle(s).overflowY !== 'auto') s = s.parentElement;
+      s?.scrollBy(0, step);
       return s?.scrollTop ?? 0;
-    });
+    }, by);
+  const row = page.getByRole('link', { name: /^Samling 100\b/ });
+  // Down a screen at a time, as a person scrolls, the list drawing its rows as they come into view.
+  await expect(async () => {
+    await scroll(600);
+    await expect(row).toBeInViewport({ timeout: 100 });
+  }).toPass();
+  const scrolled = () => scroll(0);
   const before = await scrolled();
   expect(before).toBeGreaterThan(300);
   await row.click();

@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useKeptRows } from './keepScroll.ts';
 
 // A long list drawn from its top only as far as it is seen (2026-12-09: Tabell's 1 000 coming events took half a second
 // to draw, at a tablet's speed two and a half): the rows down to a screen below the view at once, more as the page
@@ -14,7 +15,10 @@ export const FIRST = 30;
  * after it, given the height of the rows not drawn; and `drawTo`, which draws at least so many (a jump down the list).
  */
 export function useGrowing<T extends HTMLElement>(count: number) {
-  const [drawn, setDrawn] = useState(FIRST);
+  // As many as when its page was left, on going back to it (keepScroll.ts).
+  const [start, note] = useKeptRows(FIRST);
+  const [drawn, setDrawn] = useState(start);
+  useEffect(() => note(drawn), [drawn, note]);
   const list = useRef<T>(null);
   const room = useRef<HTMLDivElement>(null);
   const shown = Math.min(drawn, count);

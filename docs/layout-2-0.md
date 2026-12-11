@@ -34,7 +34,9 @@ window is open (Lars, 2026-12-11: back from an event, the start page stood at it
 under its path, the start page's views each their own, the page under Inställningar apart from the one in it
 (`ui/keepScroll.ts`, every page in a `PageContainer`; a ‹ is a link marked `data-back`, `ui/router.ts`). A page opened
 anew, from a menu, a row or the address, starts at its top: Sånger from Inställningar's list after it was scrolled to
-its end would otherwise draw all its rows again (library-performance.spec). The presentation's running order and live
+its end would otherwise draw all its rows again (library-performance.spec). A list drawn as far as it is seen
+(`ui/growing.ts`: Lista, Tabell, the libraries) comes back with as many rows drawn as it had, so the place is
+reached exactly, not guessed among rows not yet drawn. The presentation's running order and live
 keep their own scrolling.
 
 ## The layout follows the width

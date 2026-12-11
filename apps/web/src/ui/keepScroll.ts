@@ -1,8 +1,11 @@
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { cameBack } from './router.ts';
 
 /** Where each kept page was scrolled to, for this window's life. */
 const positions = new Map<string, number>();
+
+/** How many rows each kept page's growing list had drawn (ui/growing.ts). */
+const drawn = new Map<string, number>();
 
 /** How long a page coming back tries to reach its place while its rows still load. */
 const RESTORE_MS = 2000;
@@ -14,6 +17,23 @@ const Page = createContext<string | null>(null);
  * as both are in the window at once.
  */
 export const ScrollPage = Page.Provider;
+
+/** The key a PageContainer keeps its scroll under, for the list in it (useKeptRows). */
+const Kept = createContext<string | undefined>(undefined);
+export const KeptScroll = Kept.Provider;
+
+/**
+ * How many rows a list drawn as far as it is seen starts with (ui/growing.ts): as many as it had drawn when its page
+ * was left, when the page is gone back to, so the rows above the kept place are drawn and it is reached exactly (Lars,
+ * 2026-12-11: back to Lista scrolled far down, only its first rows were drawn and the place was missed); `first`
+ * otherwise. And `note`, which keeps how many it has drawn.
+ */
+export function useKeptRows(first: number) {
+  const key = useContext(Kept);
+  const [start] = useState(() => (key && cameBack() ? (drawn.get(key) ?? first) : first));
+  const note = useCallback((n: number) => void (key && drawn.set(key, n)), [key]);
+  return [start, note] as const;
+}
 
 /**
  * A page's scroll kept while the page is left and gone back to (Lars, 2026-12-11: back from an event, the start page's
@@ -60,5 +80,5 @@ export function useKeptScroll(part?: string) {
       el.removeEventListener('scroll', save);
     };
   }, [key]);
-  return scroller;
+  return { scroller, key };
 }
