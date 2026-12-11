@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Gospel Presenter</title>
+    <!-- The old app's icons and manifest (v1-final, App.razor): a tab's icon, an iPhone's home screen, and an install in
+         Chrome or Edge (docs/lan-https-and-addresses.md, "Installing the web app"). -->
+    <link rel="icon" type="image/png" href="/images/favicon-57.png" sizes="57x57" />
+    <link rel="icon" type="image/png" href="/images/favicon-76.png" sizes="76x76" />
+    <link rel="apple-touch-icon" type="image/png" href="/images/favicon-120.png" sizes="120x120" />
+    <link rel="apple-touch-icon" type="image/png" href="/images/favicon-152.png" sizes="152x152" />
+    <link rel="apple-touch-icon" type="image/png" href="/images/favicon-180.png" sizes="180x180" />
+    <link rel="icon" type="image/png" href="/images/favicon-196.png" sizes="196x196" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="apple-mobile-web-app-title" content="Gospel Presenter" />
     <!-- The theme before the first paint, as ui/theme.ts sets it, so a dark page never shows white while the app loads.
          Allowed by its hash in the CSP (apps/server/src/static.ts, public/_headers), which a server test checks. -->
     <script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches),h=document.documentElement;h.classList.toggle('dark',d);h.dataset.theme=d?'dark':'light'})()</script>

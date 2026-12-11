@@ -107,6 +107,17 @@ shows its songs, another page opens by its address, and `/api/` fails rather tha
 comes back with another build, which one reload brings, and which the worker keeps instead of the old one. The
 host's own window has no worker. All in Chromium; not tested in Safari or on a real iPad.
 
+## Installing the web app
+
+The web app can be installed as an app of its own, from Chrome's or Edge's menu or to an iPhone's home screen (Lars,
+2026-12-11), as the old app could: `apps/web/public/manifest.json` is the old app's (v1-final), opening standalone at
+`/`, and `apps/web/index.html` links its icons as the old App.razor did, `apps/web/public/images/favicon-*.png`. A
+browser installs only over https or on localhost, and only with the service worker above, so a tablet over plain http
+on the LAN cannot. The icons and the manifest are not in the worker's cache (it keeps the build's bundle, not
+`public/`): with the host gone, an installed app starts as before but without them. No page offers the install itself
+yet (`beforeinstallprompt`, or Chrome's and Edge's coming `navigator.install()`). `apps/web/test/manifest.test.ts`
+checks every icon the manifest and index.html name exists at its stated size.
+
 ## Behind a reverse proxy
 
 A self-hosted Node server behind nginx or Caddy sees every client at the proxy's address, so the throttles
