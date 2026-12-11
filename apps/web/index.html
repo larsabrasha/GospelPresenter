@@ -2,7 +2,9 @@
 <html lang="sv">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- minimum-scale: Safari on an iPhone let the page be pinched smaller than the screen, a strip of nothing at its
+         right and foot and a second scrollbar (Lars, 2026-12-11); zooming in stays, for whoever needs it larger. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Gospel Presenter</title>
     <!-- The old app's icons and manifest (v1-final, App.razor): a tab's icon, an iPhone's home screen, and an install in

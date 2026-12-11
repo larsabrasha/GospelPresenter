@@ -111,8 +111,11 @@
   p { text-wrap-style: pretty; }
   .text-center :is(p, h1, h2, h3, h4, h5, h6), :is(p, h1, h2, h3, h4, h5, h6).text-center { text-wrap-style: balance; }
 
-  /* The shell: the page never scrolls, its content does (Layout/MainLayout.razor). */
-  html { @apply h-dvh overscroll-none overflow-hidden bg-ground text-stone-900 dark:text-stone-100; }
+  /* The shell: the page never scrolls, its content does (Layout/MainLayout.razor). As tall as the screen with the
+     browser's bars shown (`svh`): Safari on an iPhone let a page as tall as the screen under its bars (`dvh`) be pinched
+     smaller, a strip of nothing at its right and foot and a second scrollbar (Lars, 2026-12-11). The same where no bar
+     comes and goes: a computer, the app on a home screen. */
+  html { @apply h-svh overscroll-none overflow-hidden bg-ground text-stone-900 dark:text-stone-100; }
   /* Light unless dark: index.html's `color-scheme: light dark` is only for the moment before this sheet. */
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }
