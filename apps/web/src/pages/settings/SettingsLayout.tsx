@@ -141,7 +141,7 @@ export function SettingsLayout({
   const contentBar = (
     <div data-bar className="hidden split:flex items-center gap-3 h-14 shrink-0 px-5 border-b-[0.5px] border-separator">
       {bar.back && bar.back.href !== href({ page: 'admin' }) && (
-        <a href={bar.back.href} aria-label={bar.back.label} title={bar.back.label} className={`-ml-1 ${ROUND_BACK}`}>
+        <a href={bar.back.href} data-back aria-label={bar.back.label} title={bar.back.label} className={`-ml-1 ${ROUND_BACK}`}>
           <ChevronLeftIcon className="size-5" />
         </a>
       )}

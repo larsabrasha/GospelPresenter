@@ -44,7 +44,8 @@ en händelse." A row is a **händelse** (English: event).
   when it has one (Lars, 2026-11-28; the same button is Tabell's column Presentation and Vecka's screen; Lars,
   2026-11-30: not Skärm; Lars, 2026-12-10: no "+ Presentation" on a row, a presentation is made from the event's
   Program). Presentations without a date fold into one row at the top of Lista. An
-  event's page is `/calendar/{id}`; `/calendar` alone leads to the start page.
+  event's page is `/calendar/{id}`; `/calendar` alone leads to the start page. Back from an event, or anywhere, the
+  start page stands where it was scrolled to, each view its own place, as every page does (docs/look.md).
 - **Search and quick filters**, under the title, always on a computer (Lars, 2026-12-08: behind 🔍 from 2026-12-07, and always before), on a phone once 🔍 opens them, on a computer without ✕ (Lars, 2026-12-09: one way to clear each thing, the field's own ⓧ its text and Rensa the filters; Escape the one, then the other); each with its icon, adding up: a search through the titles, places, descriptions and what
   the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
   variant A of a mockup), a month above the list or the table (each week's number at its row's left; Lars, 2026-12-08), which then shows that month, or a day tapped in it, the

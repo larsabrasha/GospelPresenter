@@ -93,6 +93,7 @@ export function PresentationBar({
           e.preventDefault();
           backToTemplates();
         }}
+        data-back
         aria-label={backLabel}
         title={backLabel}
         className={ROUND_BACK}

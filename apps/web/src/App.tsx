@@ -69,6 +69,7 @@ import { PageContainer } from './ui/PageContainer.tsx';
 import { useAppKeys } from './ui/appKeys.ts';
 import { CommandPalette } from './ui/CommandPalette.tsx';
 import { adminBack, aloneInSettings, closeAdmin, href, isAdminPage, SONG_PAGES, useRoute, type Route } from './ui/router.ts';
+import { ScrollPage } from './ui/keepScroll.ts';
 import { ToastProvider } from './ui/Toast.tsx';
 
 /**
@@ -205,6 +206,8 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
           <TopBar me={me} warnings={!adminOpen} title={under.page === 'presentations' ? me.orgName : undefined} />
         )}
         <RentalRight.Provider value={can(me.role, 'ManageRentals')}>
+        {/* Each page's scroll kept under its own path (keepScroll.ts), the page under Inställningar apart from it. */}
+        <ScrollPage value={pagePath(under)}>
         {under.page === 'presentations' ? (
           <Presentations link={link} ownSessionId={sessionId} manageTemplates={can(me.role, 'ManageTemplates')} orgName={me.orgName} userId={me.userId} />
         ) : under.page === 'presentation' ? (
@@ -229,6 +232,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
             <Refused text={t('templates.forbidden')} />
           )
         ) : null}
+        </ScrollPage>
         </RentalRight.Provider>
       </div>
       {adminOpen && (
@@ -250,13 +254,16 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
             bar={{ title: route.page === 'admin' ? t('nav.songs') : settingsPageTitle(route, me, host), titleShown: !introTitleInView, back: settingsBack(route), onClose: () => closeAdmin(under) }}
             onIntroTitle={setIntroTitleInView}
           >
-            {admin}
+            <ScrollPage value={pagePath(route)}>{admin}</ScrollPage>
           </SettingsLayout>
         </PageDialog>
       )}
     </ToastProvider>
   );
 }
+
+/** A page's path without its query, the key its scroll is kept under: the start page's filters do not move it. */
+const pagePath = (r: Route) => href(r).split('?')[0]!;
 
 /**
  * The dialog's title: Inställningar, or what a page opened straight from outside it is (a song from a presentation's

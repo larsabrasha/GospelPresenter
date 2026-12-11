@@ -23,7 +23,7 @@ export function TemplateListPage({ title, intro, colour, onAdd, emptyTitle, coun
   return (
     <PageContainer>
       <div className="flex items-center justify-between px-2">
-        <a href={href({ page: 'presentations' })} aria-label={t('nav.backToPresentations')} title={t('nav.backToPresentations')} className={ROUND_BACK}>
+        <a href={href({ page: 'presentations' })} data-back aria-label={t('nav.backToPresentations')} title={t('nav.backToPresentations')} className={ROUND_BACK}>
           <ChevronLeftIcon className="size-5" />
         </a>
         <AddButton label={t('common.create')} onClick={onAdd} />

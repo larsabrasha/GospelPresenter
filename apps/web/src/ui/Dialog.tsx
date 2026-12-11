@@ -242,7 +242,7 @@ export function PageDialog({
                 buttons stand 16 px from the sheet's edges and its top, as iOS 27's do (Lars, 2026-11-05: they sat in
                 its corners). */}
             {back && (
-              <a href={back.href} aria-label={back.label} title={back.label} className={`split:hidden -ml-2 touch:ml-0 ${ROUND_BACK}`}>
+              <a href={back.href} data-back aria-label={back.label} title={back.label} className={`split:hidden -ml-2 touch:ml-0 ${ROUND_BACK}`}>
                 <ChevronLeftIcon className="size-5" />
               </a>
             )}

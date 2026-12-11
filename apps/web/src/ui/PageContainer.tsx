@@ -8,6 +8,7 @@ import { AppButton } from './AppButton.tsx';
 import { ChevronDownIcon, ChevronLeftIcon } from './icons.tsx';
 import { Dropdown } from './Dropdown.tsx';
 import { ROUND_BACK } from './glass.ts';
+import { useKeptScroll } from './keepScroll.ts';
 
 const Filled = createContext(false);
 
@@ -44,10 +45,12 @@ export const PageIntroProvider = Intro.Provider;
 
 /**
  * A page's scrolling area and its centred column (Components/PageContainer.razor):
- * 720 px wide from the `sm` size, the full width below it; in a `PageFill`, the full width.
+ * 720 px wide from the `sm` size, the full width below it; in a `PageFill`, the full width. Its scroll is kept while
+ * the page is left and come back to, `scrollPart` naming a part of a page that has its own (keepScroll.ts).
  */
-export function PageContainer({ children, maxWidthClass, className }: { children: ReactNode; maxWidthClass?: string; className?: string }) {
+export function PageContainer({ children, maxWidthClass, className, scrollPart }: { children: ReactNode; maxWidthClass?: string; className?: string; scrollPart?: string }) {
   const filled = useContext(Filled);
+  const scroller = useKeptScroll(scrollPart);
   // In Inställningar the room at the foot is always there, so the floating + never covers the last row; and room at the
   // sides and between groups as iOS's inset grouped lists have it (Lars, 2026-11-03: too little white space).
   const column = filled ? 'px-5 pt-5 pb-24 space-y-7' : `pt-8 pb-24 lg:pb-3 ${maxWidthClass ?? 'sm:w-180'} mx-auto space-y-5`;
@@ -55,7 +58,7 @@ export function PageContainer({ children, maxWidthClass, className }: { children
   // sticky things under it (LetterIndex).
   const [bar, setBar] = useState(0);
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto pb-safe-0" style={{ scrollPaddingTop: bar, '--bar': `${bar}px` } as CSSProperties}>
+    <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto pb-safe-0" style={{ scrollPaddingTop: bar, '--bar': `${bar}px` } as CSSProperties}>
       <BarHeight.Provider value={setBar}>
         <div className={`flex flex-col p-3 w-full ${column} ${className ?? ''}`}>{children}</div>
       </BarHeight.Provider>
@@ -239,7 +242,7 @@ export function DetailHeader({
       {!alone && (backHref || onBack) && (
         <AppButton
           variant="plain"
-          {...(backHref ? { href: backHref } : { onClick: onBack })}
+          {...(backHref ? { href: backHref, 'data-back': '' } : { onClick: onBack })}
           aria-label={t('common.back')}
           title={t('common.back')}
           // Round and lifted, as every bar's button (ui/glass.ts ROUND_BACK, Lars 2026-11-05).

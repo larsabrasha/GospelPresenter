@@ -258,6 +258,7 @@ export function BackToPresentations() {
   return (
     <a
       href={href({ page: 'presentations' })}
+      data-back
       title={t('nav.backToPresentations')}
       aria-label={t('nav.backToPresentations')}
       className={ROUND_BACK}

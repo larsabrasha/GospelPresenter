@@ -29,6 +29,14 @@ audio and video too. Only live has its + floating at the bottom right, as its ba
 is. A selected row is the app's blue (`sky-500`), and a list's rows are 52 pt high, except in Inställningar's sidebar on a computer: 36 pt as macOS's
 (44 pt on an iPad lying down), the icons and texts smaller with them (Lars, 2026-11-01).
 
+A page gone back to, by a ‹ or the browser's back and forward, stands where it was scrolled to, for as long as the
+window is open (Lars, 2026-12-11: back from an event, the start page stood at its top), as a browser has it: each page
+under its path, the start page's views each their own, the page under Inställningar apart from the one in it
+(`ui/keepScroll.ts`, every page in a `PageContainer`; a ‹ is a link marked `data-back`, `ui/router.ts`). A page opened
+anew, from a menu, a row or the address, starts at its top: Sånger from Inställningar's list after it was scrolled to
+its end would otherwise draw all its rows again (library-performance.spec). The presentation's running order and live
+keep their own scrolling.
+
 ## The layout follows the width
 
 At least about 1 000 pt wide (a computer, an iPad lying down) the app has columns; narrower (a phone, an iPad held

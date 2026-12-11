@@ -32,7 +32,7 @@ export function EventHeader({ page, backHref }: { page: EventPage; backHref: str
   return (
     <header className="flex flex-col gap-2">
       <div className="mb-1">
-        <AppButton variant="plain" href={backHref} aria-label={t('common.back')} title={t('common.back')} className={`shrink-0 cursor-pointer ${ROUND_BACK}`}>
+        <AppButton variant="plain" href={backHref} data-back aria-label={t('common.back')} title={t('common.back')} className={`shrink-0 cursor-pointer ${ROUND_BACK}`}>
           <ChevronLeftIcon className="size-5" />
         </AppButton>
       </div>

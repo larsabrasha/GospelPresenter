@@ -350,10 +350,22 @@ export function cameFrom(): string | null {
   return (history.state as EntryState | null)?.from ?? null;
 }
 
-/** A new entry for `url`, counting the admin pages opened since the page under them, and saying where it came from. */
-function push(url: string) {
+/** Whether the page now shown was gone back to: the browser's back or forward, or a ‹ (a link marked `data-back`). */
+let wentBack = false;
+
+/** Whether the page now shown was gone back to, not opened anew: a page then stands where it was scrolled to (keepScroll.ts). */
+export function cameBack(): boolean {
+  return wentBack;
+}
+
+/**
+ * A new entry for `url`, counting the admin pages opened since the page under them, and saying where it came from;
+ * `isBack` for a ‹, which goes back up rather than on, though it adds an entry.
+ */
+function push(url: string, isBack = false) {
   const from = location.pathname + location.search;
   const to = new URL(url, location.href);
+  wentBack = isBack;
   let state: EntryState | null = null;
   if (isAdminPage(parseRoute(to.pathname, to.search, to.hash))) {
     if (!isAdminPage(currentRoute())) state = { adminBack: 1 };
@@ -418,7 +430,7 @@ export function installLinkHandler(): void {
     const url = new URL((a as HTMLAnchorElement).href, location.href);
     if (url.origin !== location.origin || SERVER_PATHS.test(url.pathname)) return;
     e.preventDefault();
-    push(url.pathname + url.search + url.hash);
+    push(url.pathname + url.search + url.hash, a.hasAttribute('data-back'));
   });
 }
 
@@ -426,10 +438,14 @@ export function useRoute(): Route {
   const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
     const on = () => setRoute(currentRoute());
-    addEventListener('popstate', on);
+    const popped = () => {
+      wentBack = true;
+      on();
+    };
+    addEventListener('popstate', popped);
     addEventListener(NAVIGATED, on);
     return () => {
-      removeEventListener('popstate', on);
+      removeEventListener('popstate', popped);
       removeEventListener(NAVIGATED, on);
     };
   }, []);

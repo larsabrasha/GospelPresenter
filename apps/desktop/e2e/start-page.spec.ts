@@ -419,3 +419,74 @@ test('the address names the view, the search and the filters, so it opened again
   await expect(page.getByRole('searchbox', { name: 'Sök' })).toHaveValue('nästa');
   await expect(page.getByRole('button', { name: 'Med presentation' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+/** Forty days of events, Lista scrolled down to the thirtieth, opened; the row, and how far its page is scrolled. */
+async function openedFromFar(page: Page) {
+  const rows = Array.from({ length: 40 }, (_, i) => `${fromToday(i + 1)} kl 11;Samling ${i + 1}`);
+  await sheetInTable(page, ['Datum och tid;Samling', ...rows]);
+  await page.getByRole('radio', { name: 'Lista' }).click();
+  const row = page.getByRole('link', { name: /^Samling 30\b/ });
+  await row.scrollIntoViewIfNeeded();
+  // The page's scroller: the row's nearest ancestor that scrolls.
+  const scrolled = () =>
+    row.evaluate((el) => {
+      let s = el.parentElement;
+      while (s && getComputedStyle(s).overflowY !== 'auto') s = s.parentElement;
+      return s?.scrollTop ?? 0;
+    });
+  const before = await scrolled();
+  expect(before).toBeGreaterThan(300);
+  await row.click();
+  await expect(page.getByRole('heading', { name: 'Medverkande' })).toBeVisible();
+  return { row, scrolled, before };
+}
+
+test('back from an event, Lista stands where it was scrolled to', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const { row, scrolled, before } = await openedFromFar(page);
+
+  // Act
+  await page.goBack();
+
+  // Assert
+  await expect(row).toBeInViewport();
+  await expect.poll(scrolled).toBeGreaterThan(before - 2);
+  expect(await scrolled()).toBeLessThan(before + 2);
+});
+
+test('the event’s ‹ leads back to Lista where it was scrolled to', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const { row, scrolled, before } = await openedFromFar(page);
+
+  // Act
+  await page.getByRole('link', { name: 'Tillbaka' }).click();
+
+  // Assert
+  await expect(row).toBeInViewport();
+  expect(Math.abs((await scrolled()) - before)).toBeLessThan(2);
+});
+
+test('the start page opened anew, not gone back to, starts at its top', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openedFromFar(page);
+
+  // Act: a link to the start page from the event's page, as the command palette's or a message's; not its ‹, which
+  // leads where the event was opened from.
+  await page.evaluate(() => {
+    const a = Object.assign(document.createElement('a'), { href: '/calendar' });
+    document.body.append(a);
+    a.click();
+  });
+
+  // Assert
+  await expect(page.getByRole('link', { name: /^Samling 1\b/ })).toBeInViewport();
+});

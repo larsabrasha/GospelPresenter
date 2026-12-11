@@ -315,7 +315,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Tabell as tall as the page's room under the heading, scrolling itself (CalendarTable).
   const sheet = view === 'table' && wide;
   return (
-    <PageContainer maxWidthClass={wide ? (view === 'table' ? 'sm:w-full' : 'sm:w-full max-w-[1600px]') : undefined} className={sheet ? 'h-full' : undefined}>
+    // Back from an event, each view where it was (keepScroll.ts).
+    <PageContainer scrollPart={view}maxWidthClass={wide ? (view === 'table' ? 'sm:w-full' : 'sm:w-full max-w-[1600px]') : undefined} className={sheet ? 'h-full' : undefined}>
       <div className={column}>
         {/* One heading row at every width (Lars, 2026-12-07: a computer as a phone): the views, the capsule of the
             search and ⋯, and +; the search on a row of its own under it, opened by 🔍 on a phone and always there on a
