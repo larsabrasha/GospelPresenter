@@ -365,3 +365,6 @@ input.native-picker-hidden::-webkit-calendar-picker-indicator {
   .print-root { display: block; padding: 0; color: #000; font-size: 11pt; line-height: 1.4; }
   @page { margin: 16mm; }
 }
+/* A printout's page (pages/print/Sheets.tsx): its badges and chips printed in their colours, as the screen shows them;
+   a printer leaves backgrounds out unless told. */
+.print-exact, .print-exact * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

@@ -39,7 +39,7 @@ function addDays(iso: string, days: number): string {
 }
 
 /** "mån 4 maj", with the year when asked: the current app's "ddd d MMMM [yyyy]". */
-function shortDate(iso: string, withYear: boolean): string {
+export function shortDate(iso: string, withYear: boolean): string {
   const parts = format({ weekday: 'short', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) }).formatToParts(dateOf(iso));
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
   return [part('weekday').replace(/\.$/, ''), part('day'), part('month'), withYear ? part('year') : ''].filter(Boolean).join(' ');

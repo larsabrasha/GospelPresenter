@@ -64,9 +64,8 @@ tapped shows nothing, and ▶ starts it.
   presentation's theme; ✓ turns it back. One without an event has its own name and description, and a date to give,
   which makes its event. The pen took Redigera detaljer's place and Öppna händelsen's; a template keeps its dialog, and
   Skapa presentation keeps its own (without the theme).
-  Skriv ut… in it prints the running order (Lars, 2026-11-29): the name, when and where, the event's Medverkande, the
-  description, then the items in order, headings as headings and the others numbered with their notes, and the
-  songs' and Bible readings' texts as their slides have them (`PresentationPrint.tsx`). The start page's ⋯ has Skriv
+  Skriv ut… in it opens a dialog for a körschema, for those who lead, or a programblad with the songs' and Bible
+  readings' texts, for the congregation, with the pages as they print (docs/printing.md). The start page's ⋯ has Skriv
   ut… too, the list as it shows (its filters and month) as a sheet: a row per event, a column per kind of Medverkande
   (`EventsPrint.tsx`). Both open the system's print dialog, where Spara som PDF is (`ui/print.tsx`; only what is put
   in `.print-root` is printed, app.css).

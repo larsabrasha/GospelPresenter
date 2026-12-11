@@ -42,8 +42,8 @@ import { isHostWindow } from '../../hostWindow.ts';
 import { SaveAsTemplateDialog } from './SaveAsTemplateDialog.tsx';
 import { SideMenu } from './SideMenu.tsx';
 import { PresentationInfo } from './PresentationInfo.tsx';
-import { PresentationPrint } from './PresentationPrint.tsx';
-import { usePrint } from '../../ui/print.tsx';
+import { PrintDialog } from '../print/PrintDialog.tsx';
+import { printSource as printSourceOf, type PrintSource } from '../print/printData.ts';
 import { eventPage, presentationEvent } from '../calendar/data.ts';
 import { PairScreenDialog } from '../PairScreen.tsx';
 
@@ -150,13 +150,13 @@ export function PresentationEditor({
   const [savingAsTemplate, setSavingAsTemplate] = useState(false);
   // The info sheet from the bar's name (PresentationInfo), and Anslut tillfällig utgång from it.
   const [info, setInfo] = useState(false);
-  const { print, printing } = usePrint();
-  // Skriv ut…, its event's Medverkande read first: the dialog prints what is in the page at once.
+  // Skriv ut… (docs/printing.md): its event's details and Medverkande read first, then the dialog shows what it prints.
+  const [printSource, setPrintSource] = useState<PrintSource | null>(null);
   const printPresentation = async () => {
     if (!data?.presentation) return;
     const event = await presentationEvent(db, data.presentation.id);
     const eventInfo = event ? await eventPage(db, event.id) : null;
-    print(<PresentationPrint presentation={data.presentation} event={eventInfo} items={data.items} slides={data.slides} />);
+    setPrintSource(printSourceOf(data.presentation, eventInfo, data.items, data.slides, data.overlays));
   };
   const [pairing, setPairing] = useState(false);
   // Noter och länkar…: the songs' sheet music, recordings and links, for the band.
@@ -455,7 +455,7 @@ export function PresentationEditor({
           />
         )}
         {pairing && owner && <PairScreenDialog sessionId={owner.sessionId} onClose={() => setPairing(false)} />}
-        {printing}
+        {printSource && <PrintDialog source={printSource} onClose={() => setPrintSource(null)} />}
         {showingMaterials && <PresentationMaterials items={items} onClose={() => setShowingMaterials(false)} />}
       </section>
     </div>

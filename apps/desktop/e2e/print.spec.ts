@@ -26,17 +26,16 @@ async function printed(desktop: Desktop, name: string): Promise<string> {
   const page = desktop.page;
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? '')).not.toBe('');
   if (process.env.GP_SHOTS) {
-    const pdf = await desktop.app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.printToPDF({})).toString('base64'));
+    const pdf = await desktop.app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.printToPDF({ preferCSSPageSize: true })).toString('base64'));
     writeFileSync(`${process.env.GP_SHOTS}/${name}.pdf`, Buffer.from(pdf, 'base64'));
   }
   return page.evaluate(() => (window as unknown as { printed: string }).printed);
 }
 
-test('Skriv ut in the info sheet prints the running order with the songs’ texts and who takes part', async () => {
-  // Arrange
-  host = await launch();
-  const page = host.page;
-  await setUpHost(host);
+/** A presentation with a song and Anna preaching, and the print dialog opened from its info sheet. */
+async function openPrintDialog(desktop: Desktop) {
+  const page = desktop.page;
+  await setUpHost(desktop);
   await createSong(page, 'Härlig är jorden', [['Verse 1', 'Härlig är jorden, härlig är Guds himmel']]);
   await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
   await addSongs(page, ['Härlig är jorden']);
@@ -47,18 +46,67 @@ test('Skriv ut in the info sheet prints the running order with the songs’ text
   await info.getByRole('combobox', { name: 'Predikan' }).fill('Ann');
   await page.getByRole('option', { name: /Anna/ }).click();
   await closeInfo(page);
+  await (await openInfo(page)).getByRole('button', { name: 'Skriv ut…', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Skriv ut' });
+  await expect(dialog.getByTestId('print-pages')).toContainText('1 sida');
   await catchPrint(page);
+  return dialog;
+}
+
+test('Skriv ut in the info sheet prints a körschema: the running order and who takes part, without the songs’ texts', async () => {
+  // Arrange
+  host = await launch();
+  const dialog = await openPrintDialog(host);
+
+  if (process.env.GP_SHOTS) {
+    await host.page.waitForFunction(() => document.getAnimations().length === 0);
+    await host.page.screenshot({ path: `${process.env.GP_SHOTS}/print-dialog.png` });
+  }
+
+  // Act
+  await dialog.getByRole('button', { name: 'Skriv ut', exact: true }).click();
+
+  // Assert
+  const text = await printed(host, 'print-run-sheet');
+  expect(text).toContain('Söndag');
+  expect(text).toContain('Predikan');
+  expect(text).toContain('Anna');
+  expect(text).toContain('Härlig är jorden');
+  expect(text).toContain('Utskriven');
+  expect(text).not.toContain('härlig är Guds himmel');
+});
+
+test('A programblad prints the songs’ texts, without who takes part', async () => {
+  // Arrange
+  host = await launch();
+  const dialog = await openPrintDialog(host);
+  await dialog.getByRole('radio', { name: /^Programblad/ }).click();
+
+  // Act
+  await dialog.getByRole('button', { name: 'Skriv ut', exact: true }).click();
+
+  // Assert
+  const text = await printed(host, 'print-programme');
+  expect(text).toContain('Härlig är jorden, härlig är Guds himmel');
+  expect(text).not.toContain('Anna');
+});
+
+test('The print dialog opens with the kind and paper chosen last time', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  const dialog = await openPrintDialog(host);
+  await dialog.getByRole('radio', { name: /^Programblad/ }).click();
+  await dialog.getByRole('radio', { name: 'A4' }).click();
+  await dialog.getByRole('button', { name: 'Stäng' }).click();
 
   // Act
   await (await openInfo(page)).getByRole('button', { name: 'Skriv ut…', exact: true }).click();
 
   // Assert
-  const text = await printed(host, 'print-presentation');
-  expect(text).toContain('Söndag');
-  expect(text).toContain('Predikan');
-  expect(text).toContain('Anna');
-  expect(text).toContain('1. Härlig är jorden');
-  expect(text).toContain('Härlig är jorden, härlig är Guds himmel');
+  await expect(dialog.getByRole('radio', { name: /^Programblad/ })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'A4' })).toBeChecked();
+  await expect(dialog.getByTestId('print-pages')).toContainText('A4');
 });
 
 test('Skriv ut in the start page’s ⋯ prints the list as a sheet, a column for each kind of participant', async () => {

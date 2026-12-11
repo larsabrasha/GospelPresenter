@@ -1,0 +1,58 @@
+# Printing
+
+Skriv ut… in a presentation's info sheet opens a dialog (`apps/web/src/pages/print/PrintDialog.tsx`; Lars,
+2026-12-11, from a mockup made with him): what to print, the paper, one switch, and the pages as they will print.
+Skriv ut opens the system's print dialog, where Spara som PDF is (`ui/print.tsx`). The start page's ⋯ Skriv ut… is
+apart: the list of events as a sheet (`EventsPrint.tsx`, docs/layout-2-0.md).
+
+The aim is few choices (Lars: "distraktionsfritt"). The kind decides everything but one thing, and the dialog keeps
+the last kind, paper and switch on the device for next time (`print:choices` in localStorage).
+
+## Körschema
+
+For those who lead the service: the paper in a hand during it, so one A5 page if it can be.
+
+- The title, and under it the day and when it starts ("sön 13 december · 11:00"), no end time and no place.
+- The description on one line, cut where it does not fit; the event's note under it as a comment (a speech bubble,
+  grey), as the running order shows an item's comment.
+- Who does what in three columns, the task's name small over the person's. Tasks no one has are left out.
+- Every item numbered, right-aligned, with its kind's badge in its colour, its title, its comment and its overlay's
+  chip, as the running order shows them (`live/OverlayChip.tsx`). No headings, lines or checkboxes.
+- At the foot "Utskriven fre 11 december 17:51", the time Skriv ut was pressed; the page's number when there is more
+  than one.
+
+The switch is Kommentarer: the items' comments, on or off. A körschema over one page says so in orange, and offers
+Slå av kommentarer when it would then fit on one page, or says A4 holds more when the paper is A5.
+
+## Programblad
+
+For the congregation: no comments, notes, overlays or who does what. The title and the day centred, the description
+in italics, then the items in order: a song or a Bible reading with its text as its slides have it, each part under
+its label, and a song's credits; every other item by its title. The switch is Texter: without it every item is its
+title only. The page's number at the foot when there are more.
+
+## Paper
+
+A5 (the default: an A4 folded, easy to hold; on A4 paper the printer's own dialog puts two pages on a sheet), A4 and
+Letter. The pages are drawn at the paper's size with their own margin (36 px on A5, 64 px on A4 and Letter), and the
+printout tells the browser the paper's size and no margin of its own (`@page`).
+
+## Pages
+
+The dialog draws every block (the header, Medverkande, each item, each song part) out of sight at the page's width
+and measures it (`Sheets.tsx`), then shares the blocks out on pages (`paginate.ts`):
+
+- A block is never cut over two pages; a song's title goes over with its first part.
+- The last page never holds one item alone: one more comes over with it.
+- A körschema that needs more than one page is laid out again with less room between its items and a smaller margin,
+  and takes that layout when it saves a page.
+
+The preview is those pages, scaled to the room the dialog has; Skriv ut prints the same pages. The paper is white
+and the text in the app's light colours whatever the app's theme.
+
+## Not built
+
+- Ladda ner PDF, which the mockup had: the system dialog's Spara som PDF does it, on a Mac, Windows and an iPhone.
+- An organisation's name and a CCLI line on the programblad, which the mockup had: the editor does not have them at
+  hand yet.
+- Word (.docx), to make one's own changes before printing: saved for later.
