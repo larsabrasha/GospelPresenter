@@ -83,14 +83,15 @@ const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, r
  * (useGrowing), the rest as the page scrolls to them.
  */
 export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: string; liveId?: string }) {
-  const { shown, list, room } = useGrowing<HTMLDivElement>(rows.length);
+  // Each row in its calendar's colour while the church has two or more (docs/calendars.md). No row before the calendars
+  // are read: a bar coming after them moved every title aside (Lars, 2026-12-11).
+  const all = useCalendars();
+  const calendars = calendarsShown(all) ? all : undefined;
+  const { shown, list, room } = useGrowing<HTMLDivElement>(all ? rows.length : 0);
   const weeks = byWeek(rows.slice(0, shown));
   const starts = weeks.map((_, i) => weeks.slice(0, i).reduce((n, w) => n + w.rows.length, 0));
   const roving = useRovingList(shown);
   const rentals = useRentals().on;
-  // Each row in its calendar's colour while the church has two or more (docs/calendars.md).
-  const all = useCalendars();
-  const calendars = calendarsShown(all) ? all : undefined;
   return (
     <div>
       <div ref={list} className="space-y-5" onKeyDown={roving.onKeyDown}>

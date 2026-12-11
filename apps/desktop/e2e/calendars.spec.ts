@@ -126,6 +126,36 @@ test("Lista and Tabell mark each event with its calendar's colour once the churc
   await shot(page, 'table-calendar-colours');
 });
 
+test('a row of Lista comes with its calendar’s bar, so its title is not moved aside after', async () => {
+  // Arrange: two calendars, an event in each; every row as it is first drawn watched from the page's start.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  await closeAdmin(page);
+  await eventIn(page, 'Gudstjänst');
+  await eventIn(page, 'Barnkör', 'Barn och unga');
+  await openPresentations(page);
+  await page.addInitScript(() => {
+    const seen: boolean[] = [];
+    Object.assign(window, { rowsDrawn: seen });
+    new MutationObserver((changes) => {
+      for (const c of changes)
+        for (const n of c.addedNodes)
+          if (n instanceof HTMLElement) for (const a of n.matches('a[data-nav-index]') ? [n] : n.querySelectorAll('a[data-nav-index]')) seen.push(!!a.querySelector('[data-testid="calendar-bar"]'));
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+  // Act
+  await page.reload();
+  await expect(page.getByRole('link', { name: /^Barnkör/ })).toBeVisible();
+
+  // Assert
+  const drawn = await page.evaluate(() => (window as unknown as { rowsDrawn: boolean[] }).rowsDrawn);
+  expect(drawn.length).toBeGreaterThan(0);
+  expect(drawn.every(Boolean)).toBe(true);
+});
+
 test('a calendar link holds only the calendars ticked, each event naming its calendar', async () => {
   // Arrange
   host = await launch();
