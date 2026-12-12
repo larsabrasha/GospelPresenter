@@ -15,7 +15,7 @@ Built in the core and the server (schema 35, global schema 16, the feeds, MCP) a
 - **Always one at least.** The upgrade to schema 35 gives every church one calendar, Kalender (id `calendar`, the
   same on every device), and puts every event and template in it. Nothing of calendars shows in the app while a
   church has only that one: no chip, no row, no filter, no category in a feed. Sidan Kalendrar is there for an Admin.
-- **Kept by an Admin** (`ManageOrganizationSettings`), under Inställningar → Planering → Kalendrar, beside
+- **Kept by an Admin** (`ManageOrganizationSettings`), under Inställningar → Organisationen → Kalendrar, beside
   Lokaler: a name and a colour each (0–7, the eight colours Vecka draws with), in an order an Admin drags. The first is
   the one an event gets when nothing names one. At most 30.
 - **Removed**, a calendar asks which calendar its events go to, and they go there, templates and the trash too; the

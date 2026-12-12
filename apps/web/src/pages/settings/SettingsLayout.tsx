@@ -4,7 +4,7 @@ import { t } from '../../i18n.ts';
 import { Avatar } from '../../TopBar.tsx';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ROUND_BACK, ROUND_CLOSE } from '../../ui/glass.ts';
-import { ArrowUpRightIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../../ui/icons.tsx';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../../ui/icons.tsx';
 import { PageFloatSlot } from '../../ui/headerFloat.ts';
 import { SearchField } from '../../ui/Picker.tsx';
 import { PageAlone, PageBackInBar, PageBarSlot, PageFill, PageIntroProvider } from '../../ui/PageContainer.tsx';
@@ -28,7 +28,6 @@ function Row({ link, route, first }: { link: SettingsLink; route: Route; first: 
     <a
       href={href(link.route)}
       aria-current={open && route.page !== 'admin' ? 'page' : undefined}
-      aria-description={link.leaves ? t('settings.leaves') : undefined}
       // From `lg` the row is the hover's room, edge to edge with the next, and its pill (`before`) is drawn 2 px in from
       // top and bottom: the rows stand apart, and the pointer never falls between them (Lars, 2026-11-02).
       className={`relative isolate flex items-center gap-3.5 split:gap-3 pl-4 split:pl-3 split:py-0.5 split:rounded-full no-underline text-stone-900 dark:text-stone-100 hover:bg-raised split:hover:bg-transparent split:before:absolute split:before:inset-x-0 split:before:inset-y-0.5 split:before:-z-10 split:before:rounded-full split:hover:before:bg-black/5 dark:split:hover:before:bg-white/10 ${open ? 'split:before:bg-sky-500! split:text-white!' : ''}`}
@@ -41,12 +40,7 @@ function Row({ link, route, first }: { link: SettingsLink; route: Route; first: 
           <span className="truncate">{t(link.label)}</span>
           {link.where && <span className={`text-[13px] truncate ${open ? 'split:text-white/80' : 'text-stone-500 dark:text-stone-400'}`}>{t(link.where)}</span>}
         </span>
-        {/* ↗ where the row leaves Inställningar, on a computer too, where the others have no › (Lars, 2026-12-12). */}
-        {link.leaves ? (
-          <ArrowUpRightIcon className={`size-4 shrink-0 ${open ? 'split:text-white/80' : 'text-stone-400 dark:text-stone-600'}`} />
-        ) : (
-          <ChevronRightIcon className="size-4 text-stone-400 dark:text-stone-600 split:hidden" />
-        )}
+        <ChevronRightIcon className="size-4 text-stone-400 dark:text-stone-600 split:hidden" />
       </span>
     </a>
   );

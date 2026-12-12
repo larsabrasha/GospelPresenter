@@ -315,8 +315,7 @@ also deletes its deck and page files.
 
 ### 3. Templates — `/templates` (`S/Pages/Admin/Templates.razor`)
 2.0 (Lars, 2026-11-02): a page of its own beside the dashboard, no longer in Inställningar (a template opened from
-there left Inställningar for its editor), reached by **Hantera mallar** in the create picker and by its row under
-Planering in Inställningar (Lars, 2026-12-12), which leaves Inställningar for it; a round ‹ goes back to
+there left Inställningar for its editor), reached by **Hantera mallar** in the create picker; a round ‹ goes back to
 `/`, and a template's ‹ back to this page. `/admin/templates` still opens it.
 Policy ManageTemplates (Admin, SuperAdmin). Title "Mallar"; **Papperskorg** → `/trash?kind=Template`
 (always visible; 2.0 (Lars, 2026-11-02): no button here; the one Papperskorg is a row in Inställningar (section 5 of spec 03)); **Skapa** (when list non-empty). States: "Laddar...", empty (SVG, "Inga mallar",
