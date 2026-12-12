@@ -104,7 +104,7 @@ function DialogFrame({
     <div
       ref={backdrop}
       data-overlay="dialog"
-      className={`dialog-in fixed inset-0 z-[140] flex items-center justify-center ${DIMMED} ${page ? 'sm:p-safe-4 max-sm:items-end max-sm:pt-[calc(env(safe-area-inset-top)+0.75rem)]' : 'p-safe-4'}`}
+      className={`dialog-in fixed inset-0 z-[140] flex items-center justify-center ${DIMMED} ${page ? 'sm:p-safe-4 max-sm:items-end max-sm:pt-[calc(max(env(safe-area-inset-top),var(--super-line,0px))+0.75rem)]' : 'p-safe-4'}`}
       onMouseDown={(e) => {
         if (!page && e.target === e.currentTarget) close();
       }}
