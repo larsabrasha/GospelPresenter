@@ -142,3 +142,20 @@ test('a finger swipes the day as the mouse does: touch events, the page left to 
   // Assert
   await expect(picked(page)).toHaveAccessibleName(next);
 });
+
+test('Idag picks today, not only its week, when another day of the week is picked', async () => {
+  // Arrange: another day of this week picked.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await phoneWeek(page);
+  const today = await dayFrom(page, 0);
+  await strip(page).getByRole('button', { pressed: false }).first().click();
+  await expect(picked(page)).not.toHaveAccessibleName(today);
+
+  // Act
+  await page.getByRole('button', { name: 'Idag' }).click();
+
+  // Assert
+  await expect(picked(page)).toHaveAccessibleName(today);
+});

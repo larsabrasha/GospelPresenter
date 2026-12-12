@@ -7,7 +7,7 @@ import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../ui/ico
 import { BAR_ICON } from '../../ui/ViewPicker.tsx';
 import { MonthFilter } from '../StartCalendar.tsx';
 import { calendarList, CALENDAR_READS } from './data.ts';
-import { addDays, mondayOf, weekNumber } from './week.ts';
+import { addDays, weekNumber } from './week.ts';
 
 // Vecka's heading (WeekView.tsx, WeekPhone.tsx): the week's number and its days, a month to pick a day from under it,
 // and ‹ Idag › at the right.
@@ -58,6 +58,7 @@ function WeekTitle({ week, today, onDay }: { week: string; today: string; onDay:
 
 /**
  * One row (Lars, 2026-11-30: the calendar first): the week's number with its days under it, and ‹ Idag › in a capsule at the right.
+ * Idag goes to today, not only its week: a phone's day picked in this week moved to today too (Lars, 2026-12-12).
  */
 export function WeekNav({ week, today, onWeek, onDay }: { week: string; today: string; onWeek: (monday: string) => void; onDay: (day: string) => void }) {
   return (
@@ -69,7 +70,7 @@ export function WeekNav({ week, today, onWeek, onDay }: { week: string; today: s
             <ChevronLeftIcon className={BAR_ICON} />
           </AppButton>
           {DIVIDER}
-          <AppButton variant="plain" className={`${PART} px-3.5 text-sm`} onClick={() => onWeek(mondayOf(today))}>
+          <AppButton variant="plain" className={`${PART} px-3.5 text-sm`} onClick={() => onDay(today)}>
             {t('presentations.today')}
           </AppButton>
           {DIVIDER}
