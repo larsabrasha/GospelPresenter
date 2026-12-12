@@ -723,6 +723,12 @@ export function ItemBadge({ type, className = '' }: { type: PresentationItem['ty
   );
 }
 
+/** An item's kind on paper (pages/print/RunSheet.tsx; Lars, 2026-12-12): its icon alone, thin, no tile of colour. */
+export function ItemGlyph({ type, className = '' }: { type: PresentationItem['type']; className?: string }) {
+  const Icon = ITEM_ICONS[type];
+  return <Icon className={className} />;
+}
+
 // The admin pages (Pages/Admin/*.razor, Trash.razor, Components/DropZone.razor).
 
 /** A printer: Skriv ut (ui/print.tsx). */

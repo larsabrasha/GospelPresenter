@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CommentIcon, ItemBadge, SquaresOverlapIcon } from '../../ui/icons.tsx';
+import { CommentIcon, ItemGlyph, SquaresOverlapIcon } from '../../ui/icons.tsx';
 import { shortDate } from '../dashboard.ts';
 import type { PrintSource } from './printData.ts';
 
@@ -42,7 +42,9 @@ function startsAt(src: PrintSource): string {
 /**
  * A körschema (docs/printing.md, "Körschema"; Lars, 2026-12-11, from the mockup): the title, when it starts, the
  * description on one line and the event's note as a comment; who does what, a task's name over the person's; then
- * every point numbered, with its kind's badge, its comment and its overlay as the running order shows them.
+ * every point numbered, its kind a thin grey icon (Lars, 2026-12-12: the app's tiles of colour are grey blots from a
+ * black-and-white printer), its comment and its overlay as the running order shows them. A grid of fixed columns, so
+ * the title never slides under the icon.
  */
 export function runSheetBlocks(src: PrintSource, comments: boolean, space: Spacing): Block[] {
   const when = startsAt(src);
@@ -79,10 +81,10 @@ export function runSheetBlocks(src: PrintSource, comments: boolean, space: Spaci
       key: item.id,
       point: true,
       node: (
-        <div className="flex items-start gap-2.5" style={{ paddingBlock: space.row }}>
-          <span className="w-[18px] -mr-0.5 shrink-0 text-right text-sm/5 text-stone-600 tabular-nums">{i + 1}</span>
-          <ItemBadge type={item.type} className="-my-0.5" />
-          <div className="min-w-0 flex-1">
+        <div className="grid grid-cols-[18px_14px_minmax(0,1fr)] items-start gap-x-2" style={{ paddingBlock: space.row }}>
+          <span className="text-right text-sm/5 text-stone-600 tabular-nums">{i + 1}</span>
+          <ItemGlyph type={item.type} className="mt-[3px] size-3.5 text-stone-400" />
+          <div className="min-w-0">
             <p className="text-sm/5 text-stone-700">{item.title}</p>
             {note && <Comment text={note} />}
             {item.overlay && (
