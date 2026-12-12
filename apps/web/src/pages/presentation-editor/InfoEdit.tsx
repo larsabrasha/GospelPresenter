@@ -1,13 +1,12 @@
 import { FIELD_RULES, listThemes, PLAYFUL_THEME_IDS, type Presentation } from '@gp/core';
 import { ownThemes } from '../../db/queries.ts';
-import { useData, useDataReading, useDb } from '../../db/react.tsx';
+import { useData, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
 import { FIELD_LABEL, Group, GROUP_ROW, PopUp } from '../../ui/Group.tsx';
 import { playful } from '../../ui/playful.ts';
 import { themeName } from '../../themes.ts';
 import { PickerInput } from '../../ui/PickerInput.tsx';
-import { CALENDAR_READS, presentationEvent } from '../calendar/data.ts';
 
 /** A presentation's theme, the organisation's default first (`''`); in the info sheet's edit mode. */
 function ThemePopUp({ value, onChange }: { value: string; onChange: (themeId: string) => void }) {
@@ -27,28 +26,29 @@ function ThemePopUp({ value, onChange }: { value: string; onChange: (themeId: st
   );
 }
 
+/** The presentation's theme, a row that saves as it is changed: the one thing of its own a presentation with an event has. */
+export function PresentationTheme({ presentation: p }: { presentation: Presentation }) {
+  const db = useDb();
+  const trySave = useTrySave();
+  return (
+    <Group>
+      <label className={GROUP_ROW}>
+        <span className={`shrink-0 ${FIELD_LABEL}`}>{t('presentation.theme')}</span>
+        <ThemePopUp value={p.themeId ?? ''} onChange={(v) => void trySave(db.mutate('updatePresentation', { id: p.id, themeId: v || null }))} />
+      </label>
+    </Group>
+  );
+}
+
 /**
- * The info sheet's edit mode, behind its pen (Lars, 2026-11-29: "we'll try our way"), as fields that save as they are
- * changed. What is edited there is the event (EventInfo's EventForm, its title the presentation's name); the
- * presentation's own is its theme. One without an event has its own name and description, and a date to give, which
- * makes its event.
+ * The info sheet's edit mode, behind its pen, for a presentation without an event (Lars, 2026-12-12: an event is
+ * changed on its own page only): its name, a date to give, which makes its event, its theme and its description, as
+ * fields that save as they are changed.
  */
 export function InfoEdit({ presentation: p }: { presentation: Presentation }) {
   const db = useDb();
   const trySave = useTrySave();
-  const event = useDataReading((d) => presentationEvent(d, p.id), [p.id], CALENDAR_READS);
-  const save = (args: { name?: string; eventDate?: string | null; description?: string | null; themeId?: string | null }) =>
-    trySave(db.mutate('updatePresentation', { id: p.id, ...args }));
-  const theme = (
-    <Group>
-      <label className={GROUP_ROW}>
-        <span className={`shrink-0 ${FIELD_LABEL}`}>{t('presentation.theme')}</span>
-        <ThemePopUp value={p.themeId ?? ''} onChange={(v) => void save({ themeId: v || null })} />
-      </label>
-    </Group>
-  );
-  if (event === undefined) return null;
-  if (event) return theme;
+  const save = (args: { name?: string; eventDate?: string | null; description?: string | null }) => trySave(db.mutate('updatePresentation', { id: p.id, ...args }));
   return (
     <>
       <Group>
@@ -60,7 +60,7 @@ export function InfoEdit({ presentation: p }: { presentation: Presentation }) {
           <PickerInput type="date" aria-label={t('event.date')} value="" onValue={(v) => v && void save({ eventDate: v })} />
         </label>
       </Group>
-      {theme}
+      <PresentationTheme presentation={p} />
       <Group title={t('presentation.description')}>
         <AutoSaveField bare multiline rows={3} label={t('presentation.description')} value={p.description ?? ''} maxChars={FIELD_RULES.description.max} onSave={(v) => save({ description: v.trim() || null })} />
       </Group>

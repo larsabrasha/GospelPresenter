@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeAdmin, dragTo, createPresentation, createSong, openAdmin, openInfo, openPresentations, setUpHost, startPage, newEventFrom, openStartSearch } from './flows.ts';
+import { addSongs, backToPresentation, closeAdmin, dragTo, createPresentation, createSong, openAdmin, openEventOf, openInfo, openPresentations, setUpHost, startPage, newEventFrom, openStartSearch } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -649,4 +649,26 @@ test('Lägg till’s menu in an event’s Program is whole on a phone when the P
   expect(seen).toBe(true);
   expect(await page.getByRole('menu').evaluate((m) => m.scrollHeight <= m.clientHeight)).toBe(true);
   if (process.env.GP_SHOTS) await page.screenshot({ path: `${process.env.GP_SHOTS}/event-program-add-menu.png` });
+});
+
+test("a presentation's info sheet opens its event's page, whose ‹ comes back, and the presentation's ‹ then goes home", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
+  const info = await openInfo(page);
+
+  // Assert: the event is changed on its page only (Lars, 2026-12-12): no pen, the theme a row of the sheet.
+  await expect(info.getByRole('button', { name: 'Redigera', exact: true })).toHaveCount(0);
+  await expect(info.getByLabel('Tema')).toBeVisible();
+
+  // Act: the box opens the event, its ‹ back to the presentation.
+  await openEventOf(page);
+  await expect(page.getByRole('textbox', { name: 'Titel' })).toHaveValue('Söndag');
+  await backToPresentation(page);
+
+  // Assert: the presentation's ‹ goes to the start page, not to the event again.
+  await page.getByRole('link', { name: 'Tillbaka till presentationerna' }).click();
+  await expect(startPage(page)).toBeVisible();
 });

@@ -259,12 +259,30 @@ async function giveDate(page: Page, date: string, time?: string) {
   const info = await openInfo(page);
   await info.getByRole('button', { name: 'Redigera', exact: true }).click();
   await info.getByLabel('Datum', { exact: true }).fill(date);
-  if (time) {
-    await info.getByRole('switch', { name: 'Hela dagen' }).click();
-    await info.getByLabel('Tid', { exact: true }).fill(time);
-    await expect(info.getByLabel('Tid', { exact: true })).toHaveValue(time);
-  }
-  await closeInfo(page);
+  await expect(info.getByTestId('event-info')).toBeVisible();
+  if (!time) return closeInfo(page);
+  // The time on the event's page, where the event is changed (Lars, 2026-12-12).
+  await openEventOf(page);
+  await page.getByRole('button', { name: /^Tid: / }).click();
+  const when = page.getByRole('dialog', { name: 'Tid' });
+  await when.getByRole('switch', { name: 'Hela dagen' }).click();
+  await when.getByLabel('Tid', { exact: true }).fill(time);
+  await expect(when.getByLabel('Tid', { exact: true })).toHaveValue(time);
+  await when.getByRole('button', { name: 'Stäng', exact: true }).first().click();
+  await expect(when).toHaveCount(0);
+  await backToPresentation(page);
+}
+
+/** The event of the presentation open, its page opened from the info sheet's box, the one place it is changed. */
+export async function openEventOf(page: Page) {
+  await (await openInfo(page)).getByRole('link', { name: 'Öppna händelsen' }).click();
+  await expect(page.getByRole('button', { name: /^Tid: / })).toBeVisible();
+}
+
+/** The event page's ‹, back to the presentation it was opened from. */
+export async function backToPresentation(page: Page) {
+  await page.locator('[data-back]').first().click();
+  await expect(page.getByTestId('presentation-info').first()).toBeVisible();
 }
 
 /** Adds songs through the picker, each found by typing its name, and closes it. */
@@ -420,13 +438,14 @@ export async function closeInfo(page: Page) {
 }
 
 /**
- * The info sheet in its edit mode, by its pen: the presentation's name, place, date, time, theme and description as
- * fields that save as they change (a field when it is left), and the event's who does what.
+ * The info sheet in its edit mode, by its pen, of a presentation without an event: its name, date, theme and
+ * description as fields that save as they change (a field when it is left). One with an event is changed on the
+ * event's page (openEventOf).
  */
 export async function editInfo(page: Page) {
   const info = await openInfo(page);
-  const pen = info.getByRole('button', { name: 'Redigera', exact: true });
-  if (await pen.isVisible()) await pen.click();
+  // The pen shows once the sheet knows there is no event: waited for, unless the edit mode is on already.
+  if (!(await info.getByTestId('info-edit').isVisible())) await info.getByRole('button', { name: 'Redigera', exact: true }).click();
   await expect(info.getByTestId('info-edit')).toBeVisible();
   return info;
 }

@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
-import { FIELD_LABEL, GROUP_ROW } from '../../ui/Group.tsx';
-import { CheckIcon, ChevronRightIcon, WarningIcon } from '../../ui/icons.tsx';
-import { GROUP, Sheet, SHEET_ROW } from '../../ui/Sheet.tsx';
+import { CheckIcon, WarningIcon } from '../../ui/icons.tsx';
+import { GROUP, SHEET_ROW } from '../../ui/Sheet.tsx';
 import { CALENDAR_READS, roomClashes, rooms, whenText, type EventPage } from './data.ts';
 
 /** When a change is made, as the mutators take it. */
@@ -17,36 +15,9 @@ function useRooms() {
 }
 
 /**
- * An event's rooms (docs/planning.md, "Rooms"), as Apple's Calendar has its Plats and Reminders its lists (Lars,
- * 2026-11-29: chips looked chosen whether they were or not): a row of the form, "Lokaler" and the rooms taken (or
- * Ingen) and ›, which opens a sheet of the church's rooms (RoomTicks). Under the row the clashes (RoomClashes).
- * Nothing while the church has no rooms. In the presentation's info sheet; the event's page has them in its place
- * chip's sheet (EventHeader).
+ * An event's rooms (docs/planning.md, "Rooms"), in its place chip's sheet on its page (EventHeader): the church's rooms,
+ * a tick on each the event takes, a tap taking or letting go of one. Nothing while it has none.
  */
-export function EventRooms({ page }: { page: EventPage }) {
-  const all = useRooms();
-  const [choosing, setChoosing] = useState(false);
-  if (!all?.length) return null;
-  return (
-    <div data-testid="event-rooms">
-      <AppButton variant="plain" aria-haspopup="dialog" onClick={() => setChoosing(true)} className={`${GROUP_ROW} w-full text-left cursor-pointer`}>
-        <span className={`shrink-0 ${FIELD_LABEL}`}>{t('event.rooms')}</span>
-        <span className="flex items-center gap-1 min-w-0">
-          <span className={`truncate ${page.rooms.length ? '' : FIELD_LABEL}`}>{page.rooms.length ? page.rooms.map((r) => r.name).join(', ') : t('event.noRooms')}</span>
-          <ChevronRightIcon className="size-4 shrink-0 text-stone-400 dark:text-stone-500" />
-        </span>
-      </AppButton>
-      <RoomClashes page={page} className="px-4 pb-2.5" />
-      {choosing && (
-        <Sheet title={t('event.rooms')} onClose={() => setChoosing(false)}>
-          <RoomTicks page={page} />
-        </Sheet>
-      )}
-    </div>
-  );
-}
-
-/** The church's rooms, a tick on each the event takes, a tap taking or letting go of one. Nothing while it has none. */
 export function RoomTicks({ page }: { page: EventPage }) {
   const db = useDb();
   const trySave = useTrySave();

@@ -99,7 +99,8 @@ en händelse." A row is a **händelse** (English: event).
   picture); given a date, it gets its event then. The upgrade to schema 30 gave each presentation with a date, out of
   the trash, its event the same way.
 - **One date, the event's**: a presentation has no time or place of its own (Lars, 2026-11-29): its info sheet shows
-  and edits its event's date, time and place, written on the event, which its presentation follows (it keeps a copy,
+  its event's date, time and place, and its box opens the event's page, where they are changed (Lars, 2026-12-12),
+  written on the event, which its presentation follows (it keeps a copy,
   for its sorting and its bar). Skapa presentation (Bara en presentation) asks no date, time or place (Lars, 2026-12-07); a
   date given in the info sheet to one without an event makes the event (`eventFollowsPresentation`), so a church that only makes presentations never opens Kalender.
   One name and one description (Lars, 2026-11-29): a linked presentation is named by its event's title (a blank title
@@ -120,7 +121,8 @@ en händelse." A row is a **händelse** (English: event).
   icon, Inget program än, what belongs there in a sentence, Lägg till filled, and Börja från en mall… quieter under it
   (`ProgramEmpty.tsx`). A picture item's pictures are edited in the presentation. The event's page offers no Ta bort presentationen
   (Lars, 2026-12-10: tried beside Ta bort händelsen, it did not look well); a presentation goes to the trash from its
-  own page. A presentation shows its event in its info sheet. One with a date
+  own page. A presentation shows its event in its info sheet, the box opening the event's page, whose ‹ comes back to the
+  presentation (Lars, 2026-12-12). One with a date
   whose event went to the trash offers Lägg i kalendern, making a new one.
 
 ## The calendar
@@ -173,8 +175,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   A template's is copied with the rest; the search finds it.
 - **Who may see it outside the church** (Lars, 2026-11-30): a pill among the chips under the title in the event's (and
   the template's) header, Intern with a lock or Publik with a globe (the word on a phone too since 2026-12-02), always in sight, as a document's
-  sharing is; a tap opens the two, each told under its name. Not a row of the form, as it is seldom changed; in a
-  presentation's info sheet, which has no title of the event's, it stands over the form. Intern, only the
+  sharing is; a tap opens the two, each told under its name. Not a row of the form, as it is seldom changed. Intern, only the
   organisation's members; Publik, anyone sees its title, time, place and description in the public calendar (below,
   "Calendar feeds"), and Lista and Vecka mark it with a globe. Intern on a new event and a new template; an event from a template
   takes the template's.

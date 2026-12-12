@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeInfo, createPresentation, createSong, editInfo, openInfo, openPresentations, setUpHost } from './flows.ts';
+import { addSongs, backToPresentation, createPresentation, createSong, openEventOf, openInfo, openPresentations, setUpHost } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -32,20 +32,27 @@ async function printed(desktop: Desktop, name: string): Promise<string> {
   return page.evaluate(() => (window as unknown as { printed: string }).printed);
 }
 
-/** A presentation with a song and Anna preaching, and the print dialog opened from its info sheet. */
-async function openPrintDialog(desktop: Desktop) {
+/** A presentation with a song and Anna preaching, its event made by her task. */
+async function presentationWithAnna(desktop: Desktop) {
   const page = desktop.page;
   await setUpHost(desktop);
   await createSong(page, 'Härlig är jorden', [['Verse 1', 'Härlig är jorden, härlig är Guds himmel']]);
   await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
   await addSongs(page, ['Härlig är jorden']);
-  const info = await editInfo(page);
-  await info.getByRole('button', { name: 'Lägg till medverkande' }).click();
-  await info.getByLabel('Medverkar som').fill('Predikan');
-  await info.getByLabel('Medverkar som').press('Enter');
-  await info.getByRole('combobox', { name: 'Predikan' }).fill('Ann');
+  await openEventOf(page);
+  await page.getByRole('button', { name: 'Lägg till medverkande' }).click();
+  await page.getByLabel('Medverkar som').fill('Predikan');
+  await page.getByLabel('Medverkar som').press('Enter');
+  await page.getByRole('combobox', { name: 'Predikan' }).fill('Ann');
   await page.getByRole('option', { name: /Anna/ }).click();
-  await closeInfo(page);
+  await expect(page.getByRole('link', { name: 'Anna', exact: true })).toBeVisible();
+  await backToPresentation(page);
+}
+
+/** The print dialog, opened from the info sheet of presentationWithAnna's presentation. */
+async function openPrintDialog(desktop: Desktop) {
+  const page = desktop.page;
+  await presentationWithAnna(desktop);
   await (await openInfo(page)).getByRole('button', { name: 'Skriv ut…', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Skriv ut' });
   await expect(dialog.getByTestId('print-pages')).toContainText('1 sida');
@@ -74,6 +81,29 @@ test('Skriv ut in the info sheet prints a körschema: the running order and who 
   expect(text).toContain('Härlig är jorden');
   expect(text).toContain('Utskriven');
   expect(text).not.toContain('härlig är Guds himmel');
+});
+
+test('Skriv ut on the event’s page prints its körschema, its presentation’s running order with who takes part', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await presentationWithAnna(host);
+  await openPresentations(page);
+  await page.getByRole('link', { name: /^Söndag/ }).first().click();
+  await page.getByRole('button', { name: 'Skriv ut…', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Skriv ut' });
+  await dialog.getByRole('radio', { name: /^Körschema/ }).click();
+  await expect(dialog.getByTestId('print-pages')).toContainText('1 sida');
+  await catchPrint(page);
+
+  // Act
+  await dialog.getByRole('button', { name: 'Skriv ut', exact: true }).click();
+
+  // Assert
+  const text = await printed(host, 'print-event');
+  expect(text).toContain('Söndag');
+  expect(text).toContain('Anna');
+  expect(text).toContain('Härlig är jorden');
 });
 
 test('A programblad prints the songs’ texts, without who takes part', async () => {
@@ -115,12 +145,11 @@ test('Skriv ut in the start page’s ⋯ prints the list as a sheet, a column fo
   const page = host.page;
   await setUpHost(host);
   await createPresentation(page, 'Söndag', '2036-12-07', '11:00');
-  const info = await editInfo(page);
-  await info.getByRole('button', { name: 'Lägg till medverkande' }).click();
-  await info.getByLabel('Medverkar som').fill('Ljud');
-  await info.getByLabel('Medverkar som').press('Enter');
-  await expect(info.getByRole('combobox', { name: 'Ljud' })).toBeVisible();
-  await closeInfo(page);
+  await openEventOf(page);
+  await page.getByRole('button', { name: 'Lägg till medverkande' }).click();
+  await page.getByLabel('Medverkar som').fill('Ljud');
+  await page.getByLabel('Medverkar som').press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Ljud' })).toBeVisible();
   await openPresentations(page);
   await catchPrint(page);
 

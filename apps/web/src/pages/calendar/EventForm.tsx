@@ -10,45 +10,18 @@ import { PlusIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
-import { CalendarPill } from './CalendarPill.tsx';
 import { eventSuggestions, usePeople, type EventField, type EventPage as Page } from './data.ts';
-import { EventRooms } from './EventRooms.tsx';
-import { EventWhenRows, useEventSave } from './EventWhen.tsx';
+import { useEventSave } from './EventWhen.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
 import { RentalGroup } from './Rentals.tsx';
-import { VisibilityPill } from './VisibilityPill.tsx';
 
-// An event's fields (docs/planning.md), in its presentation's info sheet (Lars, 2026-11-29: what is edited there is
-// the event): its title, when and where, the description, the note for those in the church only, and who does what.
-// The event's page has its title, when and where in its header instead (EventHeader), and the rest here (EventBody).
-// Who may see it outside the church is a pill (VisibilityPill), and so is its calendar (CalendarPill); `pill` puts them
-// over the form, where there is no header of the event's. Uthyrning, an experiment, has a group of its own after the note (Rentals.tsx). Every field
-// saves as it is changed.
+// An event's fields (docs/planning.md), on its page, the one place it is changed (Lars, 2026-12-12: its presentation's
+// info sheet opens the page rather than a form of its own): its title, when and where in its header (EventHeader), the
+// rest here (EventBody): the description, the note for those in the church only, and who does what. Uthyrning, an
+// experiment, has a group of its own after the note (Rentals.tsx). Every field saves as it is changed.
 
 /** A card whose rows may open a list over it (FieldEntries): CARD without its overflow-hidden. */
 const OPEN_CARD = 'bg-surface rounded-xl border-[0.5px] border-separator flex flex-col [&>*+*]:border-t-[0.5px] [&>*+*]:border-separator';
-
-export function EventForm({ page, pill = false, children }: { page: Page; pill?: boolean; children?: ReactNode }) {
-  const save = useEventSave(page.id);
-  return (
-    <>
-      {pill && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <CalendarPill eventId={page.id} calendarId={page.calendarId} />
-          <VisibilityPill eventId={page.id} visibility={page.visibility} />
-        </div>
-      )}
-      <Group title={page.isTemplate ? t('event.template') : undefined}>
-        <AutoSaveField bare label={t('event.title')} showLabel value={page.title} maxChars={EVENT_LIMITS.title} onSave={(v) => save({ title: v })} />
-        <EventWhenRows page={page} />
-        {/* The church's rooms, then the place as written: somewhere else, or a word to add (Lars, 2026-11-29). */}
-        <EventRooms page={page} />
-        <PlaceField page={page} />
-      </Group>
-      <EventBody page={page}>{children}</EventBody>
-    </>
-  );
-}
 
 /** The place as written: "Annan plats" beside the church's rooms, "Plats" where it has none taken. */
 export function PlaceField({ page }: { page: Page }) {

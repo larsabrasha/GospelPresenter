@@ -374,7 +374,8 @@ function push(url: string, isBack = false) {
       if (back) state = { adminBack: back + 1 };
     }
   } else if (parseRoute(to.pathname).page === 'template' && currentRoute().page === 'templates') state = { fromTemplates: true };
-  history.pushState({ ...state, from }, '', url);
+  // A ‹ (`isBack`) records none: the page gone back to leads up from its ‹, not back to where the ‹ was pressed.
+  history.pushState({ ...state, ...(isBack ? {} : { from }) }, '', url);
   dispatchEvent(new Event(NAVIGATED));
   movedPage(); // a newer build waiting follows with a reload (newBuild.ts)
 }

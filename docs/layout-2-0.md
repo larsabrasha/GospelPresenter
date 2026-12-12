@@ -68,12 +68,12 @@ tapped shows nothing, and ▶ starts it.
   who does what as text (one with no one in it a grey dash), or Lägg i kalendern; the description; Noter och länkar and Spara
   som mall; Spara offline as a switch; while this window presents it Fjärrstyrning (its switch, Kopiera länk and the
   QR code) and Anslut tillfällig utgång; and to the trash when not presented
-  (`apps/web/src/pages/presentation-editor/PresentationInfo.tsx`). The pen at its top right, ✕ then at the left as
-  iOS's sheets have them, turns the text into fields that save as they change: the event page's own (`EventForm.tsx`:
-  the title, Hela dagen, Börjar and Slutar, the place, the description, who does what, who may see it) and the
-  presentation's theme; ✓ turns it back. One without an event has its own name and description, and a date to give,
-  which makes its event. The pen took Redigera detaljer's place and Öppna händelsen's; a template keeps its dialog, and
-  Skapa presentation keeps its own (without the theme).
+  (`apps/web/src/pages/presentation-editor/PresentationInfo.tsx`). The event's box, with its ›, opens the event's page,
+  the one place an event is changed (Lars, 2026-12-12: the sheet's own form of the event, from 2026-11-29, read as a
+  second thing beside the page), whose ‹ comes back to the presentation; the presentation's theme is a row of the
+  sheet. One without an event has the pen at the top right, ✕ then at the left as iOS's sheets have them, which turns
+  its name, a date to give (which makes its event), its theme and its description into fields that save as they change;
+  ✓ turns it back. A template keeps its dialog, and Skapa presentation keeps its own (without the theme).
   Skriv ut… in it opens a dialog for a körschema, for those who lead, or a programblad with the songs' and Bible
   readings' texts, for the congregation, with the pages as they print (docs/printing.md). The start page's ⋯ has Skriv
   ut… too, the list as it shows (its filters and month) as a sheet: a row per event, a column per kind of Medverkande

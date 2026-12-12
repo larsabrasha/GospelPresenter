@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, endPresentation, fromInfo, newSong, openAdmin, openArrangement, openInfo, remoteSwitch, setUpHost, signOut, openStartSearch } from './flows.ts';
+import { addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, endPresentation, fromInfo, newSong, openAdmin, openArrangement, openEventOf, openInfo, remoteSwitch, setUpHost, signOut, openStartSearch } from './flows.ts';
 import { solidPng } from './png.ts';
 import { toneWav } from './wav.ts';
 
@@ -231,7 +231,8 @@ test('capture every page', async () => {
     ['add-images', presentation, (p) => openAdd(p, 'Bild')],
     ['add-audio', presentation, (p) => openAdd(p, 'Ljud')],
     ['presentation-info', presentation, (p) => openInfo(p)],
-    ['presentation-info-edit', presentation, (p) => editInfo(p)],
+    // Its event's page, opened from the sheet's box, where the event is changed (Lars, 2026-12-12).
+    ['presentation-event', presentation, (p) => openEventOf(p)],
     ['live', `/presentations/${id}`, goLive, stopLive],
     // Utgångsfönster switched on: the output window is open and the row is ringed.
     [

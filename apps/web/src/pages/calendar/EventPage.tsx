@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
@@ -7,13 +8,15 @@ import { DANGER_ROW, Group, OpeningRow } from '../../ui/Group.tsx';
 import { ClockIcon } from '../../ui/icons.tsx';
 import { DetailHeader, PageContainer } from '../../ui/PageContainer.tsx';
 import { loadingText } from '../../ui/playful.ts';
-import { href, navigate } from '../../ui/router.ts';
+import { cameFrom, href, navigate, parseRoute } from '../../ui/router.ts';
 import { CALENDAR_READS, eventPage } from './data.ts';
 import { EventBody } from './EventForm.tsx';
 import { EventHeader } from './EventHeader.tsx';
 import { EventProgram } from './EventProgram.tsx';
 import { LockedRental, RentalPill, useLockedRental } from './Rentals.tsx';
 import { TemplatePresentation } from './TemplatePresentation.tsx';
+import { PrintDialog } from '../print/PrintDialog.tsx';
+import { eventPrintSource, type PrintSource } from '../print/printData.ts';
 
 // An event's page, or a template's (docs/planning.md): the title, when, where and who may see it in its header
 // (EventHeader), then the description, the note, who does what, and the presentation on the screen, in the page's
@@ -29,6 +32,8 @@ export function EventPage({ id }: { id: string }) {
   const page = useDataReading((d) => eventPage(d, id), [id], CALENDAR_READS);
   const { dialog, ask } = useConfirm();
   const locked = useLockedRental({ renter: page?.renter ?? null });
+  // Skriv ut… in the header (docs/printing.md): the presentation's running order read first, then the dialog shows it.
+  const [printing, setPrinting] = useState<PrintSource | null>(null);
   if (page === undefined) return <PageContainer><p className="loading-line px-4 py-3 text-stone-400">{loadingText()}</p></PageContainer>;
   if (page === null || page.deletedAt !== null)
     return (
@@ -36,7 +41,9 @@ export function EventPage({ id }: { id: string }) {
         <DetailHeader backHref={href({ page: 'presentations' })} title={t('event.notFound')} />
       </PageContainer>
     );
-  const back = page.isTemplate ? href({ page: 'eventTemplates' }) : href({ page: 'presentations' });
+  // ‹ back to the presentation whose info sheet opened it (Lars, 2026-12-12), else to the start page.
+  const from = cameFrom();
+  const back = page.isTemplate ? href({ page: 'eventTemplates' }) : from && parseRoute(new URL(from, location.href).pathname).page === 'presentation' ? from : href({ page: 'presentations' });
   const remove = () =>
     ask({
       title: page.isTemplate ? t('event.deleteTemplate') : t('event.delete'),
@@ -60,7 +67,7 @@ export function EventPage({ id }: { id: string }) {
   return (
     <PageContainer>
       {dialog}
-      <EventHeader page={page} backHref={back} />
+      <EventHeader page={page} backHref={back} onPrint={page.isTemplate ? undefined : () => void eventPrintSource(db, page).then(setPrinting)} />
       {page.isTemplate && <p className="px-4 -mt-5 text-sm text-stone-500 dark:text-stone-400">{t('event.template')}</p>}
       <EventBody page={page}>{page.isTemplate ? <TemplatePresentation page={page} /> : <EventProgram page={page} />}</EventBody>
       {/* Its history (docs/planning.md, "History"), as a song's page opens its own; a template keeps none. */}
@@ -74,6 +81,7 @@ export function EventPage({ id }: { id: string }) {
           {page.isTemplate ? t('event.deleteTemplate') : t('event.delete')}
         </AppButton>
       </Group>
+      {printing && <PrintDialog source={printing} onClose={() => setPrinting(null)} />}
     </PageContainer>
   );
 }

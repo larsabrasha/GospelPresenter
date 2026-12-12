@@ -1,5 +1,6 @@
 import type { Presentation } from '@gp/core';
 import { useState } from 'react';
+import { useDataReading } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ROUND_CLOSE } from '../../ui/glass.ts';
@@ -7,9 +8,10 @@ import { CheckIcon, ClockIcon, DocumentDuplicateIcon, MusicalNoteIcon, PencilIco
 import { navigate } from '../../ui/router.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { EventInfo } from '../calendar/EventInfo.tsx';
+import { CALENDAR_READS, presentationEvent } from '../calendar/data.ts';
 import { RemotePanel } from '../live/RemotePanel.tsx';
 import { MenuGroup, MenuRow } from '../live/phone/MenuRows.tsx';
-import { InfoEdit } from './InfoEdit.tsx';
+import { InfoEdit, PresentationTheme } from './InfoEdit.tsx';
 import { OfflineGroup } from './OfflineStatus.tsx';
 
 /**
@@ -18,9 +20,10 @@ import { OfflineGroup } from './OfflineStatus.tsx';
  * when and where and who does what (or Lägg i kalendern), and its description; then what the menu behind the name had
  * (Redigera detaljer for a template, Noter och länkar, Spara som mall), Spara offline, and while this window
  * presents it Fjärrstyrning and Anslut tillfällig utgång; to the trash last. Which of them it has is the page's: it
- * gives a handler only for those. The pen at the top right, ✕ then at the left as iOS's sheets (Lars, 2026-11-29),
- * turns the text into fields that save as they change (InfoEdit, and the event's who does what), ✓ back; a template
- * has Redigera detaljer instead.
+ * gives a handler only for those. The event is changed on its own page only, which its box opens (Lars, 2026-12-12: two
+ * forms for one event read as two things); the presentation's theme is then a row of the sheet. One without an event has
+ * the pen at the top right, ✕ then at the left as iOS's sheets (Lars, 2026-11-29), which turns its name, date, theme
+ * and description into fields that save as they change (InfoEdit), ✓ back; a template has Redigera detaljer instead.
  */
 export function PresentationInfo({
   presentation: p,
@@ -52,8 +55,13 @@ export function PresentationInfo({
   onPrint: () => void;
   onTrash?: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const pen = manage && !p.isTemplate && (
+  const [pressed, setEditing] = useState(false);
+  const event = useDataReading((d) => presentationEvent(d, p.id), [p.id], CALENDAR_READS);
+  // A date given in the edit mode makes the event: the sheet then shows it, as its page is where it is changed.
+  const editing = pressed && event === null;
+  // Drawn once it is known whether there is an event, so the pen and ✕ do not move after the sheet opens.
+  if (event === undefined) return null;
+  const pen = manage && !p.isTemplate && event === null && (
     <AppButton
       variant="plain"
       aria-label={editing ? t('presentation.editDone') : t('presentation.edit')}
@@ -68,7 +76,8 @@ export function PresentationInfo({
   return (
     <Sheet title={p.name} onClose={onClose} trailing={pen || undefined}>
       <div className="flex flex-col gap-5" data-testid="info-sheet">
-        {!p.isTemplate && <EventInfo presentation={p} manage={manage} editing={editing} />}
+        {!p.isTemplate && !editing && <EventInfo presentation={p} manage={manage} />}
+        {manage && !!event && <PresentationTheme presentation={p} />}
         {editing && (
           <div className="flex flex-col gap-5" data-testid="info-edit">
             <InfoEdit presentation={p} />

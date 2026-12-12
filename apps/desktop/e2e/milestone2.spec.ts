@@ -2,7 +2,7 @@
 // the output window when the operator's database has no shared file.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, backToSong, closeInfo, createPresentation, createSong, dragTo, editInfo, fromInfo, newPresentation, openAdmin, openArrangement, openPresentations, setUpHost, startRow, typePastLimit } from './flows.ts';
+import { addSongs, backToPresentation, backToSong, closeInfo, createPresentation, createSong, dragTo, editInfo, fromInfo, newPresentation, openAdmin, openArrangement, openEventOf, openInfo, openPresentations, setUpHost, startRow, typePastLimit } from './flows.ts';
 
 let host: Desktop | undefined;
 
@@ -372,17 +372,27 @@ test('arrangements: made in the song, chosen per item, and shown live in their o
   await expect(tiles).toHaveText(['Pilgrimsfärd', 'Härlig är jorden', 'Pilgrimsfärd']);
 
   // The date, time, place and description change after create; the side menu and the start page show them.
-  const info = await editInfo(page);
+  // Its event, all day, is changed on its own page, from the info sheet's box (Lars, 2026-12-12).
+  await openEventOf(page);
+  await page.getByRole('button', { name: /^Tid: / }).click();
+  const when = page.getByRole('dialog', { name: 'Tid' });
   // Years ahead, so it stays among the planned on the start page.
-  await info.getByLabel('Datum', { exact: true }).fill('2036-11-08');
-  // Given a date it has its event, all day at first: its fields now, as on the event's page.
-  await info.getByRole('switch', { name: 'Hela dagen' }).click();
-  await info.getByLabel('Tid', { exact: true }).fill('10:00');
-  await info.getByLabel('Plats').fill('Stora salen');
-  await info.getByRole('textbox', { name: 'Beskrivning' }).fill('Med nattvard');
-  await info.getByRole('textbox', { name: 'Beskrivning' }).blur();
+  await when.getByLabel('Datum', { exact: true }).fill('2036-11-08');
+  await when.getByRole('switch', { name: 'Hela dagen' }).click();
+  await when.getByLabel('Tid', { exact: true }).fill('10:00');
+  await expect(when.getByLabel('Tid', { exact: true })).toHaveValue('10:00');
+  await when.getByRole('button', { name: 'Stäng', exact: true }).first().click();
+  await page.getByTestId('event-place').getByRole('button').click();
+  const where = page.getByRole('dialog', { name: 'Plats' });
+  await where.getByLabel('Plats').fill('Stora salen');
+  await where.getByLabel('Plats').blur();
+  await where.getByRole('button', { name: 'Stäng', exact: true }).first().click();
+  await expect(where).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Beskrivning' }).fill('Med nattvard');
+  await page.getByRole('textbox', { name: 'Beskrivning' }).blur();
+  await backToPresentation(page);
   await expect(page.getByTestId('schedule')).toHaveText('2036-11-08 10:00 · Stora salen');
-  await expect(info.getByRole('textbox', { name: 'Beskrivning' })).toHaveValue('Med nattvard');
+  await expect(await openInfo(page)).toContainText('Med nattvard');
   await closeInfo(page);
   await openPresentations(page);
   // Hela dagen turned off gave it an hour, as iOS does; the start time moved, the end with it.

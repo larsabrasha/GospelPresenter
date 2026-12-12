@@ -3,9 +3,9 @@ import { useState, type ReactNode } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { AutoSaveField } from '../../ui/AutoSave.tsx';
-import { ROUND_BACK } from '../../ui/glass.ts';
+import { ROUND_BACK, ROUND_CLOSE } from '../../ui/glass.ts';
 import { Group } from '../../ui/Group.tsx';
-import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, MapPinIcon } from '../../ui/icons.tsx';
+import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, MapPinIcon, PrinterIcon } from '../../ui/icons.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { CalendarPill } from './CalendarPill.tsx';
 import { whenLine, type EventPage } from './data.ts';
@@ -20,21 +20,27 @@ import { VisibilityPill } from './VisibilityPill.tsx';
 // who may see it — each opening what changes it. What is said once is changed in one place: no rows of the form for
 // the time and the place. As iOS 27's large title (Lars, 2026-12-07, variant D of a mockup): ‹ alone on its row, the
 // title and the chips under it from the column's edge, in line with the cards below; on a phone too, the chips wrapping.
+// Skriv ut… a round button at the right of ‹'s row (Lars, 2026-12-12: in sight, not a row at the page's foot).
 
 /** A chip under the title: outlined, its icon, its text and ▾, as the pills beside it. */
 const CHIP =
   'h-8 touch:h-9 px-3 max-w-full rounded-full text-sm inline-flex items-center gap-1.5 border-[0.5px] border-stone-300 dark:border-stone-600 bg-surface hover:bg-raised dark:hover:bg-raised-2 cursor-pointer';
 
-export function EventHeader({ page, backHref }: { page: EventPage; backHref: string }) {
+export function EventHeader({ page, backHref, onPrint }: { page: EventPage; backHref: string; onPrint?: () => void }) {
   const save = useEventSave(page.id);
   const [open, setOpen] = useState<'when' | 'where' | null>(null);
   const close = () => setOpen(null);
   return (
     <header className="flex flex-col gap-2">
-      <div className="mb-1">
+      <div className="mb-1 flex items-center justify-between">
         <AppButton variant="plain" href={backHref} data-back aria-label={t('common.back')} title={t('common.back')} className={`shrink-0 cursor-pointer ${ROUND_BACK}`}>
           <ChevronLeftIcon className="size-5" />
         </AppButton>
+        {onPrint && (
+          <AppButton variant="plain" aria-label={t('print.action')} title={t('print.action')} onClick={onPrint} className={ROUND_CLOSE}>
+            <PrinterIcon className="size-5" />
+          </AppButton>
+        )}
       </div>
       {/* Pulled out by its padding, so its text stands in line with the chips and the cards under it. */}
       <div className="min-w-0 -mx-2">

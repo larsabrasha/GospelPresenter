@@ -3,6 +3,8 @@
 import { entryText, type ItemSlides, type Overlay, type Presentation, type PresentationItem } from '@gp/core';
 import { useState } from 'react';
 import type { EventPage } from '../calendar/data.ts';
+import type { ReadDb } from '../../db/share.ts';
+import { presentationPage } from '../../db/views.ts';
 
 /** Körschema, for those who lead, or programblad, for the congregation. */
 export type PrintKind = 'runSheet' | 'programme';
@@ -43,13 +45,16 @@ export interface PrintSource {
   items: PrintItem[];
 }
 
-/** The printout's content: the event's details where it has one, the presentation's own where not. */
-export function printSource(p: Presentation, event: EventPage | null, items: PresentationItem[], slides: Map<string, ItemSlides>, overlays: Overlay[]): PrintSource {
+/**
+ * The printout's content: the event's details where it has one, the presentation's own where not; an event without a
+ * presentation is its details alone, with no items.
+ */
+export function printSource(p: Presentation | null, event: EventPage | null, items: PresentationItem[], slides: Map<string, ItemSlides>, overlays: Overlay[]): PrintSource {
   return {
-    title: p.name,
-    date: event ? event.date : p.eventDate,
-    time: event ? event.time : p.time,
-    description: (event ? event.description : p.description) || null,
+    title: p?.name ?? event?.title ?? '',
+    date: event ? event.date : (p?.eventDate ?? null),
+    time: event ? event.time : (p?.time ?? null),
+    description: (event ? event.description : p?.description) || null,
     note: event?.note || null,
     people: (event?.fields ?? []).filter((f) => f.entries.length).map((f) => ({ name: f.name, who: f.entries.map(entryText).join(', ') })),
     items: items.map((item) => {
@@ -65,6 +70,15 @@ export function printSource(p: Presentation, event: EventPage | null, items: Pre
       };
     }),
   };
+}
+
+/**
+ * An event's printout, from its own page (Lars, 2026-12-12: likely the most common way to print): its presentation's
+ * running order read first, where it has one.
+ */
+export async function eventPrintSource(db: ReadDb, event: EventPage): Promise<PrintSource> {
+  const shown = event.presentation ? await presentationPage(db, event.presentation.id) : null;
+  return shown?.presentation ? printSource(shown.presentation, event, shown.items, shown.slides, shown.overlays) : printSource(null, event, [], new Map(), []);
 }
 
 export interface PrintChoices {

@@ -8,7 +8,7 @@ import { chromium, expect, test, type Browser, type Page } from '@playwright/tes
 import { makeZip, utf8Encode } from '../../../packages/core/src/index.ts';
 import { texts, type Language } from '../../web/src/i18n.ts';
 import { launch, MUTED, type Desktop } from './apps.ts';
-import { addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, openAdmin, openArrangement, pair, pickItem, setUpHost } from './flows.ts';
+import { addSongs, backToPresentation, backToSong, createOverlay, createPresentation, createSong, openAdmin, openArrangement, openEventOf, pair, pickItem, setUpHost } from './flows.ts';
 import { sermonFile, sermonPdf } from './website-art.ts';
 
 const out = process.env.GP_WEBSITE;
@@ -289,10 +289,11 @@ for (const lang of ['sv', 'en'] as const) {
       await expect(page.getByRole('status').getByText(`"${sermonFile(lang)}" har lagts till`)).toBeVisible({ timeout: 15_000 });
       await deck.getByRole('button', { name: 'Stäng' }).click();
       const presentation = new URL(page.url()).pathname;
-      const details = await editInfo(page);
-      await details.getByRole('textbox', { name: 'Beskrivning' }).fill(content.description);
-      await details.getByRole('textbox', { name: 'Beskrivning' }).blur();
-      await closeInfo(page);
+      // The description on its event's page, where the event is changed (Lars, 2026-12-12).
+      await openEventOf(page);
+      await page.getByRole('textbox', { name: 'Beskrivning' }).fill(content.description);
+      await page.getByRole('textbox', { name: 'Beskrivning' }).blur();
+      await backToPresentation(page);
       const arranged = content.songs[ARRANGED]!.title;
       await pickItem(page, arranged);
       const itemMenu = page.getByTestId('live-slides').getByRole('button', { name: `Fler val för ${arranged}` });

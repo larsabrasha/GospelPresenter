@@ -1,12 +1,16 @@
 # Printing
 
-Skriv ut… in a presentation's info sheet opens a dialog (`apps/web/src/pages/print/PrintDialog.tsx`; Lars,
-2026-12-11, from a mockup made with him): what to print, the paper, one switch, and the pages as they will print.
+Skriv ut… in a presentation's info sheet, and on an event's page, a round button at the right of its ‹ (Lars,
+2026-12-12: from the event, likely the most common way; not on a template's), opens a dialog (`apps/web/src/pages/print/PrintDialog.tsx`; Lars, 2026-12-11, from a
+mockup made with him): what to print, the paper, one switch, and the pages as they will print.
 Skriv ut opens the system's print dialog, where Spara som PDF is (`ui/print.tsx`). The start page's ⋯ Skriv ut… is
 apart: the list of events as a sheet (`EventsPrint.tsx`, docs/layout-2-0.md).
 
 The aim is few choices (Lars: "distraktionsfritt"). The kind decides everything but one thing, and the dialog keeps
 the last kind, paper and switch on the device for next time (`print:choices` in localStorage).
+
+An event prints its presentation's running order with its own details; an event without a presentation prints its
+details and who does what, with no items (`eventPrintSource` in `printData.ts`).
 
 ## Körschema
 

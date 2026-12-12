@@ -203,7 +203,7 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
       <div className={GROUP}>
         <WhenRows when={when} hour={{ time: chosen.time || '11:00', endTime: chosen.endTime || '12:00' }} onChange={change} />
       </div>
-      {/* Ticked as the event's Plats has them (EventRooms.tsx). */}
+      {/* Ticked as the event's place chip has them (EventRooms.tsx). */}
       {!!allRooms?.length && (
         <div className="space-y-1.5">
           <p className={CAPTION}>{t('event.rooms')}</p>

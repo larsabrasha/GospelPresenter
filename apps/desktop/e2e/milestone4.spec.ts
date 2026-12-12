@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { launch, testPort, type Desktop } from './apps.ts';
-import { closeInfo, createPresentation, createUser, editInfo, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { closeInfo, createPresentation, createUser, openAdmin, openInfo, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 
 let host: Desktop | undefined;
 let second: Desktop | undefined;
@@ -17,9 +17,9 @@ test.afterEach(async () => {
   second = undefined;
 });
 
-/** Opens "Redigera detaljer" and picks a theme by its label. */
+/** Picks a theme by its label, a row of the info sheet of a presentation with an event. */
 async function chooseTheme(page: Page, label: string) {
-  const info = await editInfo(page);
+  const info = await openInfo(page);
   await info.getByLabel('Tema').selectOption({ label });
   await closeInfo(page);
 }
