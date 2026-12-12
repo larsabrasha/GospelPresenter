@@ -4,6 +4,7 @@ import { locale, t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { POPOVER, usePopover } from '../../ui/filterChip.ts';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons.tsx';
+import { BAR_ICON } from '../../ui/ViewPicker.tsx';
 import { MonthFilter } from '../StartCalendar.tsx';
 import { calendarList, CALENDAR_READS } from './data.ts';
 import { addDays, mondayOf, weekNumber } from './week.ts';
@@ -12,7 +13,8 @@ import { addDays, mondayOf, weekNumber } from './week.ts';
 // and ‹ Idag › at the right.
 
 // ‹ Idag › in one capsule, as the start page's search and ⋯ (Lars, 2026-12-07), as tall as it.
-const PART = 'h-8 touch:h-10 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
+// 44 px on a touch screen, as the bar's controls above it (Lars, 2026-12-12).
+const PART = 'h-8 touch:h-11 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
 const DIVIDER = <span aria-hidden="true" className="w-px h-4 bg-stone-400/40 dark:bg-white/15" />;
 const shortDate = (iso: string, withYear = false) => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
 
@@ -63,16 +65,16 @@ export function WeekNav({ week, today, onWeek, onDay }: { week: string; today: s
       <WeekTitle week={week} today={today} onDay={onDay} />
       <div className="shrink-0 flex items-center gap-1.5">
         <span className="flex items-center rounded-full bg-stone-200/80 dark:bg-raised">
-          <AppButton variant="plain" className={`${PART} w-10 touch:w-11 rounded-l-full`} aria-label={t('week.prev')} title={t('week.prev')} onClick={() => onWeek(addDays(week, -7))}>
-            <ChevronLeftIcon className="size-4" />
+          <AppButton variant="plain" className={`${PART} w-10 touch:w-12 rounded-l-full`} aria-label={t('week.prev')} title={t('week.prev')} onClick={() => onWeek(addDays(week, -7))}>
+            <ChevronLeftIcon className={BAR_ICON} />
           </AppButton>
           {DIVIDER}
           <AppButton variant="plain" className={`${PART} px-3.5 text-sm`} onClick={() => onWeek(mondayOf(today))}>
             {t('presentations.today')}
           </AppButton>
           {DIVIDER}
-          <AppButton variant="plain" className={`${PART} w-10 touch:w-11 rounded-r-full`} aria-label={t('week.next')} title={t('week.next')} onClick={() => onWeek(addDays(week, 7))}>
-            <ChevronRightIcon className="size-4" />
+          <AppButton variant="plain" className={`${PART} w-10 touch:w-12 rounded-r-full`} aria-label={t('week.next')} title={t('week.next')} onClick={() => onWeek(addDays(week, 7))}>
+            <ChevronRightIcon className={BAR_ICON} />
           </AppButton>
         </span>
       </div>

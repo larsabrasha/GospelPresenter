@@ -41,25 +41,31 @@ export function ViewPicker({ value, onChange, className }: { value: View; onChan
       options={VIEWS.map((v) => ({
         key: v,
         label: t(v === 'list' ? 'library.asList' : v === 'grid' ? 'library.asGrid' : 'library.asLarge'),
-        icon: v === 'list' ? <ListBulletIcon className="size-4" /> : v === 'grid' ? <Squares2x2Icon className="size-4" /> : <LargeTileIcon className="size-4" />,
+        icon: v === 'list' ? <ListBulletIcon className={BAR_ICON} /> : v === 'grid' ? <Squares2x2Icon className={BAR_ICON} /> : <LargeTileIcon className={BAR_ICON} />,
       }))}
     />
   );
 }
 
+/**
+ * An icon of a page's bar: 20 px on a touch screen, where the bar's controls are 44 px high (Lars, 2026-12-12: a little
+ * small on a phone); 16 px on a computer.
+ */
+export const BAR_ICON = 'size-4 touch:size-5';
+
 /** A segmented control's track, and a segment, the one chosen raised in white. */
 const TRACK = 'flex shrink-0 rounded-full bg-stone-200/80 dark:bg-raised p-0.5';
-const segment = (on: boolean) => `h-7 touch:h-9 flex items-center justify-center rounded-full cursor-pointer ${on ? 'bg-white dark:bg-raised-2 shadow-sm text-stone-800 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400'}`;
+const segment = (on: boolean) => `flex items-center justify-center rounded-full cursor-pointer ${on ? 'bg-white dark:bg-raised-2 shadow-sm text-stone-800 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400'}`;
 
 /**
- * A segmented control of words, where exactly one holds (Lars, 2026-12-07: Papperskorg's kinds and CCLI's filter were
+ * A segmented control of words, 44 px high on a touch screen with its track, as one of icons; where exactly one holds (Lars, 2026-12-07: Papperskorg's kinds and CCLI's filter were
  * pills, which read as filters turned on and off). Scrolls sideways where the words do not fit a phone's width.
  */
 export function TextSegmented<K extends string>({ label, options, value, onChange, className }: { label: string; options: { key: K; label: string }[]; value: K; onChange: (key: K) => void; className?: string }) {
   return (
     <span className={`${TRACK} self-start max-w-full overflow-x-auto [scrollbar-width:none] ${className ?? ''}`} role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <AppButton key={o.key} variant="plain" role="radio" aria-checked={value === o.key} className={`${segment(value === o.key)} px-3.5 text-sm whitespace-nowrap`} onClick={() => onChange(o.key)}>
+        <AppButton key={o.key} variant="plain" role="radio" aria-checked={value === o.key} className={`${segment(value === o.key)} h-7 touch:h-10 px-3.5 text-sm whitespace-nowrap`} onClick={() => onChange(o.key)}>
           {o.label}
         </AppButton>
       ))}
@@ -67,7 +73,10 @@ export function TextSegmented<K extends string>({ label, options, value, onChang
   );
 }
 
-/** A segmented control of icons, each named for screen readers and as its tooltip: the views above, Kalender's Lista and Tabell. */
+/**
+ * A segmented control of icons, each named for screen readers and as its tooltip: the views above, the start page's. On a
+ * touch screen 44 px high with its track, Apple's least for a finger, as the bar's other buttons (Lars, 2026-12-12).
+ */
 export function IconSegmented<K extends string>({ label, options, value, onChange, className }: { label: string; options: { key: K; label: string; icon: ReactNode }[]; value: K; onChange: (key: K) => void; className?: string }) {
   return (
     <span className={`${TRACK} ${className ?? ''}`} role="radiogroup" aria-label={label}>
@@ -79,7 +88,7 @@ export function IconSegmented<K extends string>({ label, options, value, onChang
           aria-checked={value === o.key}
           aria-label={o.label}
           title={o.label}
-          className={`${segment(value === o.key)} w-9 touch:w-10`}
+          className={`${segment(value === o.key)} h-7 w-9 touch:h-10 touch:w-12`}
           onClick={() => onChange(o.key)}
         >
           {o.icon}

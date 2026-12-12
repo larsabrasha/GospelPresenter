@@ -66,7 +66,7 @@ export function PresentationDetailsDialog({
       back={!!onBack}
       onClose={onBack ?? onClose}
       trailing={
-        <AppButton disabled={saving || !d.name.trim()} className="h-9 touch:h-10 px-4" onClick={() => void save()}>
+        <AppButton disabled={saving || !d.name.trim()} onClick={() => void save()}>
           {saving ? savingText : saveText}
         </AppButton>
       }

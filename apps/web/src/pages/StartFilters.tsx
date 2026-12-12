@@ -175,10 +175,10 @@ export function StartSearch({ query, onQuery, onClose, focus, closable, ...filte
             if (query) onQuery('');
             else onClose();
           }}
-          className="flex-1 h-8! touch:h-10! bg-stone-200/80! dark:bg-raised!"
+          className="flex-1 h-8! touch:h-11! bg-stone-200/80! dark:bg-raised!"
         />
         {closable && (
-          <AppButton variant="plain" aria-label={t('start.closeSearch')} title={t('start.closeSearch')} className="size-8 touch:size-10 shrink-0 rounded-full grid place-items-center cursor-pointer bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2 text-stone-600 dark:text-stone-300" onClick={onClose}>
+          <AppButton variant="plain" aria-label={t('start.closeSearch')} title={t('start.closeSearch')} className="size-8 touch:size-11 shrink-0 rounded-full grid place-items-center cursor-pointer bg-stone-200/80 hover:bg-stone-300/70 dark:bg-raised dark:hover:bg-raised-2 text-stone-600 dark:text-stone-300" onClick={onClose}>
             <CloseIcon className="size-4" />
           </AppButton>
         )}

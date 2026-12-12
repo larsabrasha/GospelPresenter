@@ -174,7 +174,7 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
       back
       onClose={onBack}
       trailing={
-        <AppButton disabled={busy || !when.date} className="h-9 touch:h-10 px-4" onClick={() => void make()}>
+        <AppButton disabled={busy || !when.date} onClick={() => void make()}>
           {t('common.create')}
         </AppButton>
       }

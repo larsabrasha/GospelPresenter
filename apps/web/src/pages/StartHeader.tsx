@@ -3,7 +3,7 @@ import { AppButton } from '../ui/AppButton.tsx';
 import { Dropdown, MENU_ITEM } from '../ui/Dropdown.tsx';
 import { ArrowDownTrayIcon, CalendarIcon, DocumentDuplicateIcon, EllipsisIcon, ListBulletIcon, PlusIcon, PrinterIcon, SearchIcon, TableCellsIcon } from '../ui/icons.tsx';
 import { href } from '../ui/router.ts';
-import { IconSegmented } from '../ui/ViewPicker.tsx';
+import { BAR_ICON, IconSegmented } from '../ui/ViewPicker.tsx';
 import type { StartView } from './startUrl.ts';
 
 // The start page's heading row (docs/planning.md, "One list"; Lars, 2026-11-28): Lista, Tabell and Vecka as icons
@@ -16,9 +16,9 @@ import type { StartView } from './startUrl.ts';
 
 /** The views as icons; a phone has no room for Tabell's columns, so Lista and Vecka there. */
 export function StartViews({ value, onChange, phone }: { value: StartView; onChange: (v: StartView) => void; phone: boolean }) {
-  const list = { key: 'list' as const, label: t('presentations.viewList'), icon: <ListBulletIcon className="size-4" /> };
-  const table = { key: 'table' as const, label: t('presentations.viewTable'), icon: <TableCellsIcon className="size-4" /> };
-  const week = { key: 'week' as const, label: t('presentations.viewWeek'), icon: <CalendarIcon className="size-4" /> };
+  const list = { key: 'list' as const, label: t('presentations.viewList'), icon: <ListBulletIcon className={BAR_ICON} /> };
+  const table = { key: 'table' as const, label: t('presentations.viewTable'), icon: <TableCellsIcon className={BAR_ICON} /> };
+  const week = { key: 'week' as const, label: t('presentations.viewWeek'), icon: <CalendarIcon className={BAR_ICON} /> };
   return (
     <IconSegmented
       label={t('presentations.viewAs')}
@@ -45,7 +45,7 @@ function StartMore({ onImport, onImportCalendar, onPrint, manageTemplates, butto
     <Dropdown
       menuClassName="min-w-60"
       button={{ className: buttonClassName, 'aria-label': t('start.more'), title: t('start.more') }}
-      trigger={<EllipsisIcon className="size-4" />}
+      trigger={<EllipsisIcon className={BAR_ICON} />}
     >
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onImport}>
         <ArrowDownTrayIcon className="size-4" />
@@ -78,7 +78,7 @@ function StartMore({ onImport, onImportCalendar, onPrint, manageTemplates, butto
 }
 
 // The capsule's halves, as tall as the views beside it; each lights its own half.
-const HALF = 'relative h-8 w-10 touch:h-10 touch:w-11 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
+const HALF = 'relative h-8 w-10 touch:h-11 touch:w-12 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
 
 /**
  * On a phone, the search and ⋯ in one capsule, as iOS 27's bars group their buttons (Lars, 2026-12-06: calmer than two
@@ -92,7 +92,7 @@ export function StartCapsule({ onSearch, searching, ...more }: MoreProps & { onS
       {onSearch && (
         <>
           <AppButton variant="plain" aria-label={t('start.search')} title={t('start.search')} aria-pressed={searching} className={`${HALF} rounded-l-full ${searching ? 'bg-stone-300/70 dark:bg-raised-2' : ''}`} onClick={onSearch}>
-            <SearchIcon className="size-4" />
+            <SearchIcon className={BAR_ICON} />
           </AppButton>
           <span aria-hidden="true" className="w-px h-4 bg-stone-400/40 dark:bg-white/15" />
         </>
@@ -110,10 +110,10 @@ export function StartNew({ onClick }: { onClick: () => void }) {
   // At the right of the capsule, as tall as it, as far from it as the views are (Lars, 2026-12-08: too tight at 8 px);
   // on a phone not floating, the foot left to the search of everything
   // (Lars, 2026-12-07).
-  const className = 'ml-2 size-8 touch:size-10 shrink-0 rounded-full grid place-items-center cursor-pointer bg-sky-500 hover:bg-sky-600 text-white';
+  const className = 'ml-2 size-8 touch:size-11 shrink-0 rounded-full grid place-items-center cursor-pointer bg-sky-500 hover:bg-sky-600 text-white';
   return (
     <AppButton variant="plain" className={className} aria-label={t('start.new')} title={t('calendar.new')} data-new="" onClick={onClick}>
-      <PlusIcon className="size-5" strokeWidth={2.25} />
+      <PlusIcon className="size-5 touch:size-6" strokeWidth={2.25} />
     </AppButton>
   );
 }
