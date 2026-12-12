@@ -1,4 +1,4 @@
-// The pictures on gospelpresenter.com (website/, its carousel in website/src/carousel.js): eight views of the app, in
+// The pictures on gospelpresenter.com (website/, its carousel in website/src/carousel.js): the views of the app, in
 // Swedish and English, light and dark, desktop (1440×900) and phone (390×844), at twice the pixels, as WebP
 // named `<view>_<lang>_<theme>_<viewport>.webp`. Not a test: it runs only with GP_WEBSITE set to the directory
 // the pictures go to; `pnpm screenshots` writes them over website/src/screenshots.
@@ -34,7 +34,19 @@ interface Song {
  */
 const CONTENT: Record<
   Language,
-  { org: string; songs: Song[]; bible: [string, string, string[]]; services: [string, number][]; phones: string; search: string; description: string; comment: string; overlay: [string, string]; phone: string }
+  {
+    org: string;
+    songs: Song[];
+    bible: [string, string, string[]];
+    services: [string, number, string][];
+    tasks: [string, string][];
+    phones: string;
+    search: string;
+    description: string;
+    comment: string;
+    overlay: [string, string];
+    phone: string;
+  }
 > = {
   sv: {
     org: 'Lilla Kyrkan',
@@ -85,10 +97,17 @@ const CONTENT: Record<
       ],
     ],
     services: [
-      ['Bönekväll', -3],
-      ['Ungdomsgudstjänst', -1],
-      ['Konsert', 12],
-      ['Familjegudstjänst', 0],
+      ['Bönekväll', -3, '19:00'],
+      ['Ungdomsgudstjänst', -1, '18:00'],
+      ['Konsert', 12, '16:00'],
+      ['Familjegudstjänst', 0, '11:00'],
+    ],
+    // Who does what at today's service; the first is the church's own user, a person in the app, the rest text.
+    tasks: [
+      ['Mötesledare', 'Anna'],
+      ['Predikan', 'Per Andersson'],
+      ['Musik', 'Kören och Lisa'],
+      ['Ljud', 'Erik'],
     ],
     phones: 'Mobiler',
     search: 'Gud',
@@ -147,10 +166,16 @@ const CONTENT: Record<
       ],
     ],
     services: [
-      ['Prayer Meeting', -3],
-      ['Youth Service', -1],
-      ['Concert', 12],
-      ['Family Service', 0],
+      ['Prayer Meeting', -3, '19:00'],
+      ['Youth Service', -1, '18:00'],
+      ['Concert', 12, '16:00'],
+      ['Family Service', 0, '11:00'],
+    ],
+    tasks: [
+      ['Leader', 'Anne'],
+      ['Sermon', 'Peter Smith'],
+      ['Music', 'The choir and Lisa'],
+      ['Sound', 'Eric'],
     ],
     phones: 'Phones',
     search: 'grace',
@@ -268,15 +293,15 @@ for (const lang of ['sv', 'en'] as const) {
       const watch = await page.getByRole('dialog').last().getByLabel('Länk').inputValue();
       await page.getByRole('dialog').last().getByRole('button', { name: 'Stäng' }).click();
       // The services on the start page, two songs in each; the last, today's, holds three.
-      for (const [name, offset] of content.services.slice(0, -1)) {
-        await createPresentation(page, name, day(offset));
+      for (const [name, offset, time] of content.services.slice(0, -1)) {
+        await createPresentation(page, name, day(offset), time);
         await addSongs(
           page,
           content.songs.slice(3, 5).map((s) => s.title),
         );
       }
-      const [today, offset] = content.services.at(-1)!;
-      await createPresentation(page, today, day(offset));
+      const [today, offset, time] = content.services.at(-1)!;
+      await createPresentation(page, today, day(offset), time);
       await addSongs(
         page,
         content.songs.slice(0, 3).map((s) => s.title),
@@ -293,6 +318,18 @@ for (const lang of ['sv', 'en'] as const) {
       await openEventOf(page);
       await page.getByRole('textbox', { name: 'Beskrivning' }).fill(content.description);
       await page.getByRole('textbox', { name: 'Beskrivning' }).blur();
+      // Who does what (the event's page and the körschema show it): the church's user picked, the others typed.
+      for (const [i, [task, who]] of content.tasks.entries()) {
+        await page.getByRole('button', { name: 'Lägg till medverkande' }).click();
+        await page.getByLabel('Medverkar som').fill(task);
+        await page.getByLabel('Medverkar som').press('Enter');
+        const field = page.getByRole('combobox', { name: task });
+        await field.fill(i === 0 ? who.slice(0, 3) : who);
+        if (i === 0) await page.getByRole('option', { name: new RegExp(who) }).click();
+        else await field.blur();
+        await expect(page.getByText(who, { exact: true }).first()).toBeVisible();
+      }
+      const event = new URL(page.url()).pathname;
       await backToPresentation(page);
       const arranged = content.songs[ARRANGED]!.title;
       await pickItem(page, arranged);
@@ -382,7 +419,22 @@ for (const lang of ['sv', 'en'] as const) {
         if (phone && (await p.locator('aside:visible').count())) await p.mouse.click(370, 400);
       };
       const views: [string, string, (p: Page) => Promise<unknown>][] = [
-        ['home', '/', async () => {}],
+        // Lista, as the device keeps the view the week's picture left.
+        ['home', '/', (p) => p.getByRole('radio', { name: t('presentations.viewList') }).click()],
+        // The planning (Lars, 2026-12-12: the app is more than what shows on the screen): the week, today's event
+        // with who does what, and its körschema about to print.
+        ['week', '/', (p) => p.getByRole('radio', { name: t('presentations.viewWeek') }).click()],
+        ['event', event, async () => {}],
+        [
+          'print',
+          event,
+          async (p) => {
+            await p.getByRole('button', { name: t('print.action'), exact: true }).click();
+            const dialog = p.getByRole('dialog', { name: t('print.title') });
+            await dialog.getByRole('radio', { name: new RegExp(`^${t('print.runSheet')}`) }).click();
+            await expect(dialog.getByTestId('print-pages')).toBeVisible();
+          },
+        ],
         ['songs', '/admin/songs', closeAdminMenu],
         ['presentation', presentation, showArranged],
         [

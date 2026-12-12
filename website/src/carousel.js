@@ -7,7 +7,8 @@ const screenshots = import.meta.glob('./screenshots/*.webp', {
 });
 
 // The pictures come from the app itself: `pnpm screenshots` (apps/desktop/e2e/website.spec.ts).
-const PAGES = ['presentation', 'slideshow', 'presentation-live', 'remote', 'control', 'watch', 'home', 'songs', 'add-song', 'bible', 'overlay-editor'];
+// The planning first (Lars, 2026-12-12: the app is more than what shows on the screen), then the presenting.
+const PAGES = ['week', 'event', 'print', 'presentation', 'slideshow', 'presentation-live', 'remote', 'control', 'watch', 'home', 'songs', 'add-song', 'bible', 'overlay-editor'];
 
 const lang = location.pathname.startsWith('/sv') ? 'sv' : 'en';
 
