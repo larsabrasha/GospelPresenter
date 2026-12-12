@@ -78,7 +78,8 @@ export async function closeAdmin(page: Page) {
 /** The start page, the presentations: the logo in the bar, or in a presentation the way back; under Inställningar when that is open. */
 export async function openPresentations(page: Page) {
   await closeAdmin(page);
-  await page.getByRole('link', { name: /^(Gospel Presenter|Tillbaka till presentationerna)$/ }).click();
+  // The bar's way home (TopBar.tsx), or a presentation's or a templates page's way back; either, where both show.
+  await page.getByTestId('home').or(page.getByRole('link', { name: 'Tillbaka till presentationerna' })).first().click();
   await expect(startPage(page)).toBeVisible();
 }
 

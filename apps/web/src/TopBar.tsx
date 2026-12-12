@@ -269,37 +269,45 @@ export function BackToPresentations() {
 }
 
 /**
- * The bar at the top: the logo, on a phone too (Lars, 2026-11-02); at the right the picture (the start page's + is in
- * its heading row). A presentation has a bar of its own. The warnings under it, unless Inställningar covers it and
- * shows them itself. `title`: on the start page, the church's name, which a phone shows in place of the app's (Lars,
- * 2026-12-06), Inställningar then in the picture's menu rather than a cog here.
+ * The bar at the top: the church's name on every page (Lars, 2026-12-12; on a phone's start page since 2026-12-06).
+ * A phone has it alone, the way to the start page, Beta after it; a computer, with room, has the app's logo and name
+ * first, the way to the start page, Beta, then the church's (Lars, 2026-12-12). At the right the picture (the start
+ * page's + is in its heading row). A presentation has a bar of its own. The warnings under it, unless Inställningar
+ * covers it and shows them itself. `start`: the start page, which on a phone has Inställningar in the picture's menu
+ * rather than a cog here, and no Beta.
  */
-export function TopBar({ me, warnings, title }: { me: Me; warnings: boolean; title?: string }) {
-  const named = usePhone() && title !== undefined;
+export function TopBar({ me, warnings, start }: { me: Me; warnings: boolean; start?: boolean }) {
+  const phone = usePhone();
+  const phoneStart = phone && !!start;
+  const church = me.orgName || 'Gospel Presenter';
+  const beta = <span className="inline-flex items-center rounded-full bg-orange-500 px-2.5 shrink-0 py-0.5 text-xs font-semibold text-white">{t('app.beta')}</span>;
   return (
     <>
       <nav data-window-bar className="relative flex items-center justify-between gap-3 px-4 h-14 sm:h-13 shrink-0 sm:border-b-[0.5px] sm:border-separator bg-ground">
-        <div className="flex items-center gap-3 min-w-0">
-          {/* The app's name for a screen reader while the church's shows: the way to the start page, as everywhere. */}
-          <a href={href({ page: 'presentations' })} aria-label={named ? 'Gospel Presenter' : undefined} className="flex items-center gap-2 min-w-0 text-sky-500 hover:text-sky-600 no-underline">
-            <LogoIcon className="size-6 shrink-0" />
-            {named ? (
-              // The page's own heading says it to a screen reader.
-              <span aria-hidden="true" className="text-[17px] font-semibold text-stone-900 dark:text-stone-100 truncate">
-                {title}
-              </span>
-            ) : (
-              // Cut short where the bar is too narrow (a phone-wide Mac window, its traffic lights at the left), never
-              // under Beta.
-              <span className="text-sm font-semibold uppercase tracking-wide truncate">
+        {/* Cut short where the bar is too narrow (a phone-wide Mac window, its traffic lights at the left), never under
+            Beta. */}
+        {phone ? (
+          <div className="flex items-center gap-3 min-w-0">
+            <a href={href({ page: 'presentations' })} data-testid="home" className="min-w-0 text-[17px] font-semibold text-stone-900 dark:text-stone-100 truncate no-underline">
+              {church}
+            </a>
+            {!phoneStart && beta}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 min-w-0">
+            <a href={href({ page: 'presentations' })} data-testid="home" className="flex items-center gap-2 shrink-0 text-sky-500 hover:text-sky-600 no-underline">
+              <LogoIcon className="size-6 shrink-0" />
+              <span className="text-sm font-semibold uppercase tracking-wide whitespace-nowrap">
                 <span className="text-sky-500">Gospel</span> <span className="text-sky-400">Presenter</span>
               </span>
-            )}
-          </a>
-          {!named && <span className="inline-flex items-center rounded-full bg-orange-500 px-2.5 shrink-0 py-0.5 text-xs font-semibold text-white">{t('app.beta')}</span>}
-        </div>
+            </a>
+            {beta}
+            <span aria-hidden="true" className="w-px h-5 shrink-0 bg-separator" />
+            <span className="min-w-0 text-[15px] font-semibold text-stone-900 dark:text-stone-100 truncate">{church}</span>
+          </div>
+        )}
         <span className="flex-1" />
-        <BarEnd me={me} cog={!named} />
+        <BarEnd me={me} cog={!phoneStart} />
       </nav>
       {warnings && <SyncWarnings />}
     </>

@@ -203,7 +203,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
         {ownBar ? (
           !adminOpen && <SyncWarnings />
         ) : (
-          <TopBar me={me} warnings={!adminOpen} title={under.page === 'presentations' ? me.orgName : undefined} />
+          <TopBar me={me} warnings={!adminOpen} start={under.page === 'presentations'} />
         )}
         <RentalRight.Provider value={can(me.role, 'ManageRentals')}>
         {/* Each page's scroll kept under its own path (keepScroll.ts), the page under Inställningar apart from it. */}

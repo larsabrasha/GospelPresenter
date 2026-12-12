@@ -103,8 +103,8 @@ test('a presentation is presented on its own page, as the current app: the addre
   await page.getByRole('button', { name: 'Starta presentation' }).click();
   await expect(page.getByTestId('live-panel')).toBeVisible();
   await expect(page).toHaveURL(liveUrl);
-  // In a presentation the bar has the way back to the presentations in place of the logo.
-  await expect(page.getByRole('link', { name: 'Gospel Presenter' })).toHaveCount(0);
+  // In a presentation the bar has the way back to the presentations in place of the church's name.
+  await expect(page.getByRole('link', { name: 'Lilla Kyrkan', exact: true })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Tillbaka till presentationerna' }).click();
   // Both the row, marked Live (behind the folded row of what has no date), and Visas just nu at the top open it.
