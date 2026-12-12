@@ -15,6 +15,7 @@ import {
   CogIcon,
   DesktopIcon,
   DevicesIcon,
+  DocumentDuplicateIcon,
   GlobeIcon,
   InformationCircleIcon,
   MusicalNoteIcon,
@@ -45,6 +46,8 @@ export interface SettingsLink {
   keywords?: TextKey;
   /** Where a search result lives when it is not a row of the list, in grey under its name, as iOS's Settings shows it. */
   where?: TextKey;
+  /** The row leaves Inställningar for a page of its own (the templates'): ↗ in place of › (Lars, 2026-12-12). */
+  leaves?: true;
 }
 
 export interface SettingsGroup {
@@ -54,7 +57,7 @@ export interface SettingsGroup {
 }
 
 /** Where a row goes, and the pages that mark it open: by the row's id. */
-const ROUTES: Record<string, Pick<SettingsLink, 'route' | 'pages'>> = {
+const ROUTES: Record<string, Pick<SettingsLink, 'route' | 'pages' | 'leaves'>> = {
   songs: { route: { page: 'songs' }, pages: ['songs', 'song', ...SONG_PAGES] },
   bibles: { route: { page: 'bibles' }, pages: ['bibles', 'bible'] },
   images: { route: { page: 'images' }, pages: ['images'] },
@@ -63,6 +66,9 @@ const ROUTES: Record<string, Pick<SettingsLink, 'route' | 'pages'>> = {
   customSlides: { route: { page: 'customSlides' }, pages: ['customSlides', 'customSlide'] },
   overlays: { route: { page: 'overlays' }, pages: ['overlays', 'overlay'] },
   labels: { route: { page: 'labels' }, pages: ['labels'] },
+  // The templates' pages stand beside the start page, not in Inställningar (Templates.tsx): a row leaves for them.
+  eventTemplates: { route: { page: 'eventTemplates' }, pages: ['eventTemplates'], leaves: true },
+  templates: { route: { page: 'templates' }, pages: ['templates'], leaves: true },
   rooms: { route: { page: 'rooms' }, pages: ['rooms'] },
   calendars: { route: { page: 'calendars' }, pages: ['calendars'] },
   displays: { route: { page: 'displays' }, pages: ['displays'] },
@@ -118,6 +124,17 @@ const GROUPS: { title: TextKey | null; rows: Row[] }[] = [
     ],
   },
   {
+    // What planning the church's events takes, apart from Organisationen (Lars, 2026-12-12: the templates were missed
+    // in the start page's ⋯).
+    title: 'settings.group.planning',
+    rows: [
+      row('eventTemplates', 'eventTemplates.title', DocumentDuplicateIcon, 'bg-pink-500', 'search.eventTemplates'),
+      row('templates', 'nav.templates', DocumentDuplicateIcon, 'bg-violet-500', 'search.templates'),
+      row('calendars', 'calendars.title', CalendarIcon, 'bg-red-500', 'search.calendars', 'intro.calendars'),
+      row('rooms', 'rooms.title', BuildingIcon, 'bg-amber-600', 'search.rooms', 'intro.rooms'),
+    ],
+  },
+  {
     title: 'settings.group.display',
     rows: [
       row('displays', 'nav.displays', DesktopIcon, 'bg-sky-500', 'search.displays', 'intro.displays'),
@@ -131,8 +148,6 @@ const GROUPS: { title: TextKey | null; rows: Row[] }[] = [
       row('users', 'nav.users', UsersIcon, 'bg-blue-500', 'search.users'),
       row('devices', 'nav.devices', DevicesIcon, 'bg-teal-500', 'search.devices', 'intro.devices'),
       row('orgSettings', 'nav.orgSettings', CogIcon, 'bg-stone-500', 'search.orgSettings', 'intro.orgSettings'),
-      row('rooms', 'rooms.title', BuildingIcon, 'bg-amber-600', 'search.rooms', 'intro.rooms'),
-      row('calendars', 'calendars.title', CalendarIcon, 'bg-red-500', 'search.calendars', 'intro.calendars'),
       row('orgs', 'nav.orgs', ViewGridIcon, 'bg-indigo-600', 'search.orgs'),
       row('reports', 'nav.reports', BugIcon, 'bg-red-500', 'search.reports'),
     ],
@@ -154,7 +169,7 @@ const MY_ROWS: Row[] = [
 const NEEDS: Record<string, Permission> = {
   bibles: 'ManageBibles', images: 'ViewImages', audios: 'ViewAudios', videos: 'ViewVideos', customSlides: 'ManagePresentations', overlays: 'ManageOverlays',
   labels: 'ManageSongs', displays: 'ManageRemoteDisplays', ccliReport: 'ViewCcliReport', users: 'ViewUsers', devices: 'ManageUsers',
-  orgSettings: 'ManageOrganizationSettings', rooms: 'ManageOrganizationSettings', calendars: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', reports: 'ManageOrganizations',
+  orgSettings: 'ManageOrganizationSettings', eventTemplates: 'ManageTemplates', templates: 'ManageTemplates', rooms: 'ManageOrganizationSettings', calendars: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', reports: 'ManageOrganizations',
 };
 
 /** Whether `role` (on a desktop host or not) may open the row: as the pages refuse the others, the list leaves them out. */

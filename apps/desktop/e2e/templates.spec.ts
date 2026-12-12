@@ -4,7 +4,7 @@
 // page, and deleted to their own trash.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, closeAdmin, closeInfo, createSong, fromInfo, newPresentation, openInfo, openAdmin, openPresentations, setUpHost, startPage } from './flows.ts';
+import { addSongs, adminDialog, adminMenu, closeAdmin, closeInfo, createSong, fromInfo, newPresentation, openInfo, openAdmin, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 
@@ -88,4 +88,27 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await expect(list.getByRole('listitem')).toHaveText([/^Söndag/]);
   await openAdmin(page, 'Papperskorg');
   await expect(page.getByRole('listitem', { name: 'Påsk' })).toContainText('Presentationsmall · 30 dagar kvar');
+});
+
+test("both kinds of template are reached from Inställningar's Planering, and the event templates from Ny händelse", async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+
+  // Planering's rows leave Inställningar for the templates' own pages, and say so (Lars, 2026-12-12).
+  await expect((await adminMenu(page)).getByRole('link', { name: 'Händelsemallar', exact: true })).toHaveAccessibleDescription('Öppnas utanför Inställningar');
+  await expect((await adminMenu(page)).getByRole('link', { name: 'Kalendrar', exact: true })).not.toHaveAccessibleDescription('Öppnas utanför Inställningar');
+  await openAdmin(page, 'Händelsemallar');
+  await expect(adminDialog(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Händelsemallar' })).toBeVisible();
+  await openAdmin(page, 'Presentationsmallar');
+  await expect(adminDialog(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Presentationsmallar' })).toBeVisible();
+
+  // Hantera mallar beside Ny händelse's Mallar, as Skapa presentation has it.
+  await openPresentations(page);
+  await startPage(page).click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('link', { name: 'Hantera mallar' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Händelsemallar' })).toBeVisible();
 });

@@ -176,7 +176,8 @@ overlay.
   sync has a problem. A template has no ▶, and its ‹ goes back to Presentationsmallar.
 - **Presentationsmallar** (`/templates`; Mallar until 2026-11-29) is a page of its own beside the start page, not in Inställningar (Lars, 2026-11-02: a
   template opened from there left Inställningar for its editor, which felt out of place): reached by "Hantera mallar"
-  beside the templates' caption in Skapa presentation, for who may change them; a round ‹ back to the start page, the
+  beside the templates' caption in Skapa presentation, and by its row under Planering in Inställningar (Lars, 2026-12-12),
+  which leaves Inställningar for it, for who may change them; a round ‹ back to the start page, the
   templates as rows, + to make one. The first template is made with Spara som mall, since the picker shows only when
   there are templates.
 - **Left:** the items, one row each, the shown one marked by a red dot in the room left of the row (Lars, 2026-11-02) and a tint across the
@@ -237,7 +238,9 @@ Inställningar's list (Lars, 2026-11-02); no list or page has its own.
 
 On a phone a list as iOS's Settings: a search field at the top, kept there as the list scrolls (Lars, 2026-11-06), which finds a row by its name or by words of its own ("projektor" finds Fasta utgångar) and what Mina inställningar holds (Färgtema, Språk, Lagring, Inloggningsmetoder) (Lars, 2026-11-03); Mina inställningar as a profile cell under it, then Bibliotek (Sånger,
 Biblar, Bilder, Ljud, Videor), Presentation (Överlägg, Etiketter; "Överlägg" in Swedish, as FreeShow says it, since it lies over the picture: Lars, 2026-11-03), Visning (Fasta utgångar, Följ med, Teman, CCLI-rapport),
-Organisationen (Användare, Organisationen, Organisationer) and Om Gospel Presenter, each with a coloured icon; a row
+Planering (Händelsemallar, Presentationsmallar, Kalendrar, Lokaler; Lars, 2026-12-12: the templates were missed in the
+start page's ⋯; their rows leave Inställningar for their own pages, for who may change them), Organisationen (Användare,
+Organisationen, Organisationer) and Om Gospel Presenter, each with a coloured icon; a row
 opens its page full width, with a round ‹ alone at the left of the dialog's bar (one step up) and the page's name in
 its middle (Lars, 2026-11-02); Fasta utgångar (the church's projectors, TVs and computers) and Följ med (links
 and QR codes anyone opens in a browser) are pages of their own, each with its floating + (Lars, 2026-11-02: Utgångar

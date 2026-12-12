@@ -442,6 +442,15 @@ export function ChevronRightIcon({ className }: IconProps) {
   );
 }
 
+/** ↗ (Heroicons' arrow-up-right), as heavy as ›: a row that leaves where it stands for a page elsewhere. */
+export function ArrowUpRightIcon({ className }: IconProps) {
+  return (
+    <Outline className={className} strokeWidth={2.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="m6 18 12-12m0 0H8.25M18 6v9.75" />
+    </Outline>
+  );
+}
+
 export function ChevronUpIcon({ className }: IconProps) {
   return (
     <Outline className={className} strokeWidth={2}>

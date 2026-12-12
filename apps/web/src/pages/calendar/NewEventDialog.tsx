@@ -16,6 +16,7 @@ import { localClock } from '../dashboard.ts';
 import { CalendarChoices, CalendarDot, calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
 import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView, whenLine, whenText, type Calendar } from './data.ts';
 import { useRentals } from './Rentals.tsx';
+import { TemplatesCaption } from '../TemplatePicker.tsx';
 import { WhenRows, type When } from './EventWhen.tsx';
 import type { SlotAt } from './WeekView.tsx';
 
@@ -60,7 +61,7 @@ interface Chosen {
  * `at`: a free hour tapped in Vecka (docs/planning.md, "Vecka"): its day and time over the template's, an hour long, and
  * the room shown, picked already; a day of its all-day row, the day with no time.
  */
-export function NewEventDialog({ today, at, onClose, onPresentation }: { today: string; at?: SlotAt; onClose: () => void; onPresentation: () => void }) {
+export function NewEventDialog({ today, at, manage, onClose, onPresentation }: { today: string; at?: SlotAt; manage: boolean; onClose: () => void; onPresentation: () => void }) {
   // A rental's template is an Admin's while the church has rentals on (Rentals.tsx): the others are not offered it.
   const rentals = useRentals();
   const templates = useData(eventTemplates, [])?.filter((tp) => !(rentals.on && !rentals.manage && tp.renter !== null));
@@ -95,7 +96,8 @@ export function NewEventDialog({ today, at, onClose, onPresentation }: { today: 
   return (
     // A sheet, as the event's Tid and Plats are: grey under white groups (Lars, 2026-12-07).
     <Sheet title={t('calendar.new')} onClose={onClose}>
-      <ChoiceList label={t('calendar.templates')} rows={choices} />
+      {/* Hantera mallar beside the caption, as Skapa presentation has it, for who may change them (Lars, 2026-12-12). */}
+      <ChoiceList label={t('calendar.templates')} rows={choices} caption={<TemplatesCaption label={t('calendar.templates')} manage={manage ? { page: 'eventTemplates' } : null} onLeave={onClose} />} />
       <ChoiceList
         label={t('calendar.withoutTemplate')}
         rows={[
@@ -107,11 +109,11 @@ export function NewEventDialog({ today, at, onClose, onPresentation }: { today: 
   );
 }
 
-/** A heading and its rows, each opening what it names. */
-function ChoiceList({ label, rows }: { label: string; rows: { key: string; title: string; detail?: string; icon?: ReactNode; dot?: number; run: () => void }[] }) {
+/** A heading (`caption` in its place, if given) and its rows, each opening what it names. */
+function ChoiceList({ label, rows, caption }: { label: string; rows: { key: string; title: string; detail?: string; icon?: ReactNode; dot?: number; run: () => void }[]; caption?: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <p className={CAPTION}>{label}</p>
+      {caption ?? <p className={CAPTION}>{label}</p>}
       <ul className={rows.some((c) => c.icon) ? ICON_GROUP : GROUP} aria-label={label}>
         {rows.map((c) => (
           <li key={c.key}>

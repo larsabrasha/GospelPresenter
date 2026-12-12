@@ -363,6 +363,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         <NewEventDialog
           today={today}
           at={typeof newEvent === 'object' ? newEvent : undefined}
+          manage={manageTemplates}
           onClose={() => setNewEvent(false)}
           onPresentation={() => {
             const from = newEvent;

@@ -5,9 +5,9 @@ import { isOpen, MINE, searchSettings, settingsGroups } from '../src/pages/setti
 const labels = (role: 'user' | 'admin' | 'superAdmin', host = false) => settingsGroups({ role }, host).flatMap((g) => g.links.map((l) => l.label));
 
 describe('settingsGroups', () => {
-  it('an admin sees the four groups, then Papperskorg and Om Gospel Presenter apart', () => {
+  it('an admin sees the five groups, then Papperskorg and Om Gospel Presenter apart', () => {
     const groups = settingsGroups({ role: 'admin' }, false);
-    expect(groups.map((g) => g.title)).toEqual(['settings.group.library', 'settings.group.presentation', 'settings.group.display', 'settings.group.church', null, null]);
+    expect(groups.map((g) => g.title)).toEqual(['settings.group.library', 'settings.group.presentation', 'settings.group.planning', 'settings.group.display', 'settings.group.church', null, null]);
     expect(groups.slice(-2).map((g) => g.links.map((l) => l.label))).toEqual([['nav.trash'], ['nav.about']]);
   });
 
@@ -25,8 +25,14 @@ describe('settingsGroups', () => {
     expect(labels('user')).not.toContain('nav.orgs');
   });
 
-  it('Mallar is not in the list for anyone: it is a page of its own, reached from Skapa presentation', () => {
-    expect(labels('superAdmin')).not.toContain('nav.templates');
+  it('an admin finds both kinds of template under Planering', () => {
+    const planning = settingsGroups({ role: 'admin' }, false).find((g) => g.title === 'settings.group.planning')!;
+    expect(planning.links.map((l) => l.label)).toEqual(['eventTemplates.title', 'nav.templates', 'calendars.title', 'rooms.title']);
+  });
+
+  it('a user, who may not change the templates, sees neither', () => {
+    expect(labels('user')).not.toContain('eventTemplates.title');
+    expect(labels('user')).not.toContain('nav.templates');
   });
 });
 

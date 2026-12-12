@@ -4,11 +4,29 @@ import { AppButton } from '../ui/AppButton.tsx';
 import { CAPTION } from '../ui/Group.tsx';
 import { DocumentIcon, DocumentTextIcon } from '../ui/icons.tsx';
 import { RowChevron } from '../ui/List.tsx';
-import { href } from '../ui/router.ts';
+import { href, type Route } from '../ui/router.ts';
 import { ICON_GROUP, Sheet, SHEET_ROW } from '../ui/Sheet.tsx';
 
 /** A row: what it starts from, and ›, as Ny händelse's. */
 const ROW = `w-full flex items-center gap-3.5 px-4 ${SHEET_ROW} py-2 text-left cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]`;
+
+/**
+ * A sheet's caption over its templates, and Hantera mallar beside it for who may change them (`manage`, the templates'
+ * page): Skapa presentation's and Ny händelse's (Lars, 2026-12-12). A button, not a link (Lars, 2026-11-25), small
+ * beside the caption; `onLeave` closes the sheet as it goes.
+ */
+export function TemplatesCaption({ label, manage, onLeave }: { label: string; manage: Route | null; onLeave: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <p className={CAPTION}>{label}</p>
+      {manage && (
+        <AppButton variant="secondary" href={href(manage)} onClick={onLeave} className="h-8! touch:h-11! px-3! text-[13px]">
+          {t('templates.manage')}
+        </AppButton>
+      )}
+    </div>
+  );
+}
 
 /**
  * The first step of Skapa when there are templates (Dashboard.razor): a blank presentation, then the templates, the last
@@ -30,15 +48,7 @@ export function TemplatePicker({ templates, manage, onPick, onClose, onBack }: {
         </li>
       </ul>
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <p className={CAPTION}>{t('templates.pickerTitle')}</p>
-          {manage && (
-            // A button, not a link (Lars, 2026-11-25), small beside the caption.
-            <AppButton variant="secondary" href={href({ page: 'templates' })} onClick={onClose} className="h-8! touch:h-11! px-3! text-[13px]">
-              {t('templates.manage')}
-            </AppButton>
-          )}
-        </div>
+        <TemplatesCaption label={t('templates.pickerTitle')} manage={manage ? { page: 'templates' } : null} onLeave={onClose} />
         <ul className={ICON_GROUP} aria-label={t('templates.pickerTitle')}>
           {templates.map((tp) => (
             <li key={tp.id}>

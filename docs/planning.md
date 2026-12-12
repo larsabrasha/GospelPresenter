@@ -163,7 +163,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   links it to the template. A template may name a presentation template (Presentation on its page; Lars, 2026-11-29:
   Gudstjänst holds the usual tasks and makes the presentation): an event made from it gets a presentation from that
   template, named for the event, linked, so Ny händelse from Gudstjänst gives the tasks and the running order in one
-  tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯, a page laid out as
+  tap. The template keeps the name in its `presentation_id`; a presentation template in the trash makes none. An Admin makes and edits the templates, as the presentations', under Händelsemallar in ⋯, in Inställningar's Planering, or by Hantera mallar beside Ny händelse's Mallar (Lars, 2026-12-12), a page laid out as
   Presentationsmallar's (Lars, 2026-12-07): ‹ and + in one row, under them the card a page in Inställningar has at its
   top, an icon, the title and what they are for (Lars, 2026-12-10), then the picture and Skapa mall while there are none. While
   the organisation has none, Ny händelse offers Gudstjänst with Mötesledning, Predikan, Musik, Ljud and Bild, made on
@@ -183,7 +183,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   (Uthyrning), its renter in the note; that its room is taken shows by the rooms. Fields are never shown outside the
   church.
 - **Rooms** (Lokaler; Lars, 2026-11-29, schema 31): the church's rooms, a name each, kept by an Admin under Inställningar
-  (Organisationen, Lokaler). An event, or a template, takes one or several of them: on its page in the sheet its place
+  (Planering, Lokaler; Organisationen until 2026-12-12). An event, or a template, takes one or several of them: on its page in the sheet its place
   chip opens (Plats: the rooms, then Annan plats; Lars, 2026-12-02), in a presentation's info sheet a row
   (Lokaler, the rooms taken or Ingen, ›) that opens a sheet of the rooms; a tick on each taken, as Apple's Calendar has its Plats (chips until Lars,
   2026-11-29: they looked chosen whether they were or not), beside its
