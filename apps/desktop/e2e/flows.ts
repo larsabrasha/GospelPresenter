@@ -1,7 +1,7 @@
 // Steps the e2e tests share, written as a user would do them.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { TestBrowser, type FakeAccount } from '../../server/test/fake-google.ts';
-import { browserSignIn, fakeGoogle, opened, type Desktop } from './apps.ts';
+import { browserSignIn, fakeGoogle, type Desktop } from './apps.ts';
 
 /**
  * Drags `handle` with the mouse until its row is just past `target`'s middle,
@@ -323,7 +323,27 @@ export async function setUpHost(d: Desktop, who: { name: string; org: string; go
   await page.getByRole('button', { name: 'Kom igång' }).click();
   await expect(page.getByTestId('me')).toHaveAccessibleName(`${who.name} · ${who.org}`);
   await page.getByTestId('status').waitFor();
-  if (who.google) await linkGoogle(d, who.google);
+  if (who.google) await linkGoogleQuickly(page, who.google);
+}
+
+/**
+ * Links `who`'s Google account as Koppla Google-konto does, but asked of the server from the page, with its session,
+ * not through Inställningar: a test's setup, 2.4 s of the UI's otherwise (passkeys.spec.ts tries the UI's way).
+ */
+async function linkGoogleQuickly(page: Page, who: FakeAccount) {
+  const url = await page.evaluate(async () => {
+    const token = (JSON.parse(localStorage.getItem('gp.session') ?? 'null') as { token: string } | null)?.token;
+    const desktop = (window as unknown as { gpDesktop: { deviceName: string; callbackScheme: string } }).gpDesktop;
+    const r = await fetch('/api/auth/google/begin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ link: true, app: { deviceName: desktop.deviceName, callbackScheme: desktop.callbackScheme } }),
+    });
+    return ((await r.json()) as { url: string }).url;
+  });
+  (await fakeGoogle()).next(who);
+  const done = await new TestBrowser().open(new URL(url, page.url()).href);
+  expect(done.html).toContain('Google-kontot är kopplat');
 }
 
 /** Inloggningsmetoder, under Mina inställningar in Inställningar: its rows. */
@@ -332,18 +352,6 @@ export async function openLogins(page: Page) {
   await page.getByRole('link', { name: 'Inloggningsmetoder' }).click();
   await expect(page.getByRole('heading', { name: 'Inloggningsmetoder' })).toBeVisible();
   return page.getByRole('list', { name: 'Inloggningsmetoder' }).getByRole('listitem');
-}
-
-/** Links `who`'s Google account to the signed-in person, in the system browser, and goes back to the start page. */
-async function linkGoogle(d: Desktop, who: FakeAccount) {
-  const rows = await openLogins(d.page);
-  const before = await rows.count();
-  await d.page.getByRole('button', { name: 'Koppla Google-konto' }).click();
-  const url = await opened(d);
-  (await fakeGoogle()).next(who);
-  expect((await new TestBrowser().open(url)).html).toContain('Google-kontot är kopplat');
-  await expect(rows).toHaveCount(before + 1, { timeout: 5_000 });
-  await closeAdmin(d.page);
 }
 
 /** From the church's computer's start (DesktopStart) to its own sign-in: "Logga in som någon annan här". */
