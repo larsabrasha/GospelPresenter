@@ -46,7 +46,7 @@ function startsAt(src: PrintSource): string {
  * from a black-and-white printer), its comment and its overlay as the running order shows them. A grid of fixed
  * columns, so the title never slides under the icon.
  */
-export function runSheetBlocks(src: PrintSource, comments: boolean, space: Spacing): Block[] {
+export function runSheetBlocks(src: PrintSource, space: Spacing): Block[] {
   const when = startsAt(src);
   const blocks: Block[] = [
     {
@@ -76,7 +76,7 @@ export function runSheetBlocks(src: PrintSource, comments: boolean, space: Spaci
       ),
     });
   src.items.forEach((item) => {
-    const note = comments ? item.note : null;
+    const note = item.note;
     blocks.push({
       key: item.id,
       point: true,

@@ -27,12 +27,10 @@ function variantsOf(src: PrintSource, c: PrintChoices): Variant[] {
   const margin = PAPERS[c.paper].margin;
   if (c.kind === 'programme') return [{ blocks: programmeBlocks(src, c.texts), margin }];
   const tight = Math.max(24, margin - 8);
-  const sheets = (comments: boolean) => [
-    { blocks: runSheetBlocks(src, comments, NORMAL), margin },
-    { blocks: runSheetBlocks(src, comments, TIGHT), margin: tight },
+  return [
+    { blocks: runSheetBlocks(src, NORMAL), margin },
+    { blocks: runSheetBlocks(src, TIGHT), margin: tight },
   ];
-  // Without comments too, to say whether turning them off would bring it onto one page.
-  return [...sheets(c.comments), ...(c.comments ? sheets(false) : [])];
 }
 
 /** The first two layouts' pages, the one to print and the index of its variant. */
@@ -102,7 +100,6 @@ export function PrintDialog({ source, onClose }: { source: PrintSource; onClose:
   const { measure, heights } = useMeasured(variants, paper, signature);
   const laid = heights ? variants.map((v, i) => pagesOf(v, heights[i] ?? [], paper)) : null;
   const chosen = laid ? best(laid) : null;
-  const without = laid && runSheet && choices.comments ? best(laid.slice(2)).pages.length : null;
   const [now, setNow] = useState(() => new Date());
   const { print, printing } = usePrint();
   const [previewBox, previewWidth] = useWidth();
@@ -120,9 +117,8 @@ export function PrintDialog({ source, onClose }: { source: PrintSource; onClose:
     { key: 'runSheet', label: t('print.runSheet') },
     { key: 'programme', label: t('print.programme') },
   ];
-  const switchRow = runSheet ? (
-    <ToggleRow label={t('print.comments')} sub={<span className="max-sm:hidden">{t('print.commentsHint')}</span>} checked={choices.comments} onChange={(on) => choose({ comments: on })} />
-  ) : (
+  // A körschema always has its comments (Lars, 2026-12-12: they say who does what); a programblad has its one switch.
+  const switchRow = runSheet ? null : (
     <ToggleRow label={t('print.texts')} sub={<span className="max-sm:hidden">{t('print.textsHint')}</span>} checked={choices.texts} onChange={(on) => choose({ texts: on })} />
   );
   let warning: ReactNode = null;
@@ -130,16 +126,9 @@ export function PrintDialog({ source, onClose }: { source: PrintSource; onClose:
     warning = (
       <div role="status" className="flex gap-2.5 rounded-xl p-3 text-[13px]/[1.45] bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
         <WarningIcon className="size-5 shrink-0" />
-        <div className="min-w-0 space-y-2">
-          <p>
-            {t('print.long', { n: String(pages.length) })} {without === 1 ? t('print.fitsWithout') : paper === 'a5' ? t('print.a4Room') : ''}
-          </p>
-          {without === 1 && (
-            <AppButton variant="neutral" className="text-[13px]!" onClick={() => choose({ comments: false })}>
-              {t('print.commentsOff')}
-            </AppButton>
-          )}
-        </div>
+        <p className="min-w-0">
+          {t('print.long', { n: String(pages.length) })} {paper === 'a5' ? t('print.a4Room') : ''}
+        </p>
       </div>
     );
 

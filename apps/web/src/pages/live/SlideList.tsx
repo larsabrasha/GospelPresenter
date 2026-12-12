@@ -379,7 +379,7 @@ function PartRow({
             it when the line is full. */}
         {!pictured && (
           <span className="text-[17px]/snug whitespace-pre-line text-stone-900 dark:text-stone-100 [&_.verse-number]:text-[0.7em] [&_.verse-number]:opacity-60 [&_.verse-number]:align-[0.1em]">
-            {slide.verses ? <BibleText slide={slide} /> : slide.text}
+            {slide.verses ? <BibleText verses={slide.verses} /> : slide.text}
             <PartFoot partIndex={partIndex} mark={mark} className="float-right ml-3 mt-0.5" />
           </span>
         )}

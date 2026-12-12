@@ -1,6 +1,6 @@
 // What a printout of a presentation reads (docs/printing.md): its event's details and the running order, gathered
 // once from the editor's data, and the choices the print dialog keeps on this device.
-import { entryText, type ItemSlides, type Overlay, type Presentation, type PresentationItem } from '@gp/core';
+import { entryText, type ItemSlides, type Overlay, type Presentation, type PresentationItem, type Slide } from '@gp/core';
 import { useState } from 'react';
 import type { EventPage } from '../calendar/data.ts';
 import type { ReadDb } from '../../db/share.ts';
@@ -28,7 +28,8 @@ interface PrintItem {
   /** The overlay it switches on, by name. */
   overlay: string | null;
   /** A song's or a Bible reading's text as its slides have it, each with its part's label. */
-  texts: { key: string; label: string | null; text: string }[];
+  /** Its slides' texts; a Bible reading's with its verses, for their numbers. */
+  texts: { key: string; label: string | null; text: string; verses: Slide['verses'] | null }[];
   /** A song's credits, as its slides show them. */
   credits: string | null;
 }
@@ -65,7 +66,7 @@ export function printSource(p: Presentation | null, event: EventPage | null, ite
         title: item.title,
         note: item.note || null,
         overlay: item.overlayId ? (overlays.find((o) => o.id === item.overlayId)?.title ?? null) : null,
-        texts: shown.map((s) => ({ key: s.key, label: s.label?.text ?? null, text: s.text })),
+        texts: shown.map((s) => ({ key: s.key, label: s.label?.text ?? null, text: s.text, verses: s.verses ?? null })),
         credits: shown.find((s) => s.credits)?.credits ?? null,
       };
     }),
@@ -84,14 +85,12 @@ export async function eventPrintSource(db: ReadDb, event: EventPage): Promise<Pr
 export interface PrintChoices {
   kind: PrintKind;
   paper: Paper;
-  /** A körschema's comments under its points. */
-  comments: boolean;
   /** A programblad's song and Bible texts; without them, their titles only. */
   texts: boolean;
 }
 
 const KEY = 'print:choices';
-const FIRST: PrintChoices = { kind: 'runSheet', paper: 'a5', comments: true, texts: true };
+const FIRST: PrintChoices = { kind: 'runSheet', paper: 'a5', texts: true };
 
 function stored(): PrintChoices {
   try {

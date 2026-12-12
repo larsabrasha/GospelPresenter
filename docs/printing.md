@@ -6,8 +6,8 @@ mockup made with him): what to print, the paper, one switch, and the pages as th
 Skriv ut opens the system's print dialog, where Spara som PDF is (`ui/print.tsx`). The start page's ⋯ Skriv ut… is
 apart: the list of events as a sheet (`EventsPrint.tsx`, docs/layout-2-0.md).
 
-The aim is few choices (Lars: "distraktionsfritt"). The kind decides everything but one thing, and the dialog keeps
-the last kind, paper and switch on the device for next time (`print:choices` in localStorage).
+The aim is few choices (Lars: "distraktionsfritt"). The kind decides everything; a programblad has one switch, and the
+dialog keeps the last kind, paper and switch on the device for next time (`print:choices` in localStorage).
 
 An event prints its presentation's running order with its own details; an event without a presentation prints its
 details and who does what, with no items (`eventPrintSource` in `printData.ts`).
@@ -26,15 +26,19 @@ For those who lead the service: the paper in a hand during it, so one A5 page if
 - At the foot "Utskriven fre 11 december 17:51", the time Skriv ut was pressed; the page's number when there is more
   than one.
 
-The switch is Kommentarer: the items' comments, on or off. A körschema over one page says so in orange, and offers
-Slå av kommentarer when it would then fit on one page, or says A4 holds more when the paper is A5.
+A körschema has no switch: its items' comments are always printed, as they say who does what (Lars, 2026-12-12: the
+switch Kommentarer was only ever a way to save a page). One over one page says so in orange, and that A4 holds more
+when the paper is A5.
 
 ## Programblad
 
 For the congregation: no comments, notes, overlays or who does what. The title and the day centred, the description
 in italics, then the items in order: a song or a Bible reading with its text as its slides have it, each part under
-its label, and a song's credits; every other item by its title. The switch is Texter: without it every item is its
-title only. The page's number at the foot when there are more.
+its label, a Bible reading's verse numbers raised and grey as the slide list has them, its translation beside its title (its
+reference not said twice), and a song's credits; a
+programme point by its title. A picture, a video, a sound or a slideshow is left
+out, as it is only for the screen (Lars, 2026-12-12: a fixed rule, not another switch). The switch is Texter: without
+it every item is its title only. The page's number at the foot when there are more.
 
 ## Paper
 

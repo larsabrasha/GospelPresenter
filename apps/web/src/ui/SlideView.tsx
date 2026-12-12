@@ -10,11 +10,12 @@ import { t } from '../i18n.ts';
 const STAGE_WIDTH = CANVAS.width;
 const STAGE_HEIGHT = CANVAS.height;
 
-/** A Bible slide's text: each verse number small and faint, held to its first word (spec 05); also the slide list's. */
-export function BibleText({ slide }: { slide: Slide }) {
+/** A Bible slide's text: each verse number small and faint, held to its first word (spec 05); also the slide list's
+ * and a programblad's (pages/print/Programme.tsx). */
+export function BibleText({ verses }: { verses: NonNullable<Slide['verses']> }) {
   return (
     <>
-      {slide.verses!.map((seg, i) => (
+      {verses.map((seg, i) => (
         <span key={i}>
           {i > 0 && ' '}
           {seg.n !== null && (
@@ -168,7 +169,7 @@ export function SlideView({
                 <div className="slide-content" style={textAreaCss(slideStyle(theme, slide.kind).main)}>
                   {/* Bible text flows as HTML does, with no kept line breaks (BibleTextSlide.razor); a song keeps its lines. */}
                   <FittedText css={slide.verses ? { ...mainCss(theme, slide.kind), whiteSpace: 'normal' } : mainCss(theme, slide.kind)}>
-                    {slide.verses ? <BibleText slide={slide} /> : highlight ? <Highlight text={slide.text} query={highlight} /> : slide.text}
+                    {slide.verses ? <BibleText verses={slide.verses} /> : highlight ? <Highlight text={slide.text} query={highlight} /> : slide.text}
                     {theme.id === 'terminal' && <span className="terminal-cursor" aria-hidden>▋</span>}
                   </FittedText>
                 </div>
