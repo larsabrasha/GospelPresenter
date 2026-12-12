@@ -20,7 +20,7 @@ For those who lead the service: the paper in a hand during it, so one A5 page if
 - The description on one line, cut where it does not fit; the event's note under it as a comment (a speech bubble,
   grey), as the running order shows an item's comment.
 - Who does what in three columns, the task's name small over the person's. Tasks no one has are left out.
-- Every item numbered, right-aligned, with its kind's icon thin and grey, without the app's tile of colour (Lars,
+- Every item, not numbered (Lars, 2026-12-12), with its kind's icon thin and grey, without the app's tile of colour (Lars,
   2026-12-12: from a black-and-white printer the tiles were grey blots), its title, its comment and its overlay's
   chip, as the running order shows them (`live/OverlayChip.tsx`). No headings, lines or checkboxes.
 - At the foot "Utskriven fre 11 december 17:51", the time Skriv ut was pressed; the page's number when there is more
