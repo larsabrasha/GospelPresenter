@@ -22,7 +22,7 @@ swap: [Updating](lan-https-and-addresses.md#starting-the-app-without-the-host)):
    claude.ai's connectors.
 4. **Your own sessions**: built on 2026-12-11 as Inloggade enheter under Mina inställningar
    ([sign-in-and-pairing.md](sign-in-and-pairing.md)): a person lists their sessions and signs another device out.
-   Left: an Admin ending anyone's in the organisation (D23).
+   A Superadmin sees and ends everyone's (2026-12-12). Left: an Admin ending anyone's in the organisation (D23).
 5. **Sign-in**: passkey autofill (conditional mediation: the sign-in page has a button, no username field); more
    than one Google account per user (ORG-R13 allows 5); removing a passkey ends the sessions it made (today
    removing a login ends no session; a new invite ends them all).

@@ -254,9 +254,14 @@ export class MemberService {
   /** Every organisation by name, with its number of members (spec 01 `/admin/organizations`). */
   async listOrgs(): Promise<OrgRow[]> {
     const rows = await this.sql.all(
-      `SELECT o.id, o.name, (SELECT count(*) FROM memberships m WHERE m.org_id = o.id) AS members FROM orgs o ORDER BY o.name COLLATE NOCASE, o.id`,
+      `SELECT o.id, o.name, (SELECT count(*) FROM memberships m WHERE m.org_id = o.id) AS members,
+         (SELECT count(DISTINCT s.user_id) FROM sessions s WHERE s.org_id = o.id AND s.revoked_at IS NULL AND s.last_used_at >= ?
+            AND (EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = s.user_id AND m.org_id = s.org_id) OR s.super_until > ?)) AS active
+       FROM orgs o ORDER BY o.name COLLATE NOCASE, o.id`,
+      // As SessionService lists them: a member's, or a Superadmin's visit while superadminläge is on.
+      [this.now() - ACCOUNT_LIMITS.activeMs, this.now()],
     );
-    return rows.map((r) => ({ id: String(r.id), name: String(r.name), members: Number(r.members) }));
+    return rows.map((r) => ({ id: String(r.id), name: String(r.name), members: Number(r.members), active: Number(r.active) }));
   }
 
   /** A new organisation, with no members: a Superadmin visits it to invite its first Admin (ORG-R2: at most 100). */

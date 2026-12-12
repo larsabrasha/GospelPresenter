@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AdminSessionList } from './settings/AdminSessions.tsx';
 import { ACCOUNT_LIMITS, accountRefusal, type AuthState, can, emailSchema, type LoginMethod, type Me, type MemberRole, removeUserRefusal, roleChangeRefusal, ROLES, type UserRow } from '@gp/core';
 import { api } from '../auth/api.ts';
 import { errorText } from '../auth/errors.ts';
@@ -395,6 +396,9 @@ export function UserDetail({ id, me, onMe, host, hostServer }: { id: string; me:
           )}
         </Group>
       )}
+
+      {/* Their sessions, in every organisation: the Superadmin's first level (Lars, 2026-12-12). */}
+      {canEdit && <AdminSessionList user={user.id} />}
 
       {canEdit && (
         <Group footer={t('mcp.switchFooter')}>

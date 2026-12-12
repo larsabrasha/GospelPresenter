@@ -19,6 +19,7 @@ import { DetailHeader, PageContainer, PageHeader } from '../ui/PageContainer.tsx
 import { href, navigate } from '../ui/router.ts';
 import { useToast } from '../ui/Toast.tsx';
 import { ROLE_VALUE } from './Users.tsx';
+import { AdminSessionList } from './settings/AdminSessions.tsx';
 import { ROW_HOVER, RowChevron } from '../ui/List.tsx';
 
 // The Superadmin's organisations (spec 01 `/admin/organizations`, Organizations.razor and OrganizationDetail.razor;
@@ -113,7 +114,10 @@ export function Orgs() {
                   <Avatar name={o.name} />
                   <div className="flex-1 min-w-0">
                     <div className="font-medium truncate">{o.name}</div>
-                    <div className="text-xs text-stone-400 dark:text-stone-500">{t('orgs.members', { n: o.members })}</div>
+                    <div className="text-xs text-stone-400 dark:text-stone-500">
+                      {t('orgs.members', { n: o.members })}
+                      {!!o.active && <span className="text-green-600 dark:text-green-400"> · {t('orgs.active', { n: String(o.active) })}</span>}
+                    </div>
                   </div>
                   <RowChevron />
                 </a>
@@ -121,6 +125,8 @@ export function Orgs() {
             ))}
         </ul>
       </div>
+      {/* Everyone's sessions, in every organisation: the Superadmin's third level (Lars, 2026-12-12). */}
+      {Array.isArray(orgs) && <AdminSessionList />}
       {creating && <CreateOrgDialog onClose={() => setCreating(false)} />}
     </PageContainer>
   );
@@ -239,6 +245,7 @@ export function OrgDetail({ id, me }: { id: string; me: Me }) {
           ))}
         </ul>
       </Group>
+      <AdminSessionList org={org.id} />
       <Group>
         <AppButton variant="plain" className={DANGER_ROW} onClick={() => setDeleting(true)}>
           {t('org.delete')}

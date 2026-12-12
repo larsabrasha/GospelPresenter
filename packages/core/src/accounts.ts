@@ -19,6 +19,11 @@ export const ACCOUNT_LIMITS = {
   activeSessionsPerUser: 10,
   /** A session not used for this long is refused; any use renews it. */
   sessionIdleMs: 90 * 24 * 60 * 60_000,
+  /**
+   * A session used this recently is "aktiv nu" in a Superadmin's lists (Lars, 2026-12-12: seen within 5 minutes). Its
+   * use is written at most every 5 minutes, so twice that, or one in use would flicker in and out of the list.
+   */
+  activeMs: 10 * 60_000,
   pairCodeTtlMs: 10 * 60_000,
   /** Wrong codes before the code on the host stops working. */
   pairCodeAttempts: 5,
@@ -247,6 +252,8 @@ export interface OrgRow {
   id: string;
   name: string;
   members: number;
+  /** Its members with a session in it used within `activeMs`: "aktiva nu". */
+  active: number;
 }
 
 /** A pairing code signs the device in as `userId` (the caller when absent), a member of the caller's organisation. */
@@ -363,31 +370,6 @@ export interface PairStatus {
   dev: boolean;
 }
 
-/**
- * A device signed in as the user, as Inloggade enheter under Mina inställningar lists it (D23): one sign-in, with the
- * sessions it made in each organisation the device switched to.
- */
-export interface OwnSession {
-  /** One of its sessions: ending it ends them all. */
-  id: string;
-  /** The name the device gave as it signed in ("iPhone", "Macintosh", a desktop app's computer). */
-  deviceName: string;
-  /** The organisations its sessions act in, the latest used first. */
-  orgNames: string[];
-  /** When the sign-in happened. */
-  createdAt: number;
-  lastUsedAt: number;
-  /** The sign-in of the device asking. */
-  current: boolean;
-}
-
-/** `GET /api/auth/sessions`. */
-export interface OwnSessions {
-  sessions: OwnSession[];
-  /** Whether the device asking may sign another out: not a device paired at a desktop host. */
-  mayEnd: boolean;
-}
-
 export interface PairedDevice {
   id: string;
   name: string;
@@ -428,7 +410,8 @@ export type AuthError =
   | 'mail-failed'
   | 'no-email'
   | 'super-admin-home'
-  | 'last-admin';
+  | 'last-admin'
+  | 'current-session';
 
 export interface Actor {
   id: string;

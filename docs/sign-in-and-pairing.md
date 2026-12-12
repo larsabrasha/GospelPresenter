@@ -166,7 +166,21 @@ Who may: only a sign-in of the person's own, from the last ten minutes or a desk
 Admin (`reauth-required` otherwise), so a stolen session cannot keep the owner's new sign-ins out. A paired device signs
 no other out (`forbidden`; the list says so, `mayEnd`): it was signed in by whoever paired it, and could otherwise sign
 the host's own window out, which then needs Google or a passkey again. Not built: an Admin ending anyone's in the
-organisation (D23's second half).
+organisation (D23's second half; Lars, 2026-12-12: a Superadmin's only, below).
+
+**Everyone's sessions, for a Superadmin** (Lars, 2026-12-12), in superadminläge only (`ManageOrganizations`), on three
+levels: Sessioner on a user's page, on an organisation's page (the sign-ins with a session there, the keys acting there)
+and under Alla organisationer (all, with Bara aktiva). `GET /api/admin/sessions?user=|org=` lists the sign-ins as
+above, a paired device marked Parad enhet, and the assistants' MCP keys marked Assistent; the active first, then the
+latest used. Active is used within `ACCOUNT_LIMITS.activeMs`, ten minutes: a session's use is written at most every
+five. Alla organisationer gives each organisation its number of members active now, and an organisation's page names them
+under Aktiva nu. The lists are drawn as far as they are seen (`useGrowing`). Logga ut
+(`DELETE /api/admin/sessions/{id}`) ends a sign-in as above, its pairing too, in every organisation it acts in (the row
+says so when they are more than one); never the Superadmin's own
+(`current-session`). Logga ut överallt (`DELETE /api/admin/users/{id}/sessions`) ends all of one user's; the keys stay.
+Ta bort (`DELETE /api/admin/assistants/{id}`) deletes a key. Each is logged in the Superadmins' log (`session-ended`,
+`sessions-ended`, `assistant-removed`). Only the server's own sessions: a desktop host's paired devices are under
+Enheter as well.
 
 The desktop host refuses every API request from a device it has not paired, on localhost too: only
 the static app and `/api/pair/status`, `/api/pair/claim` answer (and the sign-in above, from the host machine).
