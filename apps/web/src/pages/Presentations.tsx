@@ -340,7 +340,9 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
           <OwnLive p={ownLive} />
         </div>
       )}
-      <div className={column}>
+      {/* Hidden while nothing is live, so it adds no room between groups under the heading (Lars, 2026-12-12: twice
+          the room above Vecka). */}
+      <div className={`${column} empty:hidden`}>
         <LiveNow link={link} ownSessionId={ownSessionId} />
       </div>
       {picking && templates && (

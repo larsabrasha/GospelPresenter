@@ -52,8 +52,10 @@ export function PageContainer({ children, maxWidthClass, className, scrollPart }
   const filled = useContext(Filled);
   const { scroller, key } = useKeptScroll(scrollPart);
   // In Inställningar the room at the foot is always there, so the floating + never covers the last row; and room at the
-  // sides and between groups as iOS's inset grouped lists have it (Lars, 2026-11-03: too little white space).
-  const column = filled ? 'px-5 pt-5 pb-24 space-y-7' : `pt-8 pb-24 lg:pb-3 ${maxWidthClass ?? 'sm:w-180'} mx-auto space-y-5`;
+  // sides and between groups as iOS's inset grouped lists have it (Lars, 2026-11-03: too little white space). One room
+  // between groups on every page, phone and computer (Lars, 2026-12-12: an event's groups too close on a phone; 20 px
+  // outside Inställningar, 28 in it, before).
+  const column = filled ? 'px-5 pt-5 pb-24 space-y-8' : `pt-8 pb-24 lg:pb-3 ${maxWidthClass ?? 'sm:w-180'} mx-auto space-y-8`;
   // A StickyBar's height: what scrolls into view (a jump, a focused tile) stops below it, and `--bar` places the
   // sticky things under it (LetterIndex).
   const [bar, setBar] = useState(0);

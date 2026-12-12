@@ -100,7 +100,7 @@ export function Logins({ error: initialError }: { error: string | null }) {
   return (
     <PageContainer>
       <PageHeader title={t('logins.title')} />
-      <p className="px-5 -mt-2 text-sm text-stone-500 dark:text-stone-400">{t('logins.text')}</p>
+      <p className="px-5 -mt-3 text-sm text-stone-500 dark:text-stone-400">{t('logins.text')}</p>
       {failure && (
         <p className="px-5 text-sm text-red-500 dark:text-red-400" role="alert">
           {failure}

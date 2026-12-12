@@ -61,7 +61,7 @@ export function EventPage({ id }: { id: string }) {
     <PageContainer>
       {dialog}
       <EventHeader page={page} backHref={back} />
-      {page.isTemplate && <p className="px-4 -mt-2 text-sm text-stone-500 dark:text-stone-400">{t('event.template')}</p>}
+      {page.isTemplate && <p className="px-4 -mt-5 text-sm text-stone-500 dark:text-stone-400">{t('event.template')}</p>}
       <EventBody page={page}>{page.isTemplate ? <TemplatePresentation page={page} /> : <EventProgram page={page} />}</EventBody>
       {/* Its history (docs/planning.md, "History"), as a song's page opens its own; a template keeps none. */}
       {!page.isTemplate && (
