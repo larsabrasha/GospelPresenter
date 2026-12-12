@@ -39,7 +39,11 @@ title only. The page's number at the foot when there are more.
 
 A5 (the default: an A4 folded, easy to hold; on A4 paper the printer's own dialog puts two pages on a sheet), A4 and
 Letter. The pages are drawn at the paper's size with their own margin (36 px on A5, 64 px on A4 and Letter), and the
-printout tells the browser the paper's size and no margin of its own (`@page`).
+printout tells the browser the paper's size and no margin of its own (`@page`), which leaves a browser no room for its
+own header and footer, the address and the date (Lars, 2026-12-12). The start page's sheet does the same, its margin a
+row at the head and the foot of its table, repeated on every page with the title. The printout is drawn and printed in
+the click (Safari on an iPhone prints nothing outside one) and stays, out of sight, until the next one, as Safari on an
+iPhone says afterprint while its dialog is still open.
 
 ## Pages
 
