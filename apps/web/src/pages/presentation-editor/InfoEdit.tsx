@@ -6,7 +6,9 @@ import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
 import { FIELD_LABEL, Group, GROUP_ROW, PopUp } from '../../ui/Group.tsx';
 import { playful } from '../../ui/playful.ts';
 import { themeName } from '../../themes.ts';
+import { PaintBrushIcon } from '../../ui/icons.tsx';
 import { PickerInput } from '../../ui/PickerInput.tsx';
+import { SHEET_ROW } from '../../ui/Sheet.tsx';
 
 /** A presentation's theme, the organisation's default first (`''`); in the info sheet's edit mode. */
 function ThemePopUp({ value, onChange }: { value: string; onChange: (themeId: string) => void }) {
@@ -27,7 +29,7 @@ function ThemePopUp({ value, onChange }: { value: string; onChange: (themeId: st
 }
 
 /** The presentation's theme, a row that saves as it is changed: the one thing of its own a presentation with an event has. */
-export function PresentationTheme({ presentation: p }: { presentation: Presentation }) {
+function PresentationTheme({ presentation: p }: { presentation: Presentation }) {
   const db = useDb();
   const trySave = useTrySave();
   return (
@@ -37,6 +39,24 @@ export function PresentationTheme({ presentation: p }: { presentation: Presentat
         <ThemePopUp value={p.themeId ?? ''} onChange={(v) => void trySave(db.mutate('updatePresentation', { id: p.id, themeId: v || null }))} />
       </label>
     </Group>
+  );
+}
+
+/**
+ * The theme as a row of the info sheet's menu, its icon first as the rows under it (Lars, 2026-12-12: with Noter och
+ * länkar and Historik, what the presentation has, rather than a box of its own).
+ */
+export function ThemeRow({ presentation: p }: { presentation: Presentation }) {
+  const db = useDb();
+  const trySave = useTrySave();
+  return (
+    <label className={`w-full ${SHEET_ROW} px-4 flex items-center gap-3.5`}>
+      <span className="shrink-0 flex text-stone-500 dark:text-stone-400">
+        <PaintBrushIcon className="size-5" />
+      </span>
+      <span className="flex-1">{t('presentation.theme')}</span>
+      <ThemePopUp value={p.themeId ?? ''} onChange={(v) => void trySave(db.mutate('updatePresentation', { id: p.id, themeId: v || null }))} />
+    </label>
   );
 }
 

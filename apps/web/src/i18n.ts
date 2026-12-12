@@ -1362,6 +1362,7 @@ const sv = {
   'templates.pickerTitle': 'Presentationsmallar',
   'templates.manage': 'Hantera mallar',
   'templates.saveAs': 'Spara som mall',
+  'templates.saveAsMenu': 'Spara som mall…',
   'templates.savedAs': 'Sparad som mall',
   'templates.trash': 'Radera mall',
   'templates.trashConfirm': 'Vill du flytta {name} till papperskorgen? Mallen raderas permanent efter 30 dagar.',
@@ -1443,6 +1444,7 @@ const sv = {
   // The calendar (docs/planning.md)
   'calendar.new': 'Ny händelse',
   'calendar.import': 'Importera från Excel',
+  'calendar.importMenu': 'Importera från Excel…',
   'start.more': 'Fler val',
   'start.new': 'Ny',
   'start.presentationTemplates': 'Presentationsmallar',
@@ -3027,6 +3029,7 @@ const en: Record<TextKey, string> = {
   'templates.pickerTitle': 'Presentation templates',
   'templates.manage': 'Manage templates',
   'templates.saveAs': 'Save as template',
+  'templates.saveAsMenu': 'Save as template…',
   'templates.savedAs': 'Saved as template',
   'templates.trash': 'Delete template',
   'templates.trashConfirm': 'Do you want to move {name} to the trash? The template will be permanently deleted after 30 days.',
@@ -3106,6 +3109,7 @@ const en: Record<TextKey, string> = {
   // The calendar (docs/planning.md)
   'calendar.new': 'New event',
   'calendar.import': 'Import from Excel',
+  'calendar.importMenu': 'Import from Excel…',
   'start.more': 'More',
   'start.new': 'New',
   'start.presentationTemplates': 'Presentation templates',

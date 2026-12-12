@@ -35,7 +35,7 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await expect(page.getByTestId('schedule')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Starta presentation' })).toHaveCount(0);
   await addSongs(page, ['Härlig är jorden']);
-  await expect((await openInfo(page)).getByRole('button', { name: 'Spara som mall', exact: true })).toHaveCount(0);
+  await expect((await openInfo(page)).getByRole('button', { name: 'Spara som mall…', exact: true })).toHaveCount(0);
   await closeInfo(page);
   // ‹ goes back to Presentationsmallar, where the template was opened from, and its ‹ to the start page.
   await page.getByRole('link', { name: 'Tillbaka till presentationsmallarna' }).click();
@@ -66,7 +66,7 @@ test('PRES-A30, A3, A31: a template is made, filled, used for a presentation, sa
   await expect(page.getByRole('button', { name: 'Starta presentation' })).toBeVisible();
 
   // PRES-A31: Spara som mall, then both templates on the templates page.
-  await fromInfo(page, 'Spara som mall');
+  await fromInfo(page, 'Spara som mall…');
   const save = page.getByRole('dialog', { name: 'Spara som mall' });
   await expect(save.getByLabel('Namn')).toHaveValue('Söndag 1');
   await save.getByLabel('Namn').fill('Påsk');

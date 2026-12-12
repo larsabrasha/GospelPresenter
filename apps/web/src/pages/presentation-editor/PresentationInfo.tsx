@@ -11,7 +11,7 @@ import { EventInfo } from '../calendar/EventInfo.tsx';
 import { CALENDAR_READS, presentationEvent } from '../calendar/data.ts';
 import { RemotePanel } from '../live/RemotePanel.tsx';
 import { MenuGroup, MenuRow } from '../live/phone/MenuRows.tsx';
-import { InfoEdit, PresentationTheme } from './InfoEdit.tsx';
+import { InfoEdit, ThemeRow } from './InfoEdit.tsx';
 import { OfflineGroup } from './OfflineStatus.tsx';
 
 /**
@@ -77,7 +77,6 @@ export function PresentationInfo({
     <Sheet title={p.name} onClose={onClose} trailing={pen || undefined}>
       <div className="flex flex-col gap-5" data-testid="info-sheet">
         {!p.isTemplate && !editing && <EventInfo presentation={p} manage={manage} />}
-        {manage && !!event && <PresentationTheme presentation={p} />}
         {editing && (
           <div className="flex flex-col gap-5" data-testid="info-edit">
             <InfoEdit presentation={p} />
@@ -88,6 +87,8 @@ export function PresentationInfo({
             {p.description}
           </p>
         )}
+        {/* By what a row is about (Lars, 2026-12-12): what the presentation has, what is made of it, this device, and
+            Radera last. */}
         <MenuGroup>
           {/* A template has no pen: its details are its own dialog's. */}
           {onDetails && (
@@ -95,23 +96,26 @@ export function PresentationInfo({
               {t('presentation.editDetails')}
             </MenuRow>
           )}
+          {manage && !!event && <ThemeRow presentation={p} />}
           {onMaterials && (
             <MenuRow icon={<MusicalNoteIcon className="size-5" />} onClick={onMaterials}>
               {t('material.title')}
             </MenuRow>
           )}
-          {onSaveAsTemplate && (
-            <MenuRow icon={<DocumentDuplicateIcon className="size-5" />} onClick={onSaveAsTemplate}>
-              {t('templates.saveAs')}
-            </MenuRow>
-          )}
-          <MenuRow icon={<PrinterIcon className="size-5" />} onClick={onPrint}>
-            {t('print.action')}
-          </MenuRow>
           {/* A template keeps no history (docs/planning.md, "History"). */}
           {!p.isTemplate && (
             <MenuRow icon={<ClockIcon className="size-5" />} onClick={() => navigate({ page: 'presentationHistory', id: p.id })}>
               {t('history.title')}
+            </MenuRow>
+          )}
+        </MenuGroup>
+        <MenuGroup>
+          <MenuRow icon={<PrinterIcon className="size-5" />} onClick={onPrint}>
+            {t('print.action')}
+          </MenuRow>
+          {onSaveAsTemplate && (
+            <MenuRow icon={<DocumentDuplicateIcon className="size-5" />} onClick={onSaveAsTemplate}>
+              {t('templates.saveAsMenu')}
             </MenuRow>
           )}
         </MenuGroup>

@@ -49,7 +49,7 @@ function StartMore({ onImport, onImportCalendar, onPrint, manageTemplates, butto
     >
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onImport}>
         <ArrowDownTrayIcon className="size-4" />
-        {t('calendar.import')}
+        {t('calendar.importMenu')}
       </AppButton>
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={onImportCalendar}>
         <CalendarIcon className="size-4" />
