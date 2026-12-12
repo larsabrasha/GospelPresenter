@@ -273,12 +273,11 @@ export function BackToPresentations() {
  * A phone has it alone, the way to the start page, Beta after it; a computer, with room, has the app's logo and name
  * first, the way to the start page, Beta, then the church's (Lars, 2026-12-12). At the right the picture (the start
  * page's + is in its heading row). A presentation has a bar of its own. The warnings under it, unless Inställningar
- * covers it and shows them itself. `start`: the start page, which on a phone has Inställningar in the picture's menu
- * rather than a cog here, and no Beta.
+ * covers it and shows them itself. A phone has Inställningar in the picture's menu rather than a cog, on every page
+ * (Lars, 2026-12-12: the start page alone had it so, and the corner changed between pages). Beta on every page too.
  */
-export function TopBar({ me, warnings, start }: { me: Me; warnings: boolean; start?: boolean }) {
+export function TopBar({ me, warnings }: { me: Me; warnings: boolean }) {
   const phone = usePhone();
-  const phoneStart = phone && !!start;
   const church = me.orgName || 'Gospel Presenter';
   const beta = <span className="inline-flex items-center rounded-full bg-orange-500 px-2.5 shrink-0 py-0.5 text-xs font-semibold text-white">{t('app.beta')}</span>;
   return (
@@ -291,7 +290,7 @@ export function TopBar({ me, warnings, start }: { me: Me; warnings: boolean; sta
             <a href={href({ page: 'presentations' })} data-testid="home" className="min-w-0 text-[17px] font-semibold text-stone-900 dark:text-stone-100 truncate no-underline">
               {church}
             </a>
-            {!phoneStart && beta}
+            {beta}
           </div>
         ) : (
           <div className="flex items-center gap-3 min-w-0">
@@ -307,7 +306,7 @@ export function TopBar({ me, warnings, start }: { me: Me; warnings: boolean; sta
           </div>
         )}
         <span className="flex-1" />
-        <BarEnd me={me} cog={!phoneStart} />
+        <BarEnd me={me} cog={!phone} />
       </nav>
       {warnings && <SyncWarnings />}
     </>

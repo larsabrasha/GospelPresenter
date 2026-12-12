@@ -252,3 +252,37 @@ test("in a phone-wide Mac window the church's name is cut short beside Beta, nev
   expect(name.x + name.width).toBeLessThanOrEqual(beta.x);
   expect(await home.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 });
+
+test("on a phone an event's page has no cog: Inställningar is in the picture's menu, as on the start page", async () => {
+  // Arrange: an event's page as wide as a phone.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openPresentations(page);
+  await startPage(page).click();
+  await newEventFrom(page, /^Tom händelse/);
+  await page.setViewportSize(PHONE);
+  await page.reload();
+
+  // Act
+  await page.getByTestId('me').click();
+
+  // Assert
+  const bar = page.locator('[data-window-bar]');
+  await expect(bar.getByRole('link', { name: 'Inställningar', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Inställningar', exact: true })).toBeVisible();
+});
+
+test("on a phone the start page's bar has Beta, as every page has", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await page.setViewportSize(PHONE);
+
+  // Act
+  await openPresentations(page);
+
+  // Assert
+  await expect(page.locator('[data-window-bar]').getByText('Beta', { exact: true })).toBeVisible();
+});

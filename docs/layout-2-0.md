@@ -230,7 +230,9 @@ in a segmented control under the heading (Lars, 2026-11-27, spec 03 screen 1: a 
 Lista is what is planned by month, what has no date folded into one row at the top, no past; Kalender a month with
 dots, any month, the past too; Tabell a sheet with columns, the one place with columns (Lista keeps two lines at every
 width: Lars, 2026-11-02). Each row has a date tile at its start (weekday, day and month; today's red), its time and place
-under its name, and no number of items. Presentationsmallar is beside the + for who may change the templates. The bar has Inställningar's cog beside the picture, as a presentation's bar has it. There is one Papperskorg, a row in
+under its name, and no number of items. Presentationsmallar is beside the + for who may change the templates. The bar has Inställningar's cog beside the picture, as a presentation's bar has it; on a phone, on every page, the
+picture's menu has Inställningar instead (Lars, 2026-12-12: the start page alone had it so, and the corner changed between
+pages). There is one Papperskorg, a row in
 Inställningar's list (Lars, 2026-11-02); no list or page has its own.
 
 ## Inställningar
