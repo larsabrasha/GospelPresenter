@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { eventFollowsPresentation } from './event-link.ts';
 import { presentationItems, presentations } from '../schema.ts';
@@ -46,6 +46,18 @@ async function copyItems(tx: Tx, fromId: string, toId: string, copies: z.output<
   }
 }
 
+/** The copies' ids come from the client: one taken by an item, or named twice, is a refusal before anything is written. */
+async function refuseTakenIds(tx: Tx, copies: z.output<typeof copiedItems>) {
+  const ids = copies.map((c) => c.id);
+  if (new Set(ids).size < ids.length) throw new MutationError('invalid-args', 'two copies with one id');
+  // The ids as one JSON value: a Durable Object binds at most 100 values a statement, and a copy may have 100 items.
+  const [taken] = await tx
+    .select({ id: presentationItems.id })
+    .from(presentationItems)
+    .where(sql`${presentationItems.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`);
+  if (taken) throw new MutationError('invalid-args', `item id ${taken.id} is taken`);
+}
+
 async function exists(tx: Tx, presentationId: string): Promise<boolean> {
   const [p] = await tx.select({ id: presentations.id }).from(presentations).where(eq(presentations.id, presentationId));
   return !!p;
@@ -85,6 +97,7 @@ export async function saveAsTemplate(tx: Tx, a: z.output<typeof saveAsTemplateAr
   if (await exists(tx, a.id)) return; // a replay of a save that already landed
   const [source] = await tx.select({ themeId: presentations.themeId }).from(presentations).where(eq(presentations.id, a.presentationId));
   if (!source) throw new MutationError('not-found', 'presentation not found');
+  await refuseTakenIds(tx, a.items);
   await tx.insert(presentations).values({ id: a.id, name: a.name, isTemplate: true, themeId: source.themeId, updatedAt: changedAt(ctx) });
   await copyItems(tx, a.presentationId, a.id, a.items);
 }
@@ -115,6 +128,7 @@ async function usableTemplate(tx: Tx, templateId: string) {
 
 /** The presentation, its items copied, and the template's "last used" (PRES-R30). */
 async function insertFromTemplate(tx: Tx, a: FromTemplate, themeId: string | null, items: z.output<typeof copiedItems>, ctx: MutatorCtx) {
+  await refuseTakenIds(tx, items);
   await tx.insert(presentations).values({
     id: a.id,
     name: a.name,

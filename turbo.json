@@ -24,6 +24,9 @@
       ],
       "env": [
         "GP_LEGACY_PG",
+        "GP_FUZZ_PATH",
+        "GP_FUZZ_RUNS",
+        "GP_FUZZ_SEED",
         "GP_REAL_BIBLE_ZIP",
         "GP_SYNC_PATH",
         "GP_SYNC_RUNS",

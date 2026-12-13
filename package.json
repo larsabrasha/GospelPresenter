@@ -10,7 +10,7 @@
     "lint": "oxlint --deny-warnings && node scripts/check-mutator-sql.mjs && node scripts/check-forbidden-classes.mjs && knip --no-progress --treat-config-hints-as-errors",
     "e2e": "turbo run e2e",
     "check:quick": "node scripts/check-quick.mjs",
-    "test:properties": "GP_SYNC_RUNS=${GP_SYNC_RUNS:-500} pnpm --filter @gp/server exec vitest run test/sync-properties.test.ts",
+    "test:properties": "GP_FUZZ_RUNS=${GP_FUZZ_RUNS:-4000} pnpm --filter @gp/core exec vitest run test/node/fuzz && GP_SYNC_RUNS=${GP_SYNC_RUNS:-500} pnpm --filter @gp/server exec vitest run test/sync-properties.test.ts",
     "deploy:apptest": "node scripts/deploy.mjs apptest",
     "deploy:staging": "node scripts/deploy.mjs staging",
     "deploy:app": "node scripts/deploy.mjs app",

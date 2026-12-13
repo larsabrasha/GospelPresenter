@@ -35,18 +35,35 @@ Left out: a pull page cut off and a poke that never comes (the steps do not star
 templates and media among the mutators; whether undo after a sync gives the rows before; and the second property with
 a lost pull, which changes what a device has when it next edits, so the two runs differ for good reason.
 
-## 2. Fuzzing what comes from outside (fast-check)
+## 2. Fuzzing what comes from outside (fast-check): built
 
-Everything that reads bytes or JSON someone else wrote must give a clear error, never crash, hang or take unbounded
-memory: packages/core/src/ics-read.ts (calendar subscriptions, fetched from any address), packages/core/src/inflate.ts,
-packages/core/src/legacy.ts and the export zip's import, packages/core/src/live-protocol.ts (messages from screens and
-remotes), packages/core/src/mutator-args.ts (a mutation's arguments, from any client or MCP).
+Built on 2026-12-13, in packages/core/test/node: fuzz-readers.test.ts, fuzz-mutators.test.ts, and what they share in
+fuzz.ts and zod-arbitrary.ts. A reader takes any bytes or text, and a valid file damaged a few bytes at a time, and
+must read it or refuse it as it means to (a MutationError, or its own error such as NotACalendarError) within a second;
+a TypeError, a RangeError or a database's error is a failure.
 
-- Two kinds of input per reader: arbitrary bytes, and a valid file with a few bytes changed (the second finds more).
-- Each run has a time limit, so a loop that never ends fails the test.
+- The readers: inflate (and what zlib deflated comes back alike), zips (and a zip made reads back), a translation's
+  zip, .xlsx and CSV, calendar text (`readIcs`, `eventsFromIcs`, `readSubscription`, with odd lines such as a repeat
+  without end or an interval of 0), stored and 1.x JSON, an export's rows (`upgradeLegacyRows`), ProPresenter files,
+  and the sniffing of a file's type. A whole zip of a damaged file goes past the zip to the reader of what is in it:
+  of 2000 damaged translation zips, none did.
+- The mutators: each on a church with a row of each kind, and a song, a presentation and an event in the trash, any
+  role, up to eight calls in one area (songs, presentations, the calendar, the rest). The arguments come from each
+  mutator's own zod schema, as random ones were refused at the check (7945 of 8000); now about half run, and 122 of
+  140 mutators run at least once (those that never do need media, versions or a time zone the seed has not). Then no
+  row may point at one that is gone (`PRAGMA foreign_key_check`). A purge that left a song's parts behind was found in
+  under 200 runs once the seed had a song in the trash, and not in 2000 before.
 
-Done when each reader has a property in packages/core's tests, a few seconds each. Cost: a day. `crates/gp-pptx` reads
-.pptx files people bring; cargo-fuzz there is a later step of its own.
+Found: a template saved or used with a copy whose item id was taken failed with SQLite's UNIQUE error instead of a
+refusal (in 9771 runs). Now `invalid-args`, before anything is written (templates.test.ts); the app's own clients make
+new ids, so only another client or a key over MCP met it.
+
+200 runs per property in `pnpm test` (the mutators about 2 s); `pnpm test:properties` runs 4000, and `GP_FUZZ_RUNS`,
+`GP_FUZZ_SEED` and `GP_FUZZ_PATH` as for the sync. 20 000 runs of each found nothing more.
+
+Left out: packages/core/src/live-protocol.ts (the live hub parses with a schema and answers `invalid-message`;
+fuzzing its handling of messages that pass is a server test of its own); media, versions and time zones among the
+seeded rows; and `crates/gp-pptx`, which reads .pptx files people bring, with cargo-fuzz, a step of its own.
 
 ## 3. Chaos on a Sunday (Playwright)
 
