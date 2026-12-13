@@ -41,9 +41,11 @@ export function EventPage({ id }: { id: string }) {
         <DetailHeader backHref={href({ page: 'presentations' })} title={t('event.notFound')} />
       </PageContainer>
     );
-  // ‹ back to the presentation whose info sheet opened it (Lars, 2026-12-12), else to the start page.
+  // ‹ back to the presentation whose info sheet opened it (Lars, 2026-12-12), or to the start page as it was left, its
+  // view, search and Vecka's day with it, so ‹ comes where the browser's back does (Lars, 2026-12-13); else the start page.
   const from = cameFrom();
-  const back = page.isTemplate ? href({ page: 'eventTemplates' }) : from && parseRoute(new URL(from, location.href).pathname).page === 'presentation' ? from : href({ page: 'presentations' });
+  const fromPage = from ? parseRoute(new URL(from, location.href).pathname).page : null;
+  const back = page.isTemplate ? href({ page: 'eventTemplates' }) : from && (fromPage === 'presentation' || fromPage === 'presentations') ? from : href({ page: 'presentations' });
   const remove = () =>
     ask({
       title: page.isTemplate ? t('event.deleteTemplate') : t('event.delete'),

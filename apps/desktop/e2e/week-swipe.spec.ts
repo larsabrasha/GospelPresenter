@@ -160,11 +160,8 @@ test('Idag picks today, not only its week, when another day of the week is picke
   await expect(picked(page)).toHaveAccessibleName(today);
 });
 
-test('back from an event booked on a day swiped to comes to that day, not to today', async () => {
-  // Arrange: tomorrow, swiped to, an event booked on it, its page open.
-  host = await launch();
-  const page = host.page;
-  await setUpHost(host);
+/** Tomorrow, swiped to, an event booked on it at 14:00, its page open; tomorrow's name in the strip. */
+async function eventOnTomorrow(page: Page): Promise<string> {
   await phoneWeek(page);
   const tomorrow = await dayFrom(page, 1);
   await drag(page, 330, 600, -250);
@@ -173,9 +170,32 @@ test('back from an event booked on a day swiped to comes to that day, not to tod
   await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
   await page.getByRole('dialog', { name: 'Gudstjänst' }).getByRole('button', { name: 'Skapa', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Tid: / })).toContainText('14:00');
+  return tomorrow;
+}
+
+test("the browser's back from an event booked on a day swiped to comes to that day, not to today", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const tomorrow = await eventOnTomorrow(page);
 
   // Act
   await page.goBack();
+
+  // Assert
+  await expect(picked(page)).toHaveAccessibleName(tomorrow);
+});
+
+test("an event's ‹ comes to the day swiped to, as the browser's back does", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const tomorrow = await eventOnTomorrow(page);
+
+  // Act
+  await page.getByRole('link', { name: 'Tillbaka', exact: true }).click();
 
   // Assert
   await expect(picked(page)).toHaveAccessibleName(tomorrow);
