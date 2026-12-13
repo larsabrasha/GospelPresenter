@@ -221,7 +221,9 @@ export async function eventSuggestionsView(args: unknown, sql: RunSql) {
   return {
     titles: await distinct(sql, `SELECT title AS v FROM events WHERE ${live} AND is_template = 0`),
     places: await distinct(sql, `SELECT place AS v FROM events WHERE ${live}`),
-    fieldNames: await distinct(sql, `SELECT f.name AS v FROM event_fields f JOIN events e ON e.id = f.event_id WHERE e.${live}`),
+    // Most recently used first: a template brings the usual roles, so what is added by hand is an occasional one
+    // (a choir once a month), which the last date finds better than a count. Templates have no date and come last.
+    fieldNames: (await sql(`SELECT f.name FROM event_fields f JOIN events e ON e.id = f.event_id WHERE e.${live} AND f.name <> '' GROUP BY f.name ORDER BY max(e.date) DESC, f.name`, [])).map((r) => String(r[0])),
     texts,
   };
 }

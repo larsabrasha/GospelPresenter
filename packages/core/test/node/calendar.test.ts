@@ -162,6 +162,18 @@ describe('events', () => {
     expect(page.fields[0]!.entries).toEqual([{ person: 'u2', name: 'Lena Sjö' }, { text: 'Karl D' }]);
   });
 
+  it('offers the field names most recently used first, however often the others were', async () => {
+    const o = org();
+    for (const [id, date] of [['e1', '2026-10-04'], ['e2', '2026-10-11'], ['e3', '2026-11-15']]) {
+      await runMutation(o, 'createEvent', { ...sunday, id, date }, user);
+      await runMutation(o, 'addEventField', { id: `${id}-f`, eventId: id, name: id === 'e3' ? 'Barnkör' : 'Bildtekniker' }, user);
+    }
+
+    const suggestions = await o.view<{ fieldNames: string[] }>('eventSuggestionsView', {});
+
+    expect(suggestions.fieldNames).toEqual(['Barnkör', 'Bildtekniker']);
+  });
+
   it('moves a field to another place among the event’s', async () => {
     const o = org();
     await runMutation(o, 'createEvent', sunday, user);
