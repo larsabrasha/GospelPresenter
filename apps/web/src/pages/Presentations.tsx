@@ -17,6 +17,7 @@ import { currentRoute, href, navigate } from '../ui/router.ts';
 import { usePageKeys } from '../ui/shortcuts.ts';
 import { useShortcutGroup, type ShortcutGroup } from '../ui/ShortcutHelp.tsx';
 import { usePhone } from '../ui/usePhone.ts';
+import { useLow } from '../ui/useWide.ts';
 import { useLiveSessions, type LiveLink } from '../live/remote.ts';
 import { useStartCalendars } from './calendar/CalendarPill.tsx';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
@@ -155,13 +156,16 @@ const KEYS: ShortcutGroup = {
 export function Presentations({ link, ownSessionId, manageTemplates, orgName, userId }: { link: LiveLink; ownSessionId: string; manageTemplates: boolean; orgName: string; userId: string }) {
   const today = localToday();
   const phone = usePhone();
+  // No room for Tabell: a phone's width, or a window as low as a phone lying down (Lars, 2026-12-13).
+  const low = useLow();
+  const noTable = phone || low;
   // What the address names (startUrl.ts; Lars, 2026-12-09: to be bookmarked), read once; else this device's.
   const [named] = useState(() => readStartUrl(location.search));
-  // Lista, Tabell or Vecka, this device's, as a library's view (Lars, 2026-11-27); Tabell not on a phone.
+  // Lista, Tabell or Vecka, this device's, as a library's view (Lars, 2026-11-27); Tabell not where there is no room for it.
   const [stored, storeView] = useStoredChoice('presentations-view', START_VIEWS);
   const [namedView, setNamedView] = useState(named?.view);
   const chosen = namedView ?? (stored as StartView);
-  const view: StartView = phone && chosen === 'table' ? 'list' : chosen;
+  const view: StartView = noTable && chosen === 'table' ? 'list' : chosen;
   const setView = (v: string) => {
     setNamedView(undefined);
     storeView(v);
@@ -285,7 +289,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // The views, the capsule of the search and ⋯, and +.
   const headingRow = (
     <>
-      {!empty && <StartViews value={view} onChange={setView} phone={phone} />}
+      {!empty && <StartViews value={view} onChange={setView} table={!noTable} />}
       {/* On a phone the rest at the right, the views or not. */}
       <span className="flex-1" />
       <StartCapsule

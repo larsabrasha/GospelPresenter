@@ -24,3 +24,10 @@ const splitQuery = matchMedia('(min-width: 680px) and (min-height: 500px)');
 export function useSplit(): boolean {
   return useMedia(splitQuery);
 }
+
+const lowQuery = matchMedia('(height < 500px)');
+
+/** Whether the window is too low for Tabell's rows under the start page's heading: a phone lying down (Lars, 2026-12-13). */
+export function useLow(): boolean {
+  return useMedia(lowQuery);
+}

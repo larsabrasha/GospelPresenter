@@ -211,6 +211,25 @@ test('Tabell casts a shadow at the right of the date and time while it is scroll
   await expect.poll(shadow).toBe('0');
 });
 
+test('a phone lying down has no Tabell, Lista in its place, and Tabell is back in a taller window', async () => {
+  // Arrange: Tabell chosen in a computer's window.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await sheetInTable(page, ['Datum och tid;Samling;Predikan', `${fromToday(7)} kl 11;Gudstjänst;Johan Lind`]);
+  await expect(page.getByRole('table')).toBeVisible();
+
+  // Act: as wide as a phone lying down, and as low.
+  await page.setViewportSize({ width: 844, height: 390 });
+
+  // Assert: Lista, with no Tabell to pick; Tabell again, as chosen, once the window is taller.
+  await expect(page.getByRole('radio', { name: 'Tabell' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Lista' })).toBeChecked();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await page.setViewportSize({ width: 844, height: 700 });
+  await expect(page.getByRole('radio', { name: 'Tabell' })).toBeChecked();
+});
+
 test("a click anywhere in an empty cell of Tabell writes there, framed as a sheet's cell", async () => {
   // Arrange: two events from a sheet, the second with no Predikan, its cell empty.
   host = await launch();

@@ -35,7 +35,7 @@ The model in one sentence: "Startsidan visar det som händer i kyrkan. En presen
 en händelse." A row is a **händelse** (English: event).
 
 - **The start page** has the church's name as its title, and at its right Lista, Tabell and Vecka as icons (Tabell not
-  on a phone), then the search and ⋯ in one capsule, then +, all as tall as the capsule (Lars, 2026-12-07: a computer
+  on a phone, nor in a window lower than 500 px, a phone lying down: Lars, 2026-12-13), then the search and ⋯ in one capsule, then +, all as tall as the capsule (Lars, 2026-12-07: a computer
   as a phone has it, below); the title and the filters keep Lista's column in every view,
   only Tabell's and Vecka's own content as wide as the window. ⋯ (Importera från Excel and Skriv ut…; for an Admin, under a line, Presentationsmallar and Händelsemallar; Lars, 2026-11-29: the word that tells them apart first) and +, which
   opens Ny händelse at once: no menu of presentation or event before it (Lars, 2026-11-29: fewer choices; a

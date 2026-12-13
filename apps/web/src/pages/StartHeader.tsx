@@ -14,15 +14,15 @@ import type { StartView } from './startUrl.ts';
 // heading, and Inställningar in the picture's menu.
 
 
-/** The views as icons; a phone has no room for Tabell's columns, so Lista and Vecka there. */
-export function StartViews({ value, onChange, phone }: { value: StartView; onChange: (v: StartView) => void; phone: boolean }) {
+/** The views as icons; without `table` (a phone, a phone lying down) no room for Tabell, so Lista and Vecka there. */
+export function StartViews({ value, onChange, table: withTable }: { value: StartView; onChange: (v: StartView) => void; table: boolean }) {
   const list = { key: 'list' as const, label: t('presentations.viewList'), icon: <ListBulletIcon className={BAR_ICON} /> };
   const table = { key: 'table' as const, label: t('presentations.viewTable'), icon: <TableCellsIcon className={BAR_ICON} /> };
   const week = { key: 'week' as const, label: t('presentations.viewWeek'), icon: <CalendarIcon className={BAR_ICON} /> };
   return (
     <IconSegmented
       label={t('presentations.viewAs')}
-      options={phone ? [list, week] : [list, table, week]}
+      options={withTable ? [list, table, week] : [list, week]}
       value={value}
       onChange={onChange}
     />
