@@ -48,10 +48,11 @@ async function checkBuild(): Promise<void> {
  * per window.
  */
 export function installNewBuild(isBusy: () => boolean, isSettled: () => Promise<boolean>): void {
-  own = document.querySelector('meta[name="gp-build"]')?.getAttribute('content') ?? null;
-  if (!own) return; // the dev server's page has no mark
+  // Set first: the app's restart asks `mayLeave` from the dev server's page too.
   busy = isBusy;
   settled = isSettled;
+  own = document.querySelector('meta[name="gp-build"]')?.getAttribute('content') ?? null;
+  if (!own) return; // the dev server's page has no mark
   setTimeout(() => void checkBuild(), FIRST_CHECK_MS);
   setInterval(() => document.visibilityState === 'visible' && void checkBuild(), CHECK_MS);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void checkBuild());
@@ -76,14 +77,21 @@ export async function whileHolding<T>(job: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Whether the page may go now, by a reload or the desktop app's restart (appUpdate.ts): nothing live from here, no
+ * hold, and what the page wrote is saved.
+ */
+export async function mayLeave(): Promise<boolean> {
+  return holds === 0 && !busy() && (await settled()) && holds === 0 && !busy();
+}
+
 /** The page moved to another in place: with a newer build waiting, and nothing a reload would cut, the reload follows. */
 export function movedPage(): void {
   if (!differs || swapping) return;
   swapping = true;
   setTimeout(() => {
     void (async () => {
-      const go = holds === 0 && !busy() && (await settled()) && holds === 0 && !busy();
-      if (go) location.reload();
+      if (await mayLeave()) location.reload();
       else swapping = false;
     })();
   }, AFTER_MOVE_MS);

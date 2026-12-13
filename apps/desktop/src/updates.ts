@@ -17,25 +17,36 @@ export interface Updates {
   install(): boolean;
 }
 
+const stateOf = (kind: UpdateState['kind'], version: string): UpdateState => ({ kind, version, url: releaseUrl(version) });
+
+/** The state as it stands, and `restart` for a version downloaded: the real updater and the tests' stand-in alike. */
+function updates(state: () => UpdateState | null, restart: (version: string) => void): Updates {
+  return {
+    state,
+    install() {
+      const now = state();
+      if (now?.kind !== 'ready') return false;
+      restart(now.version);
+      return true;
+    },
+  };
+}
+
 /**
  * The e2e tests' stand-in, from `GP_TEST_UPDATE` in a development build: `ready:2.0.1` or `available:2.0.1`, known
  * from the start; installing only says so (an `update-install` event).
  */
 export function testUpdates(given: string, log: (event: object) => void): Updates {
   const [kind, version = ''] = given.split(':');
-  const state: UpdateState | null = kind === 'ready' || kind === 'available' ? { kind, version, url: releaseUrl(version) } : null;
-  return {
-    state: () => state,
-    install() {
-      if (state?.kind !== 'ready') return false;
-      log({ event: 'update-install', version });
-      return true;
-    },
-  };
+  const state = kind === 'ready' || kind === 'available' ? stateOf(kind, version) : null;
+  return updates(
+    () => state,
+    (v) => log({ event: 'update-install', version: v }),
+  );
 }
 
 export function startUpdates(mode: UpdateMode, changed: (state: UpdateState) => void, log: (event: object) => void): Updates {
-  if (mode === 'off') return { state: () => null, install: () => false };
+  if (mode === 'off') return updates(() => null, () => undefined);
   let state: UpdateState | null = null;
   const set = (next: UpdateState) => {
     state = next;
@@ -45,21 +56,17 @@ export function startUpdates(mode: UpdateMode, changed: (state: UpdateState) => 
   autoUpdater.logger = null;
   autoUpdater.autoDownload = mode === 'install';
   autoUpdater.autoInstallOnAppQuit = mode === 'install';
-  autoUpdater.on('update-available', (info) => mode === 'notify' && set({ kind: 'available', version: info.version, url: releaseUrl(info.version) }));
-  autoUpdater.on('update-downloaded', (info) => set({ kind: 'ready', version: info.version, url: releaseUrl(info.version) }));
+  if (mode === 'notify') autoUpdater.on('update-available', (info) => set(stateOf('available', info.version)));
+  else autoUpdater.on('update-downloaded', (info) => set(stateOf('ready', info.version)));
   // No network, GitHub down, a release without its feed: the next check tries again.
   autoUpdater.on('error', (e: Error) => log({ event: 'update-error', message: e.message }));
   // Not again with a version downloaded; electron-updater itself holds a check back while one runs.
   const check = () => state?.kind !== 'ready' && void autoUpdater.checkForUpdates().catch(() => undefined);
   setTimeout(check, FIRST_CHECK_MS);
   setInterval(check, CHECK_MS);
-  return {
-    state: () => state,
-    install() {
-      if (state?.kind !== 'ready') return false;
-      // Silent (no installer's pages on Windows), and the app starts again.
-      autoUpdater.quitAndInstall(true, true);
-      return true;
-    },
-  };
+  // Silent (no installer's pages on Windows), and the app starts again.
+  return updates(
+    () => state,
+    () => autoUpdater.quitAndInstall(true, true),
+  );
 }

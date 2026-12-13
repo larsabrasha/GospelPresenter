@@ -8,6 +8,7 @@ import { Starting } from './pages/AuthCard.tsx';
 import { keepApp } from './keepApp.ts';
 import { installNewBuild } from './newBuild.ts';
 import { installAppUpdate } from './appUpdate.ts';
+import { isHostWindow } from './hostWindow.ts';
 import { Db } from './db/db.ts';
 import { DbProvider, ReaderProvider } from './db/react.tsx';
 import { SharedReader, shareChannelName } from './db/share.ts';
@@ -132,18 +133,12 @@ if (route.page === 'watch') {
     installNewBuild(() => live.pointer.presentationId !== null, () => db.settled());
     // A newer desktop app the same: never offered while this window presents, nor on the host while any device does,
     // as the host's restart closes their connections (its main process asks every organisation again).
-    const hostPresenting = () => !!window.gpDesktop?.isHost && link.sessions.length > 0;
     installAppUpdate(
-      () => live.pointer.presentationId !== null || hostPresenting(),
+      () => live.pointer.presentationId !== null || (isHostWindow() && link.sessions.length > 0),
       (fn) => {
-        const offLive = live.subscribe(fn);
-        const offLink = link.subscribe(fn);
-        return () => {
-          offLive();
-          offLink();
-        };
+        const offs = [live.subscribe(fn), link.subscribe(fn)];
+        return () => offs.forEach((off) => off());
       },
-      () => db.settled(),
     );
     root.render(
       <StrictMode>
