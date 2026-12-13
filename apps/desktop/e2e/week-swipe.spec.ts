@@ -159,3 +159,24 @@ test('Idag picks today, not only its week, when another day of the week is picke
   // Assert
   await expect(picked(page)).toHaveAccessibleName(today);
 });
+
+test('back from an event booked on a day swiped to comes to that day, not to today', async () => {
+  // Arrange: tomorrow, swiped to, an event booked on it, its page open.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await phoneWeek(page);
+  const tomorrow = await dayFrom(page, 1);
+  await drag(page, 330, 600, -250);
+  await expect(picked(page)).toHaveAccessibleName(tomorrow);
+  await page.getByRole('region', { name: tomorrow }).getByRole('button', { name: /kl 14:00$/ }).click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
+  await page.getByRole('dialog', { name: 'Gudstjänst' }).getByRole('button', { name: 'Skapa', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Tid: / })).toContainText('14:00');
+
+  // Act
+  await page.goBack();
+
+  // Assert
+  await expect(picked(page)).toHaveAccessibleName(tomorrow);
+});

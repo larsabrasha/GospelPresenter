@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { locale, t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { CARD } from '../../ui/List.tsx';
@@ -43,9 +42,11 @@ function Strip({ week, date, today, seen, days, look, onDay }: { week: string; d
   );
 }
 
-export function WeekPhone({ rows, week, onWeek, today, hidden, look, now, onSlot }: {
+export function WeekPhone({ rows, date, onDate, onWeek, today, hidden, look, now, onSlot }: {
   rows: EventRow[];
-  week: string;
+  /** The day shown, its week with it. */
+  date: string;
+  onDate: (day: string) => void;
   onWeek: (monday: string) => void;
   today: string;
   hidden: ReadonlySet<string>;
@@ -54,18 +55,13 @@ export function WeekPhone({ rows, week, onWeek, today, hidden, look, now, onSlot
   now: number;
   onSlot: (date: string, time: string) => void;
 }) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const dates = weekDays(week);
-  const date = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : week;
+  const week = mondayOf(date);
   const days = (d: string) => dayOf(rows, d, hidden);
   const weeks = [-7, 0, 7].map((by) => addDays(week, by));
   // The hours of the three weeks the rows hold, so a day swiped in has the same as the one it replaces.
   const { start, end } = hoursOf(weeks.flatMap(weekDays).map(days));
   /** To a day, its week shown with it. */
-  const go = (d: string) => {
-    if (mondayOf(d) !== week) onWeek(mondayOf(d));
-    setPicked(d);
-  };
+  const go = onDate;
   const { track: weekTrack, area: weekArea } = useSwipe((by) => go(addDays(date, 7 * by)));
   const { track: dayTrack, area: dayArea } = useSwipe((by) => go(addDays(date, by)));
   // Out to the screen's edges (the column's `p-3`), as a page slides in from the edge.

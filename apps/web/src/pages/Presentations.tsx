@@ -172,14 +172,16 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const [searchOpen, setSearchOpen] = useState(!!named?.query);
   const [month, setMonth] = useState(named?.date?.slice(0, 7) ?? today.slice(0, 7));
   const [day, setDay] = useState<string | null>(named?.date?.length === 10 ? named.date : null);
+  // The day Vecka shows, null for today; its week is the one shown (WeekView.tsx).
+  const [weekDay, setWeekDay] = useState(named?.week ?? null);
+  const week = mondayOf(weekDay ?? today);
   // The address follows what the page shows, without a step in the history of its own; after each render, so a link
   // to the bare start page while it is open (the logo) gets it back.
-  const search = startSearch({ view, query, flags, date: day ?? month });
+  const search = startSearch({ view, query, flags, date: day ?? month, week: weekDay });
   useEffect(() => {
     // Only while the address is the start page's: Inställningar opens over it at its own.
     if (currentRoute().page === 'presentations' && location.search !== search) history.replaceState(history.state, '', location.pathname + search + location.hash);
   });
-  const [week, setWeek] = useState(mondayOf(today));
   const searching = query.trim() !== '';
   // Kalender has no say in Vecka, which has its own days.
   const pickingDay = flags.calendar && view !== 'week';
@@ -402,7 +404,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
           )}
           {view === 'list' && shown && !shown.length && !nothingAhead && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}
           {view === 'table' && !nothingAhead && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} emptyClassName={column} />}
-          {view === 'week' && shown && <WeekView rows={shown} week={week} onWeek={setWeek} today={today} onSlot={setNewEvent} hidden={hiddenRooms} />}
+          {view === 'week' && shown && <WeekView rows={shown} day={weekDay ?? today} onDay={(d) => setWeekDay(d === today ? null : d)} today={today} onSlot={setNewEvent} hidden={hiddenRooms} />}
         </div>
       )}
     </PageContainer>

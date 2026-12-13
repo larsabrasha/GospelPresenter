@@ -5,6 +5,8 @@ import type { StartFlags } from './StartFilters.tsx';
 // bookmarked): `/?view=table&q=fika&date=2026-12&presentation=1&mine=1&rentals=1&hide-calendars=…&hide-rooms=…`. An
 // address with none of them is the start page as this device left it; the page then writes what it shows into it,
 // Lista, the default, unnamed (Lars, 2026-12-10: `?view=list` was noise), so Lista with nothing on is the bare `/`.
+// Vecka's day swiped to is there too (`week=2026-12-24`), so back from an event's page comes to it, not to today's
+// (Lars, 2026-12-13); written in place, as all of it is, so a swipe is no step in the history.
 
 export type StartView = 'list' | 'table' | 'week';
 export const START_VIEWS: StartView[] = ['list', 'table', 'week'];
@@ -16,9 +18,11 @@ export interface StartUrl {
   flags: StartFlags;
   /** Datum's month, `YYYY-MM`, or day, `YYYY-MM-DD`; null while Datum is off. */
   date: string | null;
+  /** The day Vecka shows, its week with it, `YYYY-MM-DD`; null for today. */
+  week: string | null;
 }
 
-const KEYS = ['view', 'q', 'date', 'presentation', 'mine', 'rentals', 'hide-calendars', 'hide-rooms'];
+const KEYS = ['view', 'q', 'date', 'week', 'presentation', 'mine', 'rentals', 'hide-calendars', 'hide-rooms'];
 /** Utan lokal in `hide-rooms`, whose key is empty. */
 const NONE = 'none';
 
@@ -31,10 +35,12 @@ export function readStartUrl(search: string): StartUrl | null {
   const view = START_VIEWS.find((v) => v === p.get('view')) ?? 'list';
   const date = p.get('date');
   const valid = date && /^\d{4}-\d{2}(-\d{2})?$/.test(date) ? date : null;
+  const week = p.get('week');
   return {
     view,
     query: p.get('q') ?? '',
     date: valid,
+    week: week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : null,
     flags: {
       calendar: valid !== null,
       presentation: p.get('presentation') === '1',
@@ -52,6 +58,7 @@ export function startSearch(s: StartUrl): string {
   if (s.view !== 'list') p.set('view', s.view);
   if (s.query) p.set('q', s.query);
   if (s.flags.calendar && s.date) p.set('date', s.date);
+  if (s.view === 'week' && s.week) p.set('week', s.week);
   for (const flag of ['presentation', 'mine', 'rentals'] as const) if (s.flags[flag]) p.set(flag, '1');
   if (s.flags.hiddenCalendars.length) p.set('hide-calendars', s.flags.hiddenCalendars.join(','));
   if (s.flags.hiddenRooms.length) p.set('hide-rooms', s.flags.hiddenRooms.map((id) => (id === NO_ROOM ? NONE : id)).join(','));

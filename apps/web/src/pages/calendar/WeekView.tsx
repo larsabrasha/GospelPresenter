@@ -45,11 +45,18 @@ function DayHead({ date, today }: { date: string; today: string }) {
   );
 }
 
-export function WeekView({ rows, week, onWeek, today, onSlot, hidden }: { rows: EventRow[]; week: string; onWeek: (monday: string) => void; today: string; onSlot: (at: SlotAt) => void; hidden: ReadonlySet<string> }) {
+/**
+ * `day`: the day shown, its week with it (a phone shows the day, a computer the week); the start page keeps it in its
+ * address, so back from an event's page comes to it (startUrl.ts).
+ */
+export function WeekView({ rows, day, onDay, today, onSlot, hidden }: { rows: EventRow[]; day: string; onDay: (day: string) => void; today: string; onSlot: (at: SlotAt) => void; hidden: ReadonlySet<string> }) {
   const phone = usePhone();
   const rooms = useDataReading(roomsView, [], CALENDAR_READS) ?? [];
   const calendars = useStartCalendars() ?? [];
   const look: Look = { rooms, tone: (e) => toneOf(calendarOf(calendars, e.calendarId)?.color ?? 0) };
+  const week = mondayOf(day);
+  // To a week: today, when it is in it, else its Monday.
+  const onWeek = (monday: string) => onDay(weekDays(monday).includes(today) ? today : monday);
   const dates = weekDays(week);
   const days = dates.map((d) => dayOf(rows, d, hidden));
   const { start, end } = hoursOf(days);
@@ -59,7 +66,7 @@ export function WeekView({ rows, week, onWeek, today, onSlot, hidden }: { rows: 
   const only = shown.length === 1 ? shown[0] : undefined;
   const slot = (date: string, time: string | null) => onSlot({ date, time, roomIds: only && only !== NO_ROOM ? [only] : [] });
 
-  if (phone) return <WeekPhone rows={rows} week={week} onWeek={onWeek} today={today} hidden={hidden} look={look} now={now} onSlot={slot} />;
+  if (phone) return <WeekPhone rows={rows} date={day} onDate={onDay} onWeek={onWeek} today={today} hidden={hidden} look={look} now={now} onSlot={slot} />;
 
   return (
     <div className="space-y-3">

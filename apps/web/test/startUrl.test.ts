@@ -5,6 +5,7 @@ const plain: StartUrl = {
   view: 'list',
   query: '',
   date: null,
+  week: null,
   flags: { calendar: false, presentation: false, mine: false, rentals: false, hiddenCalendars: [], hiddenRooms: [] },
 };
 
@@ -26,10 +27,21 @@ describe("the start page's address", () => {
       view: 'table',
       query: 'fika och bön',
       date: '2026-12-24',
+      week: null,
       flags: { calendar: true, presentation: true, mine: true, rentals: false, hiddenCalendars: ['a', 'b'], hiddenRooms: ['r1', ''] },
     };
 
     expect(readStartUrl(startSearch(state))).toEqual(state);
+  });
+
+  it('reads back the day Vecka shows', () => {
+    const state: StartUrl = { ...plain, view: 'week', week: '2027-01-05' };
+
+    expect(readStartUrl(startSearch(state))).toEqual(state);
+  });
+
+  it('leaves out the day of Vecka in any other view', () => {
+    expect(startSearch({ ...plain, view: 'table', week: '2027-01-05' })).toBe('?view=table');
   });
 
   it('writes Utan lokal as none among the rooms hidden', () => {

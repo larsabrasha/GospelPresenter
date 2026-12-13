@@ -344,3 +344,24 @@ test('the filters wrap on a narrow computer, so Rensa after them is whole', asyn
   // Assert
   await expect(page.getByRole('button', { name: 'Rensa' })).toBeInViewport({ ratio: 1 });
 });
+
+test('back from an event opened in another week comes to that week, not to this one', async () => {
+  // Arrange: the next week, an event booked in it, its page open.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  await page.getByRole('button', { name: 'Nästa vecka' }).click();
+  const next = (await page.getByText(/^Vecka \d+$/).textContent())!;
+  await page.getByRole('button', { name: /kl 14:00$/ }).first().click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
+  await page.getByRole('dialog', { name: 'Gudstjänst' }).getByRole('button', { name: 'Skapa', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Tid: / })).toContainText('14:00');
+
+  // Act
+  await page.goBack();
+
+  // Assert
+  await expect(page.getByText(/^Vecka \d+$/)).toHaveText(next);
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toBeVisible();
+});
