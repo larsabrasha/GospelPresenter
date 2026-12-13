@@ -7,7 +7,8 @@ name: Desktop release
 #
 # macOS builds arm64 and x64 in one run (both .dmg), Windows an NSIS installer, Linux an AppImage, a deb, an rpm and a
 # pacman package. Each is built on its own system (the PowerPoint drawing, crates/gp-pptx, is a native program) and
-# uploaded here, not by electron-builder: the app has no updater yet, so there is no update feed to write.
+# uploaded here, not by electron-builder, with the updater's feed files: an installed app finds the version once the
+# draft is published, never before (apps/desktop/src/updates.ts).
 # The release carries the host's Google client from the repository's secrets GP_GOOGLE_CLIENT_ID and
 # GP_GOOGLE_CLIENT_SECRET (build.mjs); without them it is refused, as a package without them cannot sign in.
 
@@ -84,7 +85,8 @@ jobs:
           - os: macos-latest
             files: apps/desktop/release/*.dmg
           - os: windows-latest
-            files: apps/desktop/release/*.exe
+            # The blockmap lets the updater fetch only what changed.
+            files: apps/desktop/release/*.exe apps/desktop/release/*.exe.blockmap
           - os: ubuntu-latest
             files: apps/desktop/release/*.AppImage apps/desktop/release/*.deb apps/desktop/release/*.rpm apps/desktop/release/*.pacman
     runs-on: ${{ matrix.os }}
@@ -118,4 +120,16 @@ jobs:
       - name: Upload to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} --clobber
+        # With the updater's feed, each system's own file (latest.yml, latest-mac.yml, latest-linux.yml; beta*.yml for
+        # a beta), which the installed apps read once the release is published (apps/desktop/src/updates.ts). The feed's
+        # names vary, so only they may be missing, and not all of them; a package missing stays an error, as gh is
+        # given its pattern as it is.
+        run: |
+          shopt -s nullglob
+          feed=(apps/desktop/release/{latest,alpha,beta}*.yml)
+          shopt -u nullglob
+          if [ ${#feed[@]} -eq 0 ]; then
+            echo "::error::No update feed (latest*.yml) in apps/desktop/release: installed apps would not find this version."
+            exit 1
+          fi
+          gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} "${feed[@]}" --clobber

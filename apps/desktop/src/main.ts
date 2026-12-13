@@ -25,6 +25,8 @@ import { MAX_SLIDE_PAGES } from '@gp/core';
 import { setAppMenu } from './menu.ts';
 import { allowsPermission } from './permissions.ts';
 import { outputWindows } from './outputs.ts';
+import { updateMode } from './update-mode.ts';
+import { startUpdates, testUpdates } from './updates.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 /**
@@ -298,6 +300,22 @@ app.whenReady().then(async () => {
     return `data:image/jpeg;base64,${fitted.toJPEG(70).toString('base64')}`;
   });
   ipcMain.on('callback-scheme', (e) => (e.returnValue = CALLBACK_SCHEME));
+  // A newer version (updates.ts): the page shows it, and asks to restart into a downloaded one; never with an output
+  // open, nor on the host while any device presents through it, whatever the page thinks (ADR 0002 (17), DESK-R13).
+  const testUpdate = app.isPackaged ? undefined : process.env.GP_TEST_UPDATE;
+  const updates = testUpdate
+    ? testUpdates(testUpdate, log)
+    : startUpdates(
+        updateMode({ packaged: app.isPackaged, platform: process.platform, appImage: !!process.env.APPIMAGE }),
+        (state) => mainWindow?.webContents.send('update-changed', state),
+        log,
+      );
+  ipcMain.handle('update-state', () => updates.state());
+  ipcMain.handle('install-update', async () => {
+    if (outputs.openTargets().length > 0) return false;
+    if (host && (await host.presenting())) return false;
+    return updates.install();
+  });
   // Opens a sign-in of this app's own server in the system browser: only its entry paths, never another URL.
   ipcMain.handle('open-sign-in', async (_e, path: unknown) => {
     if (typeof path !== 'string' || !/^\/api\/(app-login|auth\/google\/start|auth\/passkey\/start)\?/.test(path)) return false;

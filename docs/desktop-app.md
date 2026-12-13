@@ -54,7 +54,17 @@ SmartScreen warns. A copy built on this computer carries no quarantine and start
 signing in through the system browser with the packaged scheme, and the Windows and Linux packages, which are not
 built on a Mac.
 
-**Not done yet.** "2.0" in the version the app shows (today the commit alone); updates (electron-updater on Windows
-and Linux; on a Mac a notice with a download link until there is a signature, D32), so a release writes no update
-feed (`publish: null`). The Windows and Linux packages are built only in GitHub Actions and not tried on those
+**Updates** (Lars, 2026-12-13; spec 06 DESK-R12–R15). electron-updater reads this repository's published GitHub
+releases (`apps/desktop/src/updates.ts`): 2 minutes after the start, then every 6 hours. Windows and an AppImage
+download a newer version quietly and install it as the app quits; the bar shows "Starta om för att uppdatera" to do it
+now. A Mac cannot, as Squirrel.Mac refuses an app without a Developer ID, and Lars does not pay Apple for one; a deb,
+rpm or pacman package would ask for the computer's password. Those only check, and the bar shows "Ny version", a link
+to the release (`update-mode.ts`). Neither shows while this window presents, nor on the host while any device presents
+through it (a restart would close their connections); the main process refuses to restart with an output open, or
+on the host while its server has a live session (`RunningServer.presenting`). A beta finds betas, a stable version stable ones. The release workflow uploads the feed files
+(`latest*.yml`, `beta*.yml`) and the Windows blockmap with the packages; a draft is not seen until it is published.
+A development build never checks.
+
+**Not done yet.** "2.0" in the version the app shows (today the commit alone). Updating has not run end to end: it
+needs two published releases with the feed. The Windows and Linux packages are built only in GitHub Actions and not tried on those
 systems; the AppImage runs without `--no-sandbox`, which 1.x's needed on some distributions.

@@ -147,6 +147,12 @@ Shown only when an update is downloaded **and nothing is being presented**; hide
 moment a presentation becomes active; re-checks at click time; shows loading while restarting
 (`GospelPresenter/GospelPresenter.Shared/Components/UpdateAvailableIndicator.razor:19-64`).
 
+Rewrite (Lars, 2026-12-13; `apps/web/src/AppUpdateButton.tsx`): the same button where the app can replace itself
+(Windows, AppImage). Where it cannot (macOS without a Developer ID, deb/rpm/pacman, which would ask for the computer's
+password), a link-button "Ny version" instead, with the same icon, tooltip "Version {0} finns. Öppnar sidan att ladda
+ner den från.", opening the version's GitHub release in the system browser; hidden while presenting, as the button. On the host
+"presenting" is any device's live session through it, since the host's restart closes every connection.
+
 ### Device sign-in (desktop, MAUI)
 
 (Login screen itself is in the authentication area.) Flow: user presses "Logga in" → system browser
@@ -490,7 +496,10 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   one-click per-user, Linux AppImage/deb/rpm/pacman (package name `gospel-presenter`). Only AppImage,
   macOS and Windows self-update; deb/rpm/pacman need manual reinstall. Unsigned macOS cannot self-update
   (restart returns on same version) (`GospelPresenter/GospelPresenter.Desktop/Properties/electron-builder.yml`,
-  `.github/workflows/desktop-release.yml`, ADR 0003 Consequences).
+  `.github/workflows/desktop-release.yml`, ADR 0003 Consequences). Rewrite (Lars, 2026-12-13: no paid Apple
+  membership): Windows and AppImage self-update; macOS and deb/rpm/pacman only check, and show "Ny version" with a
+  link to the release (`apps/desktop/src/update-mode.ts`). A beta follows betas, a stable version stable ones; a
+  draft release is never offered.
 - **DESK-R16** Desktop serves media at `/api/images`, `/api/live-images`, `/api/audio`, `/api/theme-images`
   from the local store with HTTP Range support (audio seeking) (`GospelPresenter/GospelPresenter.Desktop/Program.cs:301-353`).
 - **DESK-R17** Imports on desktop/MAUI: images, audio, songs, Bibles run locally through the domain
@@ -798,5 +807,5 @@ Device scenarios assume the new local-first client (desktop/PWA) with a "simulat
 17. Setup-complete status is cached forever per process (PLAT-R8 edge case).
 18. Desktop "online" detection is interface-based; captive portals read as online (harmless today, but
     the indicator then shows Offline only after a failed request).
-19. Update check runs every 6 h; with deb/rpm/pacman installs the updater cannot apply — is the button
-    ever shown there? (electron-updater behaviour not verified in code.)
+19. ~~Update check runs every 6 h; with deb/rpm/pacman installs the updater cannot apply — is the button
+    ever shown there?~~ Answered 2026-12-13: no; they get the "Ny version" link (DESK-R15).

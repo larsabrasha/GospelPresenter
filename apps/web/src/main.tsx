@@ -7,6 +7,7 @@ import { CrashGuard, errorMessage, Stopped } from './Stopped.tsx';
 import { Starting } from './pages/AuthCard.tsx';
 import { keepApp } from './keepApp.ts';
 import { installNewBuild } from './newBuild.ts';
+import { installAppUpdate } from './appUpdate.ts';
 import { Db } from './db/db.ts';
 import { DbProvider, ReaderProvider } from './db/react.tsx';
 import { SharedReader, shareChannelName } from './db/share.ts';
@@ -129,6 +130,21 @@ if (route.page === 'watch') {
     const link = new LiveLink(socketProtocols({ token: session.token, device: session.device }));
     // A newer build on the server is taken after the next move to another page, unless this machine presents.
     installNewBuild(() => live.pointer.presentationId !== null, () => db.settled());
+    // A newer desktop app the same: never offered while this window presents, nor on the host while any device does,
+    // as the host's restart closes their connections (its main process asks every organisation again).
+    const hostPresenting = () => !!window.gpDesktop?.isHost && link.sessions.length > 0;
+    installAppUpdate(
+      () => live.pointer.presentationId !== null || hostPresenting(),
+      (fn) => {
+        const offLive = live.subscribe(fn);
+        const offLink = link.subscribe(fn);
+        return () => {
+          offLive();
+          offLink();
+        };
+      },
+      () => db.settled(),
+    );
     root.render(
       <StrictMode>
         <CrashGuard>

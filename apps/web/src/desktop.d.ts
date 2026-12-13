@@ -51,6 +51,16 @@ interface Window {
     setLan?(on: boolean): Promise<string[]>;
     /** The size and free room of the disk the app's data is on, in bytes (`fs.statfs`). */
     diskSpace(): Promise<{ total: number; free: number }>;
+    /**
+     * A newer version of the app (apps/desktop/src/updates.ts): downloaded and installed at the next start (`ready`),
+     * or out to download by hand from `url` (`available`, a Mac and the Linux packages); null with none. Absent before
+     * this version.
+     */
+    update?(): Promise<{ kind: 'ready' | 'available'; version: string; url: string } | null>;
+    /** Called when a newer version is found or downloaded. Returns an unsubscribe. */
+    onUpdate?(cb: (state: { kind: 'ready' | 'available'; version: string; url: string }) => void): () => void;
+    /** Quits and installs the downloaded version, the app starting again; false with none, or with an output open. */
+    installUpdate?(): Promise<boolean>;
     /** The scheme this installation receives its sign-in on (spec 01 device sign-in, ADR 0005). */
     callbackScheme: string;
     /**

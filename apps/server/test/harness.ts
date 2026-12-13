@@ -26,6 +26,8 @@ export interface Harness {
   hour?(): Promise<void>;
   /** Node only: stops the server and starts it again on the same port and data, as a host restarted mid-Sunday. */
   restart?(): Promise<void>;
+  /** Node only: whether any organisation has a live session (`RunningServer.presenting`). */
+  presenting?(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -89,6 +91,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       mediaKeys: async () => media.keys(),
       dropMedia: (key) => media.delete(key),
       hour: () => s.refreshSubscriptions(),
+      presenting: () => s.presenting(),
       async restart() {
         await s.close();
         s = await start(s.port);

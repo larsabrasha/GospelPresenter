@@ -246,6 +246,8 @@ export interface RunningServer {
   setupToken: string | null;
   /** What the hourly timer runs, at once: every organisation's subscribed calendars that are due. */
   refreshSubscriptions(): Promise<void>;
+  /** Any organisation's live session, from any device: the desktop host restarts only without one (DESK-R13). */
+  presenting(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -477,6 +479,8 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     tls: secure && tlsPort ? { port: tlsPort, url: `https://${local(opts.tls?.hostname)}:${tlsPort}` } : null,
     setupToken: (await accounts.members.setupDone()) ? null : setupToken,
     refreshSubscriptions: refreshAll,
+    // In each organisation's queue, as every live call is; an organisation not opened since the start has none.
+    presenting: async () => (await Promise.all([...orgs.values()].map((o) => o.queue.run(() => o.live.sessions().length > 0)))).some(Boolean),
     async close() {
       for (const t of timers) clearTimeout(t);
       sockets.close();

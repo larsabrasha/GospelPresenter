@@ -1,6 +1,7 @@
 // The renderer's only door to the main process. contextIsolation and the
 // sandbox are on, so this is all a page can reach.
 import { contextBridge, ipcRenderer } from 'electron';
+import type { UpdateState } from './update-mode.ts';
 
 contextBridge.exposeInMainWorld('gpDesktop', {
   openOutput: (target: string) => ipcRenderer.send('open-output', target),
@@ -44,6 +45,15 @@ contextBridge.exposeInMainWorld('gpDesktop', {
   lan: () => ipcRenderer.invoke('lan') as Promise<boolean>,
   setLan: (on: boolean) => ipcRenderer.invoke('set-lan', on) as Promise<string[]>,
   diskSpace: () => ipcRenderer.invoke('disk-space') as Promise<{ total: number; free: number }>,
+  /** A newer version: downloaded and ready, or out to download by hand; null with none. */
+  update: () => ipcRenderer.invoke('update-state') as Promise<UpdateState | null>,
+  onUpdate(cb: (state: UpdateState) => void) {
+    const on = (_e: unknown, state: UpdateState) => cb(state);
+    ipcRenderer.on('update-changed', on);
+    return () => void ipcRenderer.off('update-changed', on);
+  },
+  /** Quits and installs the downloaded version; false when there is none or an output is open. */
+  installUpdate: () => ipcRenderer.invoke('install-update') as Promise<boolean>,
   callbackScheme: String(ipcRenderer.sendSync('callback-scheme')),
   openSignIn: (path: string) => ipcRenderer.invoke('open-sign-in', path) as Promise<boolean>,
   onSignInCallback(cb: (token: string) => void) {

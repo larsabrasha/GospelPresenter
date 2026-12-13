@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Me } from '@gp/core';
 import { api } from './auth/api.ts';
+import { AppUpdateButton } from './AppUpdateButton.tsx';
 import { switchOrg } from './auth/orgs.ts';
 import { useDb, useDbStatus } from './db/react.tsx';
 import { t } from './i18n.ts';
@@ -240,6 +241,7 @@ function BarEnd({ me, cog }: { me: Me; cog: boolean }) {
   const sync = useSync();
   return (
     <div className="flex items-center gap-3">
+      <AppUpdateButton />
       <SyncStatus sync={sync} />
       {/* Inställningar a click away on every page, as the presentation's bar has it (Lars, 2026-11-02). */}
       {cog && (

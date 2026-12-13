@@ -30,7 +30,8 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
-    # The zip is what electron-updater fetches, once there is a signature to update with.
+    # The zip is what electron-updater would fetch, once there is a signature to update with; today a Mac only reads
+    # the feed (latest-mac.yml) and links to the release (src/update-mode.ts).
     - target: zip
       arch: [arm64, x64]
   category: public.app-category.productivity
@@ -49,9 +50,14 @@ nsis:
   oneClick: true
   perMachine: false
   artifactName: Gospel-Presenter-Setup-${version}.exe
-# Packages are uploaded by the release workflow (.github/workflows/desktop-release.yml), never by electron-builder:
-# the app has no updater yet, so there is no update feed to write.
-publish: null
+# The updater's feed (src/updates.ts): electron-builder writes app-update.yml into the package, naming these releases,
+# and the feed files (latest.yml, latest-mac.yml, latest-linux.yml; beta*.yml for a beta) beside the packages. It
+# never uploads them (`--publish never`): the release workflow (.github/workflows/desktop-release.yml) does, into the
+# draft, and the app sees a version only once the draft is published.
+publish:
+  provider: github
+  owner: larsabrasha
+  repo: GospelPresenter
 # Four packages, as 1.x had (Lars, 2026-11-26): "Linux" is not one thing. AppImage for any distribution; deb for
 # Ubuntu, Debian, Mint, Pop!_OS; rpm for Fedora, RHEL, openSUSE; pacman for Arch, Omarchy, Manjaro. The three native
 # ones install under /opt and register the scheme in their .desktop file. Built on Linux only (release workflow).

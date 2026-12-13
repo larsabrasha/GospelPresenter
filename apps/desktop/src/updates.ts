@@ -1,0 +1,65 @@
+// Newer versions from the app's GitHub releases (electron-updater; update-mode.ts says how each installation takes
+// one). The feed is the published releases' latest*.yml / beta*.yml: a draft is never offered, and a beta finds betas
+// (electron-updater's allowPrerelease follows the running version). Checked soon after the start and every few hours,
+// as the computer is often on all week (ADR 0002 (16)). Nothing restarts the app on its own: a downloaded version is
+// installed as the app quits, or when the page's button asks, which the page never shows while presenting (ADR 0002
+// (17)).
+import { autoUpdater } from 'electron-updater';
+import { releaseUrl, type UpdateMode, type UpdateState } from './update-mode.ts';
+
+/** After the start has had the network to itself (spec 06 DESK-R12). */
+const FIRST_CHECK_MS = 2 * 60_000;
+const CHECK_MS = 6 * 60 * 60_000;
+
+export interface Updates {
+  state(): UpdateState | null;
+  /** Quits and installs a downloaded version, the app starting again; false with none downloaded. */
+  install(): boolean;
+}
+
+/**
+ * The e2e tests' stand-in, from `GP_TEST_UPDATE` in a development build: `ready:2.0.1` or `available:2.0.1`, known
+ * from the start; installing only says so (an `update-install` event).
+ */
+export function testUpdates(given: string, log: (event: object) => void): Updates {
+  const [kind, version = ''] = given.split(':');
+  const state: UpdateState | null = kind === 'ready' || kind === 'available' ? { kind, version, url: releaseUrl(version) } : null;
+  return {
+    state: () => state,
+    install() {
+      if (state?.kind !== 'ready') return false;
+      log({ event: 'update-install', version });
+      return true;
+    },
+  };
+}
+
+export function startUpdates(mode: UpdateMode, changed: (state: UpdateState) => void, log: (event: object) => void): Updates {
+  if (mode === 'off') return { state: () => null, install: () => false };
+  let state: UpdateState | null = null;
+  const set = (next: UpdateState) => {
+    state = next;
+    log({ event: 'update', ...next });
+    changed(next);
+  };
+  autoUpdater.logger = null;
+  autoUpdater.autoDownload = mode === 'install';
+  autoUpdater.autoInstallOnAppQuit = mode === 'install';
+  autoUpdater.on('update-available', (info) => mode === 'notify' && set({ kind: 'available', version: info.version, url: releaseUrl(info.version) }));
+  autoUpdater.on('update-downloaded', (info) => set({ kind: 'ready', version: info.version, url: releaseUrl(info.version) }));
+  // No network, GitHub down, a release without its feed: the next check tries again.
+  autoUpdater.on('error', (e: Error) => log({ event: 'update-error', message: e.message }));
+  // Not again with a version downloaded; electron-updater itself holds a check back while one runs.
+  const check = () => state?.kind !== 'ready' && void autoUpdater.checkForUpdates().catch(() => undefined);
+  setTimeout(check, FIRST_CHECK_MS);
+  setInterval(check, CHECK_MS);
+  return {
+    state: () => state,
+    install() {
+      if (state?.kind !== 'ready') return false;
+      // Silent (no installer's pages on Windows), and the app starts again.
+      autoUpdater.quitAndInstall(true, true);
+      return true;
+    },
+  };
+}
