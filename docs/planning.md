@@ -311,6 +311,36 @@ public calendar is built), a presentation with a date always an event's, and the
   to the persons in an event's fields.
 - **Linking what exists**: offering to link an imported event and a presentation with the same date and time. Step 1
   links them only by hand.
+- **Comments on an event** (Kommentarer; Lars, 2026-12-13: a thread on each event rather than a chat, perhaps later).
+  Not built; designed in a mockup, not kept in the repository:
+  - Any member reads and writes, as any member edits events; always internal, never in a public feed, even on an event
+    that is Publik. A thread belongs to its event and goes with it to the trash. Not part of the event's history (that
+    shows changes, not talk). Comments are rows that sync, so they are written offline too.
+  - **On the event's page**: a row in a card of its own right under Anteckning and its line "Syns bara här i appen",
+    before Medverkande (Lars: higher up, by the note), as Historik's row: the bubble's icon, Kommentarer, the newest
+    comment under it ("Bo: @Anna kan du …", cut to one line), "2 nya" in blue when some are unread, and ›. With none,
+    "Skriv den första". Historik stays last.
+  - **The note stays** (Lars agreed, 2026-12-13): Anteckning is what holds now, one text anyone corrects; comments are
+    the talk that led there. The note is also printed in the körschema, sent in a member's calendar feed, filled in by
+    templates, shown on a locked rental, and read by MCP.
+  - **One floating view**: the row opens it (a panel at the right on a computer, about 400 px; a sheet nearly the
+    screen's height on a phone), as does a bubble with the count of unread in the top bar. Its two modes, as a
+    segmented control: the event's (named by its title; oldest first, a day's heading, a blue "Nytt" line where the
+    unread begin, the box to write at the foot, in focus on a phone) and Alla (the current events that have comments,
+    nearest first, each a card with its two newest and Öppna ›, which shows that event's thread; nothing is written in
+    Alla, so an answer always lands in one event; Markera alla som lästa at the foot). Others' comments are grey
+    bubbles at the left with initials, name and time; one's own blue at the right (Lars). One's own has ⋯: Ändra,
+    Ta bort (an Admin removes any); a changed one says "ändrad". An empty thread says "Inga kommentarer än" and that
+    the person named with @ gets an e-mail.
+  - **@ names a member**: typing @ offers the organisation's members (`GET /api/people`, as a field's persons), each
+    with the fields they are in on this event. The one named gets an e-mail when the comment reaches the server, with
+    the text and a link to the event.
+  - **Not decided**: which events Alla and the top bar's count take (proposed: those one is in or named in, a week
+    back and ahead, and any with unread); whether those in an event's fields get every comment by e-mail or only when
+    named; Web Push (works on iOS from 16.4 for an app added to the home screen, with VAPID and no Apple account; not
+    with the desktop host's self-signed certificate; in a Worker without the `web-push` package).
+  - **New in the data**: what each person has read, per event, synced between their devices, for "Nytt", "2 nya" and
+    the top bar's count.
 
 ## Calendar feeds
 
