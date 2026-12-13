@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Me } from '@gp/core';
 import { t } from '../../i18n.ts';
-import { AppButton } from '../../ui/AppButton.tsx';
-import { Group, OpeningRow, TAP_ROW } from '../../ui/Group.tsx';
-import { ChevronRightIcon } from '../../ui/icons.tsx';
+import { Group, OpeningRow } from '../../ui/Group.tsx';
 import { PageContainer, PageHeader } from '../../ui/PageContainer.tsx';
 import { href } from '../../ui/router.ts';
-import { initials } from '../../ui/syncState.ts';
 import { CalendarFeeds, fetchFeeds } from './CalendarFeeds.tsx';
 import { fetchKeys, McpKeys } from './McpKeys.tsx';
 import { Profile } from './Profile.tsx';
@@ -15,20 +12,15 @@ import { Sessions } from './Sessions.tsx';
 // Mina inställningar's pages of their own (Lars, 2026-12-13: the page was busy): one's account, as iOS's Settings opens
 // the account at its top, and one's calendar links and MCP keys, each a row with its count on Mina inställningar.
 
-/** The account at the top of Mina inställningar: initials, name and address, opening the account's page. */
+/**
+ * The account at the top of Mina inställningar: a plain row, Konto and the address, opening the account's page. Not the
+ * initials and name again (Lars, 2026-12-13): Inställningar's row that opened this page has them, and the same row
+ * twice in a row read as not having moved.
+ */
 export function AccountRow({ me }: { me: Me }) {
   return (
     <Group>
-      <AppButton variant="plain" href={href({ page: 'account' })} data-testid="account-row" className={`${TAP_ROW} gap-3.5! py-3!`}>
-        <span aria-hidden className="shrink-0 size-13 rounded-full bg-indigo-500 text-white flex items-center justify-center text-xl font-semibold">
-          {initials(me.name)}
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-lg font-semibold truncate">{me.name}</span>
-          <span className="block text-sm text-stone-500 dark:text-stone-400 truncate">{me.email ?? t('profile.noEmail')}</span>
-        </span>
-        <ChevronRightIcon className="size-4 shrink-0 text-stone-400 dark:text-stone-600" />
-      </AppButton>
+      <OpeningRow label={t('account.title')} value={me.email ?? t('profile.noEmail')} href={href({ page: 'account' })} testId="account-row" />
     </Group>
   );
 }

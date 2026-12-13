@@ -49,7 +49,7 @@ test('Mina inställningar is rows, the account first and the colour theme next; 
   await openAdmin(page, 'Mina inställningar');
 
   // Assert: no list and no red button on the page itself (Lars, 2026-12-13: it was busy).
-  await expect(page.getByTestId('account-row')).toContainText('Anna');
+  await expect(page.getByTestId('account-row')).toHaveText(/^Konto\s*Ingen adress$/);
   await expect(page.getByRole('radiogroup', { name: 'Färgtema' })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Kalenderlänkar\s*Inga/ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Inloggade enheter' })).toHaveCount(0);
