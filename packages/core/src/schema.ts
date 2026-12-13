@@ -1,7 +1,7 @@
 import { blob, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { calendars, eventFields, eventRooms, events, eventVersions, rooms } from './schema-events.ts';
+import { calendars, calendarSubscriptions, eventFields, eventRooms, events, eventVersions, rooms, subscribedEvents } from './schema-events.ts';
 
-export { calendars, eventFields, eventRooms, events, eventVersions, rooms };
+export { calendars, calendarSubscriptions, eventFields, eventRooms, events, eventVersions, rooms, subscribedEvents };
 
 // An organisation's synced tables (spec 02 and 03, milestone 1 subset). Every
 // synced table has a single text primary key `id`, so the change log and the
@@ -452,6 +452,8 @@ export const schema = {
   rooms,
   eventRooms,
   eventVersions,
+  calendarSubscriptions,
+  subscribedEvents,
   bibleTexts,
   bibleBlobs,
   mediaBlobs,
@@ -461,7 +463,7 @@ export const schema = {
 };
 
 /** Synced tables in parent-before-child order. */
-export const syncedTables = [labels, songs, songParts, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, themes, calendars, events, eventFields, rooms, eventRooms, eventVersions, presentationVersions];
+export const syncedTables = [labels, songs, songParts, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, themes, calendars, events, eventFields, rooms, eventRooms, eventVersions, presentationVersions, calendarSubscriptions, subscribedEvents];
 
 export type Label = typeof labels.$inferSelect;
 export type Song = typeof songs.$inferSelect;

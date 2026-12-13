@@ -6,7 +6,7 @@ import { useTrySave } from '../../ui/AutoSave.tsx';
 import { Dropdown, MENU_ITEM } from '../../ui/Dropdown.tsx';
 import { TICK_ROW } from '../../ui/filterChip.ts';
 import { CheckIcon, ChevronDownIcon } from '../../ui/icons.tsx';
-import { calendars as calendarsView, CALENDAR_READS, type Calendar } from './data.ts';
+import { calendars as calendarsView, calendarSubscriptions, CALENDAR_READS, type Calendar } from './data.ts';
 import { toneOf } from './tones.ts';
 
 // An event's calendar (docs/calendars.md; Lars, 2026-12-07): a chip first among those under its title, the calendar's
@@ -15,6 +15,20 @@ import { toneOf } from './tones.ts';
 
 /** The church's calendars in their order, undefined while read. */
 export const useCalendars = () => useDataReading(calendarsView, [], CALENDAR_READS);
+
+/**
+ * The start page's calendars (its filter, its colours): the church's, then those it subscribes to (docs/calendars.md,
+ * "Subscriptions"), undefined while read.
+ */
+export const useStartCalendars = () =>
+  useDataReading(
+    async (db): Promise<Calendar[]> => {
+      const [own, subscribed] = await Promise.all([calendarsView(db), calendarSubscriptions(db, '')]);
+      return [...own, ...subscribed.map(({ id, name, color, events }) => ({ id, name, color, events, subscribed: true }))];
+    },
+    [],
+    CALENDAR_READS,
+  );
 
 /** Whether the calendars show: only with two or more (docs/calendars.md, "Always one at least"). */
 export const calendarsShown = (list: Calendar[] | undefined): list is Calendar[] => !!list && list.length > 1;

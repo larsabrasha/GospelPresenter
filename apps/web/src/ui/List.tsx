@@ -43,7 +43,10 @@ export function ListSection({ title, children }: { title: string; children: Reac
   );
 }
 
-/** A row that opens something: a title, a grey line under it, and whatever goes at the end. */
+/**
+ * A row that opens something: a title, a grey line under it, and whatever goes at the end. Without `href` it opens
+ * nothing (a subscribed calendar's event, docs/calendars.md): no hover, no chevron, still a stop of a roving list.
+ */
 export function ListLinkRow({
   href,
   title,
@@ -54,7 +57,7 @@ export function ListLinkRow({
   after,
   nav,
 }: {
-  href: string;
+  href?: string;
   /** What goes before the title: a presentation's date tile. */
   start?: ReactNode;
   title: ReactNode;
@@ -66,10 +69,12 @@ export function ListLinkRow({
   /** Its place in a roving list (ui/listNav.ts `item(i)`). */
   nav?: HTMLAttributes<HTMLAnchorElement>;
 }) {
+  // The same element's attributes either way; a div takes no href.
+  const Row = (href ? 'a' : 'div') as 'a';
   return (
     // The row is the hover's, edge to edge, the control after the link too (Lars, 2026-11-07: it stopped short of it).
-    <li className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-[calc(var(--radius-xl)-0.5px)] last:rounded-b-[calc(var(--radius-xl)-0.5px)] ${ROW_HOVER}`}>
-      <a
+    <li className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-[calc(var(--radius-xl)-0.5px)] last:rounded-b-[calc(var(--radius-xl)-0.5px)] ${href ? ROW_HOVER : ''}`}>
+      <Row
         {...nav}
         href={href}
         className="flex-1 min-w-0 flex items-center gap-3 px-5 py-3 no-underline text-inherit rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500"
@@ -85,8 +90,8 @@ export function ListLinkRow({
         </div>
         {end}
         {/* A row that opens a page says so, as iOS's lists do (Lars, 2026-11-03); not beside a control of its own. */}
-        {!after && <RowChevron />}
-      </a>
+        {!after && href && <RowChevron />}
+      </Row>
       {after && <div className="shrink-0 pr-3 -ml-2">{after}</div>}
     </li>
   );

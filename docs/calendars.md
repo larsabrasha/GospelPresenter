@@ -56,6 +56,35 @@ Unchanged: each event is Intern or Publik on its own. A calendar decides nothing
 - **In the feed** each event names its calendar as CATEGORIES while the church has two or more (Lars, 2026-12-08). A link is one
   calendar in Google, Apple and Outlook, one colour there: two colours there are two links.
 
+## Subscriptions
+
+Lars, 2026-12-13: a church shows another's calendar beside its own, such as Sweden's public holidays, so planning
+sees them. Subscribed to, not computed (a holiday worked out could be wrong) and not imported (an import is a copy that
+never changes); fetched by the server once a day for every device, so no device asks the other site itself.
+
+- **Kept by an Admin** under Kalendrar, below the church's calendars, as Prenumerationer: a name, an address and a
+  colour (0–7) each, at most 10 (`calendar_subscriptions`, schema 37). The address is read as Importera från kalender
+  reads one: `webcal://` as `https://`, a Google Calendar link as its calendar's public `.ics`. Fyll i Sveriges
+  helgdagar fills in Google's (`sv.swedish#holiday@group.v.calendar.google.com`). Each row says when it was fetched
+  and how many coming events it has, or what failed: Kunde inte hämtas (no answer, or a name with no address for now), Adressen går inte att
+  hämta (not https, or not on the internet), Kalendern är större än 1 MB, Adressen ger ingen kalender, Kalendern gick
+  inte att läsa (a fault in reading it, logged).
+- **Fetched by the server** (`apps/server/src/calendar-subscriptions.ts`), as an import's address is (https only, never
+  the server's own machine or network, 20 s), but at most 1 MB, so reading it, which holds the server's thread
+  though not the organisation's queue, stays short: looked for each hour, by the Worker's trigger or the Node server's
+  timer (the desktop host's too), and fetched when it was last fetched a day ago or more. A new subscription, or one
+  whose address changed, is fetched at once (`POST /api/calendar-subscriptions/refresh`, an Admin's), once the
+  device has sent it; offline, on the next hour's look. A changed address forgets the events of the one before.
+- **Its events** (`subscribed_events`) are written by the server only (`storeSubscriptionFetch` in the core): those
+  from today as the address has them now, repeats a year ahead as an import makes them; those past as last read,
+  until a year has gone. A row read the same as before is not written, so a day's fetch sends the devices only what
+  changed. A fetch that fails keeps what was read before.
+- **Where they show**: the start page's Lista, Tabell and Vecka, each in its subscription's colour, named after its
+  time in Lista, with no fields and opening nothing; a church with only those coming shows them, not its empty page; the filter Kalendrar lists the subscriptions after the church's
+  calendars, and counts them (one calendar and one subscription show the filter and the bars). **Not** in the
+  calendar links, the printouts, Datum's month, MCP, or anything else that reads the church's own
+  events.
+
 ## MCP
 
 `list_calendars`; `list_events`, `get_event` and `list_event_templates` give each one's calendar; `create_event` and

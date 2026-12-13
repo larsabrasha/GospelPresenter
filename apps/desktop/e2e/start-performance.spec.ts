@@ -74,7 +74,8 @@ async function measure(page: Page, runs: number): Promise<Record<string, number>
     await waitFor(page, shown);
     // From an event's page back by the logo (Inställningar opens over the start page, which stays drawn under it).
     out[`${view}: opened`] = await median(runs, async () => {
-      await page.evaluate(() => document.querySelector<HTMLElement>('a[href="/calendar/e2602"]')!.click());
+      // Today's evening event, which every view shows (tomorrow's is next week's on a Sunday, and Vecka has it not).
+      await page.evaluate(() => document.querySelector<HTMLElement>('a[href="/calendar/e2601"]')!.click());
       await waitFor(page, `!gpHas('${FIRST}') && !document.querySelector('[aria-label="Visa som"]')`);
       return timed(page, `gpGo(() => ${shown}, () => document.querySelector('a[href="/"]').click())`);
     });

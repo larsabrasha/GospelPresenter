@@ -10,7 +10,7 @@ import { weekdayName } from '../templates.ts';
 import { addDays, shownRooms } from './week.ts';
 
 /** The tables the calendar's views read: a page reads again when one of them changes. */
-export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms', 'calendars'];
+export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms', 'calendars', 'calendar_subscriptions', 'subscribed_events'];
 
 export interface EventRow {
   id: string;
@@ -34,8 +34,10 @@ export interface EventRow {
   renterContact: string | null;
   /** A template's day of the week, 0 Sunday to 6 Saturday; null for none, and on an event. */
   weekday: number | null;
-  /** The calendar it is in (docs/calendars.md), the church's first while it names none. */
+  /** The calendar it is in (docs/calendars.md), the church's first while it names none; a subscription's for one of its events. */
   calendarId: string;
+  /** An event of a subscribed calendar (docs/calendars.md, "Subscriptions"): nobody opens or changes it. */
+  subscribed?: boolean;
 }
 /** What the start page's filters read of a row: its members, its words. */
 export type Facets = { persons: string[]; search: string };
@@ -43,7 +45,10 @@ export type ListRow = EventRow & Facets & { filled: { name: string; text: string
 type Cell = { id: string; entries: FieldEntry[] };
 export type TableData = { columns: string[]; rows: (EventRow & Facets & { cells: Record<string, Cell> })[] };
 /** Which events a view reads: the coming or the past, a month's, a week's from its Monday (Vecka), or all of them (a search). */
-export type Scope = { today: string; past?: boolean } | { month: string } | { week: string } | { all: true };
+export type Scope = ({ today: string; past?: boolean } | { month: string } | { week: string } | { all: true }) & {
+  /** The subscribed calendars' events too, as the start page's Lista, Tabell and Vecka show them (docs/calendars.md). */
+  subscribed?: true;
+};
 export type EventField = { id: string; name: string; entries: FieldEntry[] };
 export type EventPage = Omit<EventRow, 'presentation'> & {
   presentation: { id: string; name: string; items: number } | null;
@@ -59,12 +64,12 @@ export const calendarList = (db: ReadDb, scope: Scope) => db.view<ListRow[]>('ca
  * comes (Lars, 2026-12-10); an event in two of them once.
  */
 export async function calendarWeeks(db: ReadDb, week: string): Promise<ListRow[]> {
-  const all = await Promise.all([-7, 0, 7].map((by) => calendarList(db, { week: addDays(week, by) })));
+  const all = await Promise.all([-7, 0, 7].map((by) => calendarList(db, { week: addDays(week, by), subscribed: true })));
   const seen = new Set<string>();
   return all.flat().filter((r) => !seen.has(r.id) && !!seen.add(r.id));
 }
 /** How many events are coming and how many past, counted rather than read. */
-export const eventCounts = (db: ReadDb, today: string) => db.view<{ coming: number; past: number }>('eventCountsView', { today });
+export const eventCounts = (db: ReadDb, today: string) => db.view<{ coming: number; past: number; subscribed: number }>('eventCountsView', { today });
 export const calendarTable = (db: ReadDb, scope: Scope) => db.view<TableData>('calendarTableView', scope);
 
 /** The start page's filters (docs/planning.md, "One list"): each one on narrows the rows; all of them together. */
@@ -96,8 +101,14 @@ export const passes = (f: StartFilter, userId: string) => {
     (!f.day || e.date === f.day);
 };
 
-/** One of the church's calendars (docs/calendars.md): its colour 0–7, and how many events are in it. */
-export type Calendar = { id: string; name: string; color: number; events: number };
+/** One of the church's calendars (docs/calendars.md): its colour 0–7, and how many events are in it; `subscribed` for a subscription. */
+export type Calendar = { id: string; name: string; color: number; events: number; subscribed?: boolean };
+/**
+ * A calendar the church subscribes to (docs/calendars.md, "Subscriptions"): its address, when the server last fetched
+ * it and what failed then (`unreachable`, `not-a-calendar`), and how many of its events are coming.
+ */
+export type CalendarSubscription = { id: string; name: string; url: string; color: number; fetchedAt: number | null; error: string | null; events: number };
+export const calendarSubscriptions = (db: ReadDb, today: string) => db.view<CalendarSubscription[]>('calendarSubscriptionsView', { today });
 /** The church's calendars in their order; the first is the one an event gets when nothing names one. */
 export const calendars = (db: ReadDb) => db.view<Calendar[]>('calendarsView', {});
 export const eventPage = (db: ReadDb, id: string) => db.view<EventPage | null>('eventView', { id });

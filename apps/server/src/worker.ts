@@ -16,8 +16,10 @@ import { logServerErrors } from './server-error.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
 import { armLiveCheck, liveSocket, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
-import { webFetch, webFetchPicture } from './picture-fetch.ts';
+import { webFetch, webFetchPicture, type WebFetch } from './picture-fetch.ts';
 import { calendarImportRoutes } from './calendar-import.ts';
+import { calendarSubscriptionRoutes, refreshSubscriptions } from './calendar-subscriptions.ts';
+import { hourly } from './worker-hourly.ts';
 import { PlayTokens } from './play-tokens.ts';
 import { Passkeys } from './webauthn.ts';
 import { lookupThrottled, WatchRegistry } from './watch.ts';
@@ -122,6 +124,7 @@ export class OrgDurableObject extends DurableObject<Env> {
   private live: LiveHub;
   private accounts: Accounts;
   private liveSessionCheckMs: number;
+  private fetchCalendar: WebFetch;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -191,6 +194,8 @@ export class OrgDurableObject extends DurableObject<Env> {
     // A Worker reaches no private network, so its fetch needs no look-up of a host's addresses (picture-fetch.ts).
     const fetchPicture = webFetchPicture({ allowLoopback: TEST_ISSUER_BUILD && env.PICTURE_TEST_LOOPBACK === '1' });
     this.app.route('/', mcpRoutes(resolveCaller, log, { media, fetchPicture }));
+    this.fetchCalendar = webFetch({ allowLoopback: TEST_ISSUER_BUILD && env.PICTURE_TEST_LOOPBACK === '1' });
+    this.app.route('/', calendarSubscriptionRoutes(resolveCaller, this.fetchCalendar, log));
     // A calendar feed: the Worker found the secret in D1 and names the feed in a header.
     this.app.route(
       '/',
@@ -253,6 +258,8 @@ export class OrgDurableObject extends DurableObject<Env> {
       const report = await backupOrg({ ...a, read: () => this.org.queue.run(() => orgContent(this.org.store)), media: this.env.MEDIA as unknown as BackupBucket, backups: this.env.BACKUPS as unknown as BackupBucket });
       return Response.json(report);
     }
+    // The subscribed calendars due (calendar-subscriptions.ts), on the Worker's hourly trigger.
+    if (new URL(request.url).pathname === '/internal/subscriptions' && request.method === 'POST') return Response.json({ fetched: await refreshSubscriptions(this.org, this.fetchCalendar, Date.now(), log) });
     return this.app.fetch(request);
   }
 
@@ -347,7 +354,7 @@ async function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Reco
 }
 
 /** Paths an organisation's Durable Object answers; everything else is the global auth API. */
-const orgPaths = ['/api/sync/', '/api/bibles/', '/api/media/', '/api/live/', '/api/import/legacy', '/api/debug/dump'];
+const orgPaths = ['/api/sync/', '/api/bibles/', '/api/media/', '/api/live/', '/api/import/legacy', '/api/debug/dump', '/api/calendar-subscriptions/'];
 
 const worker = new Hono<{ Bindings: Env }>();
 
@@ -475,24 +482,15 @@ worker.all('*', async (c) => {
 });
 
 /** Each hour: every organisation's nightly backup, made by the first run of a day, the files copied a share a run. */
-async function backups(env: Env) {
-  if (!env.BACKUPS || !env.MEDIA) return;
+/** The hour's work (worker-hourly.ts): the backups, when the Worker has the buckets, and the subscribed calendars. */
+async function hourlyRun(env: Env) {
   const { accounts } = await globals(env);
-  for (const org of await d1Sql(env.DB).all('SELECT id, name FROM orgs ORDER BY id')) {
-    const orgId = String(org.id);
-    try {
-      const users = (await accounts.members.listUsers(orgId)).flatMap((u) => (u.email ? [{ name: u.name, email: u.email, role: u.role, google: [] }] : []));
-      const body = JSON.stringify({ orgId, orgName: String(org.name), users, budget: Number(env.BACKUP_BUDGET ?? 15) });
-      const res = await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/backup', { method: 'POST', body });
-      const report = (await res.json()) as Record<string, unknown>;
-      if (report.made || report.copied || (report.gone as unknown[]).length) log({ event: 'backup', orgId, ...report });
-    } catch (e) {
-      log({ event: 'backup-failed', orgId, error: String(e) });
-    }
-  }
+  const users = async (orgId: string) => (await accounts.members.listUsers(orgId)).flatMap((u) => (u.email ? [{ name: u.name, email: u.email, role: u.role, google: [] }] : []));
+  const orgs = await d1Sql(env.DB).all('SELECT id, name FROM orgs ORDER BY id');
+  await hourly({ orgs, object: (id) => env.ORG.get(env.ORG.idFromName(id)), backupUsers: env.BACKUPS && env.MEDIA ? users : null, budget: Number(env.BACKUP_BUDGET ?? 15), log });
 }
 
-export default { fetch: worker.fetch, scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(backups(env)) } satisfies ExportedHandler<Env>;
+export default { fetch: worker.fetch, scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(hourlyRun(env)) } satisfies ExportedHandler<Env>;
 
 /** `SUPER_ADMINS` as a list, or null without it. */
 function superAdminsOf(env: Env): string[] | null {

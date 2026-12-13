@@ -5,6 +5,7 @@ import { MutationError, RENTALS_SETTING } from '../mutation.ts';
 import { TIME_ZONE_SETTING, timeZoneOf } from '../time-zone.ts';
 import { argsOf, idOf, isObj, type Obj } from './serde.ts';
 import type { RunSql } from './sql.ts';
+import { inOrder, subscribedRows } from './calendar-subscriptions.ts';
 
 /** An event's rooms (docs/planning.md, "Rooms"), by name, as a JSON array of {id, name}. */
 const ROOMS = `(SELECT json_group_array(json_object('id', id, 'name', name)) FROM (SELECT r.id, r.name FROM event_rooms er
@@ -57,47 +58,57 @@ async function fieldsOf(sql: RunSql, where: string, params: unknown[]): Promise<
   return rows.map((r) => ({ id: String(r[0]), eventId: String(r[1]), name: String(r[2]), entries: entriesOf(r[3]) }));
 }
 
-/** `today` (`YYYY-MM-DD`) and whether the past is asked for: coming events from today on, the past newest first. */
-type When = { where: string; order: string; params: unknown[] };
+/**
+ * Which days a view asks for (`days`, over `e.date` and `e.end_date`, which a subscribed calendar's events have too) and
+ * in what order; `today` (`YYYY-MM-DD`) and whether the past is asked for: coming events from today on, the past newest first.
+ */
+type When = { days: string; order: string; params: unknown[]; past: boolean };
 
 function when(a: Obj): When {
+  const order = "e.date, COALESCE(e.time, ''), e.title";
   // A month, `YYYY-MM`, past or coming: Kalender's (`calendarMonthEventsView`).
   if (typeof a.month === 'string') {
     if (!/^\d{4}-\d{2}$/.test(a.month)) throw new MutationError('invalid-args', 'month');
-    return { where: "e.is_template = 0 AND e.deleted_at IS NULL AND substr(e.date, 1, 7) = ?", order: "e.date, COALESCE(e.time, ''), e.title", params: [a.month] };
+    return { days: 'substr(e.date, 1, 7) = ?', order, params: [a.month], past: false };
   }
   // A week from its Monday, `YYYY-MM-DD`: the start page's Vecka, each event that has a day in it (Lars, 2026-11-30).
   if (typeof a.week === 'string') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.week)) throw new MutationError('invalid-args', 'week');
-    return {
-      where: "e.is_template = 0 AND e.deleted_at IS NULL AND e.date <= date(?, '+6 days') AND COALESCE(e.end_date, e.date) >= ?",
-      order: "e.date, COALESCE(e.time, ''), e.title",
-      params: [a.week, a.week],
-    };
+    return { days: "e.date <= date(?, '+6 days') AND COALESCE(e.end_date, e.date) >= ?", order, params: [a.week, a.week], past: false };
   }
   // Every event, past or coming, oldest first: what a search on the start page looks through.
-  if (a.all === true) return { where: 'e.is_template = 0 AND e.deleted_at IS NULL', order: "e.date, COALESCE(e.time, ''), e.title", params: [] };
+  if (a.all === true) return { days: '1 = 1', order, params: [], past: false };
   const today = a.today;
   if (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new MutationError('invalid-args', 'today');
   const past = a.past === true;
   return {
-    where: `e.is_template = 0 AND e.deleted_at IS NULL AND ${past ? 'COALESCE(e.end_date, e.date) < ?' : 'COALESCE(e.end_date, e.date) >= ?'}`,
-    order: past ? 'e.date DESC, e.time DESC, e.title' : "e.date, COALESCE(e.time, ''), e.title",
+    days: past ? 'COALESCE(e.end_date, e.date) < ?' : 'COALESCE(e.end_date, e.date) >= ?',
+    order: past ? 'e.date DESC, e.time DESC, e.title' : order,
     params: [today],
+    past,
   };
 }
 
+/** The church's own events of a `When`: out of the trash, not the templates. */
+const OWN = 'e.is_template = 0 AND e.deleted_at IS NULL';
+
 /** The events `args` asks for (`when`), each with its fields in order and the facets the filters read. */
 export async function eventsAndFields(sql: RunSql, args: unknown) {
-  const w = when(argsOf(args));
-  const rows = (await sql(`SELECT ${EVENT_COLUMNS}, ${PRESENTATION_NAME} FROM events e WHERE ${w.where} ORDER BY ${w.order}`, w.params)).map(eventRow);
-  const fields = await fieldsOf(sql, w.where, w.params);
+  const a = argsOf(args);
+  const w = when(a);
+  const where = `${OWN} AND ${w.days}`;
+  const rows = (await sql(`SELECT ${EVENT_COLUMNS}, ${PRESENTATION_NAME} FROM events e WHERE ${where} ORDER BY ${w.order}`, w.params)).map(eventRow);
+  const fields = await fieldsOf(sql, where, w.params);
   const byEvent = byEventId(fields, (f) => f.eventId);
   const rentals = await rentalsView({}, sql);
-  return rows.map((e) => {
-    const own = byEvent.get(String(e.id)) ?? [];
-    return { e: { ...e, ...facets(e, own, rentals) }, fields: own };
+  const own = rows.map((e) => {
+    const of = byEvent.get(String(e.id)) ?? [];
+    return { e: { ...e, ...facets(e, of, rentals) }, fields: of };
   });
+  // The subscribed calendars' events, only where asked for: the start page's Lista, Tabell and Vecka (docs/calendars.md).
+  if (a.subscribed !== true) return own;
+  const theirs = (await subscribedRows(sql, w.days, w.order, w.params)).map((e) => ({ e, fields: [] as Field[] }));
+  return theirs.length ? inOrder([...own, ...theirs], w.past) : own;
 }
 
 /**
@@ -252,11 +263,20 @@ export async function roomsView(args: unknown, sql: RunSql) {
   return rows.map((r) => ({ id: String(r[0]), name: String(r[1]) })).toSorted((a, b) => a.name.localeCompare(b.name, 'sv') || (a.id < b.id ? -1 : 1));
 }
 
-/** `eventCountsView` {today}: how many events are coming and how many past, counted, not read (the start page's empty). */
+/**
+ * `eventCountsView` {today}: how many of the church's events are coming and how many past, and how many of its
+ * subscribed calendars' are coming, counted, not read (the start page's empty: holidays alone are a list to show).
+ */
 export async function eventCountsView(args: unknown, sql: RunSql) {
   const a = argsOf(args);
-  const [coming, past] = await Promise.all([when({ today: a.today }), when({ today: a.today, past: true })].map(async (w) => Number((await sql(`SELECT count(*) FROM events e WHERE ${w.where}`, w.params))[0]?.[0] ?? 0)));
-  return { coming, past };
+  const ahead = when({ today: a.today });
+  const count = async (q: string, p: unknown[]) => Number((await sql(q, p))[0]?.[0] ?? 0);
+  const [coming, past, subscribed] = await Promise.all([
+    count(`SELECT count(*) FROM events e WHERE ${OWN} AND ${ahead.days}`, ahead.params),
+    ((w) => count(`SELECT count(*) FROM events e WHERE ${OWN} AND ${w.days}`, w.params))(when({ today: a.today, past: true })),
+    count(`SELECT count(*) FROM subscribed_events e WHERE ${ahead.days}`, ahead.params),
+  ]);
+  return { coming, past, subscribed };
 }
 
 /**

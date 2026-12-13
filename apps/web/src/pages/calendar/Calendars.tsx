@@ -1,7 +1,7 @@
 import { EVENT_LIMITS } from '@gp/core';
 import { useState } from 'react';
 import { useDb } from '../../db/react.tsx';
-import { t, type TextKey } from '../../i18n.ts';
+import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AddButton } from '../../ui/AddButton.tsx';
 import { AppButton } from '../../ui/AppButton.tsx';
@@ -15,7 +15,9 @@ import { PageContainer, PageHeader } from '../../ui/PageContainer.tsx';
 import { useSortable } from '../../ui/sortable.ts';
 import { CalendarDot, useCalendars } from './CalendarPill.tsx';
 import type { Calendar } from './data.ts';
-import { freeColor, toneOf } from './tones.ts';
+import { CalendarSubscriptions } from './CalendarSubscriptions.tsx';
+import { ColorSwatches } from './ColorSwatches.tsx';
+import { freeColor } from './tones.ts';
 
 /**
  * Kalendrar under Inställningar (docs/calendars.md; Lars, 2026-12-07), for an Admin, as Lokaler: the church's
@@ -75,6 +77,7 @@ export function Calendars() {
           ))}
         </ul>
       )}
+      <CalendarSubscriptions taken={list ?? []} />
       {editing !== undefined && list && (
         <CalendarDialog
           calendar={editing}
@@ -101,9 +104,6 @@ export function Calendars() {
   );
 }
 
-/** The colours' names, for screen readers and as the swatches' tooltips. */
-const COLOR_NAMES: TextKey[] = ['calendars.color0', 'calendars.color1', 'calendars.color2', 'calendars.color3', 'calendars.color4', 'calendars.color5', 'calendars.color6', 'calendars.color7'];
-
 /** Ny kalender, or one changed: its name and its colour, a swatch of each to choose. */
 function CalendarDialog({ calendar, color: initial, submit, onClose }: { calendar: Calendar | null; color: number; submit: (name: string, color: number) => Promise<void>; onClose: () => void }) {
   const [name, setName] = useState(calendar?.name ?? '');
@@ -122,25 +122,7 @@ function CalendarDialog({ calendar, color: initial, submit, onClose }: { calenda
         }}
       >
         <FloatingInput label={t('calendars.name')} autoFocus maxChars={EVENT_LIMITS.calendarName} value={name} onChange={(e) => setName(e.target.value)} />
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t('calendars.color')}</p>
-          <div role="radiogroup" aria-label={t('calendars.color')} className="flex flex-wrap gap-2.5">
-            {COLOR_NAMES.map((key, i) => (
-              <AppButton
-                key={key}
-                variant="plain"
-                role="radio"
-                aria-checked={i === color}
-                aria-label={t(key)}
-                title={t(key)}
-                className={`size-9 touch:size-10 rounded-full grid place-items-center cursor-pointer text-white ${toneOf(i).dot} ${i === color ? 'ring-2 ring-offset-2 ring-stone-900 dark:ring-white ring-offset-surface' : ''}`}
-                onClick={() => setColor(i)}
-              >
-                {i === color && <CheckIcon className="size-4" />}
-              </AppButton>
-            ))}
-          </div>
-        </div>
+        <ColorSwatches color={color} onColor={setColor} />
         <DialogButtons>
           <AppButton variant="cancel" onClick={onClose}>
             {t('common.cancel')}

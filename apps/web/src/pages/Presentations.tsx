@@ -18,7 +18,7 @@ import { usePageKeys } from '../ui/shortcuts.ts';
 import { useShortcutGroup, type ShortcutGroup } from '../ui/ShortcutHelp.tsx';
 import { usePhone } from '../ui/usePhone.ts';
 import { useLiveSessions, type LiveLink } from '../live/remote.ts';
-import { useCalendars } from './calendar/CalendarPill.tsx';
+import { useStartCalendars } from './calendar/CalendarPill.tsx';
 import { CalendarTable } from './calendar/CalendarTable.tsx';
 import { calendarList, calendarTable, calendarWeeks, CALENDAR_READS, eventCounts, passes, rooms as roomsView, type Room, type Scope } from './calendar/data.ts';
 import { EventList } from './calendar/EventList.tsx';
@@ -189,8 +189,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Uthyrningar counts only while the church has rentals on (calendar/Rentals.tsx).
   const rentals = useRentals().on;
   const onlyRentals = rentals && flags.rentals;
-  // Kalendrar, while the church has two or more (docs/calendars.md).
-  const churchCalendars = useCalendars();
+  // Kalendrar, while the church has two or more, the subscribed ones counted (docs/calendars.md).
+  const churchCalendars = useStartCalendars();
   const hidden = hiddenOf(flags, churchCalendars);
   // Lokaler, while the church has a room: the events in none of the rooms shown left out, in Vecka the rooms too.
   const churchRooms = useDataReading(roomsView, [], CALENDAR_READS) ?? NO_ROOMS;
@@ -204,7 +204,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const keep = useMemo(() => passes(filter, userId), [filterKey, userId]);
   // Lista's and Vecka's rows; Tabell reads its own (CalendarTable), so not these too (2026-12-09).
   const listed = view !== 'table';
-  const rows = useDataReading((db) => (!listed ? Promise.resolve(undefined) : view === 'week' ? calendarWeeks(db, week) : calendarList(db, scope)), [listed, view, JSON.stringify(scope)], CALENDAR_READS);
+  const rows = useDataReading((db) => (!listed ? Promise.resolve(undefined) : view === 'week' ? calendarWeeks(db, week) : calendarList(db, { ...scope, subscribed: true })), [listed, view, JSON.stringify(scope)], CALENDAR_READS);
   const shown = useMemo(() => rows?.filter(keep), [rows, keep]);
   // The presentations without a date, as the core groups them (docs/view-models.md); how many events there are.
   // Read again only when a presentation changes, not at every change in the church (2026-12-09).
@@ -234,11 +234,12 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Drawn once the calendars are read too: before, a row showed white, or an event of a calendar unticked showed, for
   // the moment until they were (Lars, 2026-12-10).
   const ready = page && counts && churchCalendars;
-  const empty = page && counts && !page.undated.length && counts.coming + counts.past === 0;
+  // A subscribed calendar's coming events (holidays) are a list to show, not an empty church (2026-12-13).
+  const empty = page && counts && !page.undated.length && counts.coming + counts.past + counts.subscribed === 0;
   // The plain coming list, with the undated row at its top; a filter or a search shows what it finds.
   const plain = !pickingDay && !searching && !flags.mine && !onlyRentals && !hidden.size && !hiddenRooms.size && view !== 'week';
   // Nothing ahead in the plain list or table: a picture, as an empty page has, and the way to the next (Lars, 2026-12-07).
-  const nothingAhead = plain && !flags.presentation && !!counts && counts.coming === 0 && !page?.undated.length;
+  const nothingAhead = plain && !flags.presentation && !!counts && counts.coming + counts.subscribed === 0 && !page?.undated.length;
   const emptyText = plain ? t('start.noMatch') : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals && !hidden.size && !hiddenRooms.size ? t('presentations.noneThen') : t('start.noMatch');
   const startCreating = (back?: () => void) => (templates?.length ? setPicking({ back }) : setCreating({ template: null, back }));
   // On a phone the search shows while opened, and while a filter is on, so a narrowed list says why; on a computer

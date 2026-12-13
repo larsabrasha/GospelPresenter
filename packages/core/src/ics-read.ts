@@ -104,10 +104,17 @@ function take(e: Reading, p: ReturnType<typeof property>) {
   else if (p.name === 'RECURRENCE-ID') e.moves = readTime(p.value, p.params);
 }
 
-/** The calendar a file holds; throws when it is not one. An event without a start that reads is left out. */
+/** What `readIcs` throws for a text that holds no calendar, told apart from a fault in reading one. */
+export class NotACalendarError extends Error {
+  constructor() {
+    super('not a calendar');
+  }
+}
+
+/** The calendar a file holds; throws NotACalendarError when it is not one. An event without a start that reads is left out. */
 export function readIcs(text: string): ReadCalendar {
   const lines = unfold(text.replace(/^﻿/, ''));
-  if (!lines.some((l) => l.toUpperCase() === 'BEGIN:VCALENDAR')) throw new Error('not a calendar');
+  if (!lines.some((l) => l.toUpperCase() === 'BEGIN:VCALENDAR')) throw new NotACalendarError();
   const events: ReadEvent[] = [];
   const stack: string[] = [];
   let name: string | null = null;

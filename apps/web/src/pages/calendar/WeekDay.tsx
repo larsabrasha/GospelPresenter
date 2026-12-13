@@ -18,6 +18,9 @@ export interface Look {
 
 export const roomName = (rooms: Room[], id: string): string => (id === NO_ROOM ? t('week.noRoom') : (rooms.find((r) => r.id === id)?.name ?? ''));
 
+/** Where an event's block leads: its page; a subscribed calendar's event opens nothing (docs/calendars.md). */
+const linkOf = (e: EventRow) => (e.subscribed ? {} : { href: href({ page: 'event', id: e.id }) });
+
 const hourText = (h: number) => `${String(h).padStart(2, '0')}:00`;
 const range = (start: number, end: number) => Array.from({ length: end - start }, (_, i) => start + i);
 
@@ -40,9 +43,11 @@ function EventBlock({ block, look, top, height }: { block: Block; look: Look; to
   // Its rooms named, none for an event without one (Lars, 2026-12-10: Utan lokal on its block was noise; the filter has it).
   const where = block.rooms.filter((id) => id !== NO_ROOM).map((id) => roomName(look.rooms, id)).join(', ');
   const meta = [event.time, where, event.note].filter(Boolean).join(' · ');
+  // A link, or a box for what opens nothing.
+  const Block = (event.subscribed ? 'div' : 'a') as 'a';
   return (
-    <a
-      href={href({ page: 'event', id: event.id })}
+    <Block
+      {...linkOf(event)}
       data-block={block.room}
       className={`absolute box-border rounded-md px-1.5 py-1 text-xs leading-snug overflow-hidden no-underline ${look.tone(event).block} ${block.clash ? 'ring-[1.5px] ring-inset ring-red-600 dark:ring-red-400' : ''}`}
       style={{ top: top + 1, height: Math.max(height - 2, 18), left: `calc(${(block.lane / block.lanes) * 100}% + 2px)`, width: `calc(${100 / block.lanes}% - 4px)` }}
@@ -63,7 +68,7 @@ function EventBlock({ block, look, top, height }: { block: Block; look: Look; to
       </span>
       <span className="block truncate opacity-80">{meta}</span>
       {block.clash && <span className="inline-block mt-0.5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold">{t('week.clash')}</span>}
-    </a>
+    </Block>
   );
 }
 
@@ -115,11 +120,14 @@ export function AllDay({ date, day, look, onSlot }: { date: string; day: Day; lo
           onClick={() => onSlot(date)}
         />
       )}
-      {day.allDay.map(({ event }) => (
-        <a key={event.id} href={href({ page: 'event', id: event.id })} className={`relative block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${look.tone(event).block}`}>
-          {event.title || t('calendar.untitled')}
-        </a>
-      ))}
+      {day.allDay.map(({ event }) => {
+        const Item = (event.subscribed ? 'div' : 'a') as 'a';
+        return (
+          <Item key={event.id} {...linkOf(event)} className={`relative block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${look.tone(event).block}`}>
+            {event.title || t('calendar.untitled')}
+          </Item>
+        );
+      })}
     </div>
   );
 }

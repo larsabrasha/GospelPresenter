@@ -62,6 +62,38 @@ export const calendars = sqliteTable('calendars', {
 });
 
 /**
+ * A calendar the church subscribes to (docs/calendars.md, "Subscriptions"; Lars, 2026-12-13): another's calendar at an
+ * `.ics` address, such as Sweden's public holidays, which the server fetches once a day for every device. An Admin
+ * keeps its name, address and colour (0–7); the server writes when it last fetched it and what failed then, if
+ * anything (`error`, null when it was read).
+ */
+export const calendarSubscriptions = sqliteTable('calendar_subscriptions', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  color: integer('color').notNull(),
+  fetchedAt: integer('fetched_at'),
+  error: text('error'),
+  updatedAt: integer('updated_at'),
+});
+
+/**
+ * An event of a subscribed calendar, as the server last read it: only the server writes these, and nobody changes
+ * them. Its id is `{subscription id}~{the imported event's id}`, so a fetch again gives the same ids.
+ */
+export const subscribedEvents = sqliteTable('subscribed_events', {
+  id: text('id').primaryKey(),
+  subscriptionId: text('subscription_id').notNull(),
+  title: text('title').notNull(),
+  date: text('date').notNull(),
+  time: text('time'),
+  endDate: text('end_date'),
+  endTime: text('end_time'),
+  place: text('place'),
+  description: text('description'),
+});
+
+/**
  * A field of an event ("Vem gör vad"): its name and what is in it, `entries` a JSON array of `{text}` or
  * `{person, name}` (a member's user id and their name when picked). `sort` orders an event's fields.
  */

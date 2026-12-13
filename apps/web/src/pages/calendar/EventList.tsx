@@ -9,7 +9,7 @@ import { useRovingList } from '../../ui/listNav.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
-import { CalendarBar, calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
+import { CalendarBar, calendarOf, calendarsShown, useStartCalendars } from './CalendarPill.tsx';
 import { whenText, type Calendar, type ListRow } from './data.ts';
 import { byWeek, groupTitle } from './week.ts';
 import { useRentals } from './Rentals.tsx';
@@ -39,11 +39,12 @@ export function PresentationButton({ e }: { e: Pick<ListRow, 'presentation'> }) 
  */
 const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, rentals, calendar }: { e: ListRow; today: string; live: boolean; index: number; stop: boolean; onStop: (i: number) => void; rentals: boolean; calendar: Calendar | undefined }) {
   // A rental's renter where another event has its first fields (Rentals.tsx), while the church has rentals on.
-  const who = rentals && e.renter !== null ? e.renter || t('rental.title') : e.filled.map((f) => `${f.name}: ${f.text}`).join(' · ');
+  // A subscribed calendar's event names its calendar there: it has no fields, and opens nothing (docs/calendars.md).
+  const who = e.subscribed ? (calendar?.name ?? '') : rentals && e.renter !== null ? e.renter || t('rental.title') : e.filled.map((f) => `${f.name}: ${f.text}`).join(' · ');
   const nav: HTMLAttributes<HTMLAnchorElement> & { 'data-nav-index': number } = { 'data-nav-index': index, tabIndex: stop ? 0 : -1, onFocus: () => onStop(index) };
   return (
     <ListLinkRow
-      href={href({ page: 'event', id: e.id })}
+      href={e.subscribed ? undefined : href({ page: 'event', id: e.id })}
       start={
         <>
           <DateTile date={e.date} month={false} />
@@ -85,7 +86,7 @@ const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, r
 export function EventList({ rows, today, liveId }: { rows: ListRow[]; today: string; liveId?: string }) {
   // Each row in its calendar's colour while the church has two or more (docs/calendars.md). No row before the calendars
   // are read: a bar coming after them moved every title aside (Lars, 2026-12-11).
-  const all = useCalendars();
+  const all = useStartCalendars();
   const calendars = calendarsShown(all) ? all : undefined;
   const { shown, list, room } = useGrowing<HTMLDivElement>(all ? rows.length : 0);
   const weeks = byWeek(rows.slice(0, shown));

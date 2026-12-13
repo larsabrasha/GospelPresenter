@@ -42,6 +42,9 @@ export const EVENT_LIMITS = {
   calendarName: 100,
   /** The colours a calendar may have, 0 to this less one: the palette Vecka draws with. */
   calendarColors: 8,
+  /** Calendars subscribed to (docs/calendars.md, "Subscriptions"), and the length of one's address. */
+  subscriptions: 10,
+  subscriptionUrl: 2000,
 } as const;
 
 /** What an entry says: its text, or the person's name. */

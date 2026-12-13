@@ -3,6 +3,7 @@
 import * as live from './live.ts';
 import { calendarFeedView } from './calendar-feed.ts';
 import { calendarListView, calendarsView, calendarTableView, eventCountsView, eventHistoryView, eventSuggestionsView, eventTemplatesView, eventView, personEventsView, presentationEventView, presentationHistoryView, rentalsView, roomClashesView, roomsView, timeZoneView } from './calendar.ts';
+import { calendarSubscriptionsView } from './calendar-subscriptions.ts';
 import type { PureView, View } from './sql.ts';
 import { slidesPureViews, slidesViews } from './slides.ts';
 import { calendarMonthView, presentationTableView, startPageView } from './start-page.ts';
@@ -21,7 +22,7 @@ export const views: Record<string, View> = {
   songsView, songSearchPrepare, songSearchView, songView, songPageView, songPresentationsView, songHistoryView, songMaterialsView,
   biblesView, ownThemesView, ownThemeView, defaultThemeIdView, ccliReportView,
   startPageView, calendarMonthView, presentationTableView,
-  calendarListView, calendarTableView, eventView, eventTemplatesView, eventSuggestionsView, personEventsView, presentationEventView, roomsView, roomClashesView, rentalsView, timeZoneView, calendarFeedView, calendarsView, eventCountsView, eventHistoryView, presentationHistoryView,
+  calendarListView, calendarTableView, eventView, eventTemplatesView, eventSuggestionsView, personEventsView, presentationEventView, roomsView, roomClashesView, rentalsView, timeZoneView, calendarFeedView, calendarsView, eventCountsView, eventHistoryView, presentationHistoryView, calendarSubscriptionsView,
   ...pageViews,
   ...filesViews,
 };

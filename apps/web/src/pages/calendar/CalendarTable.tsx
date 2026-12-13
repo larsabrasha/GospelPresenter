@@ -10,7 +10,7 @@ import { loadingText } from '../../ui/playful.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, tileOf } from '../dashboard.ts';
 import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Calendar, type Person, type Scope, type TableData } from './data.ts';
-import { CalendarBar, calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
+import { CalendarBar, calendarOf, calendarsShown, useStartCalendars } from './CalendarPill.tsx';
 import { PresentationButton } from './EventList.tsx';
 import { byWeek, groupTitle } from './week.ts';
 import { FieldEntries } from './FieldEntries.tsx';
@@ -39,7 +39,7 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
   const db = useDb();
   const trySave = useTrySave();
   const people = usePeople();
-  const all = useDataReading((d) => calendarTable(d, scope), [JSON.stringify(scope)], CALENDAR_READS);
+  const all = useDataReading((d) => calendarTable(d, { ...scope, subscribed: true }), [JSON.stringify(scope)], CALENDAR_READS);
   // The rows the filters let through, and the columns those rows have: worked out again only when one of them changes,
   // the columns the same array while they are the same names, so the rows kept are not drawn again (2026-12-09).
   const rows = useMemo(() => all?.rows.filter(keep), [all, keep]);
@@ -50,7 +50,7 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
   const { shown, list, room } = useGrowing<HTMLTableElement>(data?.rows.length ?? 0);
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
   // Each row in its calendar's colour while the church has two or more, as Lista's (docs/calendars.md).
-  const allCalendars = useCalendars();
+  const allCalendars = useStartCalendars();
   const calendars = calendarsShown(allCalendars) ? allCalendars : undefined;
   // The field a missing cell made, by event and name, so a second change before the table reads it again writes there
   // rather than making the field twice.
@@ -124,10 +124,14 @@ type Row = TableData['rows'][number];
  */
 const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSave, calendar }: { e: Row; columns: string[]; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined }) {
   const tile = e.date ? tileOf(e.date) : null;
+  // A subscribed calendar's event opens nothing (docs/calendars.md).
+  const Cell = (e.subscribed ? 'span' : 'a') as 'a';
+  const link = e.subscribed ? {} : { href: href({ page: 'event', id: e.id }) };
+  const hover = e.subscribed ? '' : 'hover:text-sky-600';
   return (
     <tr>
       <td className={`${TD} sticky left-0 z-10 bg-surface ${EDGE}`}>
-        <a href={href({ page: 'event', id: e.id })} title={e.date ? fullDate(e.date) : undefined} className="block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit hover:text-sky-600">
+        <Cell {...link} title={e.date ? fullDate(e.date) : undefined} className={`block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit ${hover}`}>
           {/* In columns of their own widths, so the days, the months and the times line up row under row
               (Lars, 2026-12-07): the weekday, a Sunday's red as Lista's (Lars, 2026-12-10), the day's number to the
               right, the month, the time; before them the calendar's bar, as Lista's. */}
@@ -139,15 +143,17 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
             {e.date && e.date.slice(0, 4) !== today.slice(0, 4) ? ` ${e.date.slice(0, 4)}` : ''}
           </span>
           <span className="text-stone-400 ml-2">{e.time ?? t('event.allDay')}</span>
-        </a>
+        </Cell>
       </td>
       <td className={TD}>
-        <a href={href({ page: 'event', id: e.id })} className="block px-2 py-2 font-medium no-underline text-inherit hover:text-sky-600 min-w-40">
+        <Cell {...link} className={`block px-2 py-2 font-medium no-underline text-inherit min-w-40 ${hover}`}>
           {e.title || <span className="text-stone-400 font-normal">{t('calendar.untitled')}</span>}
           {calendar && <span className="sr-only">{`, ${calendar.name}`}</span>}
-        </a>
+        </Cell>
       </td>
-      {columns.map((c) => {
+      {/* A subscribed calendar's event has no fields to write in (docs/calendars.md). */}
+      {e.subscribed && columns.map((c) => <td key={c} className={TD} />)}
+      {!e.subscribed && columns.map((c) => {
         const cell = e.cells[c];
         const label = `${c}, ${e.title || t('calendar.untitled')}`;
         // One element whether the event has the field or not, so the focus stays as the first name typed

@@ -211,6 +211,14 @@ import {
   importEvents,
 } from './events.ts';
 import { createCalendar, createCalendarArgs, deleteCalendar, deleteCalendarArgs, moveCalendar, moveCalendarArgs, updateCalendar, updateCalendarArgs } from './calendars.ts';
+import {
+  createCalendarSubscription,
+  createCalendarSubscriptionArgs,
+  deleteCalendarSubscription,
+  deleteCalendarSubscriptionArgs,
+  updateCalendarSubscription,
+  updateCalendarSubscriptionArgs,
+} from './calendar-subscriptions.ts';
 import { createRoom, createRoomArgs, deleteRoom, deleteRoomArgs, renameRoom, renameRoomArgs, setEventRooms, setEventRoomsArgs } from './rooms.ts';
 import { setEventRental, setEventRentalArgs, setRentals, setRentalsArgs } from './rentals.ts';
 import { restoreEventVersion, restoreEventVersionArgs } from './event-history.ts';
@@ -369,6 +377,9 @@ export const mutators = {
   updateCalendar: m(updateCalendarArgs, updateCalendar),
   moveCalendar: m(moveCalendarArgs, moveCalendar),
   deleteCalendar: m(deleteCalendarArgs, deleteCalendar),
+  createCalendarSubscription: m(createCalendarSubscriptionArgs, createCalendarSubscription),
+  updateCalendarSubscription: m(updateCalendarSubscriptionArgs, updateCalendarSubscription),
+  deleteCalendarSubscription: m(deleteCalendarSubscriptionArgs, deleteCalendarSubscription),
   setRentals: m(setRentalsArgs, setRentals),
   setEventRental: m(setEventRentalArgs, setEventRental),
   restoreEventVersion: m(restoreEventVersionArgs, restoreEventVersion),

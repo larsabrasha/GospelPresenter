@@ -132,6 +132,9 @@ export async function startHost(opts: {
     mail: opts.mail,
     // PowerPoint decks drawn here (docs/powerpoint-deckcraft.md), where the program is beside the bundle.
     pptx: pptx ? pptxPages(pptx) : undefined,
+    // e2e only: a calendar subscribed to, or MCP's picture, may be fetched from this machine, where the test serves it.
+    // The server takes it only in a test build (TEST_ISSUER_BUILD); a release ignores it.
+    pictureTestLoopback: process.env.GP_TEST_LOOPBACK === '1',
     // MCP's pictures made off the main process, where the worker is beside the bundle or among the resources.
     pictureWorker: besideBundle(here, 'picture-worker.mjs') ?? undefined,
   });

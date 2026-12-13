@@ -11,6 +11,12 @@ import type { WebFetch } from './picture-fetch.ts';
 /** The largest calendar fetched: a church's ten years of events is a few hundred kB. */
 const MAX_BYTES = 5 * 1024 * 1024;
 
+/** The calendar at `url`, or null when what is there is not one; throws when it cannot be fetched (`MutationError` for an address refused). */
+export async function fetchCalendarText(get: WebFetch, url: string, maxBytes = MAX_BYTES): Promise<string | null> {
+  const text = new TextDecoder().decode(await get(url, { accept: 'text/calendar, */*;q=0.5', maxBytes }));
+  return /BEGIN:VCALENDAR/i.test(text.slice(0, 2000)) ? text : null;
+}
+
 /** `fetchFor` is the runtime's fetch for a request (a Worker's test build reads its env for the loopback). */
 export function calendarImportRoutes(resolve: (c: Context) => Promise<{ caller: Caller } | Response>, fetchFor: (c: Context) => WebFetch) {
   const app = new Hono();
@@ -21,8 +27,8 @@ export function calendarImportRoutes(resolve: (c: Context) => Promise<{ caller: 
     const { url } = ((await c.req.json().catch(() => null)) ?? {}) as { url?: unknown };
     if (typeof url !== 'string' || url.length > 2000 || !URL.canParse(url)) return c.json({ error: 'invalid-url' }, 400);
     try {
-      const text = new TextDecoder().decode(await fetchFor(c)(url, { accept: 'text/calendar, */*;q=0.5', maxBytes: MAX_BYTES }));
-      if (!/BEGIN:VCALENDAR/i.test(text.slice(0, 2000))) return c.json({ error: 'not-a-calendar' }, 422);
+      const text = await fetchCalendarText(fetchFor(c), url);
+      if (text === null) return c.json({ error: 'not-a-calendar' }, 422);
       return c.json({ text });
     } catch (e) {
       if (e instanceof MutationError) return c.json({ error: e.code, detail: e.message }, e.code === 'too-large' ? 413 : 422);

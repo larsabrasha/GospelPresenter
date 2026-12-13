@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 36;
+export const SCHEMA_VERSION = 37;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -97,6 +97,18 @@ const calendarsDdl = [
   `UPDATE events SET calendar_id = '${FIRST_CALENDAR_ID}' WHERE calendar_id IS NULL`,
 ];
 
+/**
+ * The calendars the church subscribes to and their events as the server last read them (docs/calendars.md,
+ * "Subscriptions", schema 37).
+ */
+const subscriptionsDdl = [
+  `CREATE TABLE IF NOT EXISTS calendar_subscriptions (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL,
+     color INTEGER NOT NULL, fetched_at INTEGER, error TEXT, updated_at INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS subscribed_events (id TEXT PRIMARY KEY NOT NULL, subscription_id TEXT NOT NULL, title TEXT NOT NULL,
+     date TEXT NOT NULL, time TEXT, end_date TEXT, end_time TEXT, place TEXT, description TEXT)`,
+  'CREATE INDEX IF NOT EXISTS subscribed_events_by_date ON subscribed_events (date)',
+];
+
 /** An event's history (docs/planning.md, "History", schema 36): as it was before each change, as `song_versions` a song's. */
 const eventVersionsDdl = [
   `CREATE TABLE IF NOT EXISTS event_versions (id TEXT PRIMARY KEY NOT NULL, event_id TEXT NOT NULL REFERENCES events(id),
@@ -168,6 +180,7 @@ export const orgDdl: string[] = [
   ...calendarsDdl,
   ...eventVersionsDdl,
   ...presentationVersionsDdl,
+  ...subscriptionsDdl,
   ...orgIndexes,
 ];
 
@@ -303,6 +316,8 @@ export const orgMigrations: Record<number, string[]> = {
   35: calendarsDdl,
   // An event's and a presentation's history, as a song's: what each was before a change (Lars, 2026-12-10).
   36: [...eventVersionsDdl, ...presentationVersionsDdl],
+  // Subscribed calendars, such as the public holidays, fetched by the server once a day (Lars, 2026-12-13).
+  37: subscriptionsDdl,
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

@@ -22,6 +22,8 @@ export interface Harness {
   mediaKeys(): Promise<string[]>;
   /** Removes a key from the media storage behind the server's back, as an interrupted clean-up leaves it. */
   dropMedia(key: string): Promise<void>;
+  /** Runs the server's hourly work now: the Worker's trigger, the Node server's timer. */
+  hour?(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -81,6 +83,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       url: s.url,
       mediaKeys: async () => media.keys(),
       dropMedia: (key) => media.delete(key),
+      hour: () => s.refreshSubscriptions(),
       async close() {
         await s.close();
         rmSync(dataDir, { recursive: true, force: true });
@@ -151,6 +154,8 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     url,
     mediaKeys: async () => (await bucket.list()).objects.map((o) => o.key),
     dropMedia: (key) => bucket.delete(key),
+    // The Worker's trigger, as wrangler's crons fire it.
+    hour: async () => void (await (await mf.getWorker()).scheduled({ cron: '17 * * * *' })),
     close: () => mf.dispose(),
   };
 }

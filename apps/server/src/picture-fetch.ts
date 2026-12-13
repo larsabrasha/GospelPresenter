@@ -50,7 +50,9 @@ async function checkAddress(url: URL, o: FetchOptions) {
   const host = url.hostname;
   if (localName(host) || privateAddress(host)) throw new MutationError('invalid-url', 'not an address on the internet');
   const addresses = o.resolve ? await o.resolve(host).catch(() => []) : null;
-  if (addresses && (!addresses.length || addresses.some(privateAddress))) throw new MutationError('invalid-url', 'not an address on the internet');
+  // A name that gives no address may only be down for now (a calendar's hourly fetch tries again), so it is told apart.
+  if (addresses && !addresses.length) throw new MutationError('unresolved', 'the name gives no address');
+  if (addresses?.some(privateAddress)) throw new MutationError('invalid-url', 'not an address on the internet');
 }
 
 /** Reads a body up to `max` bytes, stopping as soon as it is past them. */

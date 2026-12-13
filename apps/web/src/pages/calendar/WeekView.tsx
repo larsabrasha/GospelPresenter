@@ -4,7 +4,7 @@ import { t } from '../../i18n.ts';
 import { CARD } from '../../ui/List.tsx';
 import { usePhone } from '../../ui/usePhone.ts';
 import { CALENDAR_READS, rooms as roomsView, type EventRow } from './data.ts';
-import { calendarOf, useCalendars } from './CalendarPill.tsx';
+import { calendarOf, useStartCalendars } from './CalendarPill.tsx';
 import { toneOf } from './tones.ts';
 import { AllDay, DayColumn, HourLabels, type Look } from './WeekDay.tsx';
 import { roomIds } from './RoomFilter.tsx';
@@ -48,7 +48,7 @@ function DayHead({ date, today }: { date: string; today: string }) {
 export function WeekView({ rows, week, onWeek, today, onSlot, hidden }: { rows: EventRow[]; week: string; onWeek: (monday: string) => void; today: string; onSlot: (at: SlotAt) => void; hidden: ReadonlySet<string> }) {
   const phone = usePhone();
   const rooms = useDataReading(roomsView, [], CALENDAR_READS) ?? [];
-  const calendars = useCalendars() ?? [];
+  const calendars = useStartCalendars() ?? [];
   const look: Look = { rooms, tone: (e) => toneOf(calendarOf(calendars, e.calendarId)?.color ?? 0) };
   const dates = weekDays(week);
   const days = dates.map((d) => dayOf(rows, d, hidden));
