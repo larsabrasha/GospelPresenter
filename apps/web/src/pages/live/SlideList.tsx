@@ -161,8 +161,13 @@ export function SlideList({
       )
     );
 
-  /** An item's parts: its pictures edited in place, a computer's tiles, or a phone's rows with their whole text. */
-  const partsOf = (item: PresentationItem, set: ItemSlides | undefined, editing: boolean) =>
+  /** Whether an item's parts are a phone's rows with their whole text, not tiles nor its pictures edited in place. */
+  const inRows = (set: ItemSlides | undefined, editing: boolean) => !editing && !!set?.slides.length && !wide && !(!onShow && (set.audio || set.video));
+  /**
+   * An item's parts: its pictures edited in place, a computer's tiles, or a phone's rows with their whole text;
+   * `joined`, the rows go on from their item's row as one card, under a hairline, their top square.
+   */
+  const partsOf = (item: PresentationItem, set: ItemSlides | undefined, editing: boolean, joined = false) =>
     set && editing ? (
       <ImageItemEditor item={item} slides={set.slides} theme={theme} onAddImages={() => onAddImages?.(item.id)} />
     ) : !set?.slides.length ? null : wide || (!onShow && (set.audio || set.video)) ? (
@@ -183,7 +188,7 @@ export function SlideList({
       // An item's parts as one group of rows, as iOS's inset grouped lists (Lars, 2026-11-04). The hairlines are
       // lines of their own from where the text starts, as the sheets' groups draw them (INSET_HAIRLINES), not
       // borders, which would follow a row's rounding, kept for the shown part's ring.
-      <div className={`rounded-2xl overflow-hidden bg-surface ${PART_HAIRLINES}`}>
+      <div className={`overflow-hidden bg-surface ${PART_HAIRLINES} ${joined ? JOINED_PARTS : 'rounded-2xl'}`}>
         {set.slides.map((slide, partIndex) => (
           <PartRow
             key={slide.key}
@@ -225,21 +230,29 @@ export function SlideList({
         // it as a heading did; a programme point (a heading item) has no parts and nothing to open.
         if (overview) {
           const open = item.type !== 'header' && fold.isOpen(item.id);
+          // Open, the row and its parts' rows are one card, so it is plain what is open and what is in it (Lars,
+          // 2026-12-13: two cards apart did not say so); its warnings then under the card. Tiles stay apart.
+          const joined = open && inRows(set, editing);
+          const warnings = <ItemWarnings item={item} set={set} songName={song?.name} />;
           return (
             <section key={item.id} data-item={item.id} aria-label={item.title} className="flex flex-col gap-1.5">
-              <div data-heading className="sticky -top-px z-[2] -mx-4 px-4 pt-[calc(0.5rem+1px)] bg-ground">
-                <ItemRow
-                  item={item}
-                  overlays={overlays}
-                  open={open}
-                  shown={item.id === pointer.itemId && !pointer.black}
-                  marked={item.id === markedId}
-                  onToggle={item.type === 'header' ? undefined : () => fold.toggle(item.id)}
-                  menuButton={itemMenuButton(item, 'row')}
-                />
+              <div className="flex flex-col">
+                <div data-heading className="sticky -top-px z-[2] -mx-4 px-4 pt-[calc(0.5rem+1px)] bg-ground">
+                  <ItemRow
+                    item={item}
+                    overlays={overlays}
+                    open={open}
+                    shown={item.id === pointer.itemId && !pointer.black}
+                    marked={item.id === markedId}
+                    joined={joined}
+                    onToggle={item.type === 'header' ? undefined : () => fold.toggle(item.id)}
+                    menuButton={itemMenuButton(item, 'row')}
+                  />
+                </div>
+                {joined && partsOf(item, set, editing, true)}
               </div>
-              <ItemWarnings item={item} set={set} songName={song?.name} />
-              {open && partsOf(item, set, editing)}
+              {warnings}
+              {open && !joined && partsOf(item, set, editing)}
             </section>
           );
         }
@@ -396,6 +409,13 @@ function PartRow({
  */
 const PART_HAIRLINES =
   '[&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:left-4 [&>*+*]:before:right-0 [&>*+*]:before:h-[0.5px] [&>*+*]:before:bg-separator [&>[data-ringed]]:before:hidden [&>[data-ringed]+*]:before:hidden';
+
+/**
+ * A phone's parts going on from their item's row as one card: the foot rounded, the top square (the first row's
+ * ring too), and a hairline from where the text starts between the row and them, hidden over a ringed first part.
+ */
+const JOINED_PARTS =
+  'rounded-b-2xl [&>*:first-child]:!rounded-t-none relative before:absolute before:z-[1] before:top-0 before:left-4 before:right-0 before:h-[0.5px] before:bg-separator has-[>[data-ringed]:first-child]:before:hidden';
 
 /** `text` with `marker` replaced by `bold` in bold. */
 function withBold(text: string, marker: string, bold: string): ReactNode {

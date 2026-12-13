@@ -46,7 +46,8 @@ export function Sheet({ title, onClose, trailing, back, children }: { title: str
       return;
     }
     el.getAnimations().forEach((a) => a.cancel()); // one still sliding in starts down from where it stands
-    if (matchMedia('(width >= 40rem)').matches) {
+    const centred = matchMedia('(width >= 40rem)').matches;
+    if (centred) {
       el.style.transition = `transform ${OUT_MS}ms ease-in, opacity ${OUT_MS}ms ease-in`;
       el.style.transform = 'scale(0.96)';
       el.style.opacity = '0';
@@ -56,7 +57,8 @@ export function Sheet({ title, onClose, trailing, back, children }: { title: str
     }
     const shade = backdrop.current;
     if (shade) {
-      shade.style.transition = `background-color ${OUT_MS}ms`;
+      // On a phone the dimming goes at once, as it comes (app.css, `[data-overlay].dialog-in`).
+      shade.style.transition = centred ? `background-color ${OUT_MS}ms` : 'none';
       shade.style.backgroundColor = 'rgb(0 0 0 / 0)';
     }
     // A choice lets go of the page at once; closed with ✕, outside or Escape it stays modal till it is gone, so a

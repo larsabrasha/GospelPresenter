@@ -167,6 +167,12 @@
   to { opacity: 1; }
 }
 .dialog-in { animation: dialog-in 200ms ease-out; }
+/* On a phone a sheet's or a dialog's dimming comes and goes at once, the sheet still sliding: Safari on an iPhone
+   colours the bar over the time after a fixed layer at the top, without fading, so a fading dimming made the top blink
+   against the page under it (Lars, 2026-12-13; ui/Sheet.tsx takes it away the same way). */
+@media (width < 40rem) {
+  [data-overlay].dialog-in { animation: none; }
+}
 
 /* A folded column's floating toggle (ui/PanelToggle.tsx) comes in once the column has slid away (300 ms). */
 @keyframes float-in {

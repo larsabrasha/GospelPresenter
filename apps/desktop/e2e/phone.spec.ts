@@ -286,3 +286,62 @@ test("on a phone the start page's bar has Beta, as every page has", async () => 
   // Assert
   await expect(page.locator('[data-window-bar]').getByText('Beta', { exact: true })).toBeVisible();
 });
+
+// Safari on an iPhone colours the bar over the time after the dimming at once, without fading: a dimming that faded
+// made the top blink against the page under it (Lars, 2026-12-13). So on a phone it comes and goes at once.
+test('on a phone a sheet dims the page at once, without fading in', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await page.setViewportSize(PHONE);
+  await openPresentations(page);
+
+  // Act
+  await startPage(page).click();
+
+  // Assert
+  const shade = page.locator('[data-overlay]');
+  expect(await shade.evaluate((el) => ({ fading: el.getAnimations().length, colour: getComputedStyle(el).backgroundColor }))).toEqual({ fading: 0, colour: 'oklab(0 0 0 / 0.3)' }); // bg-black/30, as Tailwind writes it
+});
+
+test('on a phone a closed sheet takes its dimming away at once, while it still slides down', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await page.setViewportSize(PHONE);
+  await openPresentations(page);
+  await startPage(page).click();
+  const sheet = await settled(page.getByRole('dialog', { name: 'Ny händelse' }));
+
+  // Act
+  await sheet.getByRole('button', { name: 'Stäng' }).click();
+
+  // Assert
+  expect(await page.locator('[data-overlay]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+});
+
+test("on a phone an opened item's row and its parts are one card, the parts going on right under the row", async () => {
+  // Arrange: a presentation of a song, as wide as a phone.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett'], ['Chorus', 'A två']]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A']);
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  const liveOrder = page.getByTestId('live-order');
+  const row = liveOrder.getByRole('button', { name: 'Sång A', exact: true });
+
+  // Act
+  await row.click();
+
+  // Assert: no gap between the row and its first part, and the row's foot square where they meet.
+  const first = liveOrder.getByRole('button', { name: /A ett/ });
+  await expect(first).toBeVisible();
+  const [rowBox, partBox] = [(await row.boundingBox())!, (await first.boundingBox())!];
+  const foot = await row.evaluate((el) => getComputedStyle(el.parentElement!).borderBottomLeftRadius);
+  expect([Math.round(partBox.y - (rowBox.y + rowBox.height)), foot]).toEqual([0, '0px']);
+});
