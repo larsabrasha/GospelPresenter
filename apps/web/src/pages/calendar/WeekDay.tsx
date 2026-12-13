@@ -4,7 +4,8 @@ import { DesktopIcon, GlobeIcon } from '../../ui/icons.tsx';
 import { href } from '../../ui/router.ts';
 import type { EventRow, Room } from './data.ts';
 import type { Tone } from './tones.ts';
-import { NO_ROOM, weekendTint, type Block, type Day } from './week.ts';
+import { NO_ROOM, weekendTint, type Block, type Day, type WeekEvent } from './week.ts';
+import { useHoverCard } from './WeekHoverCard.tsx';
 
 // One day of Vecka (docs/planning.md, "Vecka"): its hours, a button each to book a free one, the events' blocks in their
 // calendars' colours (docs/calendars.md; Lars, 2026-12-07, in place of their rooms'), each naming its rooms, and the
@@ -40,6 +41,7 @@ export function HourLabels({ start, end, row }: { start: number; end: number; ro
 /** An event's block in its calendar's colour, naming its rooms; it opens the event. A room taken twice at once is ringed in red. */
 function EventBlock({ block, look, top, height }: { block: Block; look: Look; top: number; height: number }) {
   const { event } = block;
+  const { handlers, card } = useHoverCard(event);
   // Its rooms named, none for an event without one (Lars, 2026-12-10: Utan lokal on its block was noise; the filter has it).
   const where = block.rooms.filter((id) => id !== NO_ROOM).map((id) => roomName(look.rooms, id)).join(', ');
   const meta = [event.time, where, event.note].filter(Boolean).join(' · ');
@@ -48,8 +50,9 @@ function EventBlock({ block, look, top, height }: { block: Block; look: Look; to
   return (
     <Block
       {...linkOf(event)}
+      {...handlers}
       data-block={block.room}
-      className={`absolute box-border rounded-md px-1.5 py-1 text-xs leading-snug overflow-hidden no-underline ${look.tone(event).block} ${block.clash ? 'ring-[1.5px] ring-inset ring-red-600 dark:ring-red-400' : ''}`}
+      className={`absolute box-border rounded-md px-1.5 py-1 text-xs leading-snug overflow-hidden no-underline ${look.tone(event).block} ${event.subscribed ? '' : look.tone(event).hover} ${block.clash ? 'ring-[1.5px] ring-inset ring-red-600 dark:ring-red-400' : ''}`}
       style={{ top: top + 1, height: Math.max(height - 2, 18), left: `calc(${(block.lane / block.lanes) * 100}% + 2px)`, width: `calc(${100 / block.lanes}% - 4px)` }}
     >
       <span className="flex items-center gap-1 font-semibold min-w-0">
@@ -68,6 +71,7 @@ function EventBlock({ block, look, top, height }: { block: Block; look: Look; to
       </span>
       <span className="block truncate opacity-80">{meta}</span>
       {block.clash && <span className="inline-block mt-0.5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold">{t('week.clash')}</span>}
+      {card}
     </Block>
   );
 }
@@ -83,11 +87,13 @@ export function DayColumn({ date, day, look, start, end, row, now, onSlot }: { d
   const y = (m: number) => ((m - start * 60) / 60) * row;
   return (
     <div className={`relative border-l-[0.5px] border-separator ${weekendTint(date)}`} style={{ height: (end - start) * row }}>
+      {/* A free hour's tooltip says what a click does, as its name does for a screen reader (Lars, 2026-12-13). */}
       {range(start, end).map((h) => (
         <AppButton
           key={h}
           variant="plain"
           aria-label={t('week.slot', { day: name, time: hourText(h) })}
+          title={t('week.slot', { day: name, time: hourText(h) })}
           className={`block w-full border-t-[0.5px] border-stone-950/5 dark:border-white/5 hover:bg-sky-500/10 cursor-pointer ${SLOT_FOCUS}`}
           style={{ height: row }}
           onClick={() => onSlot(date, hourText(h))}
@@ -116,18 +122,26 @@ export function AllDay({ date, day, look, onSlot }: { date: string; day: Day; lo
         <AppButton
           variant="plain"
           aria-label={t('week.allDaySlot', { day: slotDay(date) })}
+          title={t('week.allDaySlot', { day: slotDay(date) })}
           className={`absolute inset-0 hover:bg-sky-500/10 cursor-pointer ${SLOT_FOCUS}`}
           onClick={() => onSlot(date)}
         />
       )}
-      {day.allDay.map(({ event }) => {
-        const Item = (event.subscribed ? 'div' : 'a') as 'a';
-        return (
-          <Item key={event.id} {...linkOf(event)} className={`relative block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${look.tone(event).block}`}>
-            {event.title || t('calendar.untitled')}
-          </Item>
-        );
-      })}
+      {day.allDay.map(({ event }) => (
+        <AllDayItem key={event.id} event={event} look={look} />
+      ))}
     </div>
+  );
+}
+
+/** An event without a time in a day's row: its title, darker under the mouse, with its card after a rest. */
+function AllDayItem({ event, look }: { event: WeekEvent; look: Look }) {
+  const { handlers, card } = useHoverCard(event);
+  const Item = (event.subscribed ? 'div' : 'a') as 'a';
+  return (
+    <Item {...linkOf(event)} {...handlers} className={`relative block truncate rounded px-1.5 py-0.5 text-xs font-semibold no-underline ${look.tone(event).block} ${event.subscribed ? '' : look.tone(event).hover}`}>
+      {event.title || t('calendar.untitled')}
+      {card}
+    </Item>
   );
 }

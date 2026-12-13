@@ -3,7 +3,7 @@
 // holds only the calendars ticked, and a calendar removed moves its events to the one chosen. The names are made up.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { closeAdmin, openAdmin, openPresentations, openStartSearch, setUpHost, startPage, newEventFrom } from './flows.ts';
+import { closeAdmin, openAdmin, openMine, openPresentations, openStartSearch, setUpHost, startPage, newEventFrom } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -165,7 +165,7 @@ test('a calendar link holds only the calendars ticked, each event naming its cal
   await closeAdmin(page);
   await eventIn(page, 'Gudstjänst');
   await eventIn(page, 'Tonårskväll', 'Barn och unga');
-  await openAdmin(page, 'Mina inställningar');
+  await openMine(page, 'Kalenderlänkar');
 
   // Act
   await page.getByRole('button', { name: 'Skapa kalenderlänk' }).click();
@@ -192,7 +192,7 @@ test('a calendar link changed afterwards holds the calendars chosen then, at the
   await closeAdmin(page);
   await eventIn(page, 'Gudstjänst');
   await eventIn(page, 'Tonårskväll', 'Barn och unga');
-  await openAdmin(page, 'Mina inställningar');
+  await openMine(page, 'Kalenderlänkar');
   await page.getByRole('button', { name: 'Skapa kalenderlänk' }).click();
   const create = page.getByRole('dialog', { name: 'Skapa kalenderlänk' });
   await create.getByRole('radio', { name: /^Alla händelser/ }).click();

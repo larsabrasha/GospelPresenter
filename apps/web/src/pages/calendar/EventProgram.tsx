@@ -6,6 +6,7 @@ import { presentationPage, PRESENTATION_PAGE_READS } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { addAfter } from '../../live/liveList.ts';
+import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { CAPTION } from '../../ui/Group.tsx';
@@ -22,13 +23,14 @@ import { ProgramEmpty } from './ProgramEmpty.tsx';
 
 /**
  * Öppna presentation ›, on to the slides: by the Program's heading, as iOS puts "Visa alla" (Lars, 2026-11-30, variant
- * E of a mockup), a way on rather than a row of the list.
+ * E of a mockup), a way on rather than a row of the list; a small tinted button, as Hantera mallar by its caption, so it
+ * stands out from the heading (Lars, 2026-12-13).
  */
 const openPresentation = (id: string) => (
-  <a href={href({ page: 'presentation', id })} className="inline-flex items-center gap-1 text-sm no-underline text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300">
+  <AppButton variant="secondary" href={href({ page: 'presentation', id })} className="h-8! touch:h-11! px-3! text-[13px] inline-flex items-center gap-1">
     {t('event.openPresentation')}
     <ChevronRightIcon className="size-3.5" />
-  </a>
+  </AppButton>
 );
 
 /**
@@ -111,7 +113,7 @@ export function EventProgram({ page }: { page: EventPage }) {
   return (
     <section aria-label={t('event.program')} className="space-y-1.5">
       {dialog}
-      <div className="flex items-baseline justify-between pr-4">
+      <div className="flex items-center justify-between pr-4">
         <h2 className={CAPTION}>{t('event.program')}</h2>
         {presentationId && openPresentation(presentationId)}
       </div>

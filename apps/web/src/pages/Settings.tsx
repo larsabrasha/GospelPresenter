@@ -9,7 +9,8 @@ import { getTheme, setTheme, type ThemeChoice } from '../ui/theme.ts';
 import { autoOutputsSetting, setAutoOutputsSetting } from '../live/autoOutputs.ts';
 import { PLAYFUL_PAUSED, setPlayful, usePlayful } from '../ui/playful.ts';
 import { StorageRow } from './Storage.tsx';
-import { Profile } from './settings/Profile.tsx';
+import { AccountRow, ListRows } from './settings/AccountPages.tsx';
+import { SuperModeGroup } from './settings/Profile.tsx';
 import type { Me } from '@gp/core';
 
 /** Slå på utgångar automatiskt (live/autoOutputs.ts): in the desktop app only, where an output goes to a display. */
@@ -113,36 +114,37 @@ function LanguageRow() {
   );
 }
 
-/** Konto: the ways to sign in, which the picture's menu held before 2.0, and the bug reports the user sent. */
-function Account() {
+/** The bug reports the user sent, with how many answers are unread. */
+function ReportsRow() {
   const unread = useUnreadReplies();
   return (
-    <Group title={t('settings.account')}>
-      <OpeningRow label={t('logins.title')} href={href({ page: 'logins', error: null })} />
+    <Group>
       <OpeningRow label={t('myReports.title')} value={unread ? t('reports.unread', { n: unread }) : undefined} href={href({ page: 'myReports' })} />
     </Group>
   );
 }
 
 /**
- * "Mina inställningar" (Pages/Settings.razor), as grouped rows (ui/Group.tsx): one's name and address (and
- * superadminläge, for a Superadmin), the colour theme and the language of this device, its storage (a page of its own)
- * and what it does with its displays, and the ways to sign in. The version is under Om Gospel Presenter.
+ * "Mina inställningar" (Pages/Settings.razor), as grouped rows (ui/Group.tsx), what is changed most first (Lars,
+ * 2026-12-13: the page was busy, and the colour theme last): the account as a row, opening its page (name, address,
+ * ways to sign in, devices); the colour theme and the language of this device; one's calendar links and MCP keys, each a
+ * row with its count and a page of its own; this device's storage and switches; one's bug reports; and superadminläge,
+ * for a Superadmin. No list and no red button on this page. The version is under Om Gospel Presenter.
  */
-export function Settings({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
+export function Settings({ me }: { me: Me }) {
   return (
     <PageContainer>
       <PageHeader title={t('nav.settings')} />
       <div className="space-y-6">
-        <Profile me={me} onMe={onMe} />
-        <Group title={t('settings.theme')}>
-          <ThemePicker />
-        </Group>
+        <AccountRow me={me} />
         <Group footer={t('settings.themeDescription')}>
+          <ThemePicker />
           <LanguageRow />
         </Group>
+        <ListRows me={me} />
         <DeviceGroup />
-        <Account />
+        <ReportsRow />
+        <SuperModeGroup me={me} />
       </div>
     </PageContainer>
   );

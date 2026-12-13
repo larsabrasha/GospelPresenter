@@ -428,6 +428,30 @@ test('Lokaler: a room made under Inställningar is taken by an event, and anothe
   await expect(page.getByRole('link', { name: /^Bön/ })).toContainText('Lillsalen');
 });
 
+test("Tabell has a column Lokal after the event, with where it is, once an event shown has a place", async () => {
+  // Arrange: Fika in Stora salen, written as its place.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openCalendar(page);
+  await startPage(page).click();
+  await newEventFrom(page, /^Tom händelse/, 'Fika');
+  await page.getByTestId('event-place').getByRole('button').click();
+  const where = page.getByRole('dialog', { name: 'Plats' });
+  await where.getByLabel('Plats').fill('Stora salen');
+  await where.getByLabel('Plats').blur();
+  await where.getByRole('button', { name: 'Stäng', exact: true }).first().click();
+
+  // Act
+  await openCalendar(page);
+  await page.getByRole('radio', { name: 'Tabell' }).click();
+
+  // Assert
+  const table = page.getByRole('table');
+  await expect(table.getByRole('columnheader')).toHaveText(['Datum och tid', 'Händelse', 'Lokal', 'Presentation']);
+  await expect(table.getByRole('row').filter({ hasText: 'Fika' })).toContainText('Stora salen');
+});
+
 test('Nollställ on an iPhone empties the end time: the field has no value attribute to go back to', async () => {
   // Arrange: an event 11–12.
   host = await launch();

@@ -319,8 +319,9 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Lista's column is 720 px with the container's 12 px padding inside it; here the padding is the column's own, so
   // the heading stays put as the views change (Lars, 2026-12-07). `mx-auto` for a block, where `self-center` does nothing.
   const column = wide ? 'w-full sm:w-180 sm:px-3 self-center mx-auto' : '';
-  // Tabell as tall as the page's room under the heading, scrolling itself (CalendarTable).
-  const sheet = view === 'table' && wide;
+  // Tabell as tall as the page's room under the heading, scrolling itself (CalendarTable), and so is a computer's Vecka,
+  // its hours scrolling under its days' names (WeekView).
+  const sheet = (view === 'table' || (view === 'week' && !phone)) && wide;
   return (
     // Back from an event, each view where it was (keepScroll.ts).
     <PageContainer scrollPart={view}maxWidthClass={wide ? (view === 'table' ? 'sm:w-full' : 'sm:w-full max-w-[1600px]') : undefined} className={sheet ? 'h-full' : undefined}>

@@ -7,7 +7,8 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { copyText } from '../../ui/copyText.ts';
 import { CopyField } from '../../ui/CopyField.tsx';
 import { Dialog, DialogButtons, useConfirm } from '../../ui/Dialog.tsx';
-import { ACTION_ROW, Group, GROUP_ROW, SMALL_DANGER } from '../../ui/Group.tsx';
+import { ACTION_ROW, Group, GROUP_ROW, TAP_ROW } from '../../ui/Group.tsx';
+import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
 import { useServerBase } from '../../ui/serverBase.ts';
 import { useToast } from '../../ui/Toast.tsx';
@@ -15,7 +16,7 @@ import { useToast } from '../../ui/Toast.tsx';
 const day = (ms: number) => new Date(ms).toLocaleDateString(locale());
 
 /** The user's keys, or why they cannot be shown. Online only: keys are not synced. */
-async function fetchKeys(): Promise<McpKeyRow[] | string> {
+export async function fetchKeys(): Promise<McpKeyRow[] | string> {
   try {
     const r = await api<McpKeyRow[]>('GET', '/api/auth/mcp-keys');
     return r.error ? errorText(r) : r.body;
@@ -92,23 +93,24 @@ export function McpKeys() {
   const full = Array.isArray(keys) && keys.length >= MCP_LIMITS.keysPerUser;
   return (
     <>
-      <Group title={t('mcp.title')} footer={t('mcp.footer')}>
+      <Group footer={t('mcp.footer')}>
         {typeof keys === 'string' && <div className={`${GROUP_ROW} text-red-500 dark:text-red-400`}>{keys}</div>}
         {Array.isArray(keys) && keys.length === 0 && <div className={`${GROUP_ROW} text-stone-500 dark:text-stone-400`}>{t('mcp.none')}</div>}
         {Array.isArray(keys) && keys.length > 0 && (
           <ul aria-label={t('mcp.title')} className="flex flex-col [&>li+li]:border-t-[0.5px] [&>li+li]:border-separator">
+            {/* A key is a row that asks to delete it, as a signed-in device asks to sign it out (Lars, 2026-12-13). */}
             {keys.map((k) => (
-              <li key={k.id} className={GROUP_ROW}>
-                <div className="flex-1 min-w-0">
-                  <div className="truncate">
-                    <span className="font-medium">{k.name}</span> <span className="text-stone-500 dark:text-stone-400">{k.orgName}</span>
+              <li key={k.id} aria-label={k.name}>
+                <AppButton variant="plain" className={TAP_ROW} onClick={() => remove(k)}>
+                  <div className="flex-1 min-w-0">
+                    <div className="truncate">
+                      <span className="font-medium">{k.name}</span> <span className="text-stone-500 dark:text-stone-400">{k.orgName}</span>
+                    </div>
+                    <div className="text-xs text-stone-500 dark:text-stone-400">
+                      {k.lastUsedAt === null ? t('mcp.datesUnused', { created: day(k.createdAt) }) : t('mcp.dates', { created: day(k.createdAt), used: day(k.lastUsedAt) })}
+                    </div>
                   </div>
-                  <div className="text-xs text-stone-500 dark:text-stone-400">
-                    {k.lastUsedAt === null ? t('mcp.datesUnused', { created: day(k.createdAt) }) : t('mcp.dates', { created: day(k.createdAt), used: day(k.lastUsedAt) })}
-                  </div>
-                </div>
-                <AppButton variant="plain" className={SMALL_DANGER} onClick={() => remove(k)}>
-                  {t('common.delete')}
+                  <ChevronRightIcon className="size-4 shrink-0 text-stone-400 dark:text-stone-600" />
                 </AppButton>
               </li>
             ))}

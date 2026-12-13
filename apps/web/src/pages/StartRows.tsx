@@ -14,15 +14,16 @@ import { fullDate, tileOf } from './dashboard.ts';
 // did not say it as plainly), and no number of items; what has no date folded into one row.
 
 /**
- * The line under a row's name: "Idag" first on today's, darker and bolder than the time after it, not red (Lars,
- * 2026-11-30: red is "Visas just nu"'s), then what is given.
+ * The line under a row's name: "Idag" first on today's, then what is given. Not red (Lars, 2026-11-30: red is "Visas
+ * just nu"'s); a small blue badge, as a label, so today's rows are found down the list (Lars, 2026-12-13, variant B of
+ * a mockup; before, only darker and bolder than the time).
  */
 export function withToday(isToday: boolean, ...parts: (string | null | undefined | false)[]): ReactNode {
   const rest = parts.filter(Boolean).join(' · ');
   if (!isToday) return rest || undefined;
   return (
     <>
-      <span className="font-semibold text-stone-700 dark:text-stone-200">{t('presentations.today')}</span>
+      <span className="inline-block px-1.5 rounded-full bg-sky-500 text-white text-[11px] font-semibold leading-[1.6] align-[1px]">{t('presentations.today')}</span>
       {rest && ` · ${rest}`}
     </>
   );

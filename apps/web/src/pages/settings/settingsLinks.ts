@@ -164,7 +164,7 @@ const shown = (r: Row, role: Role, host: boolean) => (r.id !== 'devices' || host
 const linkOf = ({ id: _, ...link }: Row): SettingsLink => link;
 
 /** The profile cell at the top: Mina inställningar, and its sign-in methods under it. */
-export const MINE: Pick<SettingsLink, 'route' | 'pages'> = { route: { page: 'settings' }, pages: ['settings', 'logins', 'storage', 'myReports', 'myReport'] };
+export const MINE: Pick<SettingsLink, 'route' | 'pages'> = { route: { page: 'settings' }, pages: ['settings', 'account', 'calendarLinks', 'aiKeys', 'logins', 'storage', 'myReports', 'myReport'] };
 
 /** The groups of the list: a row the user may not open is left out (as the pages refuse them), and so is an empty group. */
 export function settingsGroups(me: Pick<Me, 'role'>, host: boolean): SettingsGroup[] {

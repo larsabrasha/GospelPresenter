@@ -151,7 +151,8 @@ with the new role, and a removed user's next request gets 401. A signed-in devic
 its own database with no network; when the server refuses it, sync stops, local edits wait, and a
 strip under the top bar asks it to sign in again (SYNC-A15).
 
-**Inloggade enheter** (D23; Lars, 2026-12-11), under Mina inställningar: the person's devices, one row per sign-in
+**Inloggade enheter** (D23; Lars, 2026-12-11), on one's account page (the row at the top of Mina inställningar; Lars,
+2026-12-13): the person's devices, another device tapped asking to sign it out, one row per sign-in
 (`GET /api/auth/sessions`, `apps/server/src/global/sessions.ts`). Switching organisation makes a new session of the same
 sign-in (`switchOrg`), named by `sessions.sign_in_id` (global schema 17), so a device shows once, with the organisations
 it acts in. A sign-in is listed while a session of it still lets the device in: not ended, used within the idle limit,

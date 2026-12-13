@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Children, useState, type ReactNode } from 'react';
 import { type Display, displayCode, FIELD_RULES } from '@gp/core';
 import { useData, useDb } from '../db/react.tsx';
 import { listDisplays } from '../db/queries.ts';
@@ -159,14 +159,18 @@ function OutputRow({ icon, name, line, status, live, label, onOpen }: { icon: Re
   );
 }
 
-/** A group's rows: its outputs, a grey line when there is none, and the row that adds one. */
-/** A group of outputs with its row that adds one; empty, the row alone, as iOS's Settings has it (Lars, 2026-11-07). */
+/**
+ * A group of outputs with its row that adds one; empty, the row alone, as iOS's Settings has it (Lars, 2026-11-07).
+ * An empty list is left out, else the group's hairline between its children drew one over the row (Lars, 2026-12-13).
+ */
 function OutputGroup({ title, label, add, onAdd, children }: { title: string; label: string; add: string; onAdd: () => void; children: ReactNode }) {
   return (
     <Group title={title}>
-      <ul aria-label={label} className="flex flex-col [&>li+li]:border-t-[0.5px] [&>li+li]:border-separator">
-        {children}
-      </ul>
+      {Children.count(children) > 0 && (
+        <ul aria-label={label} className="flex flex-col [&>li+li]:border-t-[0.5px] [&>li+li]:border-separator">
+          {children}
+        </ul>
+      )}
       <AppButton variant="plain" className={ACTION_ROW} onClick={onAdd}>
         <span className="flex items-center gap-2">
           <PlusIcon className="size-4" />

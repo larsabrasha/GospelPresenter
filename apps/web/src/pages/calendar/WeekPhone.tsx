@@ -1,12 +1,14 @@
+import { useLayoutEffect, useRef } from 'react';
 import { locale, t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { CARD } from '../../ui/List.tsx';
 import { StickyBar } from '../../ui/PageContainer.tsx';
+import { cameBack } from '../../ui/router.ts';
 import { TRACK, useSwipe } from '../../ui/swipe.ts';
 import type { EventRow } from './data.ts';
 import { AllDay, DayColumn, HourLabels, type Look } from './WeekDay.tsx';
 import { WeekNav } from './WeekNav.tsx';
-import { addDays, dayOf, hoursOf, mondayOf, weekday, weekdayColour, weekDays, type Day } from './week.ts';
+import { addDays, dayOf, mondayOf, morningOf, weekday, weekdayColour, weekDays, type Day } from './week.ts';
 
 // Vecka on a phone (docs/planning.md, "Vecka"): the week as a strip of days, the day picked under it, as iOS's Calendar
 // shows them. Both are swiped (Lars, 2026-12-10, as iOS's): the strip to the week before or after, the same weekday
@@ -58,8 +60,20 @@ export function WeekPhone({ rows, date, onDate, onWeek, today, hidden, look, now
   const week = mondayOf(date);
   const days = (d: string) => dayOf(rows, d, hidden);
   const weeks = [-7, 0, 7].map((by) => addDays(week, by));
-  // The hours of the three weeks the rows hold, so a day swiped in has the same as the one it replaces.
-  const { start, end } = hoursOf(weeks.flatMap(weekDays).map(days));
+  // The whole day, 00–24, the page scrolled to the morning of the three weeks the rows hold as Vecka opens, under the
+  // strip (Lars, 2026-12-13, as iOS's Calendar); not when coming back, which keeps its place (keepScroll.ts).
+  const root = useRef<HTMLDivElement>(null);
+  const morning = useRef<HTMLDivElement>(null);
+  const hour = morningOf(weeks.flatMap(weekDays).map(days));
+  useLayoutEffect(() => {
+    const anchor = morning.current;
+    const bar = root.current?.firstElementChild;
+    let scroller = root.current?.parentElement ?? null;
+    while (scroller && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement;
+    if (!anchor || !bar || !scroller || cameBack()) return;
+    scroller.scrollTop += anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top - bar.getBoundingClientRect().height - 8;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as Vecka opens; a day swiped to keeps the place.
+  }, []);
   /** To a day, its week shown with it. */
   const go = onDate;
   const { track: weekTrack, area: weekArea } = useSwipe((by) => go(addDays(date, 7 * by)));
@@ -67,7 +81,7 @@ export function WeekPhone({ rows, date, onDate, onWeek, today, hidden, look, now
   // Out to the screen's edges (the column's `p-3`), as a page slides in from the edge.
   const edge = '-mx-3 px-3';
   return (
-    <div className="space-y-3">
+    <div ref={root} className="space-y-3">
       {/* The week and its days stay at the top while the day's hours scroll under them (Lars, 2026-12-10), as iOS's
           Calendar keeps its strip of days. */}
       <StickyBar>
@@ -95,9 +109,10 @@ export function WeekPhone({ rows, date, onDate, onWeek, today, hidden, look, now
                     <AllDay date={d} day={day} look={look} />
                   </div>
                 )}
-                <div className="grid grid-cols-[3rem_minmax(0,1fr)]">
-                  <HourLabels start={start} end={end} row={44} />
-                  <DayColumn date={d} day={day} look={look} start={start} end={end} row={44} now={d === today ? now : null} onSlot={onSlot} />
+                <div className="relative grid grid-cols-[3rem_minmax(0,1fr)]">
+                  {by === 0 && <div ref={morning} aria-hidden className="absolute inset-x-0 h-0" style={{ top: hour * 44 }} />}
+                  <HourLabels start={0} end={24} row={44} />
+                  <DayColumn date={d} day={day} look={look} start={0} end={24} row={44} now={d === today ? now : null} onSlot={onSlot} />
                 </div>
               </section>
             );

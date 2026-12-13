@@ -338,7 +338,9 @@ trash) → back to list. Unknown id → redirect to list. Showing an overlay liv
 ### 5. Trash — `/trash` (`S/Pages/Trash.razor`)
 2.0 (Lars, 2026-11-02): one trash, a row of its own in Inställningar's list (after the groups, before Om Gospel
 Presenter), opening in Inställningar's dialog with every kind; `?kind=` still chooses the filter first. No page has a
-Papperskorg button of its own.
+Papperskorg button of its own. The filter's kinds as the app has them (Lars, 2026-12-13): Händelser, Presentationer,
+then the libraries in Inställningar's order (Sånger, Bilder, Ljudfiler, Videor, Bildspel), the templates last
+(Händelsemallar, Presentationsmallar).
 Any signed-in user. Back link to `/`. Opening triggers a best-effort purge of expired rows (> 30 days)
 for each kind the caller manages, then lists every trashed row of the kinds the caller may *manage*
 (ManagePresentations, ManageTemplates, ManageSongs, ManageOrganizationImages,

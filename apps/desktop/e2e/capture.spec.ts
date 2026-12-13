@@ -289,6 +289,8 @@ test('capture every page', async () => {
     ['trash', '/trash'],
     ['profile-menu', '/', (p) => p.getByTestId('me').click()],
     ['settings', '/settings'],
+    ['account', '/account'],
+    ['calendar-links', '/calendar-links'],
     ['profile', '/logins'],
     ['admin', '/admin'],
     ['songs', '/admin/songs'],

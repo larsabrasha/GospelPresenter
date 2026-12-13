@@ -63,6 +63,7 @@ import { PageDialog } from './ui/Dialog.tsx';
 import { TopBar } from './TopBar.tsx';
 import { SuperModeLine } from './SuperModeLine.tsx';
 import { SettingsLayout } from './pages/settings/SettingsLayout.tsx';
+import { Account, AiKeys, CalendarLinks } from './pages/settings/AccountPages.tsx';
 import { settingsGroups } from './pages/settings/settingsLinks.ts';
 import { ShortcutHelp } from './ui/ShortcutHelp.tsx';
 import { PageContainer } from './ui/PageContainer.tsx';
@@ -141,7 +142,10 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
   const admin = (
     <>
       {(route.page === 'songs' || route.page === 'admin') && <Songs />}
-      {route.page === 'settings' && <Settings me={me} onMe={onMe} />}
+      {route.page === 'settings' && <Settings me={me} />}
+      {route.page === 'account' && <Account me={me} onMe={onMe} />}
+      {route.page === 'calendarLinks' && <CalendarLinks me={me} />}
+      {route.page === 'aiKeys' && (me.mcp ? <AiKeys /> : <Refused text={t('error.forbidden')} />)}
       {route.page === 'logins' && <Logins error={route.error} />}
       {route.page === 'storage' && <Storage />}
       {route.page === 'myReports' && <MyBugReports />}
@@ -310,6 +314,9 @@ function settingsPageTitle(route: Route, me: Me, host: boolean): string {
   if (route.page === 'admin') return t('nav.admin');
   if (route.page === 'settings') return t('nav.settings');
   if (route.page === 'trash') return t('trash.title');
+  if (route.page === 'account') return me.name;
+  if (route.page === 'calendarLinks') return t('calendarFeeds.title');
+  if (route.page === 'aiKeys') return t('mcp.title');
   if (route.page === 'logins') return t('logins.title');
   if (route.page === 'storage') return t('storage.title');
   if (route.page === 'myReports') return t('myReports.title');
@@ -338,7 +345,8 @@ function settingsBack(route: Route): { href: string; label: string } | undefined
     : route.page === 'org' ? { page: 'orgs' }
     : route.page === 'report' ? { page: 'reports' }
     : route.page === 'myReport' ? { page: 'myReports' }
-    : route.page === 'logins' || route.page === 'storage' || route.page === 'myReports' ? { page: 'settings' }
+    : route.page === 'logins' ? { page: 'account' }
+    : route.page === 'account' || route.page === 'calendarLinks' || route.page === 'aiKeys' || route.page === 'storage' || route.page === 'myReports' ? { page: 'settings' }
     : { page: 'admin' };
   return { href: href(up), label: t('common.back') };
 }

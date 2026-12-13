@@ -286,24 +286,25 @@ export function TopBar({ me, warnings }: { me: Me; warnings: boolean }) {
         {/* Cut short where the bar is too narrow (a phone-wide Mac window, its traffic lights at the left), never under
             Beta. */}
         {phone ? (
-          <div className="flex items-center gap-3 min-w-0">
-            <a href={href({ page: 'presentations' })} data-testid="home" className="min-w-0 text-[17px] font-semibold text-stone-900 dark:text-stone-100 truncate no-underline">
-              {church}
-            </a>
+          // The church's name and Beta the way to the start page, as a computer's (Lars, 2026-12-13).
+          <a href={href({ page: 'presentations' })} data-testid="home" className="flex items-center gap-3 min-w-0 no-underline">
+            <span data-testid="church-name" className="min-w-0 text-[17px] font-semibold text-stone-900 dark:text-stone-100 truncate">{church}</span>
             {beta}
-          </div>
+          </a>
         ) : (
-          <div className="flex items-center gap-3 min-w-0">
-            <a href={href({ page: 'presentations' })} data-testid="home" className="flex items-center gap-2 shrink-0 text-sky-500 hover:text-sky-600 no-underline">
+          // The logo, the name, Beta and the church's name one way to the start page (Lars, 2026-12-13: the logo alone
+          // was).
+          <a href={href({ page: 'presentations' })} data-testid="home" className="group/home flex items-center gap-3 min-w-0 no-underline">
+            <span className="flex items-center gap-2 shrink-0 text-sky-500 group-hover/home:text-sky-600">
               <LogoIcon className="size-6 shrink-0" />
               <span className="text-sm font-semibold uppercase tracking-wide whitespace-nowrap">
-                <span className="text-sky-500">Gospel</span> <span className="text-sky-400">Presenter</span>
+                <span className="text-sky-500 group-hover/home:text-sky-600">Gospel</span> <span className="text-sky-400 group-hover/home:text-sky-500">Presenter</span>
               </span>
-            </a>
+            </span>
             {beta}
             <span aria-hidden="true" className="w-px h-5 shrink-0 bg-separator" />
-            <span className="min-w-0 text-[15px] font-semibold text-stone-900 dark:text-stone-100 truncate">{church}</span>
-          </div>
+            <span data-testid="church-name" className="min-w-0 text-[15px] font-semibold text-stone-900 dark:text-stone-100 truncate">{church}</span>
+          </a>
         )}
         <span className="flex-1" />
         <BarEnd me={me} cog={!phone} />

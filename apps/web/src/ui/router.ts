@@ -11,8 +11,12 @@ import { movedPage } from '../newBuild.ts';
 // (`isAdminPage`, `closeAdmin`; docs/layout-2-0.md). Secrets stay in the
 // fragment, which no server sees: an invite is `/invite#{token}`.
 
-/** The kinds the trash holds so far, in the order the filter shows them (spec 03 section 5). */
-export const TRASH_KINDS = ['Presentation', 'Template', 'Song', 'Image', 'Audio', 'Video', 'Slide', 'Event', 'EventTemplate'] as const;
+/**
+ * The kinds the trash holds so far, in the order the filter shows them (spec 03 section 5): as the app has them, the
+ * start page's events and presentations first, the libraries in Inställningar's order, the templates last (Lars,
+ * 2026-12-13).
+ */
+export const TRASH_KINDS = ['Event', 'Presentation', 'Song', 'Image', 'Audio', 'Video', 'Slide', 'EventTemplate', 'Template'] as const;
 export type TrashKind = (typeof TRASH_KINDS)[number];
 
 export type Route =
@@ -93,6 +97,12 @@ export type Route =
   | { page: 'orgSettings' }
   /** The user's own settings on this device: the colour theme. */
   | { page: 'settings' }
+  /** One's account under Mina inställningar: name, address, ways to sign in and the devices signed in. */
+  | { page: 'account' }
+  /** One's own calendar links under Mina inställningar (docs/planning.md, "Calendar feeds"). */
+  | { page: 'calendarLinks' }
+  /** One's own MCP keys under Mina inställningar (docs/mcp.md). */
+  | { page: 'aiKeys' }
   /** The signed-in user's own ways to sign in; `error` when linking Google was refused. */
   | { page: 'logins'; error: string | null }
   /** Lagring under Mina inställningar: what this device keeps, offline and in its cache. */
@@ -200,6 +210,9 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
   if (first === 'display') return { page: 'display', id: query.get('id'), name: query.get('name'), token: query.get('token') };
   if (first === 'logins') return { page: 'logins', error: query.get('error') };
   if (first === 'settings') return { page: 'settings' };
+  if (first === 'account') return { page: 'account' };
+  if (first === 'calendar-links') return { page: 'calendarLinks' };
+  if (first === 'mcp-keys') return { page: 'aiKeys' };
   if (first === 'storage') return { page: 'storage' };
   if (first === 'my-reports') return id ? { page: 'myReport', id } : { page: 'myReports' };
   if (first === 'songs') return { page: 'songs' };
@@ -212,7 +225,7 @@ const ADMIN_PAGES = new Set<Route['page']>(['songs', 'users', 'devices', 'bibles
 export const SONG_PAGES = ['songHistory', 'songArrangements', 'songArrangement', 'songMaterials'] as const satisfies Route['page'][];
 
 /** Inställningar's pages: those under `/admin/` and Mina inställningar, which open over the page the user was on. */
-const ADMIN_DIALOG_PAGES = new Set<Route['page']>([...ADMIN_PAGES, 'admin', 'orgs', 'org', 'reports', 'report', 'song', ...SONG_PAGES, 'user', 'overlay', 'customSlide', 'theme', 'bible', 'orgSettings', 'settings', 'logins', 'storage', 'myReports', 'myReport', 'trash']);
+const ADMIN_DIALOG_PAGES = new Set<Route['page']>([...ADMIN_PAGES, 'admin', 'orgs', 'org', 'reports', 'report', 'song', ...SONG_PAGES, 'user', 'overlay', 'customSlide', 'theme', 'bible', 'orgSettings', 'settings', 'account', 'calendarLinks', 'aiKeys', 'logins', 'storage', 'myReports', 'myReport', 'trash']);
 
 export function isAdminPage(r: Route): boolean {
   return ADMIN_DIALOG_PAGES.has(r.page);
@@ -319,6 +332,10 @@ export function href(r: Route): string {
       return '/my-reports';
     case 'myReport':
       return `/my-reports/${encodeURIComponent(r.id)}`;
+    case 'calendarLinks':
+      return '/calendar-links';
+    case 'aiKeys':
+      return '/mcp-keys';
     case 'logins':
       return r.error ? `/logins?error=${encodeURIComponent(r.error)}` : '/logins';
     default:

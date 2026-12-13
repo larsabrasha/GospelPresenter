@@ -246,7 +246,7 @@ test("in a phone-wide Mac window the church's name is cut short beside Beta, nev
 
   // Assert: the name ends before the badge begins, and is cut short.
   const bar = page.locator('[data-window-bar]');
-  const home = bar.getByTestId('home');
+  const home = bar.getByTestId('church-name');
   const name = (await home.boundingBox())!;
   const beta = (await bar.getByText('Beta', { exact: true }).boundingBox())!;
   expect(name.x + name.width).toBeLessThanOrEqual(beta.x);

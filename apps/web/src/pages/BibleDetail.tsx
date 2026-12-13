@@ -13,6 +13,7 @@ import { CheckIcon } from '../ui/icons.tsx';
 import { DetailHeader, PageContainer } from '../ui/PageContainer.tsx';
 import { href, navigate } from '../ui/router.ts';
 import { useToast } from '../ui/Toast.tsx';
+import { formatBytes } from '../ui/formatBytes.ts';
 
 /** Whether this device keeps a translation's text, in a word: for the list's row and the switch's line. */
 export function offlineLine(b: InstalledBible, host: boolean): string | null {
@@ -46,6 +47,8 @@ export function BibleDetail({ id }: { id: string }) {
       </PageContainer>
     );
 
+  // How much its text takes on this device, as Lagring tells a presentation's (Lars, 2026-12-13).
+  const size = bible.stored && bible.storedBytes > 0 ? formatBytes(bible.storedBytes) : undefined;
   const keep = async (on: boolean) => {
     if (keeping) return;
     setKeeping(true);
@@ -82,14 +85,17 @@ export function BibleDetail({ id }: { id: string }) {
         <Group>
           <p className={GROUP_ROW}>
             <span>{t('bibles.offline')}</span>
-            <CheckIcon className="size-4 text-sky-500" />
+            <span className="flex items-center gap-2 text-stone-500 dark:text-stone-400 tabular-nums">
+              {size}
+              <CheckIcon className="size-4 text-sky-500" />
+            </span>
           </p>
         </Group>
       ) : (
         <Group footer={!status || persistent ? undefined : t('bibles.offlineUnavailable')}>
           <SwitchRow
             title={t('bibles.offline')}
-            description={bible.kept && !bible.stored ? t('bibles.fetching') : undefined}
+            description={bible.kept && !bible.stored ? t('bibles.fetching') : size ? t('bibles.storedSize', { size }) : undefined}
             checked={bible.kept}
             disabled={!persistent || keeping}
             onChange={(on) => void keep(on)}

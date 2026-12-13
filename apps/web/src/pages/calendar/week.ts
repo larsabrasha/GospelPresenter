@@ -1,5 +1,5 @@
 import { locale, t } from '../../i18n.ts';
-import type { EventRow } from './data.ts';
+import type { EventRow, ListRow } from './data.ts';
 
 // Vecka on the start page (docs/planning.md, "Vecka"; Lars, 2026-11-30): the week's days, and each day's events laid
 // out as a calendar lays them: an event in two rooms is one block, in its calendar's colour (docs/calendars.md; Lars,
@@ -64,9 +64,12 @@ export const groupTitle = (monday: string, today: string) => (monday ? weekTitle
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
+/** An event as Vecka has it: Lista's row, with its filled fields for its card (WeekHoverCard.tsx), or a bare one. */
+export type WeekEvent = EventRow & Partial<Pick<ListRow, 'filled'>>;
+
 /** An event's block on one day: from and to in minutes of the day, its lane among those beside it. */
 export interface Block {
-  event: EventRow;
+  event: WeekEvent;
   /** The first of `rooms`. */
   room: string;
   /** The event's rooms that are shown, or [NO_ROOM]. */
@@ -81,7 +84,7 @@ export interface Block {
 
 /** What day `date` holds of the events shown: those without a time (all day), and the blocks of the rest. */
 export interface Day {
-  allDay: { event: EventRow; room: string }[];
+  allDay: { event: WeekEvent; room: string }[];
   blocks: Block[];
 }
 
@@ -91,10 +94,13 @@ export const shownRooms = (e: Pick<EventRow, 'rooms'>, hidden: ReadonlySet<strin
 
 /**
  * Day `date` of `events`, the rooms in `hidden` left out. An event without an end lasts an hour; one that goes on to
- * another day runs to midnight, and from midnight on the days after.
+ * another day runs to midnight, and from midnight on the days after, as Apple's Calendar, Google's and Outlook show it.
+ * One that ends at 00:00 is not on the day it ends (Lars, 2026-12-13: a Friday evening to midnight was drawn on the
+ * Saturday too, as a block from 00:00 to 00:00).
  */
-export function dayOf(events: EventRow[], date: string, hidden: ReadonlySet<string>): Day {
-  const on = events.filter((e) => e.date && e.date <= date && date <= (e.endDate ?? e.date));
+export function dayOf(events: WeekEvent[], date: string, hidden: ReadonlySet<string>): Day {
+  const endsAtMidnight = (e: WeekEvent) => !!e.time && e.endTime === '00:00' && !!e.endDate && e.endDate !== e.date && e.endDate === date;
+  const on = events.filter((e) => e.date && e.date <= date && date <= (e.endDate ?? e.date) && !endsAtMidnight(e));
   const allDay = on.filter((e) => !e.time).flatMap((event) => shownRooms(event, hidden).slice(0, 1).map((room) => ({ event, room })));
   const blocks: Block[] = [];
   for (const event of on.filter((e) => e.time)) {
@@ -131,12 +137,13 @@ export function dayOf(events: EventRow[], date: string, hidden: ReadonlySet<stri
   return { allDay, blocks };
 }
 
-/** The hours a week shows: 08–22, wider when an event begins earlier or ends later. */
-export function hoursOf(days: Day[]): { start: number; end: number } {
-  const blocks = days.flatMap((d) => d.blocks);
-  const start = Math.min(8, ...blocks.map((b) => Math.floor(b.from / 60)));
-  const end = Math.max(22, ...blocks.map((b) => Math.ceil(b.to / 60)));
-  return { start, end };
+/**
+ * The hour a week opens scrolled to: 07, or earlier when an event begins earlier (Lars, 2026-12-13: the whole day, as
+ * Apple's Calendar shows it, opened at the morning). An event going on from the day before begins no day's hours.
+ */
+export function morningOf(days: Day[]): number {
+  const starts = days.flatMap((d) => d.blocks).filter((b) => b.from > 0).map((b) => Math.floor(b.from / 60));
+  return Math.min(7, ...starts);
 }
 
 /** A day's short name ("mån"), over its column or in a phone's strip. */

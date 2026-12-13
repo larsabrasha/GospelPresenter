@@ -252,9 +252,12 @@ once the card has scrolled away. On a computer, and on an iPad held upright (fro
 the `split` variant; Lars, 2026-11-02), as macOS's and iPadOS's Settings: the same list at the
 left, the page at the right. It stays a dialog over the page the user is on (on a phone as iOS's page sheet: it slides up to a little under the top, its top corners rounded, the page dimmed behind it; Lars, 2026-11-03); the
 list replaces the dialog's side menu. Mina inställningar is grouped rows as iOS's Settings (`ui/Group.tsx`; Lars,
-2026-11-02: no box around each choice): Färgtema as three small window pictures side by side, the chosen one ringed
-(macOS's Appearance, iOS's Display & Brightness); Språk as a row with a pop-up menu; Den här enheten with a row
-Lagring (›, no size: Lars, 2026-11-03) and, in the desktop app, its switch; and Konto. Lagring is a page of its
+2026-11-02: no box around each choice), what is changed most first and no list or red button on it (Lars, 2026-12-13):
+the account as a row (initials, name, address ›) opening its page (Profil, Inloggningsmetoder, Inloggade enheter);
+Färgtema as three small window pictures side by side, the chosen one ringed (macOS's Appearance, iOS's Display &
+Brightness), and Språk as a row with a pop-up menu, in one group; Kalenderlänkar and MCP, each with its count and a page
+of its own; Den här enheten with a row Lagring (›, no size: Lars, 2026-11-03) and, in the desktop app, its switch; Mina
+felrapporter; and Superadminläge last, for a Superadmin. Lagring is a page of its
 own, as iOS's iPhone-lagring under Allmänt (Lars, 2026-11-03): the switch Spara kommande presentationer offline, Sparat
 offline and Cache, each a group, with short texts and no row the user cannot act on;
 a device that keeps nothing between reloads says so once, under the switch. The other pages of settings follow it: Organisationens inställningar's remote control is a row with a pop-up

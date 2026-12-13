@@ -15,6 +15,9 @@ export const GROUP_ROW = 'flex items-center justify-between gap-3 px-4 min-h-11 
 /** An action as a row of a group, in sky, as iOS's ("Rensa cache", "Skapa inbjudningslänk"). */
 export const ACTION_ROW = `${GROUP_ROW} w-full text-left text-sky-600 dark:text-sky-400 cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06] disabled:text-stone-400 dark:disabled:text-stone-500 disabled:cursor-default disabled:hover:bg-transparent`;
 
+/** A whole row that opens or asks something, in the text's colour, as iOS's rows with a chevron. */
+export const TAP_ROW = `${GROUP_ROW} w-full text-left no-underline text-inherit cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]`;
+
 /** A destructive action as a group of its own, red and centred, as iOS's "Radera …". */
 export const DANGER_ROW =
   `danger-row ${GROUP_ROW} w-full justify-center text-red-600 dark:text-red-400 cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06] ` +
@@ -83,7 +86,7 @@ export function OpeningRow({ label, value, onClick, href, testId, icon }: { labe
       variant="plain"
       {...(href ? { href } : { onClick })}
       data-testid={testId}
-      className={`${GROUP_ROW} w-full text-left no-underline text-inherit cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]`}
+      className={TAP_ROW}
     >
       <span className="shrink-0 flex items-center gap-3">
         {icon && (

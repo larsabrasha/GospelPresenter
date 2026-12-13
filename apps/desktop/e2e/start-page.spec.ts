@@ -519,3 +519,20 @@ test('the start page opened anew, not gone back to, starts at its top', async ()
   // Assert
   await expect(page.getByRole('link', { name: /^Samling 1\b/ })).toBeInViewport();
 });
+
+test('the start page’s round buttons at its top are 36 px high on a computer, as ‹ and × are: +, the views and the capsule', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Gudstjänst', '2036-11-01'); // the views show once there is something to show
+
+  // Act
+  await openPresentations(page);
+
+  // Assert: one size for every round button of a page's top (Lars, 2026-12-13: 32, 36 and 44 px before).
+  const height = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().height);
+  expect(await height(page.getByRole('button', { name: 'Ny', exact: true }))).toBe(36);
+  expect(await height(page.getByRole('radiogroup').filter({ has: page.getByRole('radio', { name: 'Vecka' }) }))).toBe(36);
+  expect(await height(page.getByRole('button', { name: 'Fler val', exact: true }))).toBe(36);
+});

@@ -3,7 +3,7 @@
 // which holds only the events that are Publik. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { closeAdmin, openAdmin, openPresentations, setUpHost, startPage, newEventFrom } from './flows.ts';
+import { closeAdmin, openAdmin, openMine, openPresentations, setUpHost, startPage, newEventFrom } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -56,7 +56,7 @@ test('a member makes a calendar link of the events they take part in, and a cale
   await setUpHost(host);
   await service(page);
   await plainEvent(page, 'Styrelsemöte');
-  await openAdmin(page, 'Mina inställningar');
+  await openMine(page, 'Kalenderlänkar');
 
   // Act
   await page.getByRole('button', { name: 'Skapa kalenderlänk' }).click();

@@ -46,6 +46,8 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
   const names = all && rows ? all.columns.filter((c) => rows.some((r) => r.cells[c])).join('\u0000') : '';
   const columns = useMemo(() => (names ? names.split('\u0000') : []), [names]);
   const data = all && rows ? { columns, rows } : undefined;
+  // Lokal, after the title, while a row shown has a room or a place (Lars, 2026-12-13), as a field's column shows.
+  const where = !!rows?.some((r) => r.where);
   // Drawn from the top as far as it is seen, the rest as the page scrolls to them (useGrowing).
   const { shown, list, room } = useGrowing<HTMLTableElement>(data?.rows.length ?? 0);
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
@@ -82,11 +84,12 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
       {/* Each axis on its own: CARD's overflow-hidden wins over the shorthand overflow-auto, and the card scrolled for
           no wheel (2026-12-10). */}
       <div className={`${CARD} group/sheet min-h-0 overflow-x-auto overflow-y-auto`} onScroll={markScrolled}>
-        <table ref={list} className="w-full text-sm border-collapse" style={{ minWidth: `${28 + data.columns.length * 10}rem` }}>
+        <table ref={list} className="w-full text-sm border-collapse" style={{ minWidth: `${28 + (data.columns.length + (where ? 1 : 0)) * 10}rem` }}>
           <thead>
             <tr>
               <th className={`${TH} left-0 z-30 ${EDGE}`}>{t('calendar.column.when')}</th>
               <th className={TH}>{t('calendar.column.title')}</th>
+              {where && <th className={TH}>{t('calendar.column.where')}</th>}
               {data.columns.map((c) => (
                 <th key={c} className={TH}>
                   {c}
@@ -100,12 +103,12 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
           {byWeek(data.rows.slice(0, shown)).map((w) => (
             <tbody key={w.monday}>
               <tr>
-                <th scope="rowgroup" colSpan={data.columns.length + 3} className={WEEK}>
+                <th scope="rowgroup" colSpan={data.columns.length + 3 + (where ? 1 : 0)} className={WEEK}>
                   <span className="sticky left-2">{groupTitle(w.monday, today)}</span>
                 </th>
               </tr>
               {w.rows.map((e) => (
-                <TableRow key={e.id} e={e} columns={data.columns} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} />
+                <TableRow key={e.id} e={e} columns={data.columns} where={where} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} />
               ))}
             </tbody>
           ))}
@@ -122,14 +125,16 @@ type Row = TableData['rows'][number];
  * An event as a row of Tabell: its date and time, its title, a cell per column, its presentation last. Memoised, so a
  * change synced to one event, or a filter that keeps the rest, draws no other row again (2026-12-09).
  */
-const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSave, calendar }: { e: Row; columns: string[]; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined }) {
+const TableRow = memo(function TableRow({ e, columns, where, today, people, texts, onSave, calendar }: { e: Row; columns: string[]; where: boolean; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined }) {
   const tile = e.date ? tileOf(e.date) : null;
   // A subscribed calendar's event opens nothing (docs/calendars.md).
   const Cell = (e.subscribed ? 'span' : 'a') as 'a';
   const link = e.subscribed ? {} : { href: href({ page: 'event', id: e.id }) };
   const hover = e.subscribed ? '' : 'hover:text-sky-600';
+  // The whole row lightly tinted under the mouse, as a sheet's row, so the event is followed across its columns (Lars,
+  // 2026-12-13); an image over each cell's colour, so the sticky date's own white stays under it.
   return (
-    <tr>
+    <tr className="hover:[&>td]:bg-[linear-gradient(rgb(0_0_0/0.025),rgb(0_0_0/0.025))] dark:hover:[&>td]:bg-[linear-gradient(rgb(255_255_255/0.03),rgb(255_255_255/0.03))]">
       <td className={`${TD} sticky left-0 z-10 bg-surface ${EDGE}`}>
         <Cell {...link} title={e.date ? fullDate(e.date) : undefined} className={`block px-2 py-2 whitespace-nowrap tabular-nums no-underline text-inherit ${hover}`}>
           {/* In columns of their own widths, so the days, the months and the times line up row under row
@@ -151,6 +156,13 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
           {calendar && <span className="sr-only">{`, ${calendar.name}`}</span>}
         </Cell>
       </td>
+      {where && (
+        <td className={TD}>
+          <Cell {...link} className={`block px-2 py-2 no-underline text-inherit min-w-32 max-w-60 truncate ${hover}`} title={e.where ?? undefined}>
+            {e.where}
+          </Cell>
+        </td>
+      )}
       {/* A subscribed calendar's event has no fields to write in (docs/calendars.md). */}
       {e.subscribed && columns.map((c) => <td key={c} className={TD} />)}
       {!e.subscribed && columns.map((c) => {

@@ -346,9 +346,23 @@ async function linkGoogleQuickly(page: Page, who: FakeAccount) {
   expect(done.html).toContain('Google-kontot är kopplat');
 }
 
-/** Inloggningsmetoder, under Mina inställningar in Inställningar: its rows. */
-export async function openLogins(page: Page) {
+/** One's account, the row at the top of Mina inställningar: name, address, ways to sign in and devices signed in. */
+export async function openAccount(page: Page) {
   await openAdmin(page, 'Mina inställningar');
+  await page.getByTestId('account-row').click();
+  await expect(page).toHaveURL(/\/account$/);
+}
+
+/** One of Mina inställningar's rows that opens a list of one's own, such as Kalenderlänkar: its page. */
+export async function openMine(page: Page, row: string) {
+  await openAdmin(page, 'Mina inställningar');
+  await page.getByRole('link', { name: new RegExp(`^${row}`) }).click();
+  await expect(page.getByRole('heading', { name: row })).toBeVisible();
+}
+
+/** Inloggningsmetoder, on one's account under Mina inställningar: its rows. */
+export async function openLogins(page: Page) {
+  await openAccount(page);
   await page.getByRole('link', { name: 'Inloggningsmetoder' }).click();
   await expect(page.getByRole('heading', { name: 'Inloggningsmetoder' })).toBeVisible();
   return page.getByRole('list', { name: 'Inloggningsmetoder' }).getByRole('listitem');

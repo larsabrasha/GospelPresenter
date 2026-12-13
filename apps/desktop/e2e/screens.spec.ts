@@ -50,6 +50,8 @@ test('a saved screen is online while its page is open, shows the slide when swit
   // An empty group is its row that adds one, alone, as iOS's Settings has it; the intro card says what fixed outputs are.
   await expect(page.getByRole('list', { name: 'Fasta utgångar' }).getByRole('listitem')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lägg till utgång' })).toBeVisible();
+  // Alone in its card, the row has no hairline above it: the empty list is left out, not drawn as a first child.
+  await expect(page.getByRole('button', { name: 'Lägg till utgång', exact: true })).toHaveCSS('border-top-width', '0px');
   await expect(page.getByText(/^Projektorer, TV-apparater och datorer som kyrkan har satt upp/)).toBeVisible();
   await page.getByRole('button', { name: 'Lägg till utgång', exact: true }).click();
   await page.getByRole('dialog', { name: 'Lägg till utgång' }).getByLabel('Namn').fill('Kyrksal');

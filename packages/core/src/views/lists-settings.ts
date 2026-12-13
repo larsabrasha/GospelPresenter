@@ -37,14 +37,18 @@ export async function themeOf(sql: RunSql, themeId: string | null): Promise<Them
   return own ? ownRow(own) : copy(CLASSIC);
 }
 
-const BIBLE: Fields = [['id', 'str'], ['name', 'str'], ['abbreviation', 'str'], ['language', 'opt'], ['verseCount', 'num'], ['contentHash', 'str'], ['stored', 'bool'], ['kept', 'bool']];
+const BIBLE: Fields = [['id', 'str'], ['name', 'str'], ['abbreviation', 'str'], ['language', 'opt'], ['verseCount', 'num'], ['contentHash', 'str'], ['stored', 'bool'], ['kept', 'bool'], ['storedBytes', 'num']];
 
-/** `biblesView` {locale}: the translations, whether this device has each one's text and keeps it, by name in the page's language, then id (`listBibles`). */
+/**
+ * `biblesView` {locale}: the translations, whether this device has each one's text and keeps it, and the bytes its text
+ * takes here (0 without it; Lars, 2026-12-13), by name in the page's language, then id (`listBibles`).
+ */
 export async function biblesView(args: unknown, sql: RunSql) {
   const a = argsOf(args);
   const rows = await sql(
     `SELECT b.id, b.name, b.abbreviation, b.language, b.verse_count, b.content_hash,
-             EXISTS (SELECT 1 FROM bible_blobs t WHERE t.hash = b.content_hash), EXISTS (SELECT 1 FROM kept_bibles k WHERE k.id = b.id) FROM bibles b`,
+             EXISTS (SELECT 1 FROM bible_blobs t WHERE t.hash = b.content_hash), EXISTS (SELECT 1 FROM kept_bibles k WHERE k.id = b.id),
+             (SELECT COALESCE(SUM(length(CAST(t.chunk AS BLOB))), 0) FROM bible_texts t WHERE t.hash = b.content_hash) FROM bibles b`,
     [],
   );
   return sortRows(langOf(a), rows.map((r) => mapRow(r, BIBLE)), [['name', 'name'], ['id', 'id']]);

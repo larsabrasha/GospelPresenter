@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '../src/pages/calendar/data.ts';
-import { byWeek, dayOf, hoursOf, mondayOf, NO_ROOM, weekdayColour, weekDays, weekendTint, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
+import { byWeek, dayOf, mondayOf, morningOf, NO_ROOM, weekdayColour, weekDays, weekendTint, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
 
 // Vecka's days and blocks (docs/planning.md, "Vecka"); the week's events are the core's `calendarListView` {week},
 // tested in packages/core/test/node/calendar.test.ts.
@@ -88,10 +88,24 @@ describe('a day of the week', () => {
     expect([day.blocks.length, day.allDay.map((a) => a.event.id)]).toEqual([0, ['e']]);
   });
 
-  it('shows 08–22, and earlier or later when an event is', () => {
+  it('opens the week at 07, or earlier when an event begins earlier', () => {
     const early = dayOf([event({ time: '06:30', endTime: '07:30' })], '2026-12-06', NONE);
 
-    expect([hoursOf([dayOf([event({})], '2026-12-06', NONE)]), hoursOf([early])]).toEqual([{ start: 8, end: 22 }, { start: 6, end: 22 }]);
+    expect([morningOf([dayOf([event({})], '2026-12-06', NONE)]), morningOf([early])]).toEqual([7, 6]);
+  });
+
+  it('opens the week at 07 though an event goes on past midnight into it', () => {
+    const night = event({ time: '20:00', endDate: '2026-12-07', endTime: '01:00' });
+
+    expect(morningOf([dayOf([night], '2026-12-07', NONE)])).toBe(7);
+  });
+
+  it('leaves an event ending at 00:00 off the day it ends, as calendars do', () => {
+    const evening = event({ time: '20:00', endDate: '2026-12-07', endTime: '00:00' });
+
+    const days = [dayOf([evening], '2026-12-06', NONE), dayOf([evening], '2026-12-07', NONE)];
+
+    expect(days.map((d) => d.blocks.map((b) => [b.from, b.to]))).toEqual([[[20 * 60, 24 * 60]], []]);
   });
 });
 

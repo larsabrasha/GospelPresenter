@@ -66,6 +66,8 @@ export interface InstalledBible extends Bible {
   stored: boolean;
   /** This device has chosen to keep its text ("Tillgänglig offline"). A desktop host keeps every text regardless. */
   kept: boolean;
+  /** The bytes its text takes on this device, 0 while it is not here. */
+  storedBytes: number;
 }
 
 /** The organisation's translations, by name in the page's language (BIBLE-R8; biblesView). */

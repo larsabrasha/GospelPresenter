@@ -19,7 +19,7 @@ import { calendarsText, FeedCalendars } from './FeedCalendars.tsx';
 const day = (ms: number) => new Date(ms).toLocaleDateString(locale());
 
 /** The user's links, or why they cannot be shown. */
-const fetchFeeds = (): Promise<CalendarFeedRow[] | string> =>
+export const fetchFeeds = (): Promise<CalendarFeedRow[] | string> =>
   api<CalendarFeedRow[]>('GET', '/api/auth/calendar-feeds').then(
     (r) => (r.error ? errorText(r) : r.body),
     () => t('auth.offline'),
@@ -178,7 +178,7 @@ export function CalendarFeeds({ orgId }: { orgId: string }) {
   const full = Array.isArray(feeds) && feeds.length >= CALENDAR_FEED_LIMITS.feedsPerUser;
   return (
     <>
-      <Group title={t('calendarFeeds.title')} footer={t('calendarFeeds.footer')}>
+      <Group footer={t('calendarFeeds.footer')}>
         {typeof feeds === 'string' && <div className={`${GROUP_ROW} text-red-500 dark:text-red-400`}>{feeds}</div>}
         {Array.isArray(feeds) && feeds.length === 0 && <div className={`${GROUP_ROW} text-stone-500 dark:text-stone-400`}>{t('calendarFeeds.none')}</div>}
         {Array.isArray(feeds) && feeds.length > 0 && (

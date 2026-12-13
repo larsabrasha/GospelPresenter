@@ -75,7 +75,9 @@ en händelse." A row is a **händelse** (English: event).
   (Lars, 2026-12-07: it floated at the bottom right before, a second floating button beside the search of everything).
 - **Vecka** (Lars, 2026-11-30, from a mockup: as Apple's Calendar and Outlook show rooms): a week, Monday to Sunday,
   Sunday's name red and Saturday's and Sunday's columns a shade darker, as Apple's Calendar has them (Lars, 2026-12-10),
-  the hours 08–22 (wider when an event begins earlier or ends later), each event in its calendar's colour
+  the whole day, 00–24, opened scrolled to 07 or to an earlier event, the hours scrolling under the days' names on a
+  computer and the page under the strip on a phone (Lars, 2026-12-13, as Apple's Calendar; 08–22, widened, before), an
+  event past midnight on both days and one ending at 00:00 not on the day it ends, as calendars show them, each event in its calendar's colour
   ([calendars.md](calendars.md); Lars, 2026-12-07, in place of its first room's), the rooms Lokaler leaves out
   hidden (among the filters since Lars, 2026-12-08; a chip over the week before, as iPhone's Calendar: 2026-11-30). An event in two rooms is one block naming both (Lars, 2026-12-01: once, not once per room), shown while one of them is; blocks that overlap stand side
   by side, and a room taken twice at once is ringed in red with Krock. An event without a time stands over its day's
@@ -341,6 +343,10 @@ public calendar is built), a presentation with a date always an event's, and the
     with the desktop host's self-signed certificate; in a Worker without the `web-push` package).
   - **New in the data**: what each person has read, per event, synced between their devices, for "Nytt", "2 nya" and
     the top bar's count.
+- **Changing several events at once** (Lars, 2026-12-13): picking events in the start page's Lista or Tabell and
+  setting one thing for all of them, such as the room, the calendar, a person in a field or Publik; and moving them to
+  the trash together. Not designed yet: how one picks (Välj, as the libraries have, or ⌘-click), and what a field
+  that differs between the picked events shows.
 
 ## Calendar feeds
 
@@ -349,7 +355,7 @@ calendar app (Google, Apple, Outlook) subscribes to, at `/api/calendar/{secret}.
 secret is its credential. The core writes it (`views/calendar-feed.ts`, `ics.ts`); the server finds which feed a
 secret is (`apps/server/src/global/calendar-feeds.ts`, global schema 14).
 
-- **A member's own link** (Kalenderlänkar, under Mina inställningar): a name and what it holds, Där jag medverkar
+- **A member's own link** (Kalenderlänkar, a row under Mina inställningar with a page of its own): a name and what it holds, Där jag medverkar
   (the events where a field holds them as a person, the start page's Mina; text that happens to be their name does not
   count) or Alla händelser (internal ones too). It shows what the member sees signed in (Lars, 2026-12-03): the
   description, then Medverkande (each field and who is in it, "–" when no one), the running order (each item's mark

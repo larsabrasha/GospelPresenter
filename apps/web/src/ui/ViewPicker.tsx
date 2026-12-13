@@ -88,7 +88,7 @@ export function IconSegmented<K extends string>({ label, options, value, onChang
           aria-checked={value === o.key}
           aria-label={o.label}
           title={o.label}
-          className={`${segment(value === o.key)} h-7 w-9 touch:h-10 touch:w-12`}
+          className={`${segment(value === o.key)} h-8 w-10 touch:h-10 touch:w-12`}
           onClick={() => onChange(o.key)}
         >
           {o.icon}

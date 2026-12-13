@@ -37,6 +37,27 @@ test('the start page bar holds the cog and the picture, whose menu tells the syn
   await openAdmin(page, 'Mina inställningar');
   await expect(page.getByRole('heading', { name: 'Mina inställningar', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: 'Mina inställningar' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('Mina inställningar is rows, the account first and the colour theme next; the account, its devices and the calendar links are pages of their own', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+
+  // Act
+  await openAdmin(page, 'Mina inställningar');
+
+  // Assert: no list and no red button on the page itself (Lars, 2026-12-13: it was busy).
+  await expect(page.getByTestId('account-row')).toContainText('Anna');
+  await expect(page.getByRole('radiogroup', { name: 'Färgtema' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Kalenderlänkar\s*Inga/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Inloggade enheter' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Kalenderlänkar' })).toHaveCount(0);
+  await page.getByTestId('account-row').click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: 'Mina inställningar' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('list', { name: 'Inloggade enheter' }).getByRole('listitem').first()).toContainText('Den här enheten');
   await page.getByRole('link', { name: 'Inloggningsmetoder' }).click();
   await expect(page).toHaveURL(/\/logins$/);
 });
@@ -173,4 +194,22 @@ test('the one Papperskorg is a row in Inställningar, marked while open; the lis
   await nav.getByRole('link', { name: 'Papperskorg' }).click();
   await expect(adminDialog(page).getByRole('heading', { name: 'Papperskorg', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Papperskorg' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the bar’s logo, Beta and the church’s name each lead to the start page', async () => {
+  // Arrange: Presentationsmallar, away from the start page, each time.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const bar = page.locator('[data-window-bar]');
+  for (const part of [bar.getByText('Beta', { exact: true }), bar.getByTestId('church-name')]) {
+    await page.goto(new URL('/templates', page.url()).href);
+    await expect(page).toHaveURL(/\/templates$/);
+
+    // Act
+    await part.click();
+
+    // Assert
+    await expect(page).toHaveURL(/\/$/);
+  }
 });

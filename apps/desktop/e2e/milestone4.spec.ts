@@ -160,6 +160,8 @@ test('a second computer keeps a Bible offline only when asked, and can remove th
   await host.page.getByRole('link', { name: /World English Bible/ }).click();
   await expect(host.page.getByRole('heading', { name: 'World English Bible (exempel)' })).toBeVisible();
   await expect(host.page.getByRole('switch')).toHaveCount(0);
+  // It says how much the text takes on this device (Lars, 2026-12-13).
+  await expect(host.page.getByText(/^\d+(,\d)? (B|kB)$/)).toBeVisible();
 
   // The second computer keeps none until asked: the switch on the translation's page (Lars, 2026-11-04) is off.
   const offline = page.getByRole('switch', { name: /^Tillgänglig offline/ });

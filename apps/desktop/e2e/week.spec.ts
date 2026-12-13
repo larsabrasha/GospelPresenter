@@ -66,6 +66,44 @@ test('an event without a room shows its time alone in Vecka, not Utan lokal', as
   await expect(page.getByRole('link', { name: /^Fika/ })).toContainText('Lillsalen');
 });
 
+test('Vecka on a computer holds the whole day, 00 to 24, and opens scrolled to 07:00 under the days’ names', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+
+  // Act
+  await weekWithFika(page);
+
+  // Assert: an hour is 40 px; the hours scroll inside the card, the days' names staying over them.
+  const hours = page.getByTestId('week-hours');
+  await expect(page.getByRole('button', { name: /kl 00:00$/ }).first()).toBeAttached();
+  await expect(page.getByRole('button', { name: /kl 23:00$/ }).first()).toBeAttached();
+  await expect.poll(() => hours.evaluate((el) => el.scrollTop)).toBe(7 * 40);
+  expect(await hours.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+});
+
+test("the mouse resting on an event in Vecka shows a card with its day, times and room, gone when it leaves", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  const fika = page.getByRole('link', { name: /^Fika/ });
+
+  // Act
+  await fika.hover();
+
+  // Assert
+  const card = page.getByRole('tooltip');
+  await expect(card).toContainText('Fika');
+  await expect(card).toContainText(/\d\d:\d\d–\d\d:\d\d/);
+  await expect(card).toContainText('Lillsalen');
+  await expect(fika).toHaveAttribute('aria-describedby', (await card.getAttribute('id'))!);
+  await page.mouse.move(5, 5);
+  await expect(card).toHaveCount(0);
+});
+
 test('a free hour tapped in Vecka books it: the event takes that hour and the room picked', async () => {
   // Arrange
   host = await launch();
@@ -73,8 +111,11 @@ test('a free hour tapped in Vecka books it: the event takes that hour and the ro
   await setUpHost(host);
   await weekWithFika(page);
 
-  // Act: 14:00 on the week's first day, the built-in Gudstjänst, then Lillsalen in the second step.
-  await page.getByRole('button', { name: /kl 14:00$/ }).first().click();
+  // Act: 14:00 on the week's first day, the built-in Gudstjänst, then Lillsalen in the second step. Its tooltip says what a
+  // click does, as its name does.
+  const hour = page.getByRole('button', { name: /kl 14:00$/ }).first();
+  await expect(hour).toHaveAttribute('title', /^Ny händelse .+ kl 14:00$/);
+  await hour.click();
   // The template's own 11:00 is not shown over the hour tapped.
   await expect(page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('list', { name: 'Mallar' })).not.toContainText('11:00');
   await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();

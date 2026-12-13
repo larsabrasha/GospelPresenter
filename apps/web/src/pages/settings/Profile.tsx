@@ -10,9 +10,6 @@ import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
 import { FloatingInput } from '../../ui/Floating.tsx';
 import { ACTION_ROW, GROUP_ROW, Group, SwitchRow } from '../../ui/Group.tsx';
 import { useToast } from '../../ui/Toast.tsx';
-import { CalendarFeeds } from './CalendarFeeds.tsx';
-import { McpKeys } from './McpKeys.tsx';
-import { Sessions } from './Sessions.tsx';
 
 /** A new address of one's own: where the server mails, a link goes to it, and it is used once the link is opened. */
 function EmailDialog({ me, onMe, onClose }: { me: Me; onMe: (m: Me) => void; onClose: () => void }) {
@@ -67,9 +64,9 @@ function EmailDialog({ me, onMe, onClose }: { me: Me; onMe: (m: Me) => void; onC
 }
 
 /**
- * Profil, under Mina inställningar (docs/accounts-and-roles.md): the account is the person's, so their name and address
- * are changed here, by them; an address counts as confirmed once a link reached it or Google vouches for it. A
- * Superadmin turns superadminläge on here. One's own calendar links and signed-in devices are here too.
+ * Profil, on one's account page under Mina inställningar (docs/accounts-and-roles.md): the account is the person's, so
+ * their name and address are changed here, by them; an address counts as confirmed once a link reached it or Google
+ * vouches for it.
  */
 export function Profile({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
   const saved = useSavedIndicator();
@@ -130,15 +127,18 @@ export function Profile({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
           {t('profile.changeEmail')}
         </AppButton>
       </Group>
-      {me.superAdmin && (
-        <Group footer={t('superMode.description')}>
-          <SwitchRow title={t('superMode.title')} checked={me.role === 'superAdmin'} onChange={(on) => void setSuperMode(on).then((e) => e && toast(e))} />
-        </Group>
-      )}
-      <CalendarFeeds orgId={me.orgId} />
-      <Sessions />
-      {me.mcp && <McpKeys />}
       {changing && <EmailDialog me={me} onMe={onMe} onClose={() => setChanging(false)} />}
     </>
+  );
+}
+
+/** Superadminläge, for a Superadmin only: last on Mina inställningar, as it is seldom turned on (Lars, 2026-12-13). */
+export function SuperModeGroup({ me }: { me: Me }) {
+  const toast = useToast();
+  if (!me.superAdmin) return null;
+  return (
+    <Group footer={t('superMode.description')}>
+      <SwitchRow title={t('superMode.title')} checked={me.role === 'superAdmin'} onChange={(on) => void setSuperMode(on).then((e) => e && toast(e))} />
+    </Group>
   );
 }

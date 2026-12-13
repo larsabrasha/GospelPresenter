@@ -9,8 +9,9 @@ on for a person.
 - **The switch.** A Superadmin in superadminläge turns "MCP (experiment)" on or off on a user's page under Användare
   (`PUT /api/users/{id}/mcp`, logged as `mcp-changed`). It is the account's, `users.mcp` in the global database.
   Off deletes the person's keys: none comes back when it is turned on again.
-- **The keys.** Someone it is on for has an "MCP (experiment)" group under Mina inställningar: their keys in every
-  organisation (name, organisation, when made and last used), Skapa nyckel and Radera. A key is made in the session's
+- **The keys.** Someone it is on for has an "MCP (experiment)" row under Mina inställningar, with how many keys,
+  opening a page of their own: their keys in every organisation (name, organisation, when made and last used), Skapa
+  nyckel, and a key tapped asks to delete it. A key is made in the session's
   organisation, only by a member there (not by a Superadmin visiting without a membership), and acts only there. At
   most 10 a person (AUTH-R14). The secret, `gpmcp_` and 43 characters, is shown once with the command for Claude Code
   and the JSON for other clients (AUTH-R13); only its SHA-256 is stored (`mcp_keys`, global schema 11). A key outlives
