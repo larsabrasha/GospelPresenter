@@ -1,29 +1,39 @@
 # Robustness and performance testing: the plan
 
-What to add beyond the unit, server and e2e tests, most value for the effort first (Lars, 2026-12-13). Nothing here is
-built yet; each step says what it is, where it goes, when it is done, and roughly what it costs. A step built moves its
-description to the doc of what it tests, and leaves a line here.
+What to add beyond the unit, server and e2e tests, most value for the effort first (Lars, 2026-12-13). Each step says
+what it is, where it goes, when it is done, and roughly what it costs; a step built says so, and what it left out.
 
-What there is already: a seeded run of random edits on three clients (`random interleavings on three clients converge`
+What there was already: a seeded run of random edits on three clients (`random interleavings on three clients converge`
 in apps/server/test/sync.test.ts, 40 rounds, five mutators, one seed per adapter); a lost push response
-(`loseNextPushResponse` in apps/server/test/sync-fixture.ts); going offline in the browser (apps/desktop/e2e/offline.spec.ts);
+(`loseNextPushResponse` in apps/server/test/harness.ts); going offline in the browser (apps/desktop/e2e/offline.spec.ts);
 timings of the most used flows (docs/performance.md); and the security review of 2026-12-05 (docs/security-review.md).
 
-## 1. Sync as properties, with faults (fast-check)
+## 1. Sync as properties, with faults (fast-check): built
 
-The thing hardest to see on a Sunday, and the cheapest to test: any order of edits on any devices, with the network
-failing in between, ends with every device and the server holding the same rows.
+Built on 2026-12-13: apps/server/test/sync-properties.test.ts, its steps in apps/server/test/sync-steps.ts. Each run
+is a new church (an Admin and two users, four songs, a presentation with two items) and a generated list of up to 30
+steps: an edit on one of the three devices, or a fault. The edits are 27 mutators on a small pool of ids so they
+collide: items, presentations and their trash, songs and their parts, labels, events and their fields; texts as people
+write them, with the odd emoji, sometimes blank. The faults are a device offline and back, a push or a pull whose
+answer is lost, a push sent twice, and on the Node adapters the server restarted on the same data. Two properties:
 
-- Turn the seeded run into a fast-check property: a generated list of steps (device, mutator and arguments, online or
-  not, sync or not), many runs per adapter, and a failing list shrunk to the few steps that matter.
-- More mutators than five: items, song parts, events and their tasks, labels, trash and purge, custom slides.
-- More faults in the fixture's network, beside `loseNextPushResponse`: a lost pull response, a push sent twice, a pull
-  page cut off, a poke that never comes, the server restarted between two calls (the Node adapters).
-- Properties beyond convergence: no pending mutation is lost unless the server refused it, and a refused one leaves
-  none of its rows; the change log only grows; undo after sync gives the rows before.
+- After the network is back and every device has synced, every device holds the server's rows and nothing pending; a
+  refusal is a mutator's code, never an exception the server caught; the change log's seqs rise; another sync changes
+  nothing.
+- A push whose answer is lost, or that is sent twice, changes the server's rows as one push does: the same steps run
+  without those faults give the same rows, the server's clock left out. Convergence cannot see this, as the devices
+  follow the server; a server that ran a retried push's last mutation again passed the first property and failed this
+  one in 25 runs, shrunk to four steps.
 
-Done when the property runs in `pnpm test` on every adapter in under 30 s, with a seed printed on failure that runs the
-same case again. Cost: a day or two; the fixture does most of it already.
+12 runs per property per adapter in `pnpm test`, 18 s for the three; turbo caches it, so an unchanged package tries no
+new seed. `pnpm test:properties` runs only these, uncached, 500 runs per property and adapter (`GP_SYNC_RUNS` for
+another count), when asked and never on a schedule (Lars, 2026-12-13). A failure prints the seed and path that
+`GP_SYNC_SEED` and `GP_SYNC_PATH` run again; the fix keeps that case as a test of its own. 300 runs on Node and 100 on
+node:sqlite and Workers found nothing.
+
+Left out: a pull page cut off and a poke that never comes (the steps do not start the poke socket); custom slides,
+templates and media among the mutators; whether undo after a sync gives the rows before; and the second property with
+a lost pull, which changes what a device has when it next edits, so the two runs differ for good reason.
 
 ## 2. Fuzzing what comes from outside (fast-check)
 

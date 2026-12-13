@@ -25,6 +25,9 @@
       "env": [
         "GP_LEGACY_PG",
         "GP_REAL_BIBLE_ZIP",
+        "GP_SYNC_PATH",
+        "GP_SYNC_RUNS",
+        "GP_SYNC_SEED",
         "SYNC_ADAPTERS",
         "SYNC_REMOTE_URL"
       ]

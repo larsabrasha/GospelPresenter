@@ -24,6 +24,8 @@ export interface Harness {
   dropMedia(key: string): Promise<void>;
   /** Runs the server's hourly work now: the Worker's trigger, the Node server's timer. */
   hour?(): Promise<void>;
+  /** Node only: stops the server and starts it again on the same port and data, as a host restarted mid-Sunday. */
+  restart?(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -67,23 +69,30 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     const driver = name === 'node' ? 'better-sqlite3' : 'node:sqlite';
     const { google, deployBuild: _, ...rest } = opts;
     const media = memoryStorage();
-    const s = await startNodeServer({
-      dataDir,
-      driver,
-      debug: true,
-      pokeWindowMs: POKE_WINDOW_MS,
-      media,
-      pictureTestLoopback: true,
-      ...rest,
-      google: google && { clientId: google.clientId, clientSecret: google.clientSecret, testIssuer: google.url },
-      log: rest.log ?? (() => undefined),
-    });
+    const start = (port?: number) =>
+      startNodeServer({
+        dataDir,
+        driver,
+        port,
+        debug: true,
+        pokeWindowMs: POKE_WINDOW_MS,
+        media,
+        pictureTestLoopback: true,
+        ...rest,
+        google: google && { clientId: google.clientId, clientSecret: google.clientSecret, testIssuer: google.url },
+        log: rest.log ?? (() => undefined),
+      });
+    let s = await start();
     return {
       name,
       url: s.url,
       mediaKeys: async () => media.keys(),
       dropMedia: (key) => media.delete(key),
       hour: () => s.refreshSubscriptions(),
+      async restart() {
+        await s.close();
+        s = await start(s.port);
+      },
       async close() {
         await s.close();
         rmSync(dataDir, { recursive: true, force: true });
@@ -231,6 +240,10 @@ class Net {
   online = true;
   /** The next push reaches the server, but its response is lost. */
   loseNextPushResponse = false;
+  /** The next pull reaches the server, but its response is lost. */
+  loseNextPullResponse = false;
+  /** The next push is sent twice, as a proxy retrying it does; the client gets the second answer. */
+  sendNextPushTwice = false;
   /** Paths of every request sent. */
   requests: string[] = [];
 }
@@ -254,9 +267,15 @@ export async function device(
     async post(path, body) {
       if (!net.online) throw new Error('offline');
       net.requests.push(path);
+      const push = path === '/api/sync/push';
+      if (push && net.sendNextPushTwice) {
+        net.sendNextPushTwice = false;
+        await http.post(path, body);
+      }
       const r = await http.post(path, body);
-      if (path === '/api/sync/push' && net.loseNextPushResponse) {
-        net.loseNextPushResponse = false;
+      if (push ? net.loseNextPushResponse : path === '/api/sync/pull' && net.loseNextPullResponse) {
+        if (push) net.loseNextPushResponse = false;
+        else net.loseNextPullResponse = false;
         throw new Error('connection reset (response lost)');
       }
       return r as never;
