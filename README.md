@@ -180,7 +180,7 @@ The rest is in `docs/`, one file per topic; read the one your task touches.
 | [self-hosting.md](docs/self-hosting.md) | Running it on a church's own machine with Docker Compose: the image, Caddy, the settings, updates and backups |
 | [cloudflare.md](docs/cloudflare.md) | The Worker serving the web app, and the trial on a real Cloudflare account with its measurements |
 | [performance.md](docs/performance.md) | How fast the most used flows are, measured before and after, and what made them so |
-| [robustness-testing.md](docs/robustness-testing.md) | The plan for tests beyond the suite, most value first: sync as properties with faults (built), fuzzing (built), chaos on a Sunday, dependencies, axe, a long Sunday, the Worker's load, mutation testing |
+| [robustness-testing.md](docs/robustness-testing.md) | The plan for tests beyond the suite, most value first: sync as properties with faults (built), fuzzing (built), a random walk through the UI, chaos on a Sunday, dependencies, axe, a long Sunday, the Worker's load, mutation testing |
 | [scenarios.md](docs/scenarios.md) | What a church does with the app, most common first, and the e2e tests that run each scenario, whole Sundays included |
 | [layout-2-0.md](docs/layout-2-0.md) | Version 2.0's layout, decided from a mockup: live on a phone and in columns, the start page and its bar, and Inställningar; where it leaves the current look |
 | [look.md](docs/look.md) | How the web app follows the current Blazor app's look, page by page, the autosave, the output window switch, dragging, and the screenshot scripts |
