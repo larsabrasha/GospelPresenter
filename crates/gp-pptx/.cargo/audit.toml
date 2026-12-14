@@ -1,0 +1,13 @@
+# cargo-audit's exceptions for the PowerPoint drawing (docs/robustness-testing.md, "Dependencies in CI"; Lars,
+# 2026-12-14). zip 3.0.0 comes only through DeckCraft's pinned commit (Cargo.toml), which reads a deck in memory
+# (ZipArchive::new over a Cursor, then by_index; crates/pptx/src/opc.rs) with zip's "deflate" feature alone. Each
+# line says why it does not reach that use. Drop them once a newer DeckCraft commit takes zip 9 (ask Lars first).
+[advisories]
+ignore = [
+  "RUSTSEC-2026-0367", # extract() keeps SUID/SGID bits: DeckCraft never extracts to disk
+  "RUSTSEC-2026-0368", # extract() writes symlinks outside the destination: never extracts to disk
+  "RUSTSEC-2026-0369", # extract() applies permissions through symlinks: never extracts to disk
+  "RUSTSEC-2026-0429", # extract() aborts on a large symlink entry: never extracts to disk
+  "RUSTSEC-2026-0545", # AES entries unauthenticated: built without zip's AES feature
+  "RUSTSEC-2026-0548", # ZipStreamReader trusts local-header names: reads through ZipArchive's central directory
+]

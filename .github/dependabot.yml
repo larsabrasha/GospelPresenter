@@ -1,0 +1,29 @@
+# Newer versions of the dependencies once a week, as one pull request across npm, cargo and the workflows' actions
+# (docs/robustness-testing.md, "Dependencies in CI"). The pull request runs app-checks.yml, the audit job among them.
+version: 2
+
+multi-ecosystem-groups:
+  weekly:
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Stockholm
+
+updates:
+  # The pnpm workspace: the root's lockfile covers apps/* and packages/*.
+  - package-ecosystem: npm
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: weekly
+  # The PowerPoint drawing, a workspace of its own; DeckCraft's git crates are pinned by rev and left alone.
+  - package-ecosystem: cargo
+    directory: /crates/gp-pptx
+    patterns: ['*']
+    ignore:
+      - dependency-name: 'deckcraft-*'
+    multi-ecosystem-group: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: weekly

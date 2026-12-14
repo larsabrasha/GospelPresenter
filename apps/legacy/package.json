@@ -11,7 +11,7 @@
     "@gp/core": "workspace:*",
     "aws4fetch": "1.0.20",
     "pg": "8.23.1",
-    "sharp": "0.34.5"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/pg": "8.15.6"

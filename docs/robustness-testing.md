@@ -98,12 +98,37 @@ edits made meanwhile arrive once things are back.
 
 Done when the spec passes 10 runs in 10 on a loaded machine. Cost: a day or two; the timing is the hard part.
 
-## 5. Dependencies in CI
+## 5. Dependencies in CI: built
 
-`pnpm audit --audit-level high` in .github/workflows/app-checks.yml, `cargo audit` for crates/gp-pptx, and Dependabot
-for npm, cargo and the workflows' actions, grouped weekly so it is one pull request, not twenty.
+Built on 2026-12-14. The job `audit` in .github/workflows/app-checks.yml runs `pnpm audit --audit-level high` and,
+in crates/gp-pptx, `cargo-audit audit` (cargo-audit itself, as `cargo audit` there would first fetch the crate's
+pinned toolchain), on the workflow's pull requests and pushes and on Mondays at 05:00 UTC, for advisories
+published while nothing changed. A job of its own, so it does not hide the checks' result. .github/dependabot.yml asks
+for newer versions of npm, cargo (crates/gp-pptx) and the workflows' actions on Mondays, as one pull request
+(`multi-ecosystem-groups`); DeckCraft's crates are left out, as they are pinned to a commit by hand.
 
-Done when a known vulnerable version fails the check. Cost: an hour.
+A known vulnerable version fails, seen locally on its own: a project with only lodash 4.17.20 fails `pnpm audit`
+(GHSA-35jh-r3h4-6jhm) and passes with 4.18.1; a crate with only serde_json 1.0.154 fails cargo-audit
+(RUSTSEC-2026-0650) and passes with 1.0.157.
+
+On 2026-12-14 both failed on the repository's own dependencies; upgraded the same day (Lars), both pass:
+
+- npm: cross-spawn 7.0.6 (critical), tar 7.5.22, undici 7.28/7.29.1, ws 8.21/8.22 and sharp 0.34.5/0.35.2/0.35.5.
+  The newest electron-builder still takes tar ^7, @capacitor/cli 8 and miniflare 4 the old ones, so `overrides` in
+  pnpm-workspace.yaml set tar 8.1.8, cross-spawn 7.1.2, undici 7.30.5, ws 8.23.2 and sharp 0.35.6, each line to go
+  once what brings it takes the patched version itself; apps/server's ws and apps/legacy's sharp moved too. No
+  major step of electron-builder, wrangler, miniflare, Capacitor or Electron. tar 8 is a major step under
+  electron-builder, node-gyp and @capacitor/cli, which only call `extract({ file, cwd, strip })`, unchanged in 8.
+- cargo: serde_json 1.0.154 to 1.0.157 (`cargo update`). zip 3.0.0, six advisories, comes only through DeckCraft's
+  pinned commit; crates/gp-pptx/.cargo/audit.toml ignores them, each with its reason on its line: DeckCraft reads a
+  deck in memory through the central directory, never extracts to disk, and has no AES. A newer DeckCraft commit
+  with zip 9 removes them (Lars decides that).
+
+Left out: moderate and low npm advisories (11 moderate, 1 low on 2026-12-14); cargo-audit's warnings (chrono
+unmaintained, yanked serde and pin-project-lite), which do not fail it; Dependabot's security
+updates, a switch in the repository's settings; and a run in Actions, as the workflow and Dependabot's config were
+only checked locally (the YAML parses; the multi-ecosystem keys were not confirmed against GitHub's docs: Insights → Dependency graph →
+Dependabot shows an error after the first push if one is wrong).
 
 ## 6. Accessibility (axe)
 

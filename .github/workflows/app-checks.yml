@@ -3,6 +3,7 @@ name: Check the app
 # The app's checks on every pull request and push that touches it (the review, 2026-11-09: nothing gated a merge):
 # typecheck, lint and the unit and server tests, as `pnpm typecheck && pnpm lint && pnpm test` runs them before a commit
 # (AGENTS.md). Minutes, with no Electron; the e2e suite stays a local run. Branch protection on main can require it.
+# The audit job checks the dependencies for known vulnerabilities, on those events and on Mondays.
 
 on:
   pull_request:
@@ -37,6 +38,8 @@ on:
       - 'knip.jsonc'
       - '.oxlintrc.json'
       - 'tsconfig.base.json'
+  schedule:
+    - cron: '0 5 * * 1'
 
 permissions:
   contents: read
@@ -69,3 +72,31 @@ jobs:
         run: pnpm lint
       - name: Test
         run: pnpm test
+
+  # Known vulnerabilities in the dependencies (docs/robustness-testing.md, "Dependencies in CI"): npm's at high and
+  # critical, and every RustSec advisory for the PowerPoint drawing's crates. A job of its own, so a new advisory
+  # fails here without hiding the checks' result; the weekly run finds advisories published while nothing changed.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: pnpm audit
+        run: pnpm audit --audit-level high
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # cargo-audit itself, not `cargo audit`: in crates/gp-pptx rustup would first fetch the pinned toolchain. Run
+      # there, as it reads its exceptions from .cargo/audit.toml in the current directory.
+      - name: cargo audit
+        working-directory: crates/gp-pptx
+        run: cargo-audit audit
