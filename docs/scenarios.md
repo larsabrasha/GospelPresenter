@@ -27,6 +27,8 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Someone else drives from a second computer or a phone | `remote.spec.ts`: "a second computer takes control", `remote.spec.ts`: "a phone on the LAN", `remote.spec.ts`: "a phone controlling remotely sees each item as a row" |
 | A clicker: next, previous and black from its keys | `milestone6.spec.ts`: "a clicker's keys" |
 | The presenting computer drops out mid-service | `remote.spec.ts`: "when the presenting computer drops out" |
+| The TV in the hall loses its network for longer than 15 s and comes back to the slide by itself, switched on again | `chaos.spec.ts`: "a Sunday where the host restarts" |
+| The presenting app closes and starts again: it asks "Fortsätta presentationen?", and yes goes on with the slide and the TV, without "Ta över" | `chaos.spec.ts`: "a Sunday where the host restarts" |
 | The CCLI report | `ccli.spec.ts`: "a song with a CCLI number" |
 
 ## Preparing

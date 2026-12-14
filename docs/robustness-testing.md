@@ -87,7 +87,7 @@ find those later, at more cost and less repeatably.
 Done when 200 walks on each start run clean, or each finding has a fix or a line here. Cost: a day or two, then the
 fixes.
 
-## 4. Chaos on a Sunday (Playwright)
+## 4. Chaos on a Sunday (Playwright): built
 
 The app as a church runs it, with things breaking mid-service: the outputs keep showing what they show, and the
 edits made meanwhile arrive once things are back.
@@ -97,6 +97,39 @@ edits made meanwhile arrive once things are back.
 - One spec, built on the Sunday in apps/desktop/e2e/journeys.spec.ts and the offline helpers of offline.spec.ts.
 
 Done when the spec passes 10 runs in 10 on a loaded machine. Cost: a day or two; the timing is the hard part.
+
+Built on 2026-12-14: apps/desktop/e2e/chaos.spec.ts, a spec of its own as it takes about 2 minutes (two drops of
+30 s, and the reconnects after them, up to 30 s apart by LIVE-R51). The church computer is the host; the operator
+presents from a paired laptop with its projector window, and the TV in the hall is a saved screen in a browser. The
+laptop and the TV each reach the host through a TCP proxy of their own (apps/desktop/e2e/network.ts) that the test
+cuts: every open connection breaks and new ones are refused, as when a device's Wi-Fi goes, until it is restored. In
+order:
+
+1. The host stops: the TV keeps its slide, the laptop goes on alone and takes an item out. The host starts again on
+   its port and data: the TV shows the laptop's slide, and the host has the edit.
+2. The laptop's network drops for 30 s: it goes on alone while an item is added at the host. Back, the TV shows the
+   laptop's slide and the laptop has the host's item.
+3. The TV's network drops for 30 s: it keeps its slide meanwhile. Away longer than `SCREEN_GRACE_MS` (15 s), it is
+   switched off as a closed page; back within `SCREEN_REJOIN_MS` (5 minutes), it is bound to its session again
+   (LIVE-R24): it shows the laptop's slide, and the laptop has it switched on.
+4. The TV's page reloads: it shows the slide again.
+5. The laptop's window closes, which quits the app, and the app starts again. Its session is frozen (LIVE-R50) and
+   the TV keeps its slide; the app asks "Fortsätta presentationen?", and Fortsätt opens the presentation with the TV
+   still its own, so nothing asks "Ta över" (LIVE-R23).
+
+Passed 10 runs in 10 together with journeys and offline (`--repeat-each 10`, 50 tests on the default 5 workers of
+a 10-core Mac, 7.3 minutes), while other worktrees' e2e runs loaded the machine too (load average 26 to 54). Of 30
+earlier runs under the same load, one failed: the TV was back, yet for 30 s the laptop did not hear that it was
+online and would not switch it on. Not seen again, the cause not found; since the screen now comes back by itself
+(below), the step no longer switches it on by hand, and waits up to 45 s for it to show as on.
+
+The first runs found two places where the app did not do the plan's wish: after a drop longer than 15 s a screen did
+not come back to the slide by itself (step 3), and an operator's app that restarted did not resume its session (step
+5). Lars chose on 2026-12-14 to change both (spec 04 LIVE-R24, LIVE-R50, LIVE-R23); the spec checks the new
+behaviour. The 10-in-10 count above is from before that change; after it, the spec passed with screens, live-order,
+remote and journeys once and with journeys three times more. Left out: a network that drops packets without breaking connections (a socket then
+waits for the ping timeouts, `STREAM_SILENT_MS` on a screen), a public output (`/watch`) and the phones, video and
+audio on the outputs, a drop of the host's own network, and the host and the operator on the same computer.
 
 ## 5. Dependencies in CI: built
 
