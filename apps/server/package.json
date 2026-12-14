@@ -16,23 +16,23 @@
   "dependencies": {
     "@gp/core": "workspace:*",
     "@gp/sync": "workspace:*",
-    "@hono/node-server": "2.1.5",
+    "@hono/node-server": "2.1.11",
     "@jsquash/jpeg": "1.6.0",
     "@jsquash/png": "3.1.1",
     "@jsquash/resize": "2.1.1",
     "@jsquash/webp": "1.5.0",
     "@resvg/resvg-wasm": "2.6.2",
-    "better-sqlite3": "13.0.3",
-    "hono": "4.13.14",
+    "better-sqlite3": "13.2.0",
+    "hono": "5.0.1",
     "ws": "8.23.2"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261025.1",
+    "@cloudflare/workers-types": "5.20261209.1",
     "@types/better-sqlite3": "9.6.0",
     "@types/ws": "^8.5.13",
     "esbuild": "0.28.2",
     "fast-check": "4.11.0",
-    "miniflare": "4.20260730.0",
-    "wrangler": "4.152.0"
+    "miniflare": "5.20261208.1",
+    "wrangler": "4.173.1"
   }
 }
