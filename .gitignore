@@ -3,6 +3,8 @@ dist/
 dist-electron/
 # The desktop app's packages (apps/desktop/release.mjs)
 apps/desktop/release/
+# The random walk's reports, screenshots and saved walks (apps/desktop/e2e/random-walk.spec.ts)
+apps/desktop/walk-report/
 .turbo/
 .wrangler/
 # Wrangler's local secrets (SETUP_TOKEN, debug flags): never in the repository.

@@ -65,27 +65,50 @@ Left out: packages/core/src/live-protocol.ts (the live hub parses with a schema 
 fuzzing its handling of messages that pass is a server test of its own); media, versions and time zones among the
 seeded rows; and `crates/gp-pptx`, which reads .pptx files people bring, with cargo-fuzz, a step of its own.
 
-## 3. A random walk through the UI (Playwright)
+## 3. A random walk through the UI (Playwright): built
 
-Steps 1 and 2 stop below the UI, and the e2e specs follow a script: they find again what was known could break, never
-what was not (Lars, 2026-12-14). A seeded walk clicks what a page offers, as anyone might: a random button, link or
-row, text typed into a field (the odd emoji, very long, blank), Esc, back, a page reloaded. It starts from a few
-churches (empty, a full one, a phone's width of 390 px, dark, offline for a while) and runs a given number of walks
-of up to a few hundred steps each.
+Steps 1 and 2 stop below the UI, and the e2e specs follow a script. A seeded walk clicks what a page offers, as anyone
+might: a random button, link or row, text typed into a field (the odd emoji, very long, blank), Esc, back, a page
+reloaded. It starts from a few churches (empty, a full one, a phone's width of 390 px, dark, offline for a while) and
+runs a given number of walks of up to a few hundred steps each. After each step, checks that need no script: no error
+in the console and no unhandled rejection; the page not blank and no error page; no i18n key shown as text; nothing
+interactive outside the viewport at 390 px; the core's foreign keys hold (`PRAGMA foreign_key_check`, as the fuzz tests
+in `packages/core/test/node/fuzz-mutators.test.ts`). A failure saves its seed and steps, a screenshot and the console;
+`GP_WALK_SEED` and `GP_WALK_PATH` run it again; the steps are shrunk to the shortest walk that still fails. Not in
+`pnpm e2e`: a spec under `apps/desktop/e2e` that runs only with an environment variable (`GP_WALK_RUNS` walks), and
+writes a report (Markdown) grouping the findings by their error, each with its shortest walk. Avoid destructive steps
+that leave the walk with nothing (signing out, deleting the church) or that leave the app (external links, downloads).
 
-After each step, checks that need no script: no error in the console and no unhandled rejection; the page not blank
-and no error page; no i18n key shown as text; nothing interactive outside the viewport at 390 px; the core's
-foreign keys hold (`PRAGMA foreign_key_check`, as in step 2). A failure saves its seed and steps, a screenshot and
-the console, and `GP_WALK_SEED` and `GP_WALK_PATH` run it again; the steps are shrunk to the shortest walk that still
-fails. The fix keeps that case as a test of its own.
+Built: `apps/desktop/e2e/random-walk.spec.ts`, with `e2e/walk/` (the churches, the steps, the checks, the report).
+`GP_WALK_RUNS=50 pnpm --filter @gp/desktop exec playwright test random-walk.spec` walks 50 times from each start (the
+filter needs `.spec`: a worktree's path can hold `random-walk` and match every spec); `GP_WALK_STARTS`, `GP_WALK_STEPS`
+(200), `GP_WALK_SHRINK` (30 replays), `GP_WALK_BASE` (the seeds' base, by default the run's temp directory) and
+`GP_WALK_OUT` (by default `apps/desktop/walk-report/<run>/`, ignored by git) as the spec's head says. The steps a walk
+may take come from what the page offers that is shown and not covered; those that sign out, delete the church,
+download, export or print are left out by their texts in `i18n.ts`, and links that leave the app. The full church is
+pushed into the host's server as another device would: 40 songs, 14 presentations, 6 events, labels, a room, a
+calendar and overlays. The offline start is a second computer paired with the host; the host is closed for the walk's
+middle third and started again on the same port and data, as milestone1.spec.ts does (Chromium's offline does not
+reach the hosts' own requests). A step that takes over 90 s (`GP_WALK_STEP_MS`), or a walk over 20 min (`GP_WALK_MS`),
+ends the walk with a `hang` finding instead of stalling the run, and an app that does not close is killed; an app that
+quits before it is ready fails `launch()` (e2e/apps.ts) instead of waiting. About 0.2 s a step; 250 walks took about
+an hour with five workers.
 
-Not in `pnpm e2e`: a spec that runs only with an environment variable (`GP_WALK_RUNS` walks), and writes a report
-that groups the findings by their error, each with its shortest walk, for fixing one by one. Its findings are crashes
-and broken states, not what only reads oddly; Claude driving the app as a volunteer, a technician or an admin could
-find those later, at more cost and less repeatably.
+Found, in 250 walks and 38 117 steps over 43 pages: on a second computer without its host, changing the language in
+Mina inställningar reloads the page (`i18n.ts`), which the host serves, so the window is left on Chromium's error page
+behind the app's Servern svarar inte dialog until Försök igen, with the host back. 3 of the 50 offline walks; shrunk
+to 5 steps. Not changed: it is behaviour, for Lars to decide (the same holds for every `location.reload()`). Nothing
+else: no console error, no blank or error page, no i18n key, nothing off screen at 390 px, no broken foreign key. The
+walk's own false alarms, found on the way and fixed in it: a walk that switched to English and signed out (the texts
+it skips are now in both languages), a page blank for a moment while it reloads (blank only if it stays so for 3 s),
+network errors while the host is starting again, and a first run whose offline start was not offline at all.
 
-Done when 200 walks on each start run clean, or each finding has a fix or a line here. Cost: a day or two, then the
-fixes.
+Left out: the second computer's own database (the foreign keys checked are the host's server's); dragging, file
+uploads (the file chooser is cancelled), output windows and live presenting; what the left-out steps do; the
+console's "Failed to load resource" lines, as each failed request is also its own error elsewhere; on the offline
+start, reloads and back (a load the second computer cannot make without the host, by design). The checks were proven
+once on planted faults (a console error, a rejection, an i18n key, a button off screen, an error page, a blank page),
+in a spec not kept.
 
 ## 4. Chaos on a Sunday (Playwright): built
 

@@ -80,7 +80,11 @@ export async function launch(
   Object.assign(env, { GP_GOOGLE_CLIENT_ID: fake.clientId, GP_GOOGLE_CLIENT_SECRET: fake.clientSecret, GP_GOOGLE_TEST_ISSUER: fake.url });
   const app = await electron.launch({ args: [...MUTED, 'dist/main.mjs'], env });
   const events: Record<string, unknown>[] = [];
-  const ready = new Promise<string>((resolve) => {
+  const ready = new Promise<string>((resolve, reject) => {
+    // An app that quits before it is ready (a port still taken, say) fails the launch instead of leaving it waiting.
+    let stderr = '';
+    app.process().stderr?.on('data', (chunk: Buffer) => void (stderr = (stderr + String(chunk)).slice(-2000)));
+    app.process().once('exit', (code) => reject(new Error(`the app quit (${code}) before it was ready:\n${stderr}`)));
     app.process().stdout!.on('data', (chunk: Buffer) => {
       for (const line of String(chunk).split('\n')) {
         if (!line.startsWith('{')) continue;
