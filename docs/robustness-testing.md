@@ -180,14 +180,26 @@ has "soak" in its name matches every spec by the bare word. The three-hour run i
 [docs/performance.md](performance.md#a-long-sunday-2026-12-14). Not covered: a /watch phone, audio, a sync of edits
 during the run, a paired temporary screen.
 
-## 8. A Sunday's load on the Worker
+## 8. A Sunday's load on the Worker: built on `wrangler dev`, the trial account left
 
 The README says whether a church's Sunday stays inside Cloudflare's free plan, 10 ms of CPU a request among its limits,
 is not measured. k6 (a load-testing tool) against `wrangler dev`, then against a trial account: one church's Sunday
 (10 devices syncing, 3 screens, 50 on `/watch`), then 20 churches at once, noting CPU per request and the slowest
 pull. Then past that, to see what fails first and how.
 
-Done when the numbers are in docs/cloudflare.md. Cost: a day or two.
+Built on 2026-12-14: scripts/load/sunday.js (k6) and scripts/load/run-local.mjs, which starts `wrangler dev` on new
+data and notes the CPU the local runtime spent. A church: 10 devices with a poke socket each, pulling on each poke and
+once a minute, three of them changing a song part every 15–45 s; the operator's live socket sending a new slide every
+3–9 s to three screens and a public output; the three screens and 50 phones holding their output's stream. `CHURCHES`
+sets how many at once, `MODE=ramp` adds them one by one over `RAMP`. How to run it, and the numbers: docs/cloudflare.md,
+"Load". In short: one church and 20 at once ran without a failure, the slowest pull 57 and 132 ms; to 100 churches
+nothing failed either (slowest pull 1.5 s); past about 115 the Mac ran out of local ports, which is the machine's limit,
+not the Worker's. Found: the Worker throws on a socket closed without a close frame (code 1006, `webSocketClose` in
+apps/server/src/worker.ts), logged as an uncaught exception; not fixed.
+
+Left out: how late a slide reaches a phone (k6 holds a stream open but does not read its events without an extension),
+pictures, video and media uploads, sign-in (the sessions come from the debug route), and the run on a trial account,
+which is Lars's to set up (docs/cloudflare.md, "Load", says what it needs).
 
 ## 9. Mutation testing (Stryker), now and then: built
 

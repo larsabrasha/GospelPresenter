@@ -102,8 +102,63 @@ trial-only tests:
 The sync spike measured 588–677 ms, 824–955 ms and 194–248 ms for the last three on 2026-10-26. Wrangler
 reported a startup time of 20–43 ms for the bundle.
 
+**Load (2026-12-14, `wrangler dev` only).** scripts/load/sunday.js is a church's Sunday for k6: 10 devices syncing
+(a poke socket each, three editing songs), the operator's live socket changing the slide every few seconds, 3 screens
+and 50 phones on `/watch` holding their output's stream (docs/robustness-testing.md, "A Sunday's load on the Worker").
+`node scripts/load/run-local.mjs` (after `pnpm build`) starts `wrangler dev` on new data with the debug routes, runs it,
+and prints workerd's CPU over the run; `-e CHURCHES=20` runs 20 churches, `-e MODE=ramp -e RAMP=10m -e CHURCHES=100` adds
+them one by one to see what fails first. Local CPU is this Mac's, all of workerd (every church's object, D1, the sockets)
+shared over the requests and socket messages: Cloudflare's per request is not that, so the 10 ms of the free plan is
+not answered here.
+
+Measured on a Mac with 10 cores and 64 GB (wrangler 4.152, workerd 1.20261019, k6 2.4), with other test sessions
+running on it (load averages 8–90), so the times are rough. Each run 3 minutes after setup, devices starting within 10 s:
+
+| `wrangler dev`, 2026-12-14 | 1 church | 20 churches |
+|---|---|---|
+| Requests after setup (HTTP), socket messages sent to the server | 226, 49 | 5,203, 967 |
+| Failed requests, closed sockets, refused mutations | 0 | 0 |
+| A device's first pull (every row), median / max | 9 / 12 ms | 12 / 58 ms |
+| Pull after a poke, median / p99 / slowest | 36 / 57 / 57 ms | 26 / 87 / 132 ms |
+| Push of one edit, median / p99 / slowest | 15 / 139 / 157 ms | 13 / 174 / 217 ms |
+| Poke to rows on another device | 35 ms median | 27 ms median |
+| workerd's CPU over the 3 minutes | 1.7 s (1% of a core) | 31.9 s (18% of a core) |
+| That CPU over requests and messages | 6.3 ms | 5.2 ms |
+
+All 50 phones and 3 screens of each church reached its object (the operator's socket counted 50 viewers on the public
+output). A church makes about 90 requests a minute in this model, almost all pulls: each edit pokes the ten devices,
+which pull (20 churches: 3,820 pulls, 323 pushes, 1,060 streams opened, 220 sockets). The model's three editors changing
+a song every 30 s is more than a service has; a 2-hour Sunday at that rate is about 10,000 requests a church. The CPU
+per request is workerd's whole CPU, idle and the streams' pings included, so it says the work is small, not that a
+request stays under Cloudflare's 10 ms.
+
+Past that, `-e MODE=ramp -e RAMP=10m`, one church more every 6 s:
+
+- To 100 churches (6,400 connections): nothing failed. Pull p99 rose from 70–120 ms up to 60 churches to 240 ms at
+  100, the slowest 1.5 s; workerd held about 40 MB a church (4.1 GB at 100) and used 43% of a core on average.
+- To 200 churches: what failed first was this Mac. From 110–120 churches (about 7,500 connections) new connections got
+  "can't assign requested address": the 16,384 local ports were used up (k6's side and wrangler's proxy's each). Past
+  that 72,561 requests failed, pulls waited up to 63 s, and workerd answered `overloaded` three times. So the local
+  limit is the machine's, not the Worker's; Cloudflare spreads the churches' objects over machines.
+- An earlier ramp to 100, while the machine was loaded to 40–90, had 496 failures from 61 churches on: pulls that took
+  over 60 s and requests wrangler's proxy lost ("Network connection lost"), not answers from the Worker.
+- In every run with sockets closed by the client, the Worker logged `Uncaught InvalidAccessError: Invalid WebSocket close
+  code: 1006` (12 times to 100 churches, 257 to 200): `webSocketClose` in apps/server/src/worker.ts closes with the code
+  the client's socket ended with, and 1006 (no close frame) may not be sent. What the socket owned is freed before
+  that, so nothing is left behind, but each is an exception in the Worker's logs. Not fixed here.
+- Found in the script, not the app: one user's sessions in 20 churches are revoked past `activeSessionsPerUser`, so
+  each church has its own users.
+
+What a run on a trial account needs, Lars's to set up: an account (scripts/cf-trial/ as on 2026-10-28) whose Worker has
+`SPIKE_DEBUG=1` behind the trial's token gate (sunday.js then needs that token on its debug calls, not written yet); a
+paid Workers plan, or the free plan's 100,000 requests a day accepted as a limit of the run (20 churches for 3 minutes
+is about 6,000); CPU per request read from the dashboard's Worker metrics or `wrangler tail` (`cpuTime`), not from this
+script; k6 on a machine near Cloudflare's ARN, or Grafana Cloud k6, since one Mac's ports stop it near 115 churches;
+and the trial deleted afterwards. Never production: the script refuses a gospelpresenter.com address.
+
 **Not proven.** Google sign-in: it needs a real Google client, which only Lars can make. The grace period of
-unused blobs on R2 (`media.test.ts` ran with none). Behaviour under load, and where the objects were placed.
+unused blobs on R2 (`media.test.ts` ran with none). Behaviour under load on Cloudflare (`wrangler dev` only: "Load" above), and where the
+objects were placed.
 The web app in a browser on Cloudflare was tried by hand only: Lars opened the trial, set it up with a passkey
 and the setup token, signed in and found it working; no browser test runs against it.
 
