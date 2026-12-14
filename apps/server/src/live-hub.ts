@@ -21,7 +21,7 @@ import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
 import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
 import { bindOutputs } from './live-bind.ts';
 import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
-import { OutputViewers, SCREEN_GRACE_MS, type Viewer } from './live-viewers.ts';
+import { OutputViewers, SCREEN_GRACE_MS, type Viewer, type Watching } from './live-viewers.ts';
 
 // An organisation's live sessions (spec 04, ADR 0004): which window presents
 // what, and whether phones may drive it (the window's toggle, under the
@@ -65,6 +65,8 @@ export class LiveHub {
     private released: (ids: string[]) => void = () => undefined,
     /** Runs `fn` after `ms`, in the organisation's queue like every other call (the runtime wraps it). */
     private later: (fn: () => void, ms: number) => unknown = (fn, ms) => setTimeout(fn, ms),
+    /** Given, called when `idleDue` moved sooner, and the runtime calls `checkIdle` by then: a timer keeps a Durable Object awake. */
+    private wake?: () => void,
   ) {
     prepareLiveTables(store);
     this.viewers = new OutputViewers(
@@ -228,26 +230,36 @@ export class LiveHub {
     }
   }
 
-  /**
-   * Keeps one check pending for the screen that idles out first (LIVE-R43).
-   * Sessions are checked whenever anything happens (`sessions`), not on a
-   * timer, so a Durable Object without open streams may hibernate.
-   */
-  private scheduleIdleCheck() {
+  /** When the screen that idles out first does (LIVE-R43), or null while no screen is bound. */
+  idleDue(): number | null {
     const [first] = this.store.query(
       `SELECT min(active_at) AS at FROM live_bindings WHERE display_id IN (SELECT id FROM live_screens UNION SELECT id FROM displays WHERE kind = 'screen')`,
     ) as { at: number | null }[];
-    if (first?.at == null) return;
-    const at = Number(first.at) + SCREEN_IDLE_MS;
+    return first?.at == null ? null : Number(first.at) + SCREEN_IDLE_MS;
+  }
+
+  /** The runtime's wake-up (`wake`): lets go of the screens idle by now, and says when the next is due. */
+  checkIdle() {
+    this.idleCheck = null;
+    this.broadcast(); // sweeps, and schedules the next check
+  }
+
+  /**
+   * Keeps one check pending for the screen that idles out first (LIVE-R43):
+   * a timer, or the runtime's wake-up when it gave one. Sessions are checked
+   * whenever anything happens (`sessions`), not on a timer.
+   */
+  private scheduleIdleCheck() {
+    const at = this.idleDue();
+    if (at === null) return;
     if (this.idleCheck && this.idleCheck.at <= at) return;
     if (this.idleCheck) clearTimeout(this.idleCheck.timer as ReturnType<typeof setTimeout>);
     const mark: { at: number; timer: unknown } = { at, timer: null };
     this.idleCheck = mark;
+    if (this.wake) return this.wake();
     mark.timer = this.later(
       () => {
-        if (this.idleCheck !== mark) return;
-        this.idleCheck = null;
-        this.broadcast(); // sweeps, and schedules the next check
+        if (this.idleCheck === mark) this.checkIdle();
       },
       Math.max(at - this.now(), 0) + 1000,
     );
@@ -328,7 +340,7 @@ export class LiveHub {
 
   /**
    * Registers a viewer (LIVE-R36): at most 500 per output, but one already
-   * known (a reload, a reconnect) replaces its old stream and is never refused
+   * known (a reload, a reconnect) replaces its old socket and is never refused
    * (OutputViewers.add says who gives way when it is full; `address`, as
    * addressPrefix counts it, is whose stream it is). Sends the newest state at
    * once. False when it was refused as one too many.
@@ -344,6 +356,11 @@ export class LiveHub {
     this.broadcast(); // not throttled as the counts are: the owner's list shows it bound at once
     this.tellOwners({ type: 'rejoined', sessionId: back, outputs: [displayId] });
     return true;
+  }
+
+  /** A viewer's socket that was open before the object slept, back in the list without a word to anyone (worker-viewers.ts). */
+  restoreViewer(displayId: string, viewerId: string, w: Watching) {
+    this.viewers.restore(displayId, viewerId, w);
   }
 
   /** A viewer's stream ended. Only that stream: a newer one under the same id stays. */

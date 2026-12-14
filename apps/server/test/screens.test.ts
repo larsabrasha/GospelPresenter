@@ -7,7 +7,7 @@ import { storeMediaBlob } from '@gp/sync/client';
 import { blankPage, SCREEN_PAIRING_MS, type Canvas, type CustomPage, type LiveServerMessage, type PublicSlide } from '@gp/core';
 import { api, device, setRole, startAdapter, tokenOf, type AdapterName, type Device, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
-import { Viewer } from './sse-viewer.ts';
+import { Viewer } from './output-viewer.ts';
 import { SCREEN_GRACE_MS } from '../src/live-viewers.ts';
 import { Accounts, migrateGlobal, THROTTLE } from '../src/global/index.ts';
 import { screenStartRoutes } from '../src/screen-routes.ts';
@@ -205,8 +205,6 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
     owner.send({ type: 'own', state: ownState('S1', { outputs: ['K1'], slide: slide('Härlig är jorden'), canvas: canvas('Härlig är jorden') }) });
     expect(await page.next((e) => e.type === 'canvas')).toEqual({ type: 'canvas', now: expect.any(Number), canvas: canvas('Härlig är jorden') });
 
-    // Not in local workerd: there a closed stream is never noticed, not even when a ping is written (docs/not-done-yet.md).
-    if (adapterName === 'workers') return;
     // A blink: the stream drops and the TV comes back within SCREEN_GRACE_MS, still switched on.
     page.close();
     const back = track(await Viewer.open(h, 'kyrksam', undefined, 'display'));
@@ -219,6 +217,21 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
     await latest(owner, (m) => !m.online.includes('K1') && m.sessions[0]?.outputs.length === 0, SCREEN_GRACE_MS + 5000);
     expect(Date.now() - closedAt).toBeGreaterThanOrEqual(SCREEN_GRACE_MS - 500);
   }, SCREEN_GRACE_MS + 15_000);
+
+  it.runIf(adapterName === 'workers')('a saved screen whose page closes while the organisation’s object sleeps goes off after the grace all the same (LIVE-R24, R35)', async () => {
+    await admin.client.mutate('createDisplay', { id: 'K1', name: 'Kyrksal', code: 'kyrkbak', kind: 'screen' });
+    await admin.client.sync();
+    const owner = track(await Window.open(h, org, 'anna'));
+    const page = track(await Viewer.open(h, 'kyrkbak', undefined, 'display'));
+    await latest(owner, (m) => m.online.includes('K1'));
+    owner.send({ type: 'own', state: ownState('S1', { outputs: ['K1'], slide: slide('Före'), canvas: canvas('Före') }) });
+    await latest(owner, (m) => m.sessions[0]?.outputs[0]?.id === 'K1');
+
+    await new Promise((r) => setTimeout(r, 15_000)); // local workerd lets an object with nothing to do sleep after about 10 s
+    page.close();
+
+    await latest(owner, (m) => !m.online.includes('K1') && m.sessions[0]?.outputs.length === 0, SCREEN_GRACE_MS + 5000);
+  }, SCREEN_GRACE_MS + 35_000);
 
   // ------------------------------------------------------------ what a screen draws (spec 04 §5: as /live)
 

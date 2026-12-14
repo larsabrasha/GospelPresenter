@@ -3,6 +3,7 @@ import { themeOfReport, type Canvas } from '@gp/core';
 import { canPlayVideo } from '../media/video.ts';
 import { FollowingVideo } from '../ui/FollowingVideo.tsx';
 import { followStream } from '../live/watchStream.ts';
+import { socketUrl } from '../server.ts';
 import { t } from '../i18n.ts';
 import { LogoIcon } from '../ui/icons.tsx';
 import { SlideView } from '../ui/SlideView.tsx';
@@ -66,7 +67,7 @@ function askWithToken(token: string): Promise<StartReply> {
 /** Follows an output's stream until it ends for good; `gone` when the output is no more (deleted, a new code, let go). */
 function follow(base: string, on: { shown: (s: Shown) => void; name?: (n: string) => void; gone: () => void }) {
   return followStream(
-    `${base}/stream?v=${viewerId()}`,
+    `${base}/socket?v=${viewerId()}`,
     {
       event: (m) => {
         if (m.type === 'meta') {
@@ -80,7 +81,7 @@ function follow(base: string, on: { shown: (s: Shown) => void; name?: (n: string
       retryWhenFull: true,
     },
     {
-      open: (url) => new EventSource(url),
+      open: (url) => new WebSocket(socketUrl(url, location.origin)), // the page's own server, as its other requests
       exists: () => fetch(`${base}/exists`).then((r) => r.status, () => null),
       later: (fn, ms) => setTimeout(fn, ms),
     },

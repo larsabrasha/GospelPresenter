@@ -1,136 +1,190 @@
 import { describe, expect, it } from 'vitest';
-import type { WatchEvent } from '@gp/core';
-import { followStream, STREAM_SILENT_MS, type StreamSource } from '../src/live/watchStream.ts';
+import { LIVE_PING, LIVE_PONG, STREAM_PING_MS, STREAM_SILENT_MS, type WatchEvent } from '@gp/core';
+import { followStream, type StreamSocket } from '../src/live/watchStream.ts';
 
-class FakeSource implements StreamSource {
+class FakeSocket implements StreamSocket {
   readyState = 0;
   closed = false;
+  sent: string[] = [];
   private listeners = new Map<string, ((e: MessageEvent<string>) => void)[]>();
   addEventListener(type: string, fn: (e: MessageEvent<string>) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
   }
+  send(text: string) {
+    this.sent.push(text);
+  }
   close() {
     this.closed = true;
-    this.readyState = 2;
+    this.readyState = 3;
   }
-  fire(type: string, data?: WatchEvent) {
-    for (const fn of this.listeners.get(type) ?? []) fn({ data: JSON.stringify(data) } as MessageEvent<string>);
+  open() {
+    this.readyState = 1;
+    this.fire('open');
+  }
+  /** An event from the server, or the pong, as text. */
+  receive(data: WatchEvent | string) {
+    this.fire('message', typeof data === 'string' ? data : JSON.stringify(data));
+  }
+  /** The socket closed: by the server, the network, or a refused upgrade. */
+  drop() {
+    this.readyState = 3;
+    this.fire('close');
+  }
+  private fire(type: string, data = '') {
+    for (const fn of this.listeners.get(type) ?? []) fn({ data } as MessageEvent<string>);
   }
 }
 
 function setup(status: () => number | null, now?: () => number, retryWhenFull?: boolean) {
-  const sources: FakeSource[] = [];
+  const sockets: FakeSocket[] = [];
   const timers: { fn: () => void; ms: number }[] = [];
-  /** The silence checks, apart from the reconnects' waits. */
+  /** The ping-time checks, apart from the reconnects' waits. */
   const checks: (() => void)[] = [];
   const events: WatchEvent[] = [];
   let notFound = 0;
   const stop = followStream(
-    '/api/watch/abcdefg/stream?v=0123456789abcdef',
+    '/api/watch/abcdefg/socket?v=0123456789abcdef',
     { event: (e) => events.push(e), notFound: () => notFound++, retryWhenFull },
     {
       open: () => {
-        const s = new FakeSource();
-        sources.push(s);
+        const s = new FakeSocket();
+        sockets.push(s);
         return s;
       },
       exists: async () => status(),
-      later: (fn, ms) => (ms === STREAM_SILENT_MS / 3 ? checks.push(fn) : timers.push({ fn, ms })),
+      later: (fn, ms) => (ms === STREAM_PING_MS ? checks.push(fn) : timers.push({ fn, ms })),
       now,
     },
   );
-  return { sources, timers, checks, events, stop, notFound: () => notFound };
+  return { sockets, timers, checks, events, stop, notFound: () => notFound };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const slide: WatchEvent = { type: 'slide', slide: { kind: 'song', text: 'A', verses: null, image: null, credits: null, themeId: 'classic', overlay: null } };
 
 describe('following a public output', () => {
-  it('reconnects itself after the browser gave up on an error answer, with the LIVE-R51 backoff', async () => {
+  it('opens the socket again after it closed, with the LIVE-R51 backoff', async () => {
     const t = setup(() => 200);
-    const first = t.sources[0]!;
-    first.readyState = 2; // a 502: EventSource does not try again
-    first.fire('error');
+    t.sockets[0]!.drop();
     await tick();
-    expect(t.timers.map((x) => x.ms)).toEqual([0]);
     t.timers.shift()!.fn();
-    expect(t.sources).toHaveLength(2);
-    t.sources[1]!.readyState = 2;
-    t.sources[1]!.fire('error');
+    t.sockets[1]!.drop();
     await tick();
-    expect(t.timers.map((x) => x.ms)).toEqual([2000]);
-    // Once it is up again, the next failure starts the backoff over.
+
+    expect([t.sockets.length, t.timers.map((x) => x.ms)]).toEqual([2, [2000]]);
+  });
+
+  it('starts the backoff over once a socket was open', async () => {
+    const t = setup(() => 200);
+    t.sockets[0]!.drop();
+    await tick();
     t.timers.shift()!.fn();
-    t.sources[2]!.fire('open');
-    t.sources[2]!.readyState = 2;
-    t.sources[2]!.fire('error');
+    t.sockets[1]!.open();
+
+    t.sockets[1]!.drop();
     await tick();
+
     expect(t.timers.map((x) => x.ms)).toEqual([0]);
   });
 
-  it('leaves a network error to the browser, which retries by itself', async () => {
+  it('tries every 3 s while the server cannot be reached, as EventSource did, to be back soon after its host', async () => {
     const t = setup(() => null);
-    t.sources[0]!.readyState = 0; // connecting again
-    t.sources[0]!.fire('error');
+    t.sockets[0]!.drop();
     await tick();
-    expect(t.timers).toEqual([]);
-    expect(t.sources).toHaveLength(1);
-    expect(t.sources[0]!.closed).toBe(false);
+    t.timers.shift()!.fn();
+
+    t.sockets[1]!.drop();
+    await tick();
+
+    expect([t.notFound(), t.timers.map((x) => x.ms)]).toEqual([0, [3000]]);
   });
 
   it('stops for good when the code does not exist, or no longer does', async () => {
     const t = setup(() => 404);
-    t.sources[0]!.fire('error');
+
+    t.sockets[0]!.drop();
     await tick();
-    expect(t.notFound()).toBe(1);
-    expect(t.sources[0]!.closed).toBe(true);
-    expect(t.timers).toEqual([]);
+
+    expect([t.notFound(), t.timers]).toEqual([1, []]);
   });
 
   it('passes events on, and stops when the output is full', () => {
     const t = setup(() => 200);
-    t.sources[0]!.fire('slide', { type: 'slide', slide: { kind: 'song', text: 'A', verses: null, image: null, credits: null, themeId: 'classic', overlay: null } });
-    t.sources[0]!.fire('full', { type: 'full' });
-    expect(t.events.map((e) => e.type)).toEqual(['slide', 'full']);
-    expect(t.sources[0]!.closed).toBe(true);
+    t.sockets[0]!.open();
+
+    t.sockets[0]!.receive(slide);
+    t.sockets[0]!.receive({ type: 'full' });
+
+    expect([t.events.map((e) => e.type), t.sockets[0]!.closed]).toEqual([['slide', 'full'], true]);
+  });
+
+  it('takes the socket for closed when the server says it is closing it, without waiting for the close', async () => {
+    const t = setup(() => 200);
+    t.sockets[0]!.open();
+
+    t.sockets[0]!.receive({ type: 'bye' });
+    await tick();
+
+    expect([t.events, t.sockets[0]!.closed, t.timers.map((x) => x.ms)]).toEqual([[], true, [0]]);
+  });
+
+  it('passes no pong on as an event', () => {
+    const t = setup(() => 200);
+    t.sockets[0]!.open();
+
+    t.sockets[0]!.receive(LIVE_PONG);
+
+    expect(t.events).toEqual([]);
   });
 });
 
 describe('following a screen', () => {
   it('asks again after a wait that grows each time it is told the output is full, rather than stopping', () => {
     const t = setup(() => 200, undefined, true);
-    t.sources[0]!.fire('full', { type: 'full' });
+    t.sockets[0]!.receive({ type: 'full' });
     t.timers.shift()!.fn();
 
-    t.sources[1]!.fire('full', { type: 'full' });
+    t.sockets[1]!.receive({ type: 'full' });
 
-    expect([t.sources[0]!.closed, t.sources.length, t.timers.map((x) => x.ms)]).toEqual([true, 2, [40_000]]);
+    expect([t.sockets[0]!.closed, t.sockets.length, t.timers.map((x) => x.ms)]).toEqual([true, 2, [40_000]]);
   });
 });
 
-describe('a stream that goes silent', () => {
-  /** A stream on a clock the test sets; `at` moves it and runs the silence check. */
-  function silent() {
+describe('the pings', () => {
+  /** A socket on a clock the test sets; `at` moves it and runs the check that is due then. */
+  function clocked() {
     let now = 0;
     const t = setup(() => 200, () => now);
     const check = () => t.checks.at(-1)!();
     return { ...t, at: (ms: number) => ((now = ms), check()) };
   }
 
-  it('is opened again when nothing, not even a ping, came for longer than the pings allow: a router that lost its state', () => {
-    const t = silent();
+  it('pings an open socket at every ping time', () => {
+    const t = clocked();
+    t.sockets[0]!.open();
+
+    t.at(STREAM_PING_MS);
+
+    expect(t.sockets[0]!.sent).toEqual([LIVE_PING]);
+  });
+
+  it('opens the socket again when nothing, not even a pong, came for longer than the pings allow: a router that lost its state', () => {
+    const t = clocked();
+    t.sockets[0]!.open();
 
     t.at(STREAM_SILENT_MS + 1);
 
-    expect([t.sources.length, t.sources[0]!.closed]).toEqual([2, true]);
+    expect([t.sockets.length, t.sockets[0]!.closed]).toEqual([2, true]);
   });
 
-  it('is left open while the server pings it', () => {
-    const t = silent();
+  it('leaves the socket open while the pongs come', () => {
+    const t = clocked();
+    t.sockets[0]!.open();
     t.at(STREAM_SILENT_MS - 1);
-    t.sources[0]!.fire('ping');
+    t.sockets[0]!.receive(LIVE_PONG);
 
     t.at(2 * STREAM_SILENT_MS - 2);
 
-    expect(t.sources.length).toBe(1);
+    expect(t.sockets.length).toBe(1);
   });
 });

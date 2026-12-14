@@ -92,8 +92,8 @@ describe('live hub', () => {
   });
 });
 
-/** A hub on a clock the test moves, with the timers it asked for, and a saved screen K1 whose page is open. */
-function idleSetup() {
+/** A hub on a clock the test moves, with the timers it asked for (or the runtime's `wake`), and a saved screen K1 whose page is open. */
+function idleSetup(wake?: () => void) {
   const db = store();
   db.query(`INSERT INTO displays (id, name, code, kind) VALUES ('K1', 'Kyrksal', 'kyrksam', 'screen')`);
   const clock = { now: 1_000_000 };
@@ -101,7 +101,7 @@ function idleSetup() {
   const owner = socket('a', 'anna');
   const phone = socket('b', 'bo');
   const listed = [owner, phone];
-  const hub = new LiveHub(db, () => listed, () => clock.now, () => undefined, (fn, ms) => timers.push({ fn, ms }));
+  const hub = new LiveHub(db, () => listed, () => clock.now, () => undefined, (fn, ms) => timers.push({ fn, ms }), wake);
   const page: WatchEvent[] = [];
   const firstPage = { send: (e: WatchEvent) => page.push(e), close: () => undefined };
   hub.watch('K1', 'kyrksam', 'v1', firstPage, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
@@ -166,6 +166,38 @@ describe('live hub: idle limits', () => {
     report({ pointer: pointer(1, 2), outputs: [] });
     report({ pointer: pointer(1, 2) });
     expect(bound()).toEqual(['K1']);
+  });
+
+  it('on the runtime’s wake-up sets no timer for the idle check, but asks to be woken when the screen idles out (LIVE-R43)', () => {
+    let wakes = 0;
+    const { hub, report, clock, timers } = idleSetup(() => wakes++);
+
+    report();
+
+    expect([wakes, hub.idleDue(), timers.filter((t) => t.ms !== 15_000)]).toEqual([1, clock.now + SCREEN_IDLE_MS, []]);
+  });
+
+  it('on the runtime’s wake-up lets a screen idle by then go when woken (LIVE-R43)', () => {
+    const { hub, report, bound, clock, owner } = idleSetup(() => undefined);
+    report();
+    clock.now = hub.idleDue()!;
+
+    hub.checkIdle();
+
+    expect([bound(), hub.idleDue()]).toEqual([[], null]);
+    expect(owner.got).toContainEqual({ type: 'released', sessionId: 'S1', outputs: ['K1'] });
+  });
+
+  it('on the runtime’s wake-up keeps a screen whose session changed slide since, and is due 4 hours from that change (LIVE-R43)', () => {
+    const { hub, report, bound, clock } = idleSetup(() => undefined);
+    report();
+    clock.now += SCREEN_IDLE_MS - 60_000;
+    report({ pointer: pointer(1, 2) });
+    clock.now += 120_000;
+
+    hub.checkIdle();
+
+    expect([bound(), hub.idleDue()]).toEqual([['K1'], clock.now - 120_000 + SCREEN_IDLE_MS]);
   });
 
   it('lets a temporary screen go after 4 hours without a slide change: its TV starts again (LIVE-R43)', () => {

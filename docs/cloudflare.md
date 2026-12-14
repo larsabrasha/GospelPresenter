@@ -78,8 +78,8 @@ trial-only tests:
 - **Live sockets in a hibernating Durable Object.** Two live sockets (an owner and a phone) and a poke socket,
   then 20 s and 70 s with nothing sent: the object was constructed again (it had hibernated), no socket closed,
   a command from the phone reached the owner in 41–46 ms (8–11 ms before the pause), the session was still
-  there, and a push poked the poke socket in about 590 ms. With an open public output stream an object does
-  not hibernate (see [Not done yet](not-done-yet.md)). Since 2026-12-05 its alarm wakes it about once a minute
+  there, and a push poked the poke socket in about 590 ms. An output's page held an SSE stream, with which an
+  object does not hibernate; since 2026-12-14 it holds a hibernatable socket instead (LIVE-R35, below). Since 2026-12-05 its alarm wakes it about once a minute
   while it has a live socket, to check the sockets' sessions ([live.md](live.md), "Who keeps a socket"); run in
   local workerd, not yet on Cloudflare.
 - **The suites.** `sync.test.ts` 32 passed (twice), and `live`, `screens`, `bibles` and `watch` passed. `watch`
@@ -101,6 +101,16 @@ trial-only tests:
 
 The sync spike measured 588–677 ms, 824–955 ms and 194–248 ms for the last three on 2026-10-26. Wrangler
 reported a startup time of 20–43 ms for the bundle.
+
+**What a church costs (2026-12-14, an estimate).** Workers Paid, $5 a month, includes 10 million Worker requests, 30
+million CPU ms, 1 million Durable Object requests (20 incoming socket messages count as one) and 400,000 GB-s of
+an object awake, billed at 128 MB an object (Cloudflare's pricing pages, read 2026-12-14). Requests and CPU are
+small for a church (the load runs below: about 10,000 requests a busy Sunday). What counts is how long an object is
+awake: an open SSE stream kept it so, and a TV left on all week was about 330,000 GB-s a month, nearly the whole
+allowance for one church. So outputs' pages hold hibernatable sockets (LIVE-R35, docs/live.md), and the check that
+lets an idle screen go (LIVE-R43) is on the object's alarm rather than a timer; awake then is the service, and the
+alarm's look at the sockets while any is open: each minute at an operator's, each 5 minutes at an output's
+(not-done-yet.md). None of it measured on Cloudflare.
 
 **Load (2026-12-14, `wrangler dev` only).** scripts/load/sunday.js is a church's Sunday for k6: 10 devices syncing
 (a poke socket each, three editing songs), the operator's live socket changing the slide every few seconds, 3 screens

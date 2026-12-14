@@ -7,6 +7,8 @@ import { authenticate, credentials, deviceOf, SOCKET_PATHS, WS_PROTOCOL, type Pa
 import type { Accounts } from './global/index.ts';
 import type { LiveHub, LiveSocket } from './live-hub.ts';
 import { endIfGone, liveTokenHash, recheckDue, sweepMs } from './live-session.ts';
+import { nodeViewers, type FetchApp } from './node-viewers.ts';
+import { VIEWER_SOCKET } from './viewer-socket.ts';
 
 // The Node server's websockets: the poke socket and the live socket, let in once the session (and on a desktop host,
 // the device) is checked, a live socket's session checked again (live-session.ts). An upgrade is answered by nothing
@@ -35,8 +37,10 @@ interface LiveSession {
  */
 const MAX_PAYLOAD = 3 * LIVE_MESSAGE_MAX + 1024;
 
-export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openOrg: (orgId: string) => SocketOrg; checkMs: number }) {
+/** `app`: the server's Hono app, which an output's socket is opened through (node-viewers.ts). */
+export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openOrg: (orgId: string) => SocketOrg; checkMs: number; app: () => FetchApp }) {
   const { accounts, checkMs } = deps;
+  const viewers = nodeViewers();
   // Credentials arrive as subprotocols (see `credentials`); the answer names only WS_PROTOCOL.
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD, handleProtocols: (offered) => (offered.has(WS_PROTOCOL) ? WS_PROTOCOL : false) });
   const sessions = new Map<WebSocket, LiveSession>();
@@ -61,6 +65,8 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     const raw = req.url ?? '/';
     if (!URL.canParse(raw, 'http://local')) return void socket.destroy();
     const url = new URL(raw, 'http://local');
+    // An output's socket is anonymous: its code is checked by the output's route, as for its other requests.
+    if (VIEWER_SOCKET.test(url.pathname)) return viewers.upgrade(deps.app(), req, socket, head);
     if (!SOCKET_PATHS.includes(url.pathname)) return void socket.destroy();
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
@@ -109,6 +115,7 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     },
     close() {
       clearInterval(sweep);
+      viewers.close();
       for (const c of wss.clients) c.terminate();
       wss.close();
     },

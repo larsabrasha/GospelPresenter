@@ -141,7 +141,7 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   app must update first, since it would list it as a public output). An admin adds it under Fasta utgångar
   ("Lägg till"), and the TV opens its link, `/display?id={code}&name={name}`, as a QR code or text. Its code
   is in the global index with the public outputs' (`watch_codes`), but each answers at its own path only. It is
-  online while its page has a stream open (`/api/display/{code}/stream`); the live hub sends every socket which
+  online while its page has a socket open (`/api/display/{code}/socket`, LIVE-R35); the live hub sends every socket which
   outputs are online, so Fasta utgångar shows Online or Offline and Utgångar can switch it on only then (LIVE-A21). A
   page that closes switches it off (LIVE-R24, LIVE-A20), once it has not come back for 15 s
   (`SCREEN_GRACE_MS`): a TV whose Wi-Fi blinks reconnects within that and stays on, and Lars chose on
@@ -157,7 +157,7 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   3 s until paired, getting a new code once the old one has run out. Its id is 32 random bytes, kept in the
   tab (`sessionStorage`), and is its only credential (ADR 0007 decision 5). Since an unpaired screen belongs to
   no organisation, it lives in the global tables (`screens`, `screen_tokens`, global schema 6), and a stream is
-  found by its id at `/api/screen/{id}/stream`. "Anslut tillfällig utgång" under Utgångar pairs it, by the four
+  found by its id at `/api/screen/{id}/socket`. "Anslut tillfällig utgång" under Utgångar pairs it, by the four
   digits typed into four boxes (`POST /api/live/screens/claim`; a wrong code counts against the address with
   the setup token and device pairing codes), or by a QR code of `/display?token={token}`: 32 random bytes,
   single use, 10 minutes, renewed every 8 minutes while the dialog is open and dropped when it closes. The TV
@@ -269,10 +269,17 @@ current app keeps its output configuration) and sends, with its live report, the
 verses, picture hash, credits and theme id, never HTML (D25). It builds it from its own copy, so viewers see
 what its projector shows; black and nothing selected are the waiting screen (LIVE-R14). One session per
 output (LIVE-R23): taking an output from another presentation asks first ("Ta över"). The live hub keeps the
-binding (`live_bindings`) and the viewers. `GET /api/watch/{code}/stream?v={viewer}` is server-sent events:
-the output's name and the organisation's first, then the newest state and every change, a ping every 15 s
-(LIVE-R35). At most 500 viewers per output; a reconnect under the same viewer id (kept in the tab) replaces its
-old stream and is never refused (LIVE-R36). So that one link holder cannot fill an output, a full one still lets a
+binding (`live_bindings`) and the viewers. `GET /api/watch/{code}/socket?v={viewer}` is a WebSocket: the
+output's name and the organisation's first, then the newest state and every change, and `bye` before the server
+closes it; the page pings every 15 s, and one silent for 45 s is opened again by the page and let go by the server
+(LIVE-R35; on Cloudflare at the alarm's next look, every 5 minutes, so a screen gone without a word shows Online
+that long). It was server-sent events until 2026-12-14, and Lars chose a socket since an open stream keeps a
+Durable Object awake, billed by the second (docs/cloudflare.md, "What a church costs"): on Cloudflare the
+socket hibernates and the runtime answers its pings, and the object puts its list of viewers back from the
+sockets when it wakes (`apps/server/src/worker-viewers.ts`). The Node server opens it through the same route
+(`apps/server/src/node-viewers.ts`). The old `/stream` went with it, while the app is in beta (Lars, 2026-12-14).
+At most 500 viewers per output; a reconnect under the same viewer id (kept in the tab) replaces its
+old socket and is never refused (LIVE-R36). So that one link holder cannot fill an output, a full one still lets a
 viewer in, in place of the oldest stream of the address holding the most (its /64 for IPv6), when that is the
 viewer's own address or holds more than its own would; that stream is told `full`. 500 phones from 500 addresses
 still turn the 501st away, and a church's phones behind one address are never held back below the 500

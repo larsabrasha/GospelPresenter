@@ -1,9 +1,9 @@
 // Public outputs against every server adapter (spec 04 §6, §7): an admin
 // makes one, the owner of a session sends to it, and anyone with the code
-// follows over SSE, anonymously, seeing only what is on screen.
+// follows over the output's socket, anonymously, seeing only what is on screen.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DISPLAY_CODE_ALPHABET, type PublicSlide } from '@gp/core';
-import { randomViewer, Viewer } from './sse-viewer.ts';
+import { DISPLAY_CODE_ALPHABET, type LiveServerMessage, type PublicSlide } from '@gp/core';
+import { randomViewer, Viewer } from './output-viewer.ts';
 import { storeMediaBlob } from '@gp/sync/client';
 import { device, setRole, startAdapter, tokenOf, type AdapterName, type Device, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
@@ -48,11 +48,66 @@ describe.each(adapters)('%s adapter: public outputs', (adapterName) => {
   it('an unknown code is 404, a missing viewer id 400; a new output shows its name and the waiting screen (LIVE-R35, R14)', async () => {
     expect((await Viewer.open(h, 'zzzzzzz')).status).toBe(404);
     await output('D1', 'abcdefg');
-    expect((await fetch(`${h.url}/api/watch/abcdefg/stream`)).status).toBe(400);
+    expect((await fetch(`${h.url}/api/watch/abcdefg/socket`)).status).toBe(400);
     const v = track(await Viewer.open(h, 'abcdefg'));
     expect(v.status).toBe(200);
     await v.next((e) => e.type === 'idle');
     expect(v.events[0]).toEqual({ type: 'meta', orgName: expect.any(String), outputName: 'Kyrkkaffet' });
+  });
+
+  it('answers a request to the output’s socket that is no upgrade with 426, and does not count it as a viewer (LIVE-R35)', async () => {
+    await output('D1', 'abcdefk');
+    const owner = track(await Window.open(h, org, 'anna'));
+    owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Ett') }) });
+    await owner.sessions((x) => x.some((s) => s.outputs.length === 1));
+
+    const res = await fetch(`${h.url}/api/watch/abcdefk/socket?v=${randomViewer()}`);
+    track(await Viewer.open(h, 'abcdefk'));
+
+    expect(res.status).toBe(426);
+    await owner.sessions((x) => x[0]?.outputs[0]?.viewers === 1);
+    await new Promise((r) => setTimeout(r, 2500)); // viewer counts reach the owners at most every 2 s (LIVE-R36)
+    const last = owner.messages.findLast((m) => m.type === 'sessions') as Extract<LiveServerMessage, { type: 'sessions' }>;
+    expect(last.sessions[0]!.outputs[0]!.viewers).toBe(1);
+  });
+
+  it.runIf(adapterName === 'workers')('a viewer goes on getting the slides after the organisation’s object slept between them (LIVE-R35)', async () => {
+    await output('D1', 'wxyz234');
+    const owner = track(await Window.open(h, org, 'anna'));
+    owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Före') }) });
+    const v = track(await Viewer.open(h, 'wxyz234'));
+    await v.next((e) => e.type === 'slide');
+
+    await new Promise((r) => setTimeout(r, 15_000)); // local workerd lets an object with nothing to do sleep after about 10 s
+    owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Efter') }) });
+
+    expect(await v.next((e) => e.type === 'slide' && e.slide.text === 'Efter')).toEqual({ type: 'slide', slide: slide('Efter') });
+  }, 40_000);
+
+  it.runIf(adapterName === 'workers')('a viewer the server let go does not come back as one after the organisation’s object slept (LIVE-R35)', async () => {
+    await output('D1', 'wxyz235');
+    const owner = track(await Window.open(h, org, 'anna'));
+    owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Före') }) });
+    const v = track(await Viewer.open(h, 'wxyz235'));
+    await owner.sessions((x) => x[0]?.outputs[0]?.viewers === 1);
+    await admin.client.mutate('newDisplayCode', { id: 'D1', code: 'wxyz236' });
+    await admin.client.sync();
+    await v.waitEnded();
+
+    await new Promise((r) => setTimeout(r, 15_000)); // local workerd lets an object with nothing to do sleep after about 10 s
+    owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Efter') }) });
+
+    expect(await owner.sessions((x) => x[0]?.outputs[0]?.viewers === 0)).toBeTruthy();
+  }, 40_000);
+
+  it('answers a page’s ping on the output’s socket (LIVE-R35)', async () => {
+    await output('D1', 'abcdefh');
+    const v = track(await Viewer.open(h, 'abcdefh'));
+    await v.next((e) => e.type === 'idle');
+
+    v.ping();
+
+    await expect.poll(() => v.pongs).toBe(1);
   });
 
   it('follows what the owner shows while it sends to the output; black is the waiting screen; ending is too', async () => {
@@ -183,7 +238,7 @@ describe.each(adapters)('%s adapter: public outputs', (adapterName) => {
     expect((await Viewer.open(h, 'fghjkmn')).status).toBe(404);
   });
 
-  it('a reconnecting viewer replaces its old stream and is counted once (LIVE-R36)', async () => {
+  it('a reconnecting viewer replaces its old socket and is counted once (LIVE-R36)', async () => {
     await output('D1', 'ghjkmnp');
     const owner = track(await Window.open(h, org, 'anna'));
     owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Ett') }) });
@@ -316,7 +371,7 @@ describe.each(adapters)('%s adapter: guessing codes', (adapterName) => {
       const locked = await fetch(`${h.url}/api/watch/qrstuvw/exists`);
       expect(locked.status).toBe(429);
       expect(Number(locked.headers.get('retry-after'))).toBeGreaterThan(800);
-      expect((await fetch(`${h.url}/api/watch/qrstuvw/stream?v=0123456789abcdef`)).status).toBe(429);
+      expect((await fetch(`${h.url}/api/watch/qrstuvw/socket?v=0123456789abcdef`)).status).toBe(429);
     } finally {
       await admin.client.close();
     }

@@ -93,10 +93,17 @@ To try first (Lars, 2026-11-08): Safari and Cloudflare.
   wasm (`@jsquash/webp`); tested in Playwright's WebKit, and by hand in Safari on a Mac against
   the dev server (Lars, 2026-11-27); not on an iPhone or in a build.
 - **Cloudflare**: the Worker runs on apptest, but `/watch/{code}` and `/display` were not opened in a browser
-  there; the Worker serves `/sw.js` with `no-cache`, but the service worker there was not tried. In local workerd
-  a closed stream is never noticed (a saved screen stays Online, a viewer stays counted); whether Cloudflare
-  notices is not known. A Durable Object with open streams does not hibernate; spec 04 and ADR 0007 leave a
-  Durable Object per output for when that matters.
+  there; the Worker serves `/sw.js` with `no-cache`, but the service worker there was not tried. Outputs' sockets
+  hibernate (LIVE-R35, 2026-12-14), tried in local workerd only: there an object slept and woke with its viewers,
+  and a socket its object closed was never ended under the page, which `bye` makes up for; on Cloudflare neither
+  is tried. On the Worker the idle check (LIVE-R43) is on the object's alarm, not a timer (Lars, 2026-12-14), so a
+  bound screen no longer keeps it awake for 4 hours; tested in the live hub's unit tests only, since no test moves
+  workerd's clock 4 hours on. The alarm still wakes the object while a socket is open: about once a minute for an
+  operator's (its sign-in, live-session.ts), every 5 minutes for an output's (its silence; Lars, 2026-12-14, so a
+  TV left on all week is not billed a wake a minute). How long Cloudflare bills each wake is not measured; about 10 s
+  would make a TV left on some 11,000 GB-s a month, against the SSE stream's 330,000.
+  The SSE stream went with the change (beta, Lars 2026-12-14): a TV whose page was loaded before it gets no slides
+  until its page is loaded again.
 
 The rest:
 

@@ -47,10 +47,9 @@ const mutationRefused = new Counter('gp_mutation_refused');
 const liveErrors = new Counter('gp_live_errors');
 const pokeClosed = new Counter('gp_poke_socket_closed_by_server');
 const liveClosed = new Counter('gp_live_socket_closed_by_server');
-/** An output's stream that ended before the session did: reset (no answer), closed after a 200, or refused (another status). */
-const streamReset = new Counter('gp_stream_reset');
-const streamClosed = new Counter('gp_stream_closed');
-const streamRefused = new Counter('gp_stream_refused');
+/** An output's socket that ended before the session did: closed after it opened, or never opened. */
+const outputClosed = new Counter('gp_output_socket_closed');
+const outputRefused = new Counter('gp_output_socket_refused');
 const viewers = new Trend('gp_output_viewers');
 const failed = (counter, n = 1) => {
   counter.add(n, atTag());
@@ -318,21 +317,31 @@ export function operator(data) {
   }, sessionMs());
 }
 
-/** An output's stream held for the whole session: a 200 then a timeout is what a page that stays open gives. */
+/** An output's socket held for the whole session (LIVE-R35), pinged every 15 s as the page does, opened again if it ends. */
 function follow(kind, codeOf) {
   return (data) => {
     const { church, index } = place(kind === 'display' ? PER_CHURCH.screens : PER_CHURCH.watchers);
     const ch = data.churches[church];
     const viewer = uuid().replace(/-/g, '').slice(0, 16);
     const until = Date.now() + sessionMs();
-    while (Date.now() < until - 1000) {
-      const r = http.get(`${BASE}/api/${kind}/${codeOf(ch, index)}/stream?v=${viewer}`, { timeout: `${until - Date.now()}ms`, tags: { name: `${kind} stream` }, responseCallback: http.expectedStatuses(200, 0) });
-      // Status 0 with k6's timeout (1050) is the stream still open when the session ended; anything else ended it early.
-      if (r.status === 0 && r.error_code === 1050) break;
-      failed(r.status === 0 ? streamReset : r.status === 200 ? streamClosed : streamRefused);
-      // A page opens its stream again after a moment, as the app's does.
-      sleep(Math.max(0, Math.min(5000, until - Date.now())) / 1000);
-    }
+    const open = () => {
+      const ws = new WebSocket(`${WS_BASE}/api/${kind}/${codeOf(ch, index)}/socket?v=${viewer}`);
+      let opened = false;
+      let ping;
+      ws.addEventListener('open', () => {
+        opened = true;
+        ping = setInterval(() => ws.send('{"type":"ping"}'), 15_000);
+      });
+      ws.addEventListener('close', () => {
+        clearInterval(ping);
+        if (Date.now() >= until - 1000) return;
+        failed(opened ? outputClosed : outputRefused);
+        // A page opens its socket again after a moment, as the app's does.
+        setTimeout(open, Math.min(5000, until - Date.now()));
+      });
+      setTimeout(() => ws.close(), Math.max(0, until - Date.now()));
+    };
+    open();
   };
 }
 

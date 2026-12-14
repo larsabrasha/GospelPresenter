@@ -29,6 +29,7 @@ import { capBodies } from './body-cap.ts';
 import { logServerErrors } from './server-error.ts';
 import { LIVE_SESSION_CHECK_MS } from './live-session.ts';
 import { nodeSockets } from './node-sockets.ts';
+import { nodeViewerAccept } from './node-viewers.ts';
 import type { MailConfig } from './mail.ts';
 import { diskStorage } from './media-disk.ts';
 import type { MediaStorage } from './media.ts';
@@ -306,7 +307,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     await media.deleteAll(`org/${orgId}/`);
   }
 
-  const sockets = nodeSockets({ accounts, pairing: opts.pairing, openOrg, checkMs: opts.liveSessionCheckMs ?? LIVE_SESSION_CHECK_MS });
+  const sockets = nodeSockets({ accounts, pairing: opts.pairing, openOrg, checkMs: opts.liveSessionCheckMs ?? LIVE_SESSION_CHECK_MS, app: () => app });
   const google = opts.google ? new GoogleOidc(opts.google) : null;
   const passkeys = opts.passkeys ? new Passkeys(opts.passkeys) : null;
   const proxies = opts.trustedProxies?.length ? trustedProxies(opts.trustedProxies) : null;
@@ -348,7 +349,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
         if (!t) return null;
         const org = openOrg(t.orgId);
         return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: t.displayId, code };
-      }, media, clientAddress),
+      }, media, clientAddress, nodeViewerAccept),
     );
   }
   app.route(
@@ -358,7 +359,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
       if (!t) return null;
       const org = openOrg(t.orgId);
       return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: id, code: id };
-    }, media, clientAddress),
+    }, media, clientAddress, nodeViewerAccept),
   );
   // A video's `<video src>`: the token names the organisation and the blob (TODO.md "Video").
   app.route(

@@ -471,11 +471,16 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   served only while that session is active, from the session's org; `Cache-Control: public,
   max-age=3600`. `GospelPresenter/GospelPresenter.Web/Program.cs:798-850`
 
-### Public output stream (SSE)
-- **LIVE-R35** `GET /api/watch/{code}/stream?v={viewerId}`: 404 unknown code, 400 missing `v`;
-  `text/event-stream`, `no-cache, no-store`, `X-Accel-Buffering: no`. Sends the current state first,
-  then `event: slide` (JSON-string HTML) / `event: idle` / `event: full`; `:ping` every 15 s.
-  `PublicOutputEndpoints.cs:23`, `:62-131`
+### Public output socket (the old app: SSE)
+- **LIVE-R35** `GET /api/watch/{code}/socket?v={viewerId}` (a screen's: `/api/display/{code}/socket`,
+  `/api/screen/{id}/socket`), a WebSocket: 404 unknown code, 400 missing `v`, 426 a request that is no
+  upgrade. Sends the current state first, then each change as JSON (`meta`, `slide`, `canvas`, `idle`,
+  `full`, `unpaired`), and `bye` before the server closes it. The page pings (`{"type":"ping"}`) every
+  15 s and the server answers `{"type":"pong"}`; silent for 45 s, the page opens it again and the server
+  lets it go (on Cloudflare at its next look, every 5 minutes: each look wakes the object, Lars 2026-12-14). On Cloudflare the runtime answers the ping, so the organisation's object sleeps between
+  slides (Lars, 2026-12-14: an open SSE stream kept it awake and billed). The old app's SSE stream,
+  `/stream` with `:ping` every 15 s, is gone, with no time for old pages (Lars, 2026-12-14: the app is in
+  beta). `PublicOutputEndpoints.cs:23`, `:62-131`
 - **LIVE-R36** Viewer identity = random 16-hex id in the tab's sessionStorage (`watch-viewer-id`);
   reconnect/reload replaces the entry (counted once). Cap default 500 per output
   (`Settings:PublicOutputMaxViewers`); an already-registered viewer is never rejected. Stale after
@@ -649,7 +654,7 @@ Setup unless stated: org "Församling", admin user, presentation P with items [S
 - **LIVE-A10** Given public output Q bound to P (live) and a visitor on `/watch/{Q}`, When the operator
   selects a Bible part, Then the visitor sees the text with readable size (≥ 18 px) without reloading;
   When the operator blacks out, Then the visitor sees the waiting screen.
-- **LIVE-A11** Given `/watch/unknown1`, Then HTTP 404. Given `/api/watch/{Q}/stream` without `v`, Then 400.
+- **LIVE-A11** Given `/watch/unknown1`, Then HTTP 404. Given `/api/watch/{Q}/socket` without `v`, Then 400.
 - **LIVE-A12** Given Q bound to session X (presentation "Morgon"), When operator of session Y toggles Q,
   Then dialog "Ta över utgången?" names "Morgon"; Cancel leaves Q on X; "Ta över" moves viewers to Y's
   slides.

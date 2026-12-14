@@ -84,6 +84,16 @@ export class OutputViewers {
   }
 
   /**
+   * A stream that was there before the object slept (a hibernated Durable Object, worker-viewers.ts): back in the
+   * list as it was, oldest first as the caller passes them, with nothing sent and no one told.
+   */
+  restore(displayId: string, viewerId: string, w: Watching): void {
+    let set = this.byOutput.get(displayId);
+    if (!set) this.byOutput.set(displayId, (set = new Map()));
+    set.set(viewerId, w);
+  }
+
+  /**
    * A stream ended. Only that stream: a newer one under the same id stays (false). A saved screen left with none is
    * switched off (LIVE-R24, LIVE-A20) once it has not come back for SCREEN_GRACE_MS.
    */

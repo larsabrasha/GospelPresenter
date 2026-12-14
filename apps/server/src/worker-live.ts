@@ -55,11 +55,13 @@ export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number,
 }
 
 /**
- * Sets the object's alarm for the first live socket due a check, at least half an interval on; none while there is no
- * live socket. The alarm checks every socket checked that half ago (`sweepMs`), so sockets let in at different times
- * wake the object at most twice an interval, not once each.
+ * Sets the object's alarm for the first live socket due a check, at least half an interval on, or for the first of
+ * `others` (outputs' sockets, worker-viewers.ts; idle screens, LIVE-R43) if that is sooner; none while there is none.
+ * The alarm checks every socket checked that half ago (`sweepMs`), so sockets let in at different times wake the
+ * object at most twice an interval, not once each.
  */
-export async function armLiveCheck(ctx: DurableObjectState, ms: number): Promise<void> {
+export async function armLiveCheck(ctx: DurableObjectState, ms: number, others: (number | null)[]): Promise<void> {
   const due = ctx.getWebSockets('live').map((ws) => attachment(ws)).filter((a) => a.tokenHash !== undefined).map((a) => a.checkedAt + ms);
-  if (due.length) await ctx.storage.setAlarm(Math.max(Math.min(...due), Date.now() + sweepMs(ms)));
+  const at = [...(due.length ? [Math.max(Math.min(...due), Date.now() + sweepMs(ms))] : []), ...others.filter((t) => t !== null)];
+  if (at.length) await ctx.storage.setAlarm(Math.min(...at));
 }

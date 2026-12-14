@@ -14,7 +14,7 @@ import { parseRange } from '../src/video-routes.ts';
 import { diskStorage } from '../src/media-disk.ts';
 import { api, device, serverDump, setRole, startAdapter, tokenOf, type AdapterName, type Device, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
-import { Viewer } from './sse-viewer.ts';
+import { Viewer } from './output-viewer.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',') as AdapterName[];
 

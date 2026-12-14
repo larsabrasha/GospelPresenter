@@ -48,13 +48,13 @@ describe.each(adapters)('%s adapter: which websockets open', (adapterName) => {
     expect(await opens(h, '/api/sync/poke?clientId=c1', pokeProtocols(h, org, 'anna'))).toBe(true);
   });
 
-  it('refuses a websocket on a public output’s address, which anyone with its code reaches', async () => {
+  it('refuses a websocket on a public output’s address other than its socket, which anyone with its code reaches', async () => {
     const admin = await device(h, org, 'anna', 'admin');
     await admin.client.mutate('createDisplay', { id: 'D1', name: 'Kyrkkaffet', code: 'upgrade', kind: 'public' });
     await admin.client.sync();
     await admin.client.close();
 
-    expect(await opens(h, '/api/watch/upgrade/stream')).toBe(false);
+    expect(await opens(h, '/api/watch/upgrade/exists')).toBe(false);
   });
 
   it('refuses a member’s websocket on an address that is neither the poke nor the live socket', async () => {

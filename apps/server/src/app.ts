@@ -1,5 +1,4 @@
 import { Hono, type Context } from 'hono';
-import { streamSSE } from 'hono/streaming';
 import {
   BIBLE_LIMITS,
   bibleTextHash,
@@ -12,7 +11,6 @@ import {
   joinBibleText,
   LOAD_BIBLE_TEXT_SQL,
   MEDIA_HASH,
-  STREAM_PING_MS,
   mediaKey,
   SCREEN_ID,
   ORPHAN_BLOBS_SQL,
@@ -20,7 +18,6 @@ import {
   serializeBibleText,
   sha256HexBytes,
   sniffMedia,
-  type WatchEvent,
   storeBibleTextSql,
   type PullRequest,
   type PushRequest,
@@ -28,9 +25,9 @@ import {
 import { currentSeq, dump, handlePull, handlePush, type OrgStore, type PokeCoalescer, type SerialQueue } from '@gp/sync/server';
 import type { Caller } from './auth/index.ts';
 import { legacyRoutes } from './legacy-routes.ts';
+import { viewerSocket, type ViewerAccept, type ViewerInfo } from './viewer-socket.ts';
 import { pptxRoutes, type PptxPages } from './pptx-routes.ts';
 import type { LiveHub } from './live-hub.ts';
-import type { Viewer } from './live-viewers.ts';
 import { keepBlob, type MediaStorage } from './media.ts';
 import type { PlayTokens } from './play-tokens.ts';
 import { serveVideo, videoBlob, videoRoutes } from './video-routes.ts';
@@ -298,6 +295,7 @@ export function outputRoutes(
   resolve: (c: Context, key: string) => Promise<WatchTargetRuntime | Response | null>,
   media: MediaStorage | null,
   clientAddress: (c: Context) => string,
+  accept: ViewerAccept<Context>,
 ) {
   const app = new Hono();
   const base = `/api/${kind}/:code`;
@@ -307,48 +305,36 @@ export function outputRoutes(
     const name = await t.org.queue.run(async () => outputName(kind, t));
     return name === null ? null : { ...t, name };
   };
-
-  // Whether a code exists, for a page whose stream did not open; it registers no viewer.
-  app.get(`${base}/exists`, async (c) => {
-    const t = await find(c, (c.req.param('code') ?? ''));
-    if (t instanceof Response) return t;
-    return t ? c.json({ ok: true }) : c.json({ error: 'not-found' }, 404);
-  });
-
-  app.get(`${base}/stream`, async (c) => {
-    const code = (c.req.param('code') ?? '');
+  /** The output a viewer asks to follow, by its code and its viewer id (LIVE-R36), or the answer that refuses it. */
+  const follow = async (c: Context) => {
+    const code = c.req.param('code') ?? '';
     const viewerId = c.req.query('v') ?? '';
     if (!/^[0-9a-f]{16}$/.test(viewerId)) return c.json({ error: 'viewer-id' }, 400);
     const t = await find(c, code);
     if (t instanceof Response) return t;
     if (!t) return c.json({ error: 'not-found' }, 404);
-    const display = { name: t.name };
-    c.header('cache-control', 'no-cache, no-store');
-    c.header('x-accel-buffering', 'no');
-    return streamSSE(c, async (stream) => {
-      const live = { open: true, end: () => {} };
-      const done = new Promise<void>((resolveDone) => {
-        const viewer: Viewer = {
-          // Only the newest state matters (LIVE-R36): a write that fails ends the stream.
-          send: (e: WatchEvent) => void stream.writeSSE({ event: e.type, data: JSON.stringify(e) }).catch(() => viewer.close()),
-          close: () => {
-            if (!live.open) return;
-            live.open = false;
-            void t.org.queue.run(() => t.live.unwatch(t.displayId, viewerId, viewer)).catch(() => undefined); // the server may be closing
-            resolveDone();
-          },
-        };
-        live.end = () => viewer.close();
-        stream.onAbort(() => viewer.close());
-        void t.org.queue.run(() => t.live.watch(t.displayId, code, viewerId, viewer, { orgName: t.orgName, outputName: display.name }, kind !== 'watch', clientAddress(c))).catch(() => viewer.close());
-      });
-      while (live.open) {
-        await Promise.race([done, stream.sleep(STREAM_PING_MS)]);
-        // A named event, not a comment, so the page can tell a stream gone silent (watchStream.ts); a ping that cannot be
-        // written ends the stream, so a viewer gone away is no longer counted, nor a screen shown as online.
-        if (live.open) await stream.writeSSE({ event: 'ping', data: '{}' }).catch(() => live.end());
-      }
+    return { t, code, viewerId };
+  };
+
+  // The output's socket (LIVE-R35): the current state first, then every change; it answers the page's pings.
+  app.get(`${base}/socket`, async (c) => {
+    const f = await follow(c);
+    if (f instanceof Response) return f;
+    const { t, code, viewerId } = f;
+    const info: ViewerInfo = { displayId: t.displayId, viewerId, code, screen: kind !== 'watch', address: clientAddress(c), at: Date.now() };
+    return accept(c, info, (sock) => {
+      const { viewer, events } = viewerSocket(t.live, t.org.queue, info, sock);
+      const meta = { orgName: t.orgName, outputName: t.name };
+      void t.org.queue.run(() => t.live.watch(t.displayId, code, viewerId, viewer, meta, info.screen, info.address)).catch(() => viewer.close());
+      return events;
     });
+  });
+
+  // Whether a code exists, for a page whose socket did not open; it registers no viewer.
+  app.get(`${base}/exists`, async (c) => {
+    const t = await find(c, (c.req.param('code') ?? ''));
+    if (t instanceof Response) return t;
+    return t ? c.json({ ok: true }) : c.json({ error: 'not-found' }, 404);
   });
 
   app.get(`${base}/image/:hash`, async (c) => {

@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
-import { LIVE_PING, LIVE_PONG, mediaKey, serverChangeBackfill, serverChangeTriggers, serverSyncDdl, type LegacyUser, type Poke, type Role } from '@gp/core';
+import { LIVE_PING, LIVE_PONG, mediaKey, type LegacyUser, type Poke, type Role } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, credentials, isApiPath, SOCKET_PATHS, WS_PROTOCOL } from './auth/index.ts';
@@ -26,8 +26,10 @@ import { lookupThrottled, WatchRegistry } from './watch.ts';
 import { screenPairRoutes, screenStartRoutes } from './screen-routes.ts';
 import { ScreenRegistry } from './screens.ts';
 import { isAppPage, staticHeaders } from './static.ts';
-import { PokeCoalescer, SerialQueue, type OrgStore } from '@gp/sync/server';
-import { Core } from '@gp/core/core';
+import { PokeCoalescer, SerialQueue } from '@gp/sync/server';
+import { durableSqliteStore } from './worker-store.ts';
+import { WorkerViewers } from './worker-viewers.ts';
+import { VIEWER_SOCKET } from './viewer-socket.ts';
 import { appCors } from './cors.ts';
 import { backupOrg, orgContent, type BackupBucket } from './backup-r2.ts';
 
@@ -97,26 +99,6 @@ function googleOf(env: Env): GoogleOidc | null {
   });
 }
 
-/** An organisation's data in its Durable Object's own SQLite (evaluation option (a)). */
-export function durableSqliteStore(storage: DurableObjectStorage): OrgStore {
-  const rows = (sql: string, params: unknown[]) => [...storage.sql.exec(sql, ...params).raw()];
-  const core = new Core();
-  // The schema's migration, in one transaction: a refused database is left as it was.
-  storage.transactionSync(() => core.runSync('migrateOrgSchema', rows));
-  for (const s of [...serverSyncDdl, ...serverChangeTriggers(), ...serverChangeBackfill()]) storage.sql.exec(s).toArray();
-  // After the change triggers, so the default labels sync like any change (SONG-R47).
-  core.runSync('seedLabels', rows);
-  return {
-    query: (sql, params = []) => storage.sql.exec(sql, ...params).toArray() as Record<string, unknown>[],
-    rows,
-    core,
-    // DO SQLite refuses BEGIN/COMMIT from sql.exec, and transactionSync() cannot
-    // wait for an async mutator. The async storage.transaction() can: it runs
-    // the closure as an explicit transaction and rolls back if it throws.
-    transaction: (fn) => storage.transaction(() => fn()),
-  };
-}
-
 /** One per organisation: serialises its pushes and holds its poke WebSockets (hibernatable). */
 export class OrgDurableObject extends DurableObject<Env> {
   private org: Org;
@@ -125,9 +107,12 @@ export class OrgDurableObject extends DurableObject<Env> {
   private accounts: Accounts;
   private liveSessionCheckMs: number;
   private fetchCalendar: WebFetch;
+  private viewers: WorkerViewers;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // A live socket's ping, or an output's, is answered by the runtime: the object is not woken for it, so it can sleep.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LIVE_PING, LIVE_PONG));
     const poke = new PokeCoalescer((exclude, seq) => {
       const msg = JSON.stringify({ type: 'poke', seq } satisfies Poke);
       for (const ws of ctx.getWebSockets('poke')) if (ctx.getTags(ws)[1] !== exclude) ws.send(msg);
@@ -142,8 +127,11 @@ export class OrgDurableObject extends DurableObject<Env> {
       Date.now,
       (ids) => void screens.release(ids).catch(() => undefined),
       (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
+      // The idle check (LIVE-R43) on the alarm, so a bound screen lets the object hibernate between slides.
+      () => void this.arm().catch(() => undefined),
     );
     this.org = { store, queue, poke, live: this.live };
+    this.viewers = new WorkerViewers(ctx, this.live, queue, () => this.arm()); // before any request: the list as it was
     // The Worker has authenticated the caller against D1 and passes the result in headers.
     const resolveCaller = async (c: Context) => {
       const userId = c.req.header('x-user')!;
@@ -184,7 +172,7 @@ export class OrgDurableObject extends DurableObject<Env> {
             displayId: c.req.header('x-display')!,
             code,
           };
-        }, media, cloudflareAddress),
+        }, media, cloudflareAddress, (c, info, wire) => this.viewers.accept(c, info, wire)),
       );
     }
     this.accounts = accountsOf(env);
@@ -215,12 +203,12 @@ export class OrgDurableObject extends DurableObject<Env> {
   override async fetch(request: Request): Promise<Response> {
     if (isUpgrade(request)) {
       const url = new URL(request.url);
+      // An output's socket: the Worker found its code (`x-code`), and the output's route opens it (worker-viewers.ts).
+      if (request.headers.get('x-code') && VIEWER_SOCKET.test(url.pathname)) return this.app.fetch(request);
       // Only a caller the Worker signed in (`x-user`), and only the two sockets: anything else is refused unopened.
       if (!request.headers.get('x-user') || !SOCKET_PATHS.includes(url.pathname)) return Response.json({ error: 'not-found' }, { status: 404 });
       const pair = new WebSocketPair();
       if (url.pathname === '/api/live/socket') {
-        // A live socket's ping is answered by the runtime: the object is not woken for it, so it can sleep between services.
-        this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LIVE_PING, LIVE_PONG));
         this.ctx.acceptWebSocket(pair[1], ['live']);
         pair[1].serializeAttachment({
           id: crypto.randomUUID(),
@@ -232,7 +220,7 @@ export class OrgDurableObject extends DurableObject<Env> {
         } satisfies LiveAttachment);
         const s = liveSocket(pair[1]);
         void this.org.queue.run(() => this.live.opened(s));
-        await armLiveCheck(this.ctx, this.liveSessionCheckMs);
+        await this.arm();
       } else this.ctx.acceptWebSocket(pair[1], ['poke', url.searchParams.get('clientId') ?? '']);
       // The client offered credentials as subprotocols too; the answer names only this one.
       return new Response(null, { status: 101, webSocket: pair[0], headers: { 'sec-websocket-protocol': WS_PROTOCOL } });
@@ -264,22 +252,34 @@ export class OrgDurableObject extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    const text = typeof message === 'string' ? message : new TextDecoder().decode(message);
+    if (this.ctx.getTags(ws)[0] === 'viewer') return this.viewers.message(ws, text);
     if (this.ctx.getTags(ws)[0] !== 'live') return;
-    await this.org.queue.run(() => this.live.message(liveSocket(ws), typeof message === 'string' ? message : new TextDecoder().decode(message)));
+    await this.org.queue.run(() => this.live.message(liveSocket(ws), text));
     // After the message, never before it (live-session.ts): the session is checked again now and then.
     await recheckLive(ws, this.accounts, this.liveSessionCheckMs);
   }
-  /** The live sockets due a check, whether or not they sent anything (worker-live.ts); then the next alarm. */
+  /** Live sockets due a check (worker-live.ts), outputs' sockets gone silent, idle screens; then, whatever failed, the next alarm. */
   override async alarm() {
-    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs))));
-    await armLiveCheck(this.ctx, this.liveSessionCheckMs);
+    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs))))
+      .then(() => this.viewers.sweep())
+      .then(() => ((this.live.idleDue() ?? Infinity) <= Date.now() ? this.org.queue.run(() => this.live.checkIdle()) : undefined))
+      .finally(() => this.arm())
+      .catch((e: unknown) => log({ event: 'alarm-failed', message: String(e) })); // logged, not retried: the next is set
+  }
+  private arm() {
+    return armLiveCheck(this.ctx, this.liveSessionCheckMs, [this.viewers.due(), this.live.idleDue()]);
   }
   override async webSocketClose(ws: WebSocket, code: number) {
-    if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
+    await this.gone(ws);
     ws.close(answerCode(code), 'closing');
   }
-  /** A socket that failed is gone as surely as one that closed: what it owned freezes. */
+  /** A socket that failed is gone as surely as one that closed: what it owned freezes, an output's viewer is let go. */
   override async webSocketError(ws: WebSocket) {
+    await this.gone(ws);
+  }
+  private async gone(ws: WebSocket) {
+    if (this.ctx.getTags(ws)[0] === 'viewer') this.viewers.closed(ws);
     if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
   }
 }
@@ -342,11 +342,13 @@ const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-disp
 
 /**
  * The request to organisation `orgId`'s object, with every trusted header the client sent removed and `trusted` set.
- * A websocket is only a signed-in caller's (`x-user`): one on an anonymous address (an output, a screen, a video, a
- * calendar feed) is refused here, never handed on (the security review, 2026-12-05).
+ * A websocket is only a signed-in caller's (`x-user`), or an output's socket whose code was found (`x-code`, LIVE-R35):
+ * one on any other anonymous address (a video, a calendar feed) is refused here, never handed on (the security review,
+ * 2026-12-05).
  */
 async function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Record<string, string>): Promise<Response> {
-  if (isUpgrade(c.req.raw) && !trusted['x-user']) return c.json({ error: 'not-found' }, 404);
+  const viewer = !!trusted['x-code'] && VIEWER_SOCKET.test(c.req.path);
+  if (isUpgrade(c.req.raw) && !trusted['x-user'] && !viewer) return c.json({ error: 'not-found' }, 404);
   const headers = new Headers(c.req.raw.headers);
   for (const h of TRUSTED) headers.delete(h);
   for (const [h, v] of Object.entries(trusted)) headers.set(h, v);

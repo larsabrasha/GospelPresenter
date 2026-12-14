@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FONT_STACKS, themeOfReport, type Css, type PublicSlide } from '@gp/core';
 import { followStream } from '../live/watchStream.ts';
+import { socketUrl } from '../server.ts';
 import { t } from '../i18n.ts';
 import { creditsCss, mainCss, stageCss } from '../themes.ts';
 
@@ -118,7 +119,7 @@ export function Watch({ code }: { code: string }) {
     const roots = [document.documentElement, document.body];
     for (const el of roots) el.style.backgroundColor = '#000';
     const stop = followStream(
-      `/api/watch/${encodeURIComponent(code)}/stream?v=${viewerId()}`,
+      `/api/watch/${encodeURIComponent(code)}/socket?v=${viewerId()}`,
       {
         event: (m) => {
           if (m.type === 'meta') {
@@ -131,7 +132,7 @@ export function Watch({ code }: { code: string }) {
         notFound: () => setState({ kind: 'not-found' }),
       },
       {
-        open: (url) => new EventSource(url),
+        open: (url) => new WebSocket(socketUrl(url, location.origin)), // the page's own server, as its other requests
         exists: () => fetch(`/api/watch/${encodeURIComponent(code)}/exists`).then((r) => r.status, () => null),
         later: (fn, ms) => setTimeout(fn, ms),
       },

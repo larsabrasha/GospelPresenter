@@ -245,12 +245,18 @@ export type LiveOwnState = z.infer<typeof liveOwnStateSchema>;
 
 /**
  * A live socket's ping and its answer, written exactly so: on Cloudflare the runtime answers the ping itself, without
- * waking the organisation's object (`setWebSocketAutoResponse`); on Node the hub answers it.
+ * waking the organisation's object (`setWebSocketAutoResponse`); on Node the hub answers it. An output's socket
+ * (LIVE-R35) pings the same way.
  */
 export const LIVE_PING = '{"type":"ping"}';
 export const LIVE_PONG = '{"type":"pong"}';
-/** How often the server pings an open output stream (LIVE-R35); a page that hears nothing for longer opens it again. */
+/** How often an output's page pings its socket (LIVE-R35); the old stream's server pinged it as often. */
 export const STREAM_PING_MS = 15_000;
+/**
+ * An output's socket heard nothing from for this long, three pings, is taken for dead: the page opens it again, and
+ * the server lets it go, so a TV behind a router that lost its state is not counted on (the review, 2026-11-09).
+ */
+export const STREAM_SILENT_MS = 3 * STREAM_PING_MS;
 
 export const liveClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('own'), state: liveOwnStateSchema }),
@@ -346,4 +352,9 @@ export type WatchEvent =
   | { type: 'idle' }
   | { type: 'full' }
   /** To a temporary screen: it is no longer paired, and shows a new code (spec 04 §5). */
-  | { type: 'unpaired' };
+  | { type: 'unpaired' }
+  /**
+   * The server is closing the output's socket (LIVE-R35): the page takes the socket for closed at once. Local workerd
+   * never ends the connection under a socket its Durable Object closed, so the page's close could wait for ever.
+   */
+  | { type: 'bye' };
