@@ -308,6 +308,8 @@ export type LiveServerMessage =
   | { type: 'video-command'; sessionId: string; command: VideoCommand }
   /** To the owner only: saved or temporary screens let go after SCREEN_IDLE_MS without a slide change (LIVE-R43); switch them off. */
   | { type: 'released'; sessionId: string; outputs: string[] }
+  /** To the owner only: saved screens that came back within SCREEN_REJOIN_MS and are this session's again (LIVE-R24); switch them on. */
+  | { type: 'rejoined'; sessionId: string; outputs: string[] }
   | { type: 'error'; error: 'invalid-message' | 'not-owner' | 'not-found' | 'remote-off' | 'owner-offline' | 'forbidden' | 'output-taken' };
 
 /** A session whose owner has been gone this long is ended (LIVE-R50's reaper). */

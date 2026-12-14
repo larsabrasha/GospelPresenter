@@ -19,7 +19,9 @@ import {
 } from '@gp/core';
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
 import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
-import { OutputViewers, type Viewer } from './live-viewers.ts';
+import { bindOutputs } from './live-bind.ts';
+import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
+import { OutputViewers, SCREEN_GRACE_MS, type Viewer } from './live-viewers.ts';
 
 // An organisation's live sessions (spec 04, ADR 0004): which window presents
 // what, and whether phones may drive it (the window's toggle, under the
@@ -68,7 +70,8 @@ export class LiveHub {
     this.viewers = new OutputViewers(
       () => this.broadcast(),
       (displayId) => {
-        this.store.query('DELETE FROM live_bindings WHERE display_id = ?', [displayId]);
+        // Remembered for SCREEN_REJOIN_MS: back by then, it is bound to its session again (LIVE-R24, `watch`).
+        screenAway(this.store, displayId, this.now() - SCREEN_GRACE_MS);
         this.broadcast();
       },
       later,
@@ -164,47 +167,15 @@ export class LiveHub {
     for (const displayId of touched) this.pushTo(displayId);
   }
 
-  /**
-   * Binds the outputs the owner asked for and unbinds the rest of its own
-   * (LIVE-R23). An output another live session sends to is taken only when
-   * the owner says so ("Ta över"); otherwise the owner hears `output-taken`.
-   * Returns every output whose picture may have changed.
-   */
+  /** Binds the outputs the owner asked for (live-bind.ts). */
   private bind(s: LiveSocket, state: LiveOwnState): Set<string> {
-    const touched = new Set<string>();
-    const displays = this.store.query('SELECT id, kind FROM displays') as { id: string; kind: string }[];
-    // A saved screen only while its page is open (LIVE-A21); a temporary screen only for the session that paired it.
-    const known = new Set([
-      ...displays.filter((d) => d.kind !== 'screen' || this.viewers.online(d.id)).map((d) => d.id),
-      ...(this.store.query('SELECT id FROM live_screens WHERE session_id = ?', [state.sessionId]) as { id: string }[]).map((x) => x.id),
-    ]);
-    const mine = (this.store.query('SELECT display_id FROM live_bindings WHERE session_id = ?', [state.sessionId]) as { display_id: string }[]).map((b) => b.display_id);
-    for (const id of mine) touched.add(id);
-    const dropped = mine.filter((d) => !state.outputs.includes(d) || !known.has(d));
-    for (const id of dropped) this.store.query('DELETE FROM live_bindings WHERE display_id = ?', [id]);
-    // A temporary screen switched off (✕) is let go: its TV shows a new code.
-    this.releaseScreens((this.store.query('SELECT id FROM live_screens WHERE session_id = ?', [state.sessionId]) as { id: string }[]).map((x) => x.id).filter((id) => dropped.includes(id)));
-    // A saved screen let go for idling stays off until the owner switches it off (LIVE-R43); then it may be switched on again.
-    const idled = (this.store.query('SELECT display_id FROM live_released WHERE session_id = ?', [state.sessionId]) as { display_id: string }[]).map((r) => r.display_id);
-    for (const id of idled) if (!state.outputs.includes(id)) this.store.query('DELETE FROM live_released WHERE display_id = ? AND session_id = ?', [id, state.sessionId]);
-    const stillIdle = idled.filter((id) => state.outputs.includes(id));
-    if (stillIdle.length) reply(s, { type: 'released', sessionId: state.sessionId, outputs: stillIdle });
-    let refused = false;
-    for (const id of state.outputs) {
-      if (!known.has(id) || mine.includes(id) || stillIdle.includes(id)) continue;
-      const [other] = this.store.query('SELECT session_id FROM live_bindings WHERE display_id = ?', [id]) as { session_id: string }[];
-      if (other && this.row(other.session_id) && !state.takeOver.includes(id)) {
-        refused = true;
-        continue;
-      }
-      this.store.query(
-        'INSERT INTO live_bindings (display_id, session_id, active_at) VALUES (?, ?, ?) ON CONFLICT (display_id) DO UPDATE SET session_id = excluded.session_id, active_at = excluded.active_at',
-        [id, state.sessionId, this.now()],
-      );
-      touched.add(id);
-    }
-    if (refused) reply(s, { type: 'error', error: 'output-taken' });
-    return touched;
+    return bindOutputs(this.store, state, {
+      online: (id) => this.viewers.online(id),
+      sessionLive: (id) => !!this.row(id),
+      release: (ids) => this.releaseScreens(ids),
+      say: (m) => reply(s, m),
+      now: this.now(),
+    });
   }
 
   /** `expired`: ended by the server (LIVE-R42, LIVE-R50) rather than by a person. */
@@ -214,6 +185,7 @@ export class LiveHub {
     // An owner still online brings an expired session back with its next report: its let-go screens stay off.
     if (!expired || !this.ownerOnline(id)) this.store.query('DELETE FROM live_released WHERE session_id = ?', [id]);
     this.store.query('DELETE FROM live_sessions WHERE id = ?', [id]);
+    forgetAway(this.store, { sessionId: id });
     // Its temporary screens go with it (LIVE-R24: the screen disconnects itself).
     this.releaseScreens((this.store.query('SELECT id FROM live_screens WHERE session_id = ?', [id]) as { id: string }[]).map((x) => x.id));
     // A saved screen whose session was stopped draws black (Display.razor keeps the pairing when the presentation
@@ -240,13 +212,18 @@ export class LiveHub {
       this.pushTo(b.display_id);
     }
     for (const sessionId of new Set(idle.map((b) => b.session_id))) {
-      const message = JSON.stringify({ type: 'released', sessionId, outputs: idle.filter((b) => b.session_id === sessionId).map((b) => b.display_id) } satisfies LiveServerMessage);
-      for (const o of this.sockets().filter((x) => x.owns.includes(sessionId))) {
-        try {
-          o.send(message);
-        } catch {
-          // closing: the owner hears it with its next report (`bind`)
-        }
+      this.tellOwners({ type: 'released', sessionId, outputs: idle.filter((b) => b.session_id === sessionId).map((b) => b.display_id) });
+    }
+  }
+
+  /** A message for a session's owner only (`released`, `rejoined`); one closing hears it with its next report (`bind`). */
+  private tellOwners(m: Extract<LiveServerMessage, { sessionId: string }>) {
+    const message = JSON.stringify(m);
+    for (const o of this.sockets().filter((x) => x.owns.includes(m.sessionId))) {
+      try {
+        o.send(message);
+      } catch {
+        // closing
       }
     }
   }
@@ -358,9 +335,14 @@ export class LiveHub {
    */
   watch(displayId: string, code: string, viewerId: string, viewer: Viewer, meta: { orgName: string; outputName: string }, screen = false, address = ''): boolean {
     if (!this.viewers.add(displayId, viewerId, { viewer, code, screen, address })) return false;
+    // A saved screen back from a break goes on with its session (LIVE-R24): its owner switches it on again.
+    const back = screen ? rejoinScreen(this.store, displayId, this.now(), (id) => !!this.row(id)) : null;
     viewer.send({ type: 'meta', ...meta });
     viewer.send(this.shown(displayId, screen));
     this.viewers.changed();
+    if (!back) return true;
+    this.broadcast(); // not throttled as the counts are: the owner's list shows it bound at once
+    this.tellOwners({ type: 'rejoined', sessionId: back, outputs: [displayId] });
     return true;
   }
 
@@ -402,6 +384,7 @@ export class LiveHub {
   displaysChanged() {
     const codes = new Map((this.store.query('SELECT id, code FROM displays') as { id: string; code: string }[]).map((d) => [d.id, d.code]));
     this.store.query(`DELETE FROM live_bindings WHERE display_id NOT IN (SELECT id FROM displays UNION SELECT id FROM live_screens)`);
+    forgetStaleAway(this.store);
     // A temporary screen is no row in displays; one paired by QR may not be in live_screens yet either.
     this.viewers.closeIf((displayId, w, all) => !this.screen(displayId) && !all.every((v) => v.code === displayId) && codes.get(displayId) !== w.code);
     this.viewers.changed();

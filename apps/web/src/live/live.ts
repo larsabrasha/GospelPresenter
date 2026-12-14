@@ -126,6 +126,15 @@ export class LiveChannel implements PlaybackBus {
     return true;
   }
 
+  /** Operator only: the pointer the next reload goes on presenting, without showing it now (a resumed session, LIVE-R50). */
+  keepForReload(pointer: LivePointer) {
+    try {
+      sessionStorage.setItem(this.storageKey, JSON.stringify(pointer));
+    } catch {
+      // no storage: the reload does not present
+    }
+  }
+
   subscribe(fn: (p: LivePointer) => void): () => void {
     this.listeners.add(fn);
     fn(this.current);

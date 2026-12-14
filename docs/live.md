@@ -145,7 +145,10 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   outputs are online, so Fasta utgångar shows Online or Offline and Utgångar can switch it on only then (LIVE-A21). A
   page that closes switches it off (LIVE-R24, LIVE-A20), once it has not come back for 15 s
   (`SCREEN_GRACE_MS`): a TV whose Wi-Fi blinks reconnects within that and stays on, and Lars chose on
-  2026-10-27 that a blink should not count as a closed page. Unbound, it shows its name. A screen's stream is never
+  2026-10-27 that a blink should not count as a closed page. Back within 5 minutes of dropping
+  (`SCREEN_REJOIN_MS`, Lars 2026-12-14), it is bound to its session again, if that session goes on and no other took
+  the screen meanwhile (`apps/server/src/live-rejoin.ts`); its owner hears `rejoined` and switches it on. Unbound, it
+  shows its name. A screen's stream is never
   refused as `full`: it does not count toward the 500, and one address (its /64 for IPv6) holds at most 10 streams on
   a screen's output (`SCREEN_STREAMS_PER_ADDRESS`), a newer one taking the oldest's place. A page told `full` asks
   again after 20 s, then 40 s, 80 s, 160 s and every 5 minutes, rather than stopping as `/watch` does.
@@ -219,7 +222,9 @@ which session is kept on the socket (a hibernatable socket's attachment), so a D
 between messages. Every hub call runs in the organisation's queue, so a live write never lands inside a
 mutation's transaction. Only the user who first reported a session id may report it again. A lost owner
 freezes the session (LIVE-R50): it stays, cannot be driven, and anyone in the organisation may then end it
-("Avsluta presentationen"); after 2 hours without its owner, or 4 hours without a report from it (LIVE-R42),
+("Avsluta presentationen"). The device that owned it keeps its id (`gp.ownedSession`), and an app started again
+there asks "Fortsätta presentationen?" (`ResumeOffer.tsx`, `resumableSession` in the core): yes reloads the window
+under that id, its slide and outputs, so the outputs are still its own and none asks "Ta över". After 2 hours without its owner, or 4 hours without a report from it (LIVE-R42),
 it is ended when the sessions are next read. A screen whose session has not changed slide for 4 hours is let go
 (LIVE-R43, `docs/assumptions.md`).
 Starting and controlling need `ManagePresentations` (ADR 0007 decision 5), which every role has, so any

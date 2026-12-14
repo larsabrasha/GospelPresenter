@@ -8,7 +8,7 @@ import { itemOverlays, liveSlide, liveTargets } from '../db/views.ts';
 import type { LiveChannel } from './live.ts';
 import type { Playback, PlaybackVideo } from './playback.ts';
 import type { VideoControl } from './video.ts';
-import { remoteAllowed, type LiveLink } from './remote.ts';
+import { rememberOwned, remoteAllowed, type LiveLink } from './remote.ts';
 
 /** Fired when "Tillåt fjärrstyrning" or the chosen outputs change in this window. */
 export const REMOTE_CHANGED = 'gp:remote-changed';
@@ -136,6 +136,7 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
     const report = async (p: LivePointer) => {
       const mine = ++current;
       if (!p.presentationId) return link.own(null);
+      rememberOwned(sessionId);
       // The slide and its overlay only when an output is chosen to show them: the name always (liveSlideView).
       const outputs = chosen.length > 0;
       const shown = await liveSlide(db, { presentationId: p.presentationId, itemId: outputs ? p.itemId : null, partIndex: p.partIndex, overlayId: outputs ? p.overlayId : null });
@@ -224,12 +225,17 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
     const offReleased = link.onReleased((target, outputs) => {
       if (target === sessionId) for (const id of outputs) setOutput(id, false);
     });
+    // Saved screens back from a break are this session's again (LIVE-R24): switched on here as well.
+    const offRejoined = link.onRejoined((target, outputs) => {
+      if (target === sessionId) for (const id of outputs) setOutput(id, true);
+    });
     return () => {
       off();
       offDb();
       offCommand();
       offError();
       offReleased();
+      offRejoined();
       offSessions();
       offAudio();
       offVideo();

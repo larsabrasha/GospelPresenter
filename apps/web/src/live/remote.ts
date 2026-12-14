@@ -41,6 +41,42 @@ export function windowSessionId(): string {
   }
 }
 
+/** Makes `id` this window's session id, for the reload that resumes it (LIVE-R50, ResumeOffer). */
+export function adoptWindowSession(id: string) {
+  try {
+    sessionStorage.setItem('gp.liveSession', id);
+  } catch {
+    // no storage: the reload starts a session of its own
+  }
+}
+
+/** The session this device presented last, kept past the window (LIVE-R50): the one a restarted app may go on with. */
+export function rememberOwned(id: string) {
+  try {
+    if (localStorage.getItem(OWNED) !== id) localStorage.setItem(OWNED, id);
+  } catch {
+    // no storage: a restart offers nothing
+  }
+}
+
+export function lastOwned(): string | null {
+  try {
+    return localStorage.getItem(OWNED);
+  } catch {
+    return null;
+  }
+}
+
+export function forgetOwned() {
+  try {
+    localStorage.removeItem(OWNED);
+  } catch {
+    // no storage: nothing kept
+  }
+}
+
+const OWNED = 'gp.ownedSession';
+
 /** "Tillåt fjärrstyrning", per window: it stays on from one presentation to the next (LIVE-R39). */
 export function remoteAllowed(): boolean {
   try {
@@ -81,6 +117,10 @@ export class LiveLink {
   private videoListeners = new Set<(sessionId: string, command: VideoCommand) => void>();
   private errorListeners = new Set<(error: string) => void>();
   private releasedListeners = new Set<(sessionId: string, outputs: string[]) => void>();
+  private rejoinedListeners = new Set<(sessionId: string, outputs: string[]) => void>();
+  /** The first sessions list this socket heard after the window started, and who waits for it. */
+  private first: LiveSessionInfo[] | null = null;
+  private firstListeners = new Set<(sessions: LiveSessionInfo[]) => void>();
 
   constructor(private protocols: string[]) {
     this.connect();
@@ -117,6 +157,11 @@ export class LiveLink {
         return;
       }
       if (m.type === 'sessions') {
+        if (!this.first) {
+          this.first = m.sessions;
+          for (const fn of this.firstListeners) fn(m.sessions);
+          this.firstListeners.clear();
+        }
         this.sessions = m.sessions;
         this.online = m.online;
         this.screens = m.screens;
@@ -125,6 +170,7 @@ export class LiveLink {
       else if (m.type === 'audio-command') for (const fn of this.audioListeners) fn(m.sessionId, m.command);
       else if (m.type === 'video-command') for (const fn of this.videoListeners) fn(m.sessionId, m.command);
       else if (m.type === 'released') for (const fn of this.releasedListeners) fn(m.sessionId, m.outputs);
+      else if (m.type === 'rejoined') for (const fn of this.rejoinedListeners) fn(m.sessionId, m.outputs);
       else if (m.type === 'pong') return;
       // An older server knows no ping and refuses it: that answer is a pong as well, and no error to show.
       else if (answered && m.error === 'invalid-message') return;
@@ -220,6 +266,25 @@ export class LiveLink {
   onReleased(fn: (sessionId: string, outputs: string[]) => void): () => void {
     this.releasedListeners.add(fn);
     return () => this.releasedListeners.delete(fn);
+  }
+
+  /**
+   * The first sessions list after the window started, once: at once if it came already. Later lists (a reconnect after
+   * this window's own drop, LIVE-R51) never reach it.
+   */
+  onFirstSessions(fn: (sessions: LiveSessionInfo[]) => void): () => void {
+    if (this.first) {
+      fn(this.first);
+      return () => undefined;
+    }
+    this.firstListeners.add(fn);
+    return () => this.firstListeners.delete(fn);
+  }
+
+  /** Saved screens back from a break, bound to the session again by the server (LIVE-R24). */
+  onRejoined(fn: (sessionId: string, outputs: string[]) => void): () => void {
+    this.rejoinedListeners.add(fn);
+    return () => this.rejoinedListeners.delete(fn);
   }
 
   close() {

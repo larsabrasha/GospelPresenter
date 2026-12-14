@@ -425,12 +425,17 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
 ### Outputs and bindings
 - **LIVE-R23** One output ↔ at most one session. Turning on a public output bound to another session
   requires confirmation ("Ta över"); restoring a saved configuration never steals a bound output;
-  a mirrored owner takes outputs over without confirmation. `LivePanel.razor:635-652`;
+  a mirrored owner takes outputs over without confirmation; nor does a device that resumes its own frozen
+  session (LIVE-R50), since the outputs are still that session's. `LivePanel.razor:635-652`;
   `LiveOutputsState.cs:498-501`; `GospelPresenter/GospelPresenter.Web/Live/MirroredSessionProjector.cs:92-96`
 - **LIVE-R24** Only the owning session may unbind a display (`DisableDisplay` checks owner); forced
   unbinding happens when a saved screen goes offline, on admin delete/regenerate, on idle >4 h, or on
-  session expiry (paired screen disconnects itself). `RemoteDisplayState.cs:169-182`, `:205-219`, `:233-241`;
-  `Display.razor:241-245`
+  session expiry (paired screen disconnects itself). A saved screen switched off for being offline (away longer
+  than the 15 s grace) is bound to its session again when it comes back within 5 minutes of dropping
+  (`SCREEN_REJOIN_MS`), while that session still exists and no other session has taken the screen meanwhile; the
+  owner hears `rejoined` and switches it on again (up to two reports sent before it heard do not drop it). A
+  screen deleted or given a new code meanwhile comes back to no session. Later than that, it shows its name and the operator switches it on (new in the rewrite, Lars 2026-12-14).
+  `RemoteDisplayState.cs:169-182`, `:205-219`, `:233-241`; `Display.razor:241-245`
 - **LIVE-R25** When a session stops (any cause) the operator host closes all its live windows (also
   ones it did not open, via a session-wide close message) and Presentation-API connections, without
   overwriting the saved configuration. `LiveOutputsState.cs:265-334`
@@ -534,7 +539,10 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   and lose controls. Only owner `EndSession`, an explicit End from a controller/superadmin when the owner
   is offline, or the reaper (owner offline ≥ `Settings:AbandonedSessionMinutes`, default 120, checked every
   1 min) end it; ending releases bound outputs and the CCLI exemption. A deactivation on the server while
-  the owner is still connected is undone by the owner's next report.
+  the owner is still connected is undone by the owner's next report. A device that starts the app again and
+  last owned a session that is now frozen asks "Fortsätta presentationen?"; yes reopens the presentation under the
+  same session, at its slide and with its outputs (no "Ta över", LIVE-R23), no leaves it frozen as before. Nothing
+  happens without an answer (new in the rewrite, Lars 2026-12-14).
   `LiveSessionHub.cs:70-82`; `GospelPresenter/GospelPresenter.Web/Live/AbandonedSessionReaper.cs:33-48`;
   `MirroredSessionProjector.cs:178-191`; `GospelPresenter/GospelPresenter.Web/Program.cs:247-255`;
   `GospelPresenter/GospelPresenter.IntegrationTests/Live/LiveSessionHubIntegrationTests.cs:121`

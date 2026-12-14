@@ -63,3 +63,37 @@ describe('the live socket', () => {
     link.close();
   });
 });
+
+describe('the first sessions list (ResumeOffer)', () => {
+  const frozen = { id: 'S1', ownerOnline: false };
+
+  it('reaches a listener once, and not a list after a reconnect, when another window may have dropped for a moment', async () => {
+    vi.useFakeTimers();
+    const link = new LiveLink([]);
+    const got: unknown[] = [];
+    link.onFirstSessions((sessions) => got.push(sessions));
+    FakeSocket.made[0]!.open();
+    FakeSocket.made[0]!.answer({ type: 'sessions', sessions: [], online: [], screens: [] });
+
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0); // the first reconnect is at once (LIVE-R51)
+    FakeSocket.made[1]!.open();
+    FakeSocket.made[1]!.answer({ type: 'sessions', sessions: [frozen], online: [], screens: [] });
+
+    expect(got).toEqual([[]]);
+    link.close();
+  });
+
+  it('hands a listener that comes later the first list, not the newest', () => {
+    const link = new LiveLink([]);
+    FakeSocket.made[0]!.open();
+    FakeSocket.made[0]!.answer({ type: 'sessions', sessions: [], online: [], screens: [] });
+    FakeSocket.made[0]!.answer({ type: 'sessions', sessions: [frozen], online: [], screens: [] });
+    const got: unknown[] = [];
+
+    link.onFirstSessions((sessions) => got.push(sessions));
+
+    expect(got).toEqual([[]]);
+    link.close();
+  });
+});

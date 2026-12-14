@@ -288,6 +288,8 @@ export interface AskOptions {
   compact?: boolean;
   /** A blue confirm button in place of the red, for what loses nothing (SongHistory.razor's Återställ). */
   primary?: boolean;
+  /** The other button's words, for a question it answers no to; Avbryt when left out. */
+  cancel?: string;
 }
 
 interface Ask extends AskOptions {
@@ -345,7 +347,7 @@ export function useConfirm(): { dialog: ReactNode; ask: (o: AskOptions) => Promi
       <p className={open.compact ? '' : 'text-sm text-stone-600 dark:text-stone-300'}>{emphasised(open.text, open.bold)}</p>
       <DialogButtons>
         <AppButton variant="cancel" onClick={() => done(false)}>
-          {t('common.cancel')}
+          {open.cancel ?? t('common.cancel')}
         </AppButton>
         <AppButton variant={open.primary ? 'primary' : 'danger'} filled disabled={working} onClick={() => void confirm()} data-default>
           {working && open.busy ? open.busy : open.confirm}

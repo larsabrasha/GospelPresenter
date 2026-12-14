@@ -103,7 +103,8 @@ function idleSetup() {
   const listed = [owner, phone];
   const hub = new LiveHub(db, () => listed, () => clock.now, () => undefined, (fn, ms) => timers.push({ fn, ms }));
   const page: WatchEvent[] = [];
-  hub.watch('K1', 'kyrksam', 'v1', { send: (e) => page.push(e), close: () => undefined }, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
+  const firstPage = { send: (e: WatchEvent) => page.push(e), close: () => undefined };
+  hub.watch('K1', 'kyrksam', 'v1', firstPage, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
   const report = (over: Parameters<typeof ownState>[1] = {}) => hub.message(owner, JSON.stringify({ type: 'own', state: ownState('S1', { outputs: ['K1'], ...over }) }));
   const bound = () => lastSessions(owner)[0]?.outputs.map((o) => o.id) ?? [];
   /** Moves the clock to just past the newest timer's moment and runs it. */
@@ -112,7 +113,7 @@ function idleSetup() {
     clock.now += t.ms;
     t.fn();
   };
-  return { hub, clock, timers, owner, phone, listed, page, report, bound, runLatestTimer };
+  return { hub, db, clock, timers, owner, phone, listed, page, firstPage, report, bound, runLatestTimer };
 }
 
 const pointer = (partIndex: number, rev: number) => ({ itemId: 'I1', partIndex, black: false, overlayId: null, rev });
@@ -224,4 +225,101 @@ describe('live hub: idle limits', () => {
 
     expect(page.at(-1)).toEqual({ type: 'canvas', canvas: null, now: expect.any(Number) });
   });
+});
+
+describe('live hub: a saved screen back from a break (LIVE-R24)', () => {
+  const back = (hub: LiveHub, page: WatchEvent[]) =>
+    hub.watch('K1', 'kyrksam', 'v3', { send: (e) => page.push(e), close: () => undefined }, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
+
+  it('binds the screen to its session again when it is back within 5 minutes of dropping', () => {
+    const { hub, clock, owner, bound, page } = awayGone();
+    clock.now += 4 * 60_000;
+
+    back(hub, page);
+
+    expect(bound()).toEqual(['K1']);
+    expect(page.at(-1)).toMatchObject({ type: 'canvas' });
+    expect(owner.got.at(-1)).toEqual({ type: 'rejoined', sessionId: 'S1', outputs: ['K1'] });
+  });
+
+  it('leaves the screen off, showing its name, when it is back more than 5 minutes after dropping', () => {
+    const { hub, clock, owner, bound, page } = awayGone();
+    clock.now += 5 * 60_000;
+
+    back(hub, page);
+
+    expect(bound()).toEqual([]);
+    expect(page.at(-1)).toEqual({ type: 'idle' });
+    expect(owner.got).not.toContainEqual(expect.objectContaining({ type: 'rejoined' }));
+  });
+
+  it('leaves the screen off when its session ended meanwhile', () => {
+    const { hub, owner, phone, page } = awayGone();
+    hub.message(owner, JSON.stringify({ type: 'end', sessionId: 'S1' }));
+
+    back(hub, page);
+
+    expect(page.at(-1)).toEqual({ type: 'idle' });
+    expect(lastSessions(phone)).toEqual([]);
+  });
+
+  it('keeps the screen bound through a report sent before the owner heard, and tells the owner again', () => {
+    const { hub, clock, owner, bound, page, report } = awayGone();
+    clock.now += 60_000;
+    back(hub, page);
+
+    report({ outputs: [] }); // the owner had switched K1 off while it was away
+
+    expect(bound()).toEqual(['K1']);
+    expect(owner.got.filter((m) => m.type === 'rejoined')).toHaveLength(2); // once on its return, once more for the report
+  });
+
+  it('lets the owner switch the screen off once its report has listed it again', () => {
+    const { hub, clock, bound, page, report } = awayGone();
+    clock.now += 60_000;
+    back(hub, page);
+    report(); // heard: K1 among its outputs
+
+    report({ outputs: [] });
+
+    expect(bound()).toEqual([]);
+  });
+
+  it('lets the screen go after two reports that do not list it, from an owner too old to know rejoined', () => {
+    const { hub, clock, bound, page, report } = awayGone();
+    clock.now += 60_000;
+    back(hub, page);
+    report({ outputs: [] });
+    report({ outputs: [] });
+    expect(bound()).toEqual(['K1']);
+
+    report({ outputs: [] });
+
+    expect(bound()).toEqual([]);
+  });
+
+  it('does not bind a screen given a new code meanwhile to its old session', () => {
+    const { hub, clock, bound, page, db } = awayGone();
+    clock.now += 60_000;
+    db.query(`UPDATE displays SET code = 'nyakod' WHERE id = 'K1'`);
+    hub.displaysChanged();
+
+    hub.watch('K1', 'nyakod', 'v3', { send: (e) => page.push(e), close: () => undefined }, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
+
+    expect(bound()).toEqual([]);
+    expect(page.at(-1)).toEqual({ type: 'idle' });
+  });
+
+  /** K1 bound to S1, its page gone longer than the grace, the clock at the moment the page dropped plus the grace. */
+  function awayGone() {
+    const setup = idleSetup();
+    const { hub, clock, timers, report } = setup;
+    report();
+    hub.unwatch('K1', 'v1', setup.firstPage);
+    const grace = timers.find((t) => t.ms === 15_000)!;
+    clock.now += grace.ms;
+    grace.fn();
+    expect(setup.bound()).toEqual([]);
+    return setup;
+  }
 });

@@ -17,6 +17,9 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS live_screens (id TEXT PRIMARY KEY NOT NULL, n INTEGER NOT NULL, session_id TEXT NOT NULL)`,
   // Saved screens let go for idling (LIVE-R43): not bound to that session again until its owner has switched them off.
   `CREATE TABLE IF NOT EXISTS live_released (display_id TEXT NOT NULL, session_id TEXT NOT NULL, PRIMARY KEY (display_id, session_id))`,
+  // Saved screens switched off for being away, and the session they come back to (LIVE-R24, live-rejoin.ts).
+  `CREATE TABLE IF NOT EXISTS live_away (display_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, code TEXT NOT NULL, dropped_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS live_rejoined (display_id TEXT NOT NULL, session_id TEXT NOT NULL, unheard INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (display_id, session_id))`,
 ];
 
 /** Makes the tables; a table made before audio, the canvas or video is simply made again, as sessions are short-lived. */

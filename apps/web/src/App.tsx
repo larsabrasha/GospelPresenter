@@ -25,6 +25,7 @@ import { Devices } from './pages/Devices.tsx';
 import { Displays } from './pages/Displays.tsx';
 import { Images } from './pages/Images.tsx';
 import { Live } from './pages/live/index.ts';
+import { ResumeOffer } from './pages/live/ResumeOffer.tsx';
 import { Logins } from './pages/Logins.tsx';
 import { Output } from './pages/Output.tsx';
 import { PresentationEditor } from './pages/presentation-editor/index.ts';
@@ -200,6 +201,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       <UnexpectedError />
       <RejectedChanges />
       <BugReportHost me={me} live={live} />
+      <ResumeOffer role={me.role} live={live} link={link} sessionId={sessionId} />
       <SuperModeLine me={me} />
       {/* Out of reach under the dialog, for the keyboard and screen readers too. */}
       <div className="contents" inert={adminOpen} aria-hidden={adminOpen || undefined}>
