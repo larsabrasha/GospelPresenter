@@ -132,6 +132,14 @@ describe('calendars', () => {
     await expect(runMutation(o, 'deleteCalendar', { id: 'calendar', moveTo: 'calendar', at: 2 }, admin)).rejects.toMatchObject({ code: 'invalid-args' });
   });
 
+  it('refuses to move a removed calendar\'s events to a calendar that does not exist', async () => {
+    const o = await seeded(calendar('c1', 'Samlingar'));
+
+    const run = runMutation(o, 'deleteCalendar', { id: 'c1', moveTo: 'gone', at: 2 }, admin);
+
+    await expect(run).rejects.toMatchObject({ code: 'invalid-args' });
+  });
+
   it('keeps an event with no calendar in the one that was first, when the calendars are moved', async () => {
     const o = await seeded(calendar('c1', 'Gudstjänster'), event('e1'));
     o.rows("UPDATE events SET calendar_id = NULL WHERE id = 'e1'", []);

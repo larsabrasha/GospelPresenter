@@ -156,12 +156,55 @@ pull. Then past that, to see what fails first and how.
 
 Done when the numbers are in docs/cloudflare.md. Cost: a day or two.
 
-## 9. Mutation testing (Stryker), now and then
+## 9. Mutation testing (Stryker), now and then: built
 
 Stryker on packages/core/src/mutators/ shows where the tests pass whatever the code does. Too slow for each commit:
 run by hand a few times a year, and write a test for each surviving change that matters.
 
-Cost: half a day to set up, a run takes an hour or more.
+Built (2026-12-14): `pnpm test:mutation` runs Stryker 10 with its vitest runner on the 30 files of
+packages/core/src/mutators/ (packages/core/stryker.config.mjs), never in `pnpm test` or CI. Each mutant runs only the
+core's tests that reached its line (`coverageAnalysis: 'perTest'`); the report is
+packages/core/reports/mutation/index.html, not in git. The config works around two things, each said on its line:
+Stryker's rewrite of tsconfig.json needs the `typescript` package's JavaScript API, which TypeScript 7 no longer has,
+and pnpm keeps the vitest runner out of Stryker's sight, so it is named by its path.
+
+Only the core's own tests count: the server's (apps/server/test) run the mutators too, through sync, and cover some
+of what survives here (the refusals of importBible, deleteBible, the themes and the CCLI report to a member, for
+one). A low score in a file is a place to look, not proof that nothing tests it.
+
+The first run, 2026-12-14, 22 minutes on 9 processes: 2764 mutants, 1172 killed, 12 timed out, 893 survived, 293
+reached by no core test. Score 50.0 % of all, 57.0 % of those a test reached. Highest: registry.ts, rentals.ts and
+presentation-versions.ts (90 % or more); lowest: media.ts, trash.ts, bibles-and-themes.ts, song-materials.ts
+(under 21 %). Most survivors are an error's message emptied (StringLiteral) or an optional field always or never
+set; neither changes what a church sees. The ones that matter, by Stryker's mutator:
+
+- StringLiteral, a `requirePermission` emptied, which refuses everyone: no core test had an Admin change an output
+  (newDisplayCode, deleteDisplay), a room (renameRoom), a calendar (updateCalendar) or a template (updateTemplate,
+  restoreTemplate, purgeTemplate). **Tested now** in packages/core/test/node/admin-only.test.ts, with the other side:
+  each of these, and the ones that make an output, a room or a template, refused to a member. (Stryker does not
+  remove a call by itself, so a `requirePermission` deleted would not show as a mutant; those tests guard it.)
+- ConditionalExpression: `changePresentation`'s check that only an Admin edits a template's running order
+  (presentations.ts:165), and `emptyTrash` purging event templates only for an Admin (trash.ts:50), either way.
+  **Tested now** (admin-only.test.ts; calendar.test.ts, "the trash").
+- EqualityOperator: `deleteCalendar` moved the events to a calendar that does not exist (calendars.ts:85).
+  **Tested now** (calendars.test.ts).
+- A run of only the files these tests touch, after them: calendars.ts 56 → 67 %, displays.ts 21 → 57 %, rooms.ts 68 →
+  82 %, templates.ts 64 → 77 %, trash.ts 18 → 28 %; every mutant named in the three items above killed.
+- EqualityOperator, `>=` made `>` at every limit (songs, parts, items, events, calendars, rooms, outputs, labels,
+  overlays, materials, custom slides, calendar subscriptions): no core test fills one to the brim. Left for Lars:
+  an off-by-one lets one more in, so one test per kind of limit, or one shared one, if it is worth it.
+- EqualityOperator on a cutoff, `<` made `<=`: event-versions.ts:54 and presentation-versions.ts:40 (whether an
+  event on the cutoff day keeps versions) and events.ts:258 (the trash's purge at the cutoff itself). Left.
+- ConditionalExpression and LogicalOperator: events.ts:213–214 (a date on a template, a weekday on an event,
+  refused), event-history.ts:23 and presentation-history.ts:36 (no history of a template or of one in the trash),
+  history.ts:51/69/76 (no song history without a clock). Left.
+- No coverage: most of media.ts (pictures in an item, audio, video), moving and removing an arrangement's parts
+  (arrangements.ts), renaming and merging labels (labels.ts). Left; check the server's and e2e tests first, as they
+  may run these.
+
+Left: the survivors above marked Left; a second run once those have tests, to see the score move; and, if the
+server's tests should count, a Stryker config in apps/server that mutates the core's files (slower: its tests take
+far longer than the core's).
 
 ## Not planned
 

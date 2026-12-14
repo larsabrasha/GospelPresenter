@@ -32,3 +32,7 @@ Thumbs.db
 
 # Worktrees of Claude Code agents
 .claude/worktrees/
+
+# Stryker's sandbox and reports (pnpm test:mutation, docs/robustness-testing.md)
+.stryker-tmp/
+packages/core/reports/

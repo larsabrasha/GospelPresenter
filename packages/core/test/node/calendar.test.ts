@@ -501,6 +501,26 @@ describe('the trash', () => {
 
     expect(o.db0.prepare('SELECT (SELECT count(*) FROM events) AS e, (SELECT count(*) FROM event_fields) AS f').get()).toEqual({ e: 0, f: 0 });
   });
+
+  it('deletes an event template for good when an Admin empties the trash', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Söndag', date: null, isTemplate: true, at: 1 }, admin);
+    await runMutation(o, 'trashEvent', { id: 't1', at: 5 }, admin);
+
+    await runMutation(o, 'emptyTrash', {}, admin);
+
+    expect(o.db0.prepare('SELECT count(*) AS n FROM events').get()).toEqual({ n: 0 });
+  });
+
+  it('keeps an event template in the trash when a member empties it', async () => {
+    const o = org();
+    await runMutation(o, 'createEvent', { id: 't1', title: 'Söndag', date: null, isTemplate: true, at: 1 }, admin);
+    await runMutation(o, 'trashEvent', { id: 't1', at: 5 }, admin);
+
+    await runMutation(o, 'emptyTrash', {}, user);
+
+    expect(o.db0.prepare('SELECT count(*) AS n FROM events').get()).toEqual({ n: 1 });
+  });
 });
 
 describe('a person', () => {
