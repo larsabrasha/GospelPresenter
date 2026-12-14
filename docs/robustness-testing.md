@@ -159,7 +159,7 @@ Left: the fixes, each a change to the look or the names, for Lars to decide; the
 themes, sign-in and `/watch`, not yet checked. At 390 px axe found nothing in a presentation or live; why (the drawer
 over the page, or nothing to find) is not looked into.
 
-## 7. A long Sunday (soak)
+## 7. A long Sunday (soak): built
 
 A run of some hours: the desktop host presents slides, songs, pictures and video, live changes every few seconds, two
 screens and a remote connected. Every ten minutes it notes the heap of each window, the number of DOM nodes, the
@@ -167,6 +167,18 @@ host's memory and the open sockets. A line that keeps rising is a leak.
 
 Not in `pnpm e2e`: a spec that runs only with an environment variable, and writes its numbers to a file. Done when one
 three-hour run is in docs/performance.md. Cost: a day, then the leaks it finds.
+
+Built on 2026-12-14: apps/desktop/e2e/soak.spec.ts, skipped unless `GP_SOAK=<file>` (a TSV, one row a sample);
+`GP_SOAK_MINUTES` is its length (180) and `GP_SOAK_EVERY` the minutes between samples (10), so a run of 2 and 0.5
+proves it in three minutes. The running order is a song of three parts, a picture, a video, a slideshow and a song
+of two; a step every 3 s, the host's window on the keys and tiles and Bo's computer, which has taken control, on a
+tile and Släck once a round. The output window and a saved screen (Playwright's Chromium) show it. Each window's
+numbers are Chrome's own after a garbage collection (CDP `Performance.getMetrics`); the host's are its main process,
+where the server runs (`process.memoryUsage()` after a collection, every process of the app, and `lsof` for its
+TCP connections and open files). Run it by its path, `playwright test e2e/soak.spec.ts`: a worktree whose folder
+has "soak" in its name matches every spec by the bare word. The three-hour run is in
+[docs/performance.md](performance.md#a-long-sunday-2026-12-14). Not covered: a /watch phone, audio, a sync of edits
+during the run, a paired temporary screen.
 
 ## 8. A Sunday's load on the Worker
 

@@ -150,6 +150,38 @@ flow starts from Sånger opened afresh.
   told to ignore, a search's highlight among them. Once a library is scrolled to its end, every row drawn, a change
   costs what it did before.
 
+## A long Sunday (2026-12-14)
+
+`apps/desktop/e2e/soak.spec.ts` (docs/robustness-testing.md, "A long Sunday (soak)"): three hours on Lars's Mac, a
+step every 3 s, 3 593 steps; the output window and a saved screen showing, a second computer in control. Other
+sessions ran e2e suites on the same Mac at the same time. Heaps in MB after a garbage collection; "nodes" the DOM
+nodes; "host" the host's main process, where its server runs; "all" every process of the host app (working set).
+
+| Minute | Steps | Live heap | Output heap | Screen heap | Remote heap | Host heap | Host RSS | All, MB | TCP open | Files |
+| -----: | ----: | --------: | ----------: | ----------: | ----------: | --------: | -------: | ------: | -------: | ----: |
+|      0 |     0 |      10.1 |         4.8 |         4.6 |         6.4 |      13.2 |      256 |   1 022 |       15 |   172 |
+|     10 |   200 |      10.3 |         5.6 |         5.1 |         7.4 |      13.8 |      250 |   1 033 |        7 |   164 |
+|     30 |   600 |      10.9 |         5.8 |         5.3 |         8.0 |      14.1 |      251 |   1 043 |        8 |   165 |
+|     60 | 1 198 |      11.0 |         5.8 |         5.3 |         8.1 |      14.2 |      251 |   1 048 |        7 |   165 |
+|     90 | 1 797 |      11.1 |         5.9 |         5.4 |         8.1 |      14.4 |      247 |   1 042 |        8 |   164 |
+|    120 | 2 396 |      11.2 |         5.9 |         5.4 |         8.2 |      14.5 |      247 |   1 034 |        7 |   164 |
+|    150 | 2 995 |      11.2 |         5.9 |         5.5 |         8.2 |      14.6 |      248 |   1 045 |        7 |   164 |
+|    180 | 3 593 |      11.2 |         5.9 |         5.5 |         8.2 |      14.7 |      247 |   1 042 |        7 |   164 |
+
+- **Flat**: the DOM nodes of every window (live 449-613, output 213-219, screen 60-211, remote 258-275: which slide
+  shows, never a trend), their listeners (556-586, 204-206, 180-207, 247-250) and documents (5, 1, 1, 1); the host's
+  RSS and the whole app's memory; its TCP connections (7, 8 while a video plays) and open files (163-165). The 15
+  connections at the start are the setup's, closed by minute 10.
+- **Rose, then levelled**: the live window's heap (11.2 MB from minute 120 on), the output window's (5.9 from 80),
+  the remote's (8.1-8.2 from 60). The first ten minutes are the pages warming up.
+- **Kept rising, slowly**: the host's heap, 13.8 to 14.7 MB from minute 10 to 180, about 0.05 MB each ten minutes,
+  never flat; about 0.3 kB a step. A twelve-hour day would add some 3.5 MB. The saved screen's heap rose too, 5.1 to
+  5.5, in steps of 0.1 about every 50 minutes. Not looked into: what they keep (a heap snapshot at minute 10 and 180
+  would tell).
+- The first try stopped at minute 59: the host's window was closed under the test, no crash report, its numbers to
+  then the same as above. The cause is not known; the spec now writes why a window or app goes, to `<file>.events`,
+  and the run above wrote nothing there before its end.
+
 ## Left as it is
 
 - **A search's first key on the start page** reads every event with its fields from the database (about 100 ms
