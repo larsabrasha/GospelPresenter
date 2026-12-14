@@ -1,7 +1,9 @@
 // Steps the e2e tests share, written as a user would do them.
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { TestBrowser, type FakeAccount } from '../../server/test/fake-google.ts';
 import { browserSignIn, fakeGoogle, type Desktop } from './apps.ts';
+import { judgeAccessibility, type AxeRun } from './axe-known.ts';
 
 /**
  * Drags `handle` with the mouse until its row is just past `target`'s middle,
@@ -507,4 +509,36 @@ export async function typePastLimit(field: Locator, text: string) {
     Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
     el.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
   }, text);
+}
+
+/**
+ * Runs axe on the page as it stands, light and dark, at a computer's width and a phone's (390 px), then puts the size
+ * and the theme back. Serious and critical findings fail unless axe-known.ts has them; the rest are annotations.
+ */
+export async function checkAccessibility(page: Page, name: string) {
+  const size = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
+  const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const runs: AxeRun[] = [];
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const theme of ['light', 'dark'] as const) {
+      await themeAndSettle(page, theme === 'dark');
+      // Legacy mode: the other opens a blank page beside this one, which Electron's context cannot.
+      runs.push({ name: `${theme} ${width}px`, results: await new AxeBuilder({ page }).setLegacyMode().analyze() });
+    }
+  }
+  await page.setViewportSize(size);
+  await themeAndSettle(page, dark);
+  judgeAccessibility(name, runs);
+}
+
+/** The theme as theme.ts sets it, then the transitions it starts run out, so no colour is caught halfway. */
+async function themeAndSettle(page: Page, dark: boolean) {
+  await page.evaluate(async (on) => {
+    document.documentElement.classList.toggle('dark', on);
+    document.documentElement.dataset.theme = on ? 'dark' : 'light';
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+  }, dark);
 }

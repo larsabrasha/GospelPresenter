@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, backToPresentation, closeAdmin, dragTo, createPresentation, createSong, openAdmin, openEventOf, openInfo, openPresentations, setUpHost, startPage, newEventFrom, openStartSearch } from './flows.ts';
+import { addSongs, backToPresentation, checkAccessibility, closeAdmin, closeInfo, dragTo, createPresentation, createSong, openAdmin, openEventOf, openInfo, openPresentations, setUpHost, startPage, newEventFrom, openStartSearch } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -99,12 +99,15 @@ test('an event from Ny händelse gets a member in a field and a Program, whose p
   await page.getByRole('dialog', { name: 'Ny programpunkt' }).getByRole('button', { name: 'Lägg till' }).click();
   await expect(program).toContainText('Predikan');
   await shot(page, 'event-program');
+  await checkAccessibility(page, 'event');
   await program.getByRole('link', { name: 'Öppna presentation' }).click();
   await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveText([/Predikan/]);
 
   // The event is in the presentation's info sheet, from the name in its bar: who does what as text.
   const info = await openInfo(page);
   await expect(info.getByTestId('event-info')).toContainText('Anna');
+  await closeInfo(page);
+  await checkAccessibility(page, 'presentation');
 });
 
 test('an event template naming a presentation template gives an event from + its tasks and its running order', async () => {

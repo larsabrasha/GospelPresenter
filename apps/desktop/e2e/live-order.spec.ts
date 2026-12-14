@@ -3,7 +3,7 @@
 // and Ta bort, which the shown item does not allow; Delete removes the selected item after asking.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, createPresentation, createSong, dragTo, pickItem, setUpHost } from './flows.ts';
+import { addSongs, checkAccessibility, createPresentation, createSong, dragTo, pickItem, setUpHost } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -77,6 +77,7 @@ test('presenting on a computer, the running order marks the shown item, drags wh
   await picker.getByRole('button', { name: 'Lägg till Sång B' }).click();
   await picker.getByRole('button', { name: 'Stäng' }).click();
   await expect(rows).toHaveText([/Sång C/, /Sång B/, /Sång A/]);
+  await checkAccessibility(page, 'live');
 });
 
 test('on an iPad lying down, the live layout has touch sizes and a finger drags an item by its ≡', async () => {

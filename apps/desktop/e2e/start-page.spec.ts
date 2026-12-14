@@ -3,7 +3,7 @@
 // a filter, a month above it, the past too; Tabell as a sheet; a search; the view and the filters are this device's.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { createPresentation, openPresentations, setUpHost, openStartSearch } from './flows.ts';
+import { checkAccessibility, createPresentation, openPresentations, setUpHost, openStartSearch } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -50,6 +50,7 @@ test('Lista shows what is planned by week under the church’s name, folds what 
   await expect(page.getByRole('link', { name: /^Utkast/ })).toBeVisible();
   // The past is reached through Vecka, Datum and the search, not a button where the list ends (Lars, 2026-12-07).
   await expect(page.getByRole('button', { name: /^Tidigare händelser/ })).toHaveCount(0);
+  await checkAccessibility(page, 'start page');
   await page.getByRole('button', { name: 'Fler val' }).click();
   await page.getByRole('menuitem', { name: 'Presentationsmallar' }).click();
   await expect(page.getByRole('heading', { name: 'Presentationsmallar', exact: true })).toBeVisible();

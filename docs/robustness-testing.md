@@ -130,13 +130,34 @@ updates, a switch in the repository's settings; and a run in Actions, as the wor
 only checked locally (the YAML parses; the multi-ecosystem keys were not confirmed against GitHub's docs: Insights → Dependency graph →
 Dependabot shows an error after the first push if one is wrong).
 
-## 6. Accessibility (axe)
+## 6. Accessibility (axe): built, the fixes left
 
-`@axe-core/playwright` in a helper in apps/desktop/e2e/flows.ts, called on each main page in the specs that already open
-them: light and dark, a computer's width and a phone's (390 px). Serious and critical findings fail; the rest are
-listed. The first run will find many; fix them page by page, with a list of known ones that only shrinks.
+Built on 2026-12-14: `checkAccessibility(page, name)` in apps/desktop/e2e/flows.ts runs `@axe-core/playwright` on the
+page as it stands, light and dark (the class theme.ts sets, then its transitions run out), at 1440 and 390 px, and puts
+the size and the theme back; legacy mode, as the other mode opens a blank page beside, which Electron cannot.
+apps/desktop/e2e/axe-known.ts judges: a serious or critical finding fails unless its list `KNOWN` has the page's rule,
+with the most elements any one run found; more fails, and a rule no longer found fails until it is taken off, so the list
+only shrinks. The rest (moderate, minor) are the test's annotations, and every finding with its element's html is
+attached to the test. Called at the end of a test that has the page open: the start page (start-page.spec.ts, Lista),
+an event and its presentation (calendar.spec.ts, Ny händelse), live (live-order.spec.ts), a song (milestone2.spec.ts,
+Sparad) and Inställningar with Mina inställningar open (settings.spec.ts). About 3 s a page.
 
-Done when the start page, an event, live, a song and Inställningar pass. Cost: a day, then the fixes.
+The first run, serious only, nothing critical (most elements in one run; light, unless dark is said):
+
+- Contrast, on every page. Grey captions and notes (`text-stone-500` on the grey page, 4.1–4.4 of 4.5); `text-stone-400`
+  (Utkast, Hela dagen: 2.3–2.6; 3.1–3.7 dark); the logo's Gospel and Presenter (2.5, 2.0) and Beta (white on orange,
+  2.9, dark too); the sky text buttons (`text-sky-600`, 4.0 on white, 3.1–3.6 on their sky pill); Ta bort's red row
+  (3.8); Starta presentation (white on green, 2.5) and Avsluta presentation (white on red, 3.8); a selected row's white
+  on `sky-500` (2.7: the running order, Inställningar's account row, its Mina inställningar 2.2).
+  Start page 7, event 11, presentation 4, live 6, song 7, Inställningar 10.
+- A visible text not in the accessible name (label-content-name-mismatch): Inställningar's account row (named Mina
+  inställningar, shows the name too; `openAdmin` finds it by that exact name), the start page's Presentation button
+  (named Öppna presentationen …), and a slide tile in live (named Sång B 1, shows the slide's text).
+- Moderate, listed: no `<main>` landmark, content outside landmarks, no `<h1>` on an event, a heading level skipped in live.
+
+Left: the fixes, each a change to the look or the names, for Lars to decide; the libraries, the editor of a slide, the
+themes, sign-in and `/watch`, not yet checked. At 390 px axe found nothing in a presentation or live; why (the drawer
+over the page, or nothing to find) is not looked into.
 
 ## 7. A long Sunday (soak)
 

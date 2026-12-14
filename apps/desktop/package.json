@@ -18,6 +18,7 @@
     "release": "node release.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@gp/core": "workspace:*",
     "@gp/server": "workspace:*",
     "@gp/web": "workspace:*",

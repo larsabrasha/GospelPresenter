@@ -2,7 +2,7 @@
 // the output window when the operator's database has no shared file.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, backToPresentation, backToSong, closeInfo, createPresentation, createSong, dragTo, editInfo, fromInfo, newPresentation, openAdmin, openArrangement, openEventOf, openInfo, openPresentations, setUpHost, startRow, typePastLimit } from './flows.ts';
+import { addSongs, backToPresentation, backToSong, checkAccessibility, closeInfo, createPresentation, createSong, dragTo, editInfo, fromInfo, newPresentation, openAdmin, openArrangement, openEventOf, openInfo, openPresentations, setUpHost, startRow, typePastLimit } from './flows.ts';
 
 let host: Desktop | undefined;
 
@@ -157,6 +157,7 @@ test('the song saves 500 ms after typing, says "Sparad", and keeps what was type
   await page.getByLabel('CCLI').pressSequentially('12345');
   await page.reload();
   await expect(page.getByLabel('CCLI')).toHaveValue('12345');
+  await checkAccessibility(page, 'song');
 });
 
 test('a blank name or a year out of range is not saved, and the field shows the stored value again when left', async () => {

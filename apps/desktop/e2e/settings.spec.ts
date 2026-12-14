@@ -4,7 +4,7 @@
 // right; on a phone the list is alone, and a row opens its page with ‹ Inställningar.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, adminDialog, closeAdmin, createPresentation, createSong, openAdmin, setUpHost, startPage } from './flows.ts';
+import { addSongs, adminDialog, checkAccessibility, closeAdmin, createPresentation, createSong, openAdmin, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -37,6 +37,7 @@ test('the start page bar holds the cog and the picture, whose menu tells the syn
   await openAdmin(page, 'Mina inställningar');
   await expect(page.getByRole('heading', { name: 'Mina inställningar', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: 'Mina inställningar' })).toHaveAttribute('aria-current', 'page');
+  await checkAccessibility(page, 'Inställningar');
 });
 
 test('Mina inställningar is rows, the account first and the colour theme next; the account, its devices and the calendar links are pages of their own', async () => {
