@@ -20,6 +20,14 @@ export interface LiveAttachment {
 
 const attachment = (ws: WebSocket) => ws.deserializeAttachment() as LiveAttachment;
 
+/**
+ * The code a closing socket is answered with: its own, but for those no endpoint may send (1005 no status, 1006 gone
+ * without a closing frame, 1015 a failed TLS handshake), which `close` throws on (the load test, 2026-12-14).
+ */
+export function answerCode(code: number): number {
+  return code === 1005 || code === 1006 || code === 1015 ? 1000 : code;
+}
+
 /** A hibernatable live socket as the hub sees it. */
 export function liveSocket(ws: WebSocket): LiveSocket {
   const { id, userId, role } = attachment(ws);

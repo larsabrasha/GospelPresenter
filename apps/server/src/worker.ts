@@ -14,7 +14,7 @@ import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
 import { logServerErrors } from './server-error.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
-import { armLiveCheck, liveSocket, recheckLive, type LiveAttachment } from './worker-live.ts';
+import { answerCode, armLiveCheck, liveSocket, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
 import { webFetch, webFetchPicture, type WebFetch } from './picture-fetch.ts';
 import { calendarImportRoutes } from './calendar-import.ts';
@@ -276,7 +276,7 @@ export class OrgDurableObject extends DurableObject<Env> {
   }
   override async webSocketClose(ws: WebSocket, code: number) {
     if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
-    ws.close(code, 'closing');
+    ws.close(answerCode(code), 'closing');
   }
   /** A socket that failed is gone as surely as one that closed: what it owned freezes. */
   override async webSocketError(ws: WebSocket) {
