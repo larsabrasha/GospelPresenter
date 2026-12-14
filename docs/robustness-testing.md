@@ -150,7 +150,8 @@ The first runs found two places where the app did not do the plan's wish: after 
 not come back to the slide by itself (step 3), and an operator's app that restarted did not resume its session (step
 5). Lars chose on 2026-12-14 to change both (spec 04 LIVE-R24, LIVE-R50, LIVE-R23); the spec checks the new
 behaviour. The 10-in-10 count above is from before that change; after it, the spec passed with screens, live-order,
-remote and journeys once and with journeys three times more. Left out: a network that drops packets without breaking connections (a socket then
+remote and journeys once and with journeys three times more, and 10 runs in 10 with journeys and offline again (50
+tests, 5.7 minutes) on a machine less loaded than before (load average about 6). Left out: a network that drops packets without breaking connections (a socket then
 waits for the ping timeouts, `STREAM_SILENT_MS` on a screen), a public output (`/watch`) and the phones, video and
 audio on the outputs, a drop of the host's own network, and the host and the operator on the same computer.
 
