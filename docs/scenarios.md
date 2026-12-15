@@ -24,6 +24,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Phones follow on a public output | `watch.spec.ts`: "a public output follows" |
 | Overlays (the collection, a welcome), placed over a song and in a corner | `overlays.spec.ts`: "an item carries its overlay", `overlays.spec.ts`: "the overlay is edited over a song", `overlays.spec.ts`: "a point of Placering på sliden" |
 | Audio and video during the service | `audio.spec.ts`: "live: an audio slide plays alone", `video.spec.ts`: "live: the output window plays the video" |
+| A kiosk at the projector: added by an Admin, a presentation opened from a phone, ended, disconnected | `kiosk.spec.ts`: "a kiosk added by an Admin" |
 | Someone else drives from a second computer or a phone | `remote.spec.ts`: "a second computer takes control", `remote.spec.ts`: "a phone on the LAN", `remote.spec.ts`: "a phone controlling remotely sees each item as a row" |
 | A clicker: next, previous and black from its keys | `milestone6.spec.ts`: "a clicker's keys" |
 | The presenting computer drops out mid-service | `remote.spec.ts`: "when the presenting computer drops out" |

@@ -25,7 +25,7 @@ function useOutputVideo(live: LiveChannel): OutputVideo {
  * The primary output's own video element, picture and sound, playing in the page: it stays where it is while it
  * plays, so nothing interrupts its sound (Lars, 2026-11-07). It leaves the page only when the slide changes, stopped.
  */
-function PlayingVideo({ player }: { player: Player }) {
+export function PlayingVideo({ player }: { player: Player }) {
   const host = useRef<HTMLDivElement>(null);
   const el = useSyncExternalStore(
     (fn) => player.subscribe(fn),
@@ -41,12 +41,28 @@ function PlayingVideo({ player }: { player: Player }) {
 }
 
 /** The tap a browser wants before the primary output may play, or play sound (Safari, a browser's popup). */
-function PlayerTap({ player }: { player: Player }) {
+export function PlayerTap({ player }: { player: Player }) {
   const refused = useSyncExternalStore(
     (fn) => player.subscribe(fn),
     () => player.played().refused,
   );
   return refused ? <TapToPlay onTap={() => player.unlock()} /> : null;
+}
+
+/**
+ * What an output draws from the live pointer: the slide with its theme, read together, so a changed theme or default
+ * shows at once (THEME-R6), the presentation's name (`read.name`), and the overlay. A kiosk draws the same.
+ */
+export function useOutputSlide(live: LiveChannel) {
+  const pointer = useLivePointer(live);
+  const read = useDataReading(
+    async (db) => (pointer.presentationId ? liveSlide(db, { presentationId: pointer.presentationId, itemId: pointer.itemId, partIndex: pointer.partIndex, overlayId: null }) : null),
+    [pointer.presentationId, pointer.itemId, pointer.partIndex],
+    LIVE_SLIDE_READS,
+  );
+  const shown = read?.slide && pointer.itemId ? { slide: read.slide, theme: read.theme } : null;
+  const overlay = useShownOverlay(pointer.overlayId);
+  return { pointer, read, shown, overlay };
 }
 
 /**
@@ -56,18 +72,9 @@ function PlayerTap({ player }: { player: Player }) {
  * new theme for the presentation (spec 05).
  */
 export function Output({ live, playback, player }: { live: LiveChannel; playback: OutputPlayback; player: Player }) {
-  const pointer = useLivePointer(live);
+  const { pointer, read, shown, overlay } = useOutputSlide(live);
   // The first output window opened plays the audio and video, picture and sound together (playback.ts).
   const primary = useSyncExternalStore(playback.subscribe, playback.isPrimary);
-  // The slide with its theme, read together, so a changed theme or default shows at once (THEME-R6); and the
-  // presentation's name.
-  const read = useDataReading(
-    async (db) => (pointer.presentationId ? liveSlide(db, { presentationId: pointer.presentationId, itemId: pointer.itemId, partIndex: pointer.partIndex, overlayId: null }) : null),
-    [pointer.presentationId, pointer.itemId, pointer.partIndex],
-    LIVE_SLIDE_READS,
-  );
-  const shown = read?.slide && pointer.itemId ? { slide: read.slide, theme: read.theme } : null;
-  const overlay = useShownOverlay(pointer.overlayId);
   // Any other output window plays a video slide muted, following the primary's.
   const followed = useOutputVideo(live);
   const shownVideo = shown?.slide.video;

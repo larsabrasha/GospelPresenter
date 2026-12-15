@@ -1,11 +1,11 @@
-# The kiosk (planned, not built)
+# The kiosk (being built)
 
 A computer at the projector that does one thing: shows what someone presents from their own phone (Lars,
 2026-12-15). It starts, shows a QR code on the screen, a member scans it, the phone offers today's presentation as
 one clear choice with Visa fler under it, and the phone then controls the kiosk as a remote control. The aim is a
 threshold low enough that anyone who helps on a Sunday can do it with the phone they already know.
 
-Nothing here is built. The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
+Steps 2, 3 and the server's half of step 4 are built (Order of work, below). The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
 AUTH-R20 to AUTH-R22, AUTH-A19 to AUTH-A21, PERM-A3), spec 04 the kiosk as an owner (its concept, §11 and §12,
 LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54).
 
@@ -44,7 +44,7 @@ A script in the repository makes the image or sets up a fresh Debian, with the s
 A kiosk is a device of the organisation, not a person (Lars, 2026-12-15: its own kind of device, not an Admin's
 account left signed in on a computer that stands open in the church).
 
-- **Adding one.** Started for the first time, the kiosk shows a QR code and a code to type, Koppla till församling:
+- **Adding one.** Started for the first time, the kiosk shows a QR code and a code to type, Anslut till Gospel Presenter:
   single use, 10 minutes, renewed while shown, as a temporary screen's ([live.md](live.md), "Paired screens"). An
   Admin scans it, signed in, names it ("Kyrksal") and confirms. The server keeps the kiosk in the global tables (its
   organisation, name, who added it, when it was last used, the hash of its token) and hands the kiosk its token.
@@ -68,7 +68,7 @@ its bar. It has one window, full screen on the only display, and that window is 
 window draws it), with the cursor hidden. It is in one of four states:
 
 - **Not added:** the QR code to add it (above).
-- **Free:** the QR code to control it, Skanna för att visa sånger, and its name small. The QR code shows only here,
+- **Free:** the QR code to control it, Skanna för att presentera, and its name small. The QR code shows only here,
   never over a slide.
 - **Presenting:** the slide, black between, as any output. It plays audio and video with their sound.
 - **Back to free** when the phone ends the presentation, or when the slide has not changed for 4 hours (as LIVE-R43
@@ -82,7 +82,7 @@ the app there is nothing to reach. cage shows one program and has no shortcut to
 crashes, cage ends too, and systemd starts both again within seconds. The ways out are outside the app, at three
 levels:
 
-- **From a phone,** for any Admin: Koppla från under Fasta utgångar (the kiosk shows Koppla till församling again,
+- **From a phone,** for any Admin: Koppla från under Fasta utgångar (the kiosk shows Anslut till Gospel Presenter again,
   to move it or add it anew) and Starta om (the kiosk's app starts again).
 - **At the machine,** for whoever looks after it: Ctrl+Alt+F2 switches Linux to a text console, where a Linux user
   with a password set in the image signs in; Ctrl+Alt+F1 goes back. The user the kiosk runs as has no password and
@@ -141,7 +141,20 @@ levels:
    record allowed), disconnecting; tests on the three adapters. Built 2026-12-15 (global schema 18, `Present` beside
    `ManagePresentations` for owning a session and the CCLI record, the routes `/api/kiosk/start`, `/api/kiosk/me` and
    `/api/kiosks`). A Superadmin's session lists do not show kiosks yet.
-3. The desktop app's kiosk mode and its four states.
+3. The desktop app's kiosk mode and its four states. Built 2026-12-15: `--kiosk` (`GP_KIOSK=1` in development and
+   the e2e tests; `apps/desktop/src/kiosk.ts`) gives one window, full screen, no menu, every key swallowed, a client
+   of our cloud unless a server is saved or `GP_SERVER` names one, and a page that failed to load loads again by
+   itself. The page (`apps/web/src/pages/kiosk/`) is the web app's: not added, it asks `/api/kiosk/start` every 2 s
+   and shows the code with a QR code to `/kiosks/add?qr=…`; the token, kept the moment it comes, becomes the app's
+   session with the role `kiosk`, so sync and the local database are a person's. Added, it owns its session
+   (`useLiveOwner` reports it free between presentations), shows its QR code with a new code every 2 minutes
+   (`kiosk-codes.ts` in the core: a code good for 10 minutes), opens a presentation on black from `open-command`, goes
+   free on `free`, starts again on `restart`, and goes back to its code when sync answers 401 (Koppla från). The token
+   lives in the web page's storage, as a person's session, not in Electron's safeStorage: in plain text on the disk
+   either way on a Linux without a keyring. `kiosk.spec.ts` runs it against `serve`. Not built: fetching ahead the
+   files of the next 7 days (LIVE-R60: the files come as on any device, when shown), installing a downloaded update
+   (Starta om quits with `app.exit`, which electron-updater's install on quit does not see), and anything for the
+   Admin's Starta om confirmation (step 4b).
 4. The protocol (`open`, `end` from a controller, the free session) and the phone's page with the choice. The
    server's half built 2026-12-15: the kiosk's sockets (poke, live) over its token; its session free with no
    presentation and `kiosk` set to its id, which is also how Fasta utgångar will show it online; `open` and `end`

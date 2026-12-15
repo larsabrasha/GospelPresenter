@@ -18,6 +18,7 @@ import { OutputPlayback, Playback, playedFromVideo } from './live/playback.ts';
 import { Player } from './live/player.ts';
 import { LiveLink, windowSessionId } from './live/remote.ts';
 import { Display } from './pages/Display.tsx';
+import { startKiosk } from './pages/kiosk/KioskBoot.tsx';
 import { Watch } from './pages/Watch.tsx';
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx';
 import { OAuthAllow } from './pages/OAuthAllow.tsx';
@@ -65,7 +66,9 @@ const stored = storedSession();
 // A public output's viewer is anyone's phone, and a screen is a TV: neither gets a copy of the app.
 if (route.page !== 'watch' && route.page !== 'display') keepApp();
 
-if (route.page === 'watch') {
+// The desktop app in kiosk mode (docs/kiosk.md): one screen, whatever the address.
+if (window.gpDesktop?.kiosk) await startKiosk(root, stored);
+else if (route.page === 'watch') {
   // A public output (spec 04 §6): anyone with the code, signed in or not; no database.
   root.render(
     <StrictMode>

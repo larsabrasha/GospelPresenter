@@ -698,7 +698,7 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 
 **Kiosks** (new in 2.0; docs/kiosk.md)
 - **AUTH-R20** Adding a kiosk. A kiosk with no token asks the server for a code, unauthenticated: six digits and a
-  QR token of 32 random bytes (base64url), both single use and valid 10 minutes, renewed while shown, and it asks
+  QR token of 32 random bytes (base64url; the QR code links to `/kiosks/add?qr={qr}`), both single use and valid 10 minutes, renewed while shown, and it asks
   every 2 s whether it was added. Handing out codes counts against the address as a temporary screen's do
   (spec 04, LIVE-R28). An Admin (ManageRemoteDisplays) claims it by scanning the QR code or typing the digits,
   signed in, and names it; the kiosk's next ask gets its token, once. Claiming needs a sign-in of the Admin's own
@@ -708,7 +708,7 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   code: unlike the desktop host's one pairing code, a claim does not say which kiosk it meant.
 - **AUTH-R21** A kiosk's token has no idle limit and no expiry. It ends only when an Admin disconnects the kiosk
   (Koppla från), a Superadmin ends it, or the organization is deleted; then its next request gets 401, its
-  sockets are closed at once, and the kiosk shows Koppla till församling again.
+  sockets are closed at once, and the kiosk shows Anslut till Gospel Presenter again.
 - **AUTH-R22** Fasta utgångar lists the organization's kiosks with name, Online or Offline, and when each was
   last used (written at most every 5 minutes). Renaming, Starta om (spec 04, LIVE-R59) and Koppla från need
   ManageRemoteDisplays; Koppla från asks first. Starta om of a kiosk that is not connected is refused: "Kiosken är
@@ -880,7 +880,7 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 
 **Kiosks**
 - **AUTH-A19** Given a kiosk started for the first time, when an Admin scans its QR code, names it "Kyrksal"
-  and confirms, then within 3 s the kiosk leaves Koppla till församling for its free state (spec 04,
+  and confirms, then within 3 s the kiosk leaves Anslut till Gospel Presenter for its free state (spec 04,
   LIVE-A47), and Fasta utgångar lists Kyrksal as Online.
 - **AUTH-A20** Given a kiosk's QR code to add it, when a User (not an Admin) opens it, then the page says that
   only an Admin can add a kiosk, and nothing is added.

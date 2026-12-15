@@ -127,7 +127,7 @@ function Slide({ base, shown }: { base: string; shown: Shown }) {
 }
 
 /** A screen waiting, black (Display.razor): what it says in the middle, and the logo and name at the foot. */
-function Waiting({ testId, children }: { testId: string; children: ReactNode }) {
+export function Waiting({ testId, children }: { testId: string; children: ReactNode }) {
   return (
     <div className="fixed inset-0 flex flex-col bg-black text-white items-center justify-center" data-testid={testId}>
       <div className="flex-1 flex flex-col items-center justify-center gap-6">{children}</div>

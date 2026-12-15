@@ -39,6 +39,10 @@ interface Window {
     drawPptx?(deck: Uint8Array): Promise<{ charts: boolean; pages: { full: Uint8Array; thumb: Uint8Array }[] } | 'invalid' | 'pages' | 'unavailable'>;
     /** This machine's name, for the server's device lists. */
     deviceName: string;
+    /** Started in kiosk mode (`--kiosk`, docs/kiosk.md): the window is the kiosk's one screen. Absent before this version. */
+    kiosk?: boolean;
+    /** Starta om (LIVE-R59): the kiosk's app quits and starts again. Only in kiosk mode. */
+    restartKiosk?(): void;
     /** The window as it shows now, as a JPEG data URL ("Rapportera fel", docs/bug-reports.md). Absent before this version. */
     capturePage?(): Promise<string | null>;
     /** The host's first-run setup token, while setup is pending on this machine's own server. */

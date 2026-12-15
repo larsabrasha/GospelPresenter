@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { customPageText, toCanvas, toPublicSlide, type LiveVideoState, type Canvas, type LivePointer, type LiveSessionInfo, type PublicSlide } from '@gp/core';
+import { customPageText, toCanvas, toPublicSlide, type LiveVideoState, type Canvas, type LiveOwnState, type LivePointer, type LiveSessionInfo, type PublicSlide } from '@gp/core';
 import { deviceName } from '../auth/session.ts';
 import { followItemOverlay } from '@gp/core/core';
 import { listDisplays } from '../db/queries.ts';
@@ -129,13 +129,14 @@ function videoState(video: VideoControl): LiveVideoState | null {
  * public outputs get the slide it reports. Its audio and video play in the
  * primary output, or here (`playback`), and are reported from wherever they play.
  */
-export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sessionId: string, playback: Playback) {
+export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sessionId: string, playback: Playback, kioskName?: string) {
   useEffect(() => {
     const { audio, video } = playback;
     let current = 0;
     const report = async (p: LivePointer) => {
       const mine = ++current;
-      if (!p.presentationId) return link.own(null);
+      // A kiosk's session lives while it runs, free between presentations (LIVE-R53); a person's ends with presenting.
+      if (!p.presentationId) return link.own(kioskName !== undefined ? freeKiosk(sessionId, kioskName) : null);
       rememberOwned(sessionId);
       // The slide and its overlay only when an output is chosen to show them: the name always (liveSlideView).
       const outputs = chosen.length > 0;
@@ -146,8 +147,9 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
         sessionId,
         presentationId: p.presentationId,
         presentationName: shown.name ?? '',
-        deviceName: deviceName(),
-        remote: remoteAllowed(),
+        deviceName: kioskName ?? deviceName(),
+        // No one stands at a kiosk to switch it on: always, unless the organisation's policy is Aldrig (LIVE-R57).
+        remote: kioskName !== undefined || remoteAllowed(),
         pointer: { itemId: p.itemId, partIndex: p.partIndex, black: p.black, overlayId: p.overlayId, rev: p.rev },
         outputs: chosen,
         takeOver,
@@ -243,5 +245,23 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
       offVideoCommand();
       removeEventListener(REMOTE_CHANGED, again);
     };
-  }, [live, link, db, sessionId, playback]);
+  }, [live, link, db, sessionId, playback, kioskName]);
+}
+
+/** A free kiosk's report: its session, its name, no presentation (LIVE-R53). */
+function freeKiosk(sessionId: string, name: string): LiveOwnState {
+  return {
+    sessionId,
+    presentationId: null,
+    presentationName: '',
+    deviceName: name,
+    remote: true,
+    pointer: { itemId: null, partIndex: 0, black: false, overlayId: null, rev: 0 },
+    outputs: [],
+    takeOver: [],
+    slide: null,
+    canvas: null,
+    audio: null,
+    video: null,
+  };
 }

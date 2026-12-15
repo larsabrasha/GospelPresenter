@@ -22,6 +22,7 @@ import { answers, CLOUD, savedLan, saveLan, savedServer, saveServer, serverUrl }
 import { chooseLan, lanUrls, onLan, pageUrl, startHost } from './host.ts';
 import { pptxPages, pptxProgram } from './pptx.ts';
 import { MAX_SLIDE_PAGES } from '@gp/core';
+import { kioskMode, kioskWindowOptions, makeKiosk, restartKiosk } from './kiosk.ts';
 import { setAppMenu } from './menu.ts';
 import { allowsPermission } from './permissions.ts';
 import { outputWindows } from './outputs.ts';
@@ -236,7 +237,8 @@ async function reconnect(server: string | null, hash = '') {
 
 app.whenReady().then(async () => {
   chooseLan(savedLan(app.getPath('userData')));
-  await connect(process.env.GP_SERVER?.replace(/\/$/, '') ?? savedServer(app.getPath('userData')));
+  // A kiosk is always a client: of our cloud unless another server is saved or named (kiosk.ts).
+  await connect(process.env.GP_SERVER?.replace(/\/$/, '') ?? savedServer(app.getPath('userData')) ?? (kioskMode ? CLOUD : null));
   ipcMain.on('open-output', (_e, target: unknown) => typeof target === 'string' && outputs.show(target));
   ipcMain.on('close-output', (_e, target: unknown) => outputs.hide(typeof target === 'string' ? target : undefined));
   ipcMain.handle('outputs-open', () => outputs.openTargets());
@@ -262,6 +264,8 @@ app.whenReady().then(async () => {
     return true;
   });
   ipcMain.on('device-name', (e) => (e.returnValue = hostname()));
+  ipcMain.on('kiosk', (e) => (e.returnValue = kioskMode));
+  ipcMain.on('kiosk-restart', () => kioskMode && restartKiosk(log));
   // A PowerPoint deck drawn here, on this computer, whichever server the app is a client of (docs/powerpoint-deckcraft.md;
   // Lars, 2026-11-26): the cloud draws none. The page keeps the pages as a PDF's, which the server checks as it does those.
   const program = pptxProgram(here);
@@ -326,10 +330,11 @@ app.whenReady().then(async () => {
   });
 
   if (hidden) app.dock?.hide();
-  setAppMenu(
-    () => mainWindow,
-    (command) => mainWindow?.webContents.send('menu', command),
-  );
+  if (!kioskMode)
+    setAppMenu(
+      () => mainWindow,
+      (command) => mainWindow?.webContents.send('menu', command),
+    );
   // On a Mac the title bar is hidden and the window's buttons sit in the page's own bar, which reaches the top, as
   // macOS's own apps (Lars, 2026-11-02); the page leaves room for them and lets its bar move the window.
   const main = new BrowserWindow({
@@ -340,15 +345,16 @@ app.whenReady().then(async () => {
     // The page's ground (app.css `--color-ground`, stone-100 or stone-950) until the page paints, not white.
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0c0a09' : '#f5f5f4',
     webPreferences,
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 18, y: 19 } } : {}),
+    ...(kioskMode ? kioskWindowOptions(hidden) : process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 18, y: 19 } } : {}),
   });
   mainWindow = main;
   guardWindow(main);
   outputs.watchDisplays(main);
-  main.webContents.on('did-fail-load', (_e, _code, _text, _url, mainFrame) => mainFrame && !host && void serverUnreachable());
+  if (kioskMode) makeKiosk(main, () => pageUrl(base), log);
+  else main.webContents.on('did-fail-load', (_e, _code, _text, _url, mainFrame) => mainFrame && !host && void serverUnreachable());
   await main.loadURL(pageUrl(base)).catch(() => undefined); // did-fail-load answers it
   main.on('closed', () => app.quit());
-  log({ event: 'ready', base, host: !!host, lan: host ? lanUrls(host.port, host.tls?.port ?? null) : [], electron: process.versions.electron });
+  log({ event: 'ready', base, host: !!host, kiosk: kioskMode, lan: host ? lanUrls(host.port, host.tls?.port ?? null) : [], electron: process.versions.electron });
 });
 
 /**
