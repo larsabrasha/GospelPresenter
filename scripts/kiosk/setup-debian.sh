@@ -36,6 +36,10 @@ while [ $# -gt 0 ]; do
 done
 
 [ "$(id -u)" = 0 ] || { echo 'Run as root (sudo sh setup-debian.sh).' >&2; exit 1; }
+# Root by `su -c` keeps the account's PATH, without the sbin folders where useradd, usermod and groupadd are (found on
+# the ProDesk 2026-12-15: "usermod: not found").
+PATH=/usr/local/sbin:/usr/sbin:/sbin:$PATH
+export PATH
 [ "$(dpkg --print-architecture)" = amd64 ] || { echo 'The AppImage is built for amd64 only.' >&2; exit 1; }
 grep -q '^VERSION_CODENAME=trixie' /etc/os-release || echo 'Warning: written for Debian 13 (trixie); package names may differ.' >&2
 
@@ -157,9 +161,76 @@ echo '== Boot'
 # update-grub needs the machine's /proc, /sys and /dev, and the image's own install runs it.
 if [ -f /etc/default/grub ]; then
   sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
-  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 vt.global_cursor_default=0"/' /etc/default/grub
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 vt.global_cursor_default=0"/' /etc/default/grub
   if running && command -v update-grub >/dev/null; then update-grub; fi
 fi
+
+echo '== Boot picture'
+# Plymouth shows the logo on black from the kernel's start until cage takes the screen (Lars, 2026-12-15): no text,
+# which would need fonts in the initramfs. The logo is the app's, sky blue, 240 px. The firmware's own logo before it
+# is the machine's (docs/kiosk.md, "The machine").
+apt-get install -y -q --no-install-recommends plymouth
+THEME=/usr/share/plymouth/themes/gospel-presenter
+mkdir -p "$THEME"
+base64 -d > "$THEME/logo.png" <<'PNG'
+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
+PNG
+cat > "$THEME/gospel-presenter.plymouth" <<'THEME'
+[Plymouth Theme]
+Name=Gospel Presenter
+Description=The Gospel Presenter logo on black
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/gospel-presenter
+ScriptFile=/usr/share/plymouth/themes/gospel-presenter/gospel-presenter.script
+THEME
+cat > "$THEME/gospel-presenter.script" <<'SCRIPT'
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+logo = Sprite(Image("logo.png"));
+logo.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.GetImage().GetWidth() / 2);
+logo.SetY(Window.GetY() + Window.GetHeight() / 2 - logo.GetImage().GetHeight() / 2);
+SCRIPT
+# -R rebuilds the initramfs, where the theme must be; in a chroot only the setting: the image's install builds it.
+if running; then plymouth-set-default-theme -R gospel-presenter; else plymouth-set-default-theme gospel-presenter; fi
 
 echo '== Updates and the clock'
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
