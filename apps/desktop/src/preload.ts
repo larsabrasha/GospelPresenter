@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('gpDesktop', {
   deviceName: String(ipcRenderer.sendSync('device-name')),
   kiosk: Boolean(ipcRenderer.sendSync('kiosk')),
   restartKiosk: () => ipcRenderer.send('kiosk-restart'),
+  kioskUpdateWaitMs: Number(ipcRenderer.sendSync('kiosk-update-wait')) || undefined,
   capturePage: () => ipcRenderer.invoke('capture-page') as Promise<string | null>,
   setupToken: () => ipcRenderer.invoke('setup-token') as Promise<string | null>,
   lanUrls: () => ipcRenderer.invoke('lan-urls') as Promise<string[]>,

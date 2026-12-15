@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { KioskMe, KioskStart, Me } from '@gp/core';
 import { api } from '../../auth/api.ts';
 import { saveSession } from '../../auth/session.ts';
+import { useKioskUpdate } from '../../live/kioskUpdate.ts';
 import { t } from '../../i18n.ts';
 import { QrCode } from '../../ui/QrCode.tsx';
 import { Waiting } from '../Display.tsx';
@@ -45,6 +46,8 @@ async function enter(token: string): Promise<boolean> {
 }
 
 export function KioskAdd() {
+  // Not yet added it presents nothing: a version downloaded meanwhile is installed as on a free kiosk.
+  useKioskUpdate(true);
   const [shown, setShown] = useState<{ code: string; qr: string } | null>(null);
   useEffect(() => {
     let stopped = false;

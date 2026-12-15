@@ -41,6 +41,8 @@ interface Window {
     deviceName: string;
     /** Started in kiosk mode (`--kiosk`, docs/kiosk.md): the window is the kiosk's one screen. Absent before this version. */
     kiosk?: boolean;
+    /** The e2e tests' wait before a free kiosk installs a downloaded version (useKioskUpdate); absent otherwise. */
+    kioskUpdateWaitMs?: number;
     /** Starta om (LIVE-R59): the kiosk's app quits and starts again. Only in kiosk mode. */
     restartKiosk?(): void;
     /** The window as it shows now, as a JPEG data URL ("Rapportera fel", docs/bug-reports.md). Absent before this version. */

@@ -70,10 +70,13 @@ else
   # No password: it is only ever logged in automatically on tty1; Lars comes in over SSH with his own account.
   useradd --create-home --shell /bin/bash "$KIOSK_USER"
   passwd --lock "$KIOSK_USER" >/dev/null
+  # Marked at once, so that a run again after a failure further on (a download) knows the user as its own.
+  printf '%s\n' "$MARK" > "$(getent passwd "$KIOSK_USER" | cut -d: -f6)/.bash_profile"
 fi
-# The screen, the GPU's video decoding, the sound, the input devices. A chroot lacks render and input, which systemd
-# makes at the first boot: made here as system groups, which systemd then keeps and udev gives the devices to.
-for g in video render audio input; do
+# The screen, the GPU's video decoding, the sound. Not input: cage gets the keyboard and mouse through logind's seat,
+# and the group would let the user read every keyboard. A chroot lacks render, which systemd makes at the first boot:
+# made here as a system group, which systemd then keeps and udev gives the device to.
+for g in video render audio; do
   getent group "$g" >/dev/null || groupadd --system "$g"
   usermod -aG "$g" "$KIOSK_USER"
 done
@@ -84,10 +87,17 @@ echo '== The app'
 # file belongs to the kiosk's user. Downloaded only once; a run again keeps the copy that has updated itself.
 APP="$HOME_DIR/Gospel-Presenter.AppImage"
 if [ ! -s "$APP" ]; then
-  # The newest published release with an AppImage: the web app's releases share the repository and carry none, so
-  # GitHub's "latest" may be one of them. The list comes newest first.
-  asset=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=30" |
-    grep -o '"browser_download_url": *"[^"]*-x86_64\.AppImage"' | head -n 1 | sed 's/.*"\(https[^"]*\)"/\1/')
+  # The newest published release with an AppImage, a stable one before any prerelease (the updater then keeps to
+  # that channel): the web app's releases share the repository and carry none, so GitHub's "latest" may be one of
+  # them. The list comes newest first; each field on a line of its own, a release's "prerelease" before its assets.
+  asset=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=30" | tr ',' '\n' |
+    awk '/"prerelease":/ { pre = ($0 ~ /true/) }
+      /"browser_download_url": *"[^"]*-x86_64\.AppImage"/ {
+        sub(/.*"browser_download_url": *"/, ""); sub(/".*/, "")
+        if (!pre && stable == "") stable = $0
+        if (pre && prerelease == "") prerelease = $0
+      }
+      END { print (stable != "" ? stable : prerelease) }')
   [ -n "$asset" ] || { echo 'No release with an AppImage.' >&2; exit 1; }
   echo "Downloading $asset"
   curl -fsSL --retry 3 -o "$APP.part" "$asset"

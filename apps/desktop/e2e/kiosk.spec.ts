@@ -64,12 +64,16 @@ test("a kiosk added from its QR code presents what a member's phone chooses, goe
   const admin = await setUpAdmin(url);
   await createPresentation(admin, 'Gudstjänst');
   const presentationId = new URL(admin.url()).pathname.split('/').pop()!;
-  kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
+  // A version downloaded from the start (the updater's stand-in only logs its install), and a short wait for it.
+  kiosk = await launch({ server: url, env: { GP_KIOSK: '1', GP_TEST_UPDATE: 'ready:9.9.9', GP_TEST_KIOSK_UPDATE_MS: '300' } });
+  const installs = () => kiosk!.events.filter((e) => e.event === 'update-install').length;
   const screen = kiosk.page;
 
   // Not added: "Anslut till Gospel Presenter", and a QR code the Admin scans and names it from (AUTH-R20).
   await expect(screen.getByTestId('kiosk-add')).toContainText('Anslut till Gospel Presenter');
   await expect(screen.getByTestId('kiosk-code')).toHaveText(/^\d{6}$/);
+  // Waiting to be added it presents nothing, so it installs the downloaded version (docs/kiosk.md, "The machine").
+  await expect.poll(installs).toBeGreaterThan(0);
   await scan(admin, (await screen.getByTestId('kiosk-add').getByRole('img', { name: 'Anslut till Gospel Presenter' }).getAttribute('data-value'))!);
   await admin.getByTestId('kiosk-claim').getByLabel('Namn').fill('Kyrksal');
   await admin.getByRole('button', { name: 'Lägg till' }).click();
@@ -89,6 +93,10 @@ test("a kiosk added from its QR code presents what a member's phone chooses, goe
   await admin.getByTestId('kiosk-page').getByRole('button', { name: 'Gudstjänst' }).click();
   await expect(screen.getByTestId('kiosk-slide')).toBeVisible();
   await expect(admin).toHaveURL(new RegExp(`/presentations/${presentationId}\\?remote=true`));
+  // Presenting, it installs nothing: no install over five of its waits.
+  const before = installs();
+  await screen.waitForTimeout(1500); // nothing to wait for: the test is that no install comes within its waits
+  expect(installs()).toBe(before);
 
   // Its QR code's link while it presents: what it shows, Ta kontroll, Byt presentation and Avsluta (LIVE-A51).
   await scan(admin, link);

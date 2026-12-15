@@ -42,12 +42,14 @@ DisplayPort and HDMI), NVMe. Some G5 Minis have DisplayPort only; HDMI is an opt
 after installing Debian with SSH and no desktop, `--server` for a church's own server. It installs cage, the
 AppImage's libraries, the UHD 630's video driver, PipeWire, fonts, security updates and the clock; makes the user
 `kiosk`, logged in on tty1 without a password (refusing root or an account it did not make); downloads the newest
-release's AppImage into its home; and makes GRUB not wait (in a chroot only its settings). Run again, it keeps the
+stable release's AppImage into its home (a prerelease's only when no stable one has any); not in the group `input`,
+as cage gets the keyboard through logind; and makes GRUB not wait (in a chroot only its settings). Run again, it keeps the
 AppImage. tty1's login becomes a loop (`/usr/local/lib/gospel-presenter-kiosk`) that starts cage with the app
 whenever it quits, ignores Ctrl+C, Ctrl+\ and Ctrl+Z (a keyboard plugged in finds no shell between two starts), and
 keeps the last two starts' logs. Under it the app runs with `GP_KIOSK_SUPERVISED=1`: Starta om only quits
 (`restartKiosk`), as cage ends with its app, and the updater does not start the new version itself (`runAfter`).
-A kiosk installs a downloaded version once it has stood free for a minute (`useKioskUpdate`): no one quits it, so
+A kiosk installs a downloaded version once it has stood free for a minute, asking again each minute while the app
+refuses (an output open) (`useKioskUpdate`), and Starta om installs one if it is downloaded: no one quits a kiosk, so
 installing on quit, as on a person's computer, would never come. Wi-Fi is not in the script: a cable, or Wi-Fi set up
 in Debian's installer.
 

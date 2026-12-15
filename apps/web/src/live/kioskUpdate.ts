@@ -5,14 +5,16 @@
 import { useEffect } from 'react';
 import { useDesktopUpdate } from '../appUpdate.ts';
 
-/** How long a kiosk stands free, a version downloaded, before it installs it. */
+/** How long a kiosk stands free, a version downloaded, before it installs it; asked again as long if refused. */
 const FREE_BEFORE_INSTALL_MS = 60_000;
 
-export function useKioskUpdate(free: boolean) {
+/** `waitMs` only for the e2e tests (GP_TEST_KIOSK_UPDATE_MS in a development build, through the desktop app). */
+export function useKioskUpdate(free: boolean, waitMs = window.gpDesktop?.kioskUpdateWaitMs ?? FREE_BEFORE_INSTALL_MS) {
   const ready = useDesktopUpdate()?.kind === 'ready';
   useEffect(() => {
     if (!free || !ready) return;
-    const timer = setTimeout(() => void window.gpDesktop?.installUpdate?.(), FREE_BEFORE_INSTALL_MS);
-    return () => clearTimeout(timer);
-  }, [free, ready]);
+    // The desktop app refuses while an output is open: asked again after the same wait, while free, until it takes it.
+    const timer = setInterval(() => void window.gpDesktop?.installUpdate?.(), waitMs);
+    return () => clearInterval(timer);
+  }, [free, ready, waitMs]);
 }

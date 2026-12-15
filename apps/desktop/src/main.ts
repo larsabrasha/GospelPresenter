@@ -265,7 +265,11 @@ app.whenReady().then(async () => {
   });
   ipcMain.on('device-name', (e) => (e.returnValue = hostname()));
   ipcMain.on('kiosk', (e) => (e.returnValue = kioskMode));
-  ipcMain.on('kiosk-restart', () => kioskMode && restartKiosk(log));
+  // How long a free kiosk waits before installing a downloaded version: shortened only by the e2e tests, in a
+  // development build (useKioskUpdate); 0 for its own minute.
+  ipcMain.on('kiosk-update-wait', (e) => (e.returnValue = app.isPackaged ? 0 : Number(process.env.GP_TEST_KIOSK_UPDATE_MS ?? 0)));
+  // Starta om installs a downloaded version if there is one, as it quits; else it only restarts.
+  ipcMain.on('kiosk-restart', () => kioskMode && (updates.install() || restartKiosk(log)));
   // A PowerPoint deck drawn here, on this computer, whichever server the app is a client of (docs/powerpoint-deckcraft.md;
   // Lars, 2026-11-26): the cloud draws none. The page keeps the pages as a PDF's, which the server checks as it does those.
   const program = pptxProgram(here);
