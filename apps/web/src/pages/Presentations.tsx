@@ -357,7 +357,9 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
           templates={templates}
           manage={manageTemplates}
           onClose={() => setPicking(null)}
-          onBack={picking.back}
+          // Gone as it goes back, as Skapa presentation below: else it stayed mounted out of sight, modal, and the page
+          // under it would not scroll (Lars, 2026-12-15: on a phone, after Bara en presentation and back).
+          onBack={picking.back && (() => (setPicking(null), picking.back?.()))}
           onPick={(template) => {
             const back = picking.back;
             setPicking(null);

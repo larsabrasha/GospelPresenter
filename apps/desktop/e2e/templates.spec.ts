@@ -103,3 +103,25 @@ test("Ny händelse's Hantera mallar opens the event templates, as Skapa presenta
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Händelsemallar' })).toBeVisible();
 });
+
+test('back from the template picker to Ny händelse takes the picker away, and the page is used again once that closes', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await closeAdmin(page);
+  await page.goto(new URL('/templates', page.url()).href);
+  await page.getByRole('button', { name: 'Skapa', exact: true }).click();
+  const create = page.getByRole('dialog', { name: 'Skapa mall' });
+  await create.getByLabel('Namn').fill('Söndag');
+  await create.getByRole('button', { name: 'Skapa', exact: true }).click();
+  await expect(page.getByText('Du redigerar en mall')).toBeVisible();
+  await page.getByRole('link', { name: 'Tillbaka till presentationsmallarna' }).click();
+  await openPresentations(page);
+  await newPresentation(page);
+
+  await page.getByRole('dialog', { name: 'Skapa presentation' }).getByRole('button', { name: 'Tillbaka' }).click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: 'Stäng' }).click();
+
+  // Left mounted out of sight, the picker kept the page inert: on a phone it would not scroll (Lars, 2026-12-15).
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
