@@ -66,14 +66,22 @@ export class Db implements ReadDb {
     // memory, and ending its worker there left a reload under load hanging in the e2e tests.
     // The page's editors save first (`beforeLeaving`), and the worker ends once it has written what it was sent: ended at
     // once, it lost the last words typed on an iPhone, which sends no `beforeunload` (the review, 2026-11-09). A page
-    // kept for going back (`persisted`) keeps its worker.
-    if (!session.hostWindow && session.storage !== 'memory')
+    // kept for going back (`persisted`) keeps its worker, but lets go of the file as a hidden tab does (letGo.ts): a
+    // page out of sight may be suspended, and could then never hand the file to another tab.
+    if (!session.hostWindow && session.storage !== 'memory') {
+      const away = (on: boolean) => this.worker.postMessage({ away: on });
+      if (document.visibilityState === 'hidden') away(true);
+      document.addEventListener('visibilitychange', () => away(document.visibilityState === 'hidden'));
+      addEventListener('pageshow', (e) => {
+        if (e.persisted) away(document.visibilityState === 'hidden');
+      });
       addEventListener('pagehide', (e) => {
-        if (e.persisted) return;
+        if (e.persisted) return away(true);
         for (const flush of beforeLeaving) flush();
         // After the saves the flushes start, which post in a microtask of their own.
         queueMicrotask(() => this.worker.postMessage({ close: true }));
       });
+    }
     return this.call({ op: 'open', session, locale: locale(), server: serverOrigin() });
   }
 

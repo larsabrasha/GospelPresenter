@@ -17,6 +17,10 @@ Where the spec and ADR 0007 leave a choice open, the conservative one, written d
 - **The output never opens a database.** It always reads through the operator window's worker over a
   BroadcastChannel, with OPFS or without. If no operator window answers, a read waits and is asked
   again every second, and the output keeps showing what it last had.
+- **Tabs of one device share the database file, and a tab out of sight lets go of it** after each use (Lars,
+  2026-12-15: a new tab stayed on "Laddar…"). A tab holds the file until another asks for it; one the browser has
+  suspended in the background never answers, so a hidden tab hands the file back at once, and takes it again for
+  each sync or read it makes (apps/web/src/db/letGo.ts; e2e/tabs.spec.ts).
 - **Expired trash is purged when the trash page opens**, for songs too (unifying 02 Q4). The age is
   measured by the earlier of the client's and the server's clock, so a client clock that runs ahead
   never purges early. When something was trashed is the trashing client's clock.

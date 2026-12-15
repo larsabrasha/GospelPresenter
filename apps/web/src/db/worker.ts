@@ -36,6 +36,7 @@ import { Core, importBibleZip } from '@gp/core/core';
 import type { BibleImportResult, DbCall, DbMessage, DbStatus, Session } from './protocol.ts';
 import { dbFileName, serveReads, shareChannelName, type MediaBytes } from './share.ts';
 import { mediaAdds } from './mediaAdds.ts';
+import { letGoWhileAway, setAway } from './letGo.ts';
 import { socketUrl } from '../server.ts';
 
 let client: SyncClient | undefined;
@@ -73,7 +74,9 @@ async function openDb(file: string, s: Session): Promise<ClientSqlite> {
     // OPFS needs a secure context (https or localhost) and is missing in Safari's private browsing.
     if (!self.isSecureContext) throw new Error('not a secure context');
     await navigator.storage.getDirectory();
-    sqlite3.vfs_register(await OPFSCoopSyncVFS.create('opfs', module), true);
+    const opfs = await OPFSCoopSyncVFS.create('opfs', module);
+    letGoWhileAway(opfs);
+    sqlite3.vfs_register(opfs, true);
     storage = 'opfs';
     return waSqliteConnection(sqlite3, await sqlite3.open_v2(file));
   } catch (e) {
@@ -443,7 +446,12 @@ async function handle(call: DbCall): Promise<unknown> {
 /** The calls being handled, so a page that leaves has every one finished before the worker ends. */
 const inFlight = new Set<Promise<unknown>>();
 
-self.addEventListener('message', async (e: MessageEvent<{ id: number; call: DbCall } | { close: true }>) => {
+self.addEventListener('message', async (e: MessageEvent<{ id: number; call: DbCall } | { close: true } | { away: boolean }>) => {
+  if ('away' in e.data) {
+    // Any read of a table takes the file; SELECT 1 alone would not.
+    setAway(e.data.away, () => client?.query('SELECT count(*) FROM sqlite_master') ?? Promise.resolve());
+    return;
+  }
   if ('close' in e.data) {
     // The page leaves: after its last saves (sent before this), never before them; then the file is let go at once.
     await Promise.allSettled(inFlight);
