@@ -1,0 +1,142 @@
+# The kiosk (planned, not built)
+
+A computer at the projector that does one thing: shows what someone presents from their own phone (Lars,
+2026-12-15). It starts, shows a QR code on the screen, a member scans it, the phone offers today's presentation as
+one clear choice with Visa fler under it, and the phone then controls the kiosk as a remote control. The aim is a
+threshold low enough that anyone who helps on a Sunday can do it with the phone they already know.
+
+Nothing here is built. Each part changes behaviour, so spec 01 (the kiosk's identity) and spec 04 (the kiosk as an
+owner, the new commands) are written first, committed with the code that follows them.
+
+## The way chosen: the kiosk presents, the phone controls
+
+Two ways were weighed (Lars, 2026-12-15, chose the second):
+
+- The phone presents and the kiosk is a saved screen (`/display?id=…`, [live.md](live.md)). Nearly built, but a
+  screen plays no sound, a video is shown muted, and the phone's window owns the session, so a locked phone or a
+  call freezes it.
+- **The kiosk runs the desktop app and owns the session; the phone is a controller.** Sound and video come from the
+  kiosk (it is the primary output), the slide stays whatever the phone does, and the phone talks to our cloud over
+  its real certificate, never to a LAN address. Remote control already does most of what the phone needs (the
+  controller's live page: parts, black, audio and video). New: the kiosk's identity, the kiosk mode, a command that
+  opens a presentation, and ending from the phone.
+
+## The machine
+
+An HP ProDesk G5 Mini (Lars's): x86, Intel UHD 630 (well supported by Linux, hardware video decoding, sound over
+DisplayPort and HDMI), NVMe. Some G5 Minis have DisplayPort only; HDMI is an option, else an adapter.
+
+- **BIOS:** Fast Boot on, network boot (PXE) off, the HP logo off, After Power Loss: Power On (it starts when the
+  power strip is switched on), optionally a scheduled power-on before the service.
+- **System:** Debian minimal, systemd-boot, automatic login of an unprivileged user, no desktop. cage (a Wayland
+  compositor that runs one app, full screen) runs the desktop app's AppImage in kiosk mode, Electron on Wayland.
+  The AppImage updates itself already ([desktop-app.md](desktop-app.md), "Updates").
+- **Network:** a cable in step 1; Wi-Fi only as set in the image. Later, for a church without Lars at hand: a kiosk
+  that finds no network opens one of its own ("GospelPresenter-Kyrksal"), and a phone joined to it picks the
+  church's Wi-Fi on a page, as a Chromecast or Sonos is set up (balena's wifi-connect does this).
+- **Start time:** guessed at 12–20 s from power to the QR code, most of it the BIOS. Not measured.
+
+A script in the repository makes the image or sets up a fresh Debian, with the steps for the BIOS written beside it.
+
+## The kiosk's identity
+
+A kiosk is a device of the organisation, not a person (Lars, 2026-12-15: its own kind of device, not an Admin's
+account left signed in on a computer that stands open in the church).
+
+- **Adding one.** Started for the first time, the kiosk shows a QR code and a code to type, Koppla till församling:
+  single use, 10 minutes, renewed while shown, as a temporary screen's ([live.md](live.md), "Paired screens"). An
+  Admin scans it, signed in, names it ("Kyrksal") and confirms. The server keeps the kiosk in the global tables (its
+  organisation, name, who added it, when it was last used, the hash of its token) and hands the kiosk its token.
+  A wrong code counts against the address as the other pairing codes do.
+- **Not a member.** A kiosk is not a user: it is never under Användare, never counts as a member, and signs in to
+  nothing else. Every request with its token acts with a role of its own, `kiosk`.
+- **What the role may.** Read what presenting needs (presentations, songs, Bibles, themes, pictures, audio, video,
+  overlays, events), record a song shown for the CCLI report (the window that presents records it, SONG-R51), and
+  own one live session. Nothing else: the server refuses every other mutation, and the kiosk's app changes nothing.
+- **Seeing and removing it.** Fasta utgångar lists the organisation's kiosks with Online or Offline and when each was
+  last used; an Admin renames one, starts its app again (Starta om) or disconnects it (Koppla från), which ends its token at once and closes its
+  sockets, as signing a device out does. A Superadmin's session lists show it as Kiosk.
+- **No idle limit.** A kiosk may stand untouched for weeks, so its token does not run out from disuse; disconnecting
+  is the way out. On Linux without a keyring, Electron's safeStorage keeps the token in plain text, so whoever takes
+  the disk has a token that only reads the organisation and presents. Disconnect it then.
+
+## The kiosk mode in the desktop app
+
+Started in kiosk mode (an argument the image passes), the desktop app never shows its first start, its menus or
+its bar. It has one window, full screen on the only display, and that window is the output (the slide as an output
+window draws it), with the cursor hidden. It is in one of four states:
+
+- **Not added:** the QR code to add it (above).
+- **Free:** the QR code to control it, Skanna för att visa sånger, and its name small. The QR code shows only here,
+  never over a slide.
+- **Presenting:** the slide, black between, as any output. It plays audio and video with their sound.
+- **Back to free** when the phone ends the presentation, or when the slide has not changed for 4 hours (as LIVE-R43
+  lets a screen go).
+
+It keeps the organisation's data on the device and fetches ahead the files of the presentations of the next seven
+days, so a presentation opens at once and a song added from a phone at the last minute arrives through sync.
+
+**No way out in the app** (Lars, 2026-12-15). Esc and the keyboard do nothing, and there is no hidden key: behind
+the app there is nothing to reach. cage shows one program and has no shortcut to leave; when the app quits or
+crashes, cage ends too, and systemd starts both again within seconds. The ways out are outside the app, at three
+levels:
+
+- **From a phone,** for any Admin: Koppla från under Fasta utgångar (the kiosk shows Koppla till församling again,
+  to move it or add it anew) and Starta om (the kiosk's app starts again).
+- **At the machine,** for whoever looks after it: Ctrl+Alt+F2 switches Linux to a text console, where a Linux user
+  with a password set in the image signs in; Ctrl+Alt+F1 goes back. The user the kiosk runs as has no password and
+  may do nothing, so pressing the keys alone leads nowhere.
+- **From afar:** SSH, through Tailscale so that no router in the church is touched. Optional: the app updates
+  itself, and Debian installs its security updates by itself (unattended-upgrades).
+
+## The phone
+
+- **The QR code** links to the kiosk's page in the web app, with a code the kiosk renews every few minutes while it
+  shows it. The QR code is on the screen the whole room sees, so it gives nothing without signing in as a member, and
+  the kiosk opens a presentation only with a code it showed in the last 10 minutes: a photo of the screen does not
+  let someone open presentations from home next week.
+- **Not signed in:** the sign-in, then back to the kiosk's page. Signed in but not a member: a line to ask an Admin
+  for an invitation. Only a member controls a kiosk; the QR code alone gives a guest nothing (Lars, 2026-12-15).
+- **The choice.** The presentation of today's event nearest in time, as one large button with its name and time;
+  Visa fler under it opens the presentations, upcoming first. A presentation with a date is always an event's
+  ([planning.md](planning.md)). The kiosk opens it on black (Lars, 2026-12-15), and the phone lands on the controller's live page that
+  exists.
+- **A kiosk already presenting:** the page says what it shows and offers Ta kontroll (as remote control does), Byt
+  presentation and Avsluta.
+- **Ending.** On a kiosk's session the controller's page has Avsluta, where a person's session says "Bara datorn som
+  presenterar kan stoppa presentationen."; the kiosk goes back to free. A phone that just goes away leaves the slide
+  as it is, and the next person who scans takes over.
+
+## The live protocol
+
+- The kiosk reports a session while free, with no presentation, marked as a kiosk's, so the sessions list can say
+  "Kyrksal · ledig".
+- A new controller command, `open` (session, presentation, the code from the QR code), which only a kiosk's session
+  takes; the kiosk checks the code, that the presentation is the organisation's, and opens it.
+- `end` from a controller, taken only by a kiosk's session, which then goes free rather than off.
+- The organisation's policy for remote control holds for kiosks too (Lars, 2026-12-15): under "Presentatören
+  väljer" and "Alltid" a kiosk always allows it, since its window has no one to switch it on; under "Aldrig" no
+  phone controls a kiosk, and the kiosk shows, in place of its QR code, that remote control is off in the
+  organisation's settings.
+
+## Not in step 1
+
+- **Without the internet.** The phone reaches the kiosk through our cloud, so with no internet there is no control.
+  A kiosk that is also a desktop host on the LAN is the way later, with the certificate question of
+  [lan-https-and-addresses.md](lan-https-and-addresses.md).
+- **Wi-Fi set from a phone** through the kiosk's own network (above, The machine).
+- **More than one screen** on the kiosk, or saved screens it drives. A kiosk's session drives saved screens as any
+  session does, if switched on from the phone's Utgångar; nothing more is planned.
+- **A church's own server and the desktop host as servers for kiosks.** The cloud first.
+
+## Order of work
+
+1. Spec 01 and spec 04: the kiosk as a device and its role, the commands, the states.
+2. The server and the core: the kiosks' table, adding one by code, the `kiosk` role (refused mutations, the CCLI
+   record allowed), disconnecting; tests on the three adapters.
+3. The desktop app's kiosk mode and its four states.
+4. The protocol (`open`, `end` from a controller, the free session) and the phone's page with the choice.
+5. The Linux image's script and the BIOS steps, tried on the ProDesk.
+6. An e2e spec that adds a kiosk, opens today's presentation from a phone, controls it and ends it, and its row in
+   [scenarios.md](scenarios.md).
+
