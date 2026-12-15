@@ -109,6 +109,17 @@ see who is online and which presentations are live.
 - A token acts as its user with the user's **current** role, looked up on each request.
 - A user can have at most 10 non-revoked tokens.
 
+### Kiosk (new in 2.0)
+
+New in the rewrite (Lars, 2026-12-15; docs/kiosk.md): a computer at a projector that presents for the organisation
+and is controlled from members' phones (spec 04, "Kiosk"). It is a device of the organisation, not a user: it is
+never under Användare, is no member, has no logins and signs in to nothing else.
+- Plaintext token: `gpkt_` + 43 characters. Only the SHA-256 hash is stored.
+- Fields: `Name` (≤ 200), `OrganizationId`, `CreatedBy` (the Admin who added it), `CreatedAt`, `LastUsedAt`.
+  Disconnecting deletes the row; deleting the organization deletes its kiosks.
+- An organization has at most 20 kiosks.
+- Its token acts with the role `kiosk` (PERM-R11), never a person's role.
+
 ### MCP API key
 - Plaintext form: `gp_` + 43 characters. Stored as a SHA-256 hash.
 - Fields: `Name` (≤ 200), `CreatedAt`, `UserId`, `OrganizationId` (`GospelPresenter/GospelPresenter.Shared/Models/McpApiKey.cs:5-31`).
@@ -598,6 +609,11 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   `GospelPresenter/GospelPresenter.UnitTests/Services/DeviceTokenServiceTests.cs:75-137`).
 - **PERM-R10** An MCP key can only be minted for a user inside the given organization
   (`GospelPresenter/GospelPresenter.Shared/Services/UserService.cs:615-617`; tests `UserServiceTests.cs:193-236`).
+- **PERM-R11** (New in 2.0.) A kiosk's token acts with the role `kiosk`, in its own organization only. It has
+  ViewPresentations, ViewSongs, ViewBibles, ViewThemes, ViewImages, ViewAudios, ViewVideos, ViewOverlays and
+  ViewEvents, and no Manage permission. The server refuses every mutation it pushes but recording a song shown for
+  the CCLI report (SONG-R50, SONG-R51), and every API of a person's (account, logins, sessions, users, settings).
+  It may own one live session without ManagePresentations (spec 04, LIVE-R53).
 
 **Organizations**
 - **ORG-R1** Organization name: required (enforced in the UI) and ≤ 200 chars (enforced on the server) (`GospelPresenter/GospelPresenter.Shared/Services/UserService.cs:416,449`).
@@ -679,6 +695,22 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   there would drop the Bearer header (`GospelPresenter/GospelPresenter.Web/Program.cs:995-998`).
 - **AUTH-R19** The welcome modal is shown once per user, keyed on the synced user setting
   `Onboarding.WelcomeShownAt` (`GospelPresenter/GospelPresenter.Shared/Services/OnboardingService.cs:15-25`).
+
+**Kiosks** (new in 2.0; docs/kiosk.md)
+- **AUTH-R20** Adding a kiosk. A kiosk with no token asks the server for a code, unauthenticated: six digits and a
+  QR token of 32 random bytes (base64url), both single use and valid 10 minutes, renewed while shown, and it asks
+  every 2 s whether it was added. Handing out codes counts against the address as a temporary screen's do
+  (spec 04, LIVE-R28). An Admin (ManageRemoteDisplays) claims it by scanning the QR code or typing the digits,
+  signed in, and names it; the kiosk's next ask gets its token, once. Claiming needs a sign-in of the Admin's own
+  from the last 10 minutes, as making an Admin does (`reauth-required` otherwise; Lars, 2026-12-15): a kiosk's token
+  outlives every session, so a stolen session must not be able to leave one behind that survives Logga ut överallt. A wrong code counts against the address
+  with the other pairing codes, and five wrong guesses kill a code.
+- **AUTH-R21** A kiosk's token has no idle limit and no expiry. It ends only when an Admin disconnects the kiosk
+  (Koppla från), a Superadmin ends it, or the organization is deleted; then its next request gets 401, its
+  sockets are closed at once, and the kiosk shows Koppla till församling again.
+- **AUTH-R22** Fasta utgångar lists the organization's kiosks with name, Online or Offline, and when each was
+  last used (written at most every 5 minutes). Renaming, Starta om (spec 04, LIVE-R59) and Koppla från need
+  ManageRemoteDisplays; Koppla från asks first. A Superadmin's session lists show a kiosk as Kiosk, with Logga ut.
 
 **Super admin views**
 - **ORG-R16** Connected users are counted per open web page connection and grouped per user. A
@@ -843,6 +875,18 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   "2 flikar". Closing both removes the row once the server closes the connections.
 - **ORG-A19** Given a running presentation, when a SuperAdmin clicks "Avsluta" on `/admin/sessions`
   and confirms, then the session stops for all viewers. Cancelling leaves it running.
+
+**Kiosks**
+- **AUTH-A19** Given a kiosk started for the first time, when an Admin scans its QR code, names it "Kyrksal"
+  and confirms, then within 3 s the kiosk leaves Koppla till församling for its free state (spec 04,
+  LIVE-A47), and Fasta utgångar lists Kyrksal as Online.
+- **AUTH-A20** Given a kiosk's QR code to add it, when a User (not an Admin) opens it, then the page says that
+  only an Admin can add a kiosk, and nothing is added.
+- **AUTH-A21** Given kiosk Kyrksal, when an Admin presses Koppla från and confirms, then the kiosk shows Koppla
+  till församling within 3 s, Kyrksal is gone from Fasta utgångar, and a request with its old token gets 401.
+- **PERM-A3** Given a kiosk's token, when it pushes a song's rename, then the server refuses it and nothing
+  changes; when it pushes a CCLI record with collection on, then the record is kept; when it asks for the
+  account or the users, then it gets 403.
 
 **Mock mode**
 - **AUTH-A18** Given mock mode, when `/` is opened, then the browser goes to `/mock-login`. Choosing

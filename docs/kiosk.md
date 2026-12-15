@@ -5,8 +5,9 @@ A computer at the projector that does one thing: shows what someone presents fro
 one clear choice with Visa fler under it, and the phone then controls the kiosk as a remote control. The aim is a
 threshold low enough that anyone who helps on a Sunday can do it with the phone they already know.
 
-Nothing here is built. Each part changes behaviour, so spec 01 (the kiosk's identity) and spec 04 (the kiosk as an
-owner, the new commands) are written first, committed with the code that follows them.
+Nothing here is built. The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
+AUTH-R20 to AUTH-R22, AUTH-A19 to AUTH-A21, PERM-A3), spec 04 the kiosk as an owner (its concept, §11 and §12,
+LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54).
 
 ## The way chosen: the kiosk presents, the phone controls
 
@@ -91,8 +92,8 @@ levels:
 
 ## The phone
 
-- **The QR code** links to the kiosk's page in the web app, with a code the kiosk renews every few minutes while it
-  shows it. The QR code is on the screen the whole room sees, so it gives nothing without signing in as a member, and
+- **The QR code** links to the kiosk's page in the web app, `/kiosk/{kioskId}?code={code}`, with a code the kiosk
+  renews every 2 minutes while it shows it. The QR code is on the screen the whole room sees, so it gives nothing without signing in as a member, and
   the kiosk opens a presentation only with a code it showed in the last 10 minutes: a photo of the screen does not
   let someone open presentations from home next week.
 - **Not signed in:** the sign-in, then back to the kiosk's page. Signed in but not a member: a line to ask an Admin
@@ -114,6 +115,7 @@ levels:
 - A new controller command, `open` (session, presentation, the code from the QR code), which only a kiosk's session
   takes; the kiosk checks the code, that the presentation is the organisation's, and opens it.
 - `end` from a controller, taken only by a kiosk's session, which then goes free rather than off.
+- `restart` from the server, never from a controller: an Admin's Starta om; the kiosk's app starts again, free.
 - The organisation's policy for remote control holds for kiosks too (Lars, 2026-12-15): under "Presentatören
   väljer" and "Alltid" a kiosk always allows it, since its window has no one to switch it on; under "Aldrig" no
   phone controls a kiosk, and the kiosk shows, in place of its QR code, that remote control is off in the
@@ -131,7 +133,7 @@ levels:
 
 ## Order of work
 
-1. Spec 01 and spec 04: the kiosk as a device and its role, the commands, the states.
+1. Spec 01 and spec 04: the kiosk as a device and its role, the commands, the states (written 2026-12-15).
 2. The server and the core: the kiosks' table, adding one by code, the `kiosk` role (refused mutations, the CCLI
    record allowed), disconnecting; tests on the three adapters.
 3. The desktop app's kiosk mode and its four states.

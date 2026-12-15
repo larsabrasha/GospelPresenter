@@ -104,6 +104,13 @@ set of displays currently online; display names; pairing codes (code → display
 `GospelPresenter/GospelPresenter.Shared/wwwroot/utils.js:886-893`). Written whenever outputs change;
 used to bring the same outputs back when the next presentation starts on this machine.
 
+### Kiosk (new in 2.0)
+New in the rewrite (Lars, 2026-12-15; docs/kiosk.md): the desktop app started in kiosk mode on a computer whose
+one display is the projector, added to the organization as a device of its own (spec 01, "Kiosk"). It owns one live
+session the whole time it runs, free (no presentation) or presenting, and its window is the output: the primary
+output, which plays audio and video with their sound. Nobody presents at the kiosk; members control it from their
+phones through remote control, after scanning the QR code it shows while free. Only a member controls a kiosk.
+
 ### Lifecycle of a session
 `not presenting` → **Start** (slide cleared to black, session activated) → operator selects slides /
 blanks / overlays (any number of times) → **Stop** (owner), or superadmin **End**, or idle eviction
@@ -326,6 +333,24 @@ org name · owner ("Webbläsare" / device name / "Enhet") · session id; badges 
 "Fjärrstyrning", "{0} utgångar"; **Avsluta** with confirmation "{name} stannar för alla som tittar, och
 skärmarna och de publika utgångarna som den använder släpps." Empty: "Ingen presenterar just nu."
 Live-updates on start/stop/presence. (Connected-users page belongs to the *Administration* area.)
+
+### 11. Kiosk — the desktop app in kiosk mode (new in 2.0)
+One window, full screen on the only display, no menu, no bar, the cursor hidden. Esc and every other key do
+nothing, and there is no way out in the app (docs/kiosk.md, "No way out in the app"). It is in one of three states:
+- **Not added:** "Koppla till församling", a QR code and the six digits (spec 01, AUTH-R20).
+- **Free:** a QR code, "Skanna för att visa sånger", and the kiosk's name small. Under the policy Aldrig, in place
+  of the QR code: "Fjärrstyrning är avstängd i församlingens inställningar".
+- **Presenting:** the slide as an output window draws it, black included; never the QR code.
+
+### 12. A kiosk's page — `/kiosk/{kioskId}?code={code}` (authenticated; any member) (new in 2.0)
+The page the kiosk's QR code opens. Not signed in: the sign-in, then back here. Signed in but not a member of the
+kiosk's organization: "Be en admin om en inbjudan", and nothing reaches the kiosk. Otherwise, by the kiosk's state:
+- **Free:** the presentation of today's event nearest in time as one large button, its name and time on it, and
+  "Visa fler" under it, which opens the organization's presentations, upcoming first. With no event today, the list
+  at once. Choosing one opens it on the kiosk (LIVE-R55), and the phone lands on the controller's live page (§2).
+- **Presenting:** what it shows, with "Ta kontroll" (§2), "Byt presentation" (the choice above) and "Avsluta".
+- **Offline:** "{name} är inte ansluten just nu".
+- **The code too old** (LIVE-R54), while free: "Skanna QR-koden igen".
 
 ### Keyboard shortcuts during live
 | Where | Key | Effect | Source |
@@ -559,6 +584,36 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   `GospelPresenter/GospelPresenter.Desktop/Services/DesktopAppCapabilities.cs:29-31`;
   `GospelPresenter/GospelPresenter/Services/DeviceAppCapabilities.cs:14-16`
 
+### Kiosks (new in 2.0; docs/kiosk.md)
+- **LIVE-R53** A kiosk owns one session from its start to its quit, with its token's role `kiosk` (spec 01,
+  PERM-R11). Free, it reports the session with no presentation, marked as a kiosk's with its name, and the
+  sessions list shows "{name} · ledig". A kiosk that loses its connection freezes its session as any owner does
+  (LIVE-R50) and reports it again when back. Its session is never ended by LIVE-R42 while its socket is open.
+- **LIVE-R54** While free, the kiosk's QR code links to `/kiosk/{kioskId}?code={code}`, the code 16 random bytes
+  (base64url) made by the kiosk, a new one every 2 minutes while it shows it. A code counts for 10 minutes from
+  when it was first shown. The QR code is never shown over a slide.
+- **LIVE-R55** A new controller command, `open` (session, presentation, code). The hub forwards it only to a
+  kiosk's session, from a member of its organization. A free kiosk takes it only with a code it showed in the
+  last 10 minutes; a presenting kiosk takes it from any controller, as any command (LIVE-R48). The presentation
+  must be the organization's and not deleted. The kiosk opens it on black (Lars, 2026-12-15). A known risk, accepted
+  (Lars, 2026-12-15): a member away from the church may take control of a presenting kiosk and change its
+  presentation, as any member may already take control of a session and change its slide; the protection is
+  membership and the policy Aldrig, the same for every session. A presenting kiosk shows no QR code, so asking for
+  a code then would shut out a second phone in the room.
+- **LIVE-R56** `end` from a controller: only a kiosk's session takes it, asked first on the phone. The kiosk stops
+  presenting, lets go of the outputs it had switched on (LIVE-R25), and goes free. A person's session refuses it;
+  its controller still sees "Bara datorn som presenterar kan stoppa presentationen."
+- **LIVE-R57** The organization's policy for remote control (LIVE-R38) holds for kiosks: under Presentatören
+  väljer and Alltid a kiosk's session always allows remote control (no one is at the kiosk to switch it on); under
+  Aldrig the hub refuses every command to it, `open` and `end` included, and the kiosk shows the off line in place
+  of its QR code (§11). A change of policy reaches a running kiosk at once.
+- **LIVE-R58** A presenting kiosk whose slide has not changed for 4 hours goes free, as LIVE-R43 lets a screen go.
+  A controller that goes away leaves the slide as it is.
+- **LIVE-R59** Starta om (spec 01, AUTH-R22) is sent by the server over the kiosk's live socket (`restart`, never
+  from a controller); the kiosk's app starts again and comes back free.
+- **LIVE-R60** A kiosk keeps the organization's data on the device and fetches ahead the files of the presentations
+  whose event is in the next 7 days, so one of them opens without waiting for its files.
+
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
   every surface showing that session without polling: projector windows, paired screens, LivePanels,
@@ -736,6 +791,25 @@ Setup unless stated: org "Församling", admin user, presentation P with items [S
   bild" downloads `qr-{code}.png`. A non-admin gets access denied on the page and a server error on
   the create call.
 - **LIVE-A46** Given 50 outputs in the org, When creating a 51st, Then it is rejected server-side.
+
+Kiosks (new in 2.0). Setup: kiosk "Kyrksal" added and free, P the presentation of today's event.
+- **LIVE-A47** Given Kyrksal free, When a member scans its QR code, Then the phone shows P as the large button with
+  "Visa fler" under it; When the member taps P, Then within 2 s Kyrksal shows black and the phone is on the
+  controller's live page of P; When the member taps part 1 of S, Then Kyrksal shows it.
+- **LIVE-A48** Given Kyrksal free and a link from its QR code 11 minutes old, When a member opens it, Then the page
+  says "Skanna QR-koden igen" and Kyrksal stays free.
+- **LIVE-A49** Given someone not signed in scans the QR code, Then the sign-in opens, and after it the choice of
+  presentation. Given someone signed in who is not a member, Then the page says "Be en admin om en inbjudan" and
+  Kyrksal stays free.
+- **LIVE-A50** Given P presenting on Kyrksal from phone A, When phone A taps Avsluta and confirms, Then Kyrksal
+  shows its QR code again and the sessions list shows "Kyrksal · ledig".
+- **LIVE-A51** Given P presenting on Kyrksal and phone A gone, Then Kyrksal keeps the slide; When phone B scans
+  the QR code's link, Then its page offers "Ta kontroll", "Byt presentation" and "Avsluta".
+- **LIVE-A52** Given the policy Aldrig, Then a free Kyrksal shows "Fjärrstyrning är avstängd i församlingens
+  inställningar" in place of its QR code, and an `open` to it is refused.
+- **LIVE-A53** Given P presenting on Kyrksal, When A goes live from a phone, Then Kyrksal plays it with its sound.
+- **LIVE-A54** Given Kyrksal presenting, When an Admin presses Starta om under Fasta utgångar, Then Kyrksal's app
+  starts again and shows its QR code.
 
 ## Implementation artefacts
 
