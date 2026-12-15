@@ -209,18 +209,17 @@ export function SlideList({
           const warnings = <ItemWarnings item={item} set={set} songName={song?.name} />;
           return (
             <section key={item.id} data-item={item.id} aria-label={item.title} className="flex flex-col gap-1.5">
-              <div className="flex flex-col">
-                <div data-heading className="sticky -top-px z-[2] -mx-4 px-4 pt-[calc(0.5rem+1px)] bg-ground">
-                  <ItemRow
-                    item={item}
-                    overlays={overlays}
-                    open={open}
-                    shown={item.id === pointer.itemId && !pointer.black}
-                    marked={item.id === markedId}
-                    onToggle={item.type === 'header' ? undefined : () => fold.toggle(item.id)}
-                    menuButton={itemMenuButton(item, 'row')}
-                  />
-                </div>
+              {/* Straight in the section, so it sticks while the item's tiles scroll under it, until the next item pushes it away. */}
+              <div data-heading className="sticky -top-px z-[2] -mx-4 px-4 pt-[calc(0.5rem+1px)] bg-ground">
+                <ItemRow
+                  item={item}
+                  overlays={overlays}
+                  open={open}
+                  shown={item.id === pointer.itemId && !pointer.black}
+                  marked={item.id === markedId}
+                  onToggle={item.type === 'header' ? undefined : () => fold.toggle(item.id)}
+                  menuButton={itemMenuButton(item, 'row')}
+                />
               </div>
               {warnings}
               {open && partsOf(item, set, editing)}

@@ -322,3 +322,26 @@ test('on a phone a closed sheet takes its dimming away at once, while it still s
   // Assert
   expect(await page.locator('[data-overlay]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
 });
+
+test("on a phone an opened item's row sticks at the top while its slides scroll under it", async () => {
+  // Arrange: a song of four parts, opened, as wide as a phone.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett'], ['Verse 2', 'A två'], ['Verse 3', 'A tre'], ['Verse 4', 'A fyra']]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A']);
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  const liveOrder = page.getByTestId('live-order');
+  const row = liveOrder.getByRole('button', { name: 'Sång A', exact: true });
+  await row.click();
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 4', exact: true })).toBeAttached();
+
+  // Act: the list scrolled past the song's first two slides.
+  await liveOrder.evaluate((el) => el.scrollTo(0, 500));
+
+  // Assert: the row is at the list's top, not scrolled away.
+  const [top, rowBox] = [(await liveOrder.boundingBox())!.y, (await row.boundingBox())!];
+  expect(Math.abs(rowBox.y - top)).toBeLessThan(20);
+});
