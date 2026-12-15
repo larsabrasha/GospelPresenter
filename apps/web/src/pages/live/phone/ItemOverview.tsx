@@ -101,7 +101,6 @@ export function ItemRow({
   open,
   shown,
   marked,
-  joined,
   onToggle,
   menuButton,
 }: {
@@ -111,8 +110,6 @@ export function ItemRow({
   shown: boolean;
   /** Just added: its title blue for a moment, as a heading's was. */
   marked: boolean;
-  /** Open with its parts as rows under it, one card with them: its foot square, where they go on. */
-  joined: boolean;
   onToggle?: () => void;
   menuButton: ReactNode;
 }) {
@@ -144,7 +141,7 @@ export function ItemRow({
     </>
   );
   return (
-    <div className={`relative flex items-center bg-surface ${joined ? 'rounded-t-2xl' : 'rounded-2xl'}`}>
+    <div className={`relative flex items-center bg-surface rounded-2xl`}>
       {onToggle ? (
         <AppButton variant="plain" aria-expanded={open} onClick={onToggle} className={`${row} cursor-pointer`}>
           {content}

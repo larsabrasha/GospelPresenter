@@ -1,17 +1,14 @@
-import { type LivePointer, type Overlay, type PresentationItem, type Slide, type SlideMarkKind, type Song, type Theme, type ItemSlides } from '@gp/core';
+import { type LivePointer, type Overlay, type PresentationItem, type SlideMarkKind, type Song, type Theme, type ItemSlides } from '@gp/core';
 import { slideMarks, slideOrderOf } from '../../live/presenting.ts';
 import { useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ROUND_DONE } from '../../ui/glass.ts';
 import { CheckIcon, CommentIcon, EllipsisIcon, EmptySlidesPicture } from '../../ui/icons.tsx';
-import { AudioMark, SlideMark } from '../../ui/SlideTile.tsx';
-import { BibleText, SlideView } from '../../ui/SlideView.tsx';
 import { useWide } from '../../ui/useWide.ts';
 import { ImageItemEditor, ItemWarnings } from '../presentation-editor/ItemParts.tsx';
 import { MediaPreview } from './MediaPreview.tsx';
 import { SlideGrid } from '../presentation-editor/SlideGrid.tsx';
-import { PILL } from '../songEditorLook.ts';
 import { OverlayChip } from './OverlayChip.tsx';
 import { ItemContextMenu, type ItemMenuSource, type OpenItemMenu } from './ItemContextMenu.tsx';
 import { useFollowShown } from './followShown.ts';
@@ -161,16 +158,14 @@ export function SlideList({
       )
     );
 
-  /** Whether an item's parts are a phone's rows with their whole text, not tiles nor its pictures edited in place. */
-  const inRows = (set: ItemSlides | undefined, editing: boolean) => !editing && !!set?.slides.length && !wide && !(!onShow && (set.audio || set.video));
   /**
-   * An item's parts: its pictures edited in place, a computer's tiles, or a phone's rows with their whole text;
-   * `joined`, the rows go on from their item's row as one card, under a hairline, their top square.
+   * An item's parts: its pictures edited in place, or its slides as tiles, a phone's too, one to a row, so a phone and
+   * a computer look alike (Lars, 2026-12-15: known again between them is worth the room; rows of whole text before).
    */
-  const partsOf = (item: PresentationItem, set: ItemSlides | undefined, editing: boolean, joined = false) =>
+  const partsOf = (item: PresentationItem, set: ItemSlides | undefined, editing: boolean) =>
     set && editing ? (
       <ImageItemEditor item={item} slides={set.slides} theme={theme} onAddImages={() => onAddImages?.(item.id)} />
-    ) : !set?.slides.length ? null : wide || (!onShow && (set.audio || set.video)) ? (
+    ) : !set?.slides.length ? null : (
       // Before presenting, an audio or video item's one tile carries its preview's controls, as the live picture
       // does while presenting (MediaPreview.tsx), on a phone too; while presenting they are on the live picture.
       <SlideGrid
@@ -184,25 +179,6 @@ export function SlideList({
         media={!onShow && (set.audio || set.video) ? <MediaPreview itemId={item.id} set={set} /> : undefined}
         typing={typing}
       />
-    ) : (
-      // An item's parts as one group of rows, as iOS's inset grouped lists (Lars, 2026-11-04). The hairlines are
-      // lines of their own from where the text starts, as the sheets' groups draw them (INSET_HAIRLINES), not
-      // borders, which would follow a row's rounding, kept for the shown part's ring.
-      <div className={`overflow-hidden bg-surface ${PART_HAIRLINES} ${joined ? JOINED_PARTS : 'rounded-2xl'}`}>
-        {set.slides.map((slide, partIndex) => (
-          <PartRow
-            key={slide.key}
-            slide={slide}
-            partIndex={partIndex}
-            theme={theme}
-            current={!pointer.black && item.id === pointer.itemId && partIndex === pointer.partIndex}
-            rested={pointer.black && item.id === pointer.itemId && partIndex === pointer.partIndex}
-            mark={markOf(item.id, partIndex)}
-            picked={!show && picked?.itemId === item.id && picked.partIndex === partIndex}
-            onShow={show ? () => show(item.id, partIndex) : () => pick({ itemId: item.id, partIndex })}
-          />
-        ))}
-      </div>
     );
 
   return (
@@ -230,9 +206,6 @@ export function SlideList({
         // it as a heading did; a programme point (a heading item) has no parts and nothing to open.
         if (overview) {
           const open = item.type !== 'header' && fold.isOpen(item.id);
-          // Open, the row and its parts' rows are one card, so it is plain what is open and what is in it (Lars,
-          // 2026-12-13: two cards apart did not say so); its warnings then under the card. Tiles stay apart.
-          const joined = open && inRows(set, editing);
           const warnings = <ItemWarnings item={item} set={set} songName={song?.name} />;
           return (
             <section key={item.id} data-item={item.id} aria-label={item.title} className="flex flex-col gap-1.5">
@@ -244,15 +217,13 @@ export function SlideList({
                     open={open}
                     shown={item.id === pointer.itemId && !pointer.black}
                     marked={item.id === markedId}
-                    joined={joined}
                     onToggle={item.type === 'header' ? undefined : () => fold.toggle(item.id)}
                     menuButton={itemMenuButton(item, 'row')}
                   />
                 </div>
-                {joined && partsOf(item, set, editing, true)}
               </div>
               {warnings}
-              {open && !joined && partsOf(item, set, editing)}
+              {open && partsOf(item, set, editing)}
             </section>
           );
         }
@@ -314,108 +285,6 @@ function ItemNote({ item }: { item: PresentationItem }) {
     </p>
   );
 }
-
-/**
- * A part's foot on a phone: its number, as a computer's tile has it at its corner (Lars, 2026-11-26), and VISAS before
- * it. VISAS's room is kept when it is not there, so a row keeps its size as VISAS moves (Lars, 2026-11-02).
- */
-function PartFoot({ partIndex, mark, className }: { partIndex: number; mark: SlideMarkKind | null; className: string }) {
-  return (
-    <span className={`flex items-center justify-end gap-1.5 ${className}`}>
-      {/* The room kept is VISAS's width in a pseudo-element, so the row's text holds no VISAS it does not show. */}
-      {mark ? (
-        <SlideMark kind={mark} />
-      ) : (
-        <span aria-hidden data-mark={t('live.shownBadge')} className="invisible shrink-0 text-[11px]/4 px-2 py-0.5 font-bold tracking-wide before:content-[attr(data-mark)]" />
-      )}
-      <span className="min-w-5 rounded-md px-1.5 text-center text-xs/5 font-semibold tabular-nums bg-stone-500/10 text-stone-500 dark:bg-white/10 dark:text-stone-400" aria-hidden>
-        {partIndex + 1}
-      </span>
-    </span>
-  );
-}
-
-/** A part on a phone: its label and its whole text (a picture or a video drawn small), its number and VISAS at its foot. */
-function PartRow({
-  slide,
-  partIndex,
-  theme,
-  current,
-  rested,
-  mark,
-  picked,
-  onShow,
-}: {
-  slide: Slide;
-  partIndex: number;
-  theme: Theme;
-  current: boolean;
-  /** After Släck, the part last shown keeps a quiet grey border: where → goes on from. */
-  rested: boolean;
-  mark: SlideMarkKind | null;
-  /** Before presenting, the part tapped: outlined in blue, as a computer's tile. */
-  picked: boolean;
-  onShow: () => void;
-}) {
-  // A picture, a video and a custom slide show small, as their slide; a song or a reading by its words.
-  const pictured = slide.kind === 'media' || !!slide.custom;
-  return (
-    <AppButton
-      variant="plain"
-      data-current={current}
-      data-rested={rested || undefined}
-      aria-current={current || undefined}
-      aria-pressed={picked || undefined}
-      data-picked={picked || undefined}
-      onClick={onShow}
-      // A row of its item's group, shaped as its place in it: the first rounded at the top, the last at the foot, one
-      // alone all round, so the shown part's ring, inside the row, follows the group's edge and no row changes size.
-      data-ringed={current || rested || picked || undefined}
-      className={`w-full flex gap-3 px-4 py-3 first:rounded-t-2xl last:rounded-b-2xl text-left cursor-pointer ring-2 ring-inset ${pictured ? 'items-center' : 'items-start'} ${current ? 'bg-surface dark:bg-raised ring-red-500' : rested ? 'ring-stone-300 dark:ring-stone-600' : picked ? 'ring-sky-500' : 'ring-transparent'}`}
-    >
-      {pictured && (
-        <span className="relative w-24 aspect-video shrink-0 rounded-lg overflow-hidden">
-          <SlideView slide={slide} theme={theme} label={false} credits={false} />
-          <AudioMark slide={slide} small />
-        </span>
-      )}
-      <span className="flex-1 min-w-0 flex flex-col gap-1.5">
-        {/* A label in its colour, as 1.x's slides and the song editor show it; a part without one has no line for it. */}
-        {slide.label && (
-          <span className={`${PILL} self-start max-w-full truncate`} style={{ background: slide.label.color }}>
-            {slide.label.text}
-          </span>
-        )}
-        {/* A Bible slide's verse numbers raised, as the slide shows them, not run into the text; larger and clearer than
-            the slide's, which are read on a big screen, so they still read in a 17 px row, and raised only to the top of
-            the capitals, not above the line (Lars, 2026-11-26). The foot floats at the end of the last line, or under
-            it when the line is full. */}
-        {!pictured && (
-          <span className="text-[17px]/snug whitespace-pre-line text-stone-900 dark:text-stone-100 [&_.verse-number]:text-[0.7em] [&_.verse-number]:opacity-60 [&_.verse-number]:align-[0.1em]">
-            {slide.verses ? <BibleText verses={slide.verses} /> : slide.text}
-            <PartFoot partIndex={partIndex} mark={mark} className="float-right ml-3 mt-0.5" />
-          </span>
-        )}
-        {slide.audio && <span className="text-[17px]/snug truncate text-stone-900 dark:text-stone-100">{slide.audio.name}</span>}
-        {pictured && <PartFoot partIndex={partIndex} mark={mark} className="self-end" />}
-      </span>
-    </AppButton>
-  );
-}
-
-/**
- * The hairlines between a group's parts: from the text's start (the rows' 16 px, as the heading's) to the right edge; none at a ringed
- * part's edges, where the ring is the line.
- */
-const PART_HAIRLINES =
-  '[&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:left-4 [&>*+*]:before:right-0 [&>*+*]:before:h-[0.5px] [&>*+*]:before:bg-separator [&>[data-ringed]]:before:hidden [&>[data-ringed]+*]:before:hidden';
-
-/**
- * A phone's parts going on from their item's row as one card: the foot rounded, the top square (the first row's
- * ring too), and a hairline from where the text starts between the row and them, hidden over a ringed first part.
- */
-const JOINED_PARTS =
-  'rounded-b-2xl [&>*:first-child]:!rounded-t-none relative before:absolute before:z-[1] before:top-0 before:left-4 before:right-0 before:h-[0.5px] before:bg-separator has-[>[data-ringed]:first-child]:before:hidden';
 
 /** `text` with `marker` replaced by `bold` in bold. */
 function withBold(text: string, marker: string, bold: string): ReactNode {

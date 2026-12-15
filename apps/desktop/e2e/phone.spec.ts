@@ -98,7 +98,8 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await picker.getByRole('button', { name: 'Stäng' }).click();
   await expect(liveOrder.locator('section')).toHaveCount(2);
 
-  // Presenting: one column, the picture with Släck under it, and every part of every item with its text. The list
+  // Presenting: one column, the picture with Släck under it, and every part of every item as its slide, a computer's
+  // tile. The list
   // slides down to make room as the block with the picture comes (liveMotion.ts): an animation runs on it at once.
   await start.click();
   await expect.poll(() => liveOrder.evaluate((el) => el.getAnimations().length), { intervals: [0, 20, 40] }).toBeGreaterThan(0);
@@ -117,18 +118,18 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await expect(liveOrder.locator('section')).toHaveCount(2);
   // Sång B, just added, is the item open; a tap on Sång A's row opens it and closes Sång B, showing nothing.
   await liveOrder.getByRole('button', { name: 'Sång A', exact: true }).click();
-  await expect(liveOrder.getByRole('button', { name: /A två/ })).toBeVisible();
-  await expect(liveOrder.getByRole('button', { name: /B ett/ })).toHaveCount(0);
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 2', exact: true })).toBeVisible();
+  await expect(liveOrder.getByRole('button', { name: 'Sång B 1', exact: true })).toHaveCount(0);
   await expect(picture).not.toContainText('A ett');
 
   // A tap on a part shows it: VISAS on it (no NÄSTA on the next: Lars, 2026-11-25), the picture on the outputs.
-  await liveOrder.getByRole('button', { name: /A ett/ }).click();
+  await liveOrder.getByRole('button', { name: 'Sång A 1', exact: true }).click();
   await expect(picture).toContainText('A ett');
-  await expect(liveOrder.getByRole('button', { name: /A ett/ })).toContainText('VISAS');
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 1', exact: true })).toContainText('VISAS');
   await expect(liveOrder).not.toContainText('NÄSTA');
   // No arrows beside Släck (Lars, 2026-11-03): a tap on the next part shows it.
   await expect(page.getByRole('button', { name: 'Nästa bild' })).toHaveCount(0);
-  await liveOrder.getByRole('button', { name: /A två/ }).click();
+  await liveOrder.getByRole('button', { name: 'Sång A 2', exact: true }).click();
   await expect(picture).toContainText('A två');
 
   // Släck blacks the outputs and then rests until a part is shown again: nothing is marked as shown meanwhile, not
@@ -141,9 +142,9 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await expect(liveOrder).not.toContainText('VISAS');
   await expect(liveOrder.getByLabel('LIVE')).toHaveCount(0);
   // Only a grey border says where → goes on from.
-  await expect(liveOrder.getByRole('button', { name: /A två/ })).toHaveAttribute('data-rested', 'true');
-  await liveOrder.getByRole('button', { name: /A två/ }).click();
-  await expect(liveOrder.getByRole('button', { name: /A två/ })).toContainText('VISAS');
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 2', exact: true })).toHaveAttribute('data-rested', 'true');
+  await liveOrder.getByRole('button', { name: 'Sång A 2', exact: true }).click();
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 2', exact: true })).toContainText('VISAS');
   await expect(page.getByRole('button', { name: 'Släck', exact: true })).toBeEnabled();
 
   // Lägg till while presenting adds right after the item shown, not at the end; nothing changes on the outputs.
@@ -320,28 +321,4 @@ test('on a phone a closed sheet takes its dimming away at once, while it still s
 
   // Assert
   expect(await page.locator('[data-overlay]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-});
-
-test("on a phone an opened item's row and its parts are one card, the parts going on right under the row", async () => {
-  // Arrange: a presentation of a song, as wide as a phone.
-  host = await launch();
-  const page = host.page;
-  await setUpHost(host);
-  await createSong(page, 'Sång A', [['Verse 1', 'A ett'], ['Chorus', 'A två']]);
-  await createPresentation(page, 'Söndag');
-  await addSongs(page, ['Sång A']);
-  await page.setViewportSize(PHONE);
-  await page.reload();
-  const liveOrder = page.getByTestId('live-order');
-  const row = liveOrder.getByRole('button', { name: 'Sång A', exact: true });
-
-  // Act
-  await row.click();
-
-  // Assert: no gap between the row and its first part, and the row's foot square where they meet.
-  const first = liveOrder.getByRole('button', { name: /A ett/ });
-  await expect(first).toBeVisible();
-  const [rowBox, partBox] = [(await row.boundingBox())!, (await first.boundingBox())!];
-  const foot = await row.evaluate((el) => getComputedStyle(el.parentElement!).borderBottomLeftRadius);
-  expect([Math.round(partBox.y - (rowBox.y + rowBox.height)), foot]).toEqual([0, '0px']);
 });
