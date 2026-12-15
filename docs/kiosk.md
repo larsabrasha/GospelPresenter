@@ -166,7 +166,8 @@ levels:
 Lars, 2026-12-15: controlling the computer right beside you should not need the internet. Today it does: the phone
 reaches the kiosk only through our cloud. A first sketch the same day had the kiosk serve a small remote of its own over
 plain http on the LAN; a spike then showed a way that keeps the phone in the app it already has, and Lars chose it
-("Ja, skriv om"). Not built.
+("Ja, skriv om"). Not built, and saved for later (Lars, 2026-12-15): this version is controlled over the internet
+only.
 
 **Why WebRTC.** The web app on a phone comes from `https://app.gospelpresenter.com`, and an https page may not talk to an
 http address (mixed content, WebSocket included); `wss://` to the kiosk needs a certificate the phone trusts, which on a
@@ -209,8 +210,9 @@ username and password asked for. Found on the way: the kiosk's answer is DTLS's 
 must say so; the camera sends `|` in a link as `%7C`, so the link uses `_`; and a page opened from the camera had no
 pairing when the pairing was made in a tab with storage of its own (a private tab, or another Safari profile).
 
-**Tried in production** (2026-12-15): `/rtc-test.html` (apps/web/src/rtcTest.ts), a page built into the app and not
-linked from it, `#kiosk` for the kiosk and the phone without; the phone's pairing is pasted into the kiosk, where the
+**Tried in production** (2026-12-15): `/rtc-test.html`, a page built into the app and not
+linked from it, removed the same day once the way was saved for later (commit 689a29b7 has it), `#kiosk` for the
+kiosk and the phone without; the phone's pairing is pasted into the kiosk, where the
 app would carry it through the cloud. The kiosk's page in Electron on a Mac, Safari on Lars's iPhone, both from
 `https://app.gospelpresenter.com`: they connected and answered both ways; then with the router's internet cable out
 and the phone's mobile data off, both pages opened from the service worker's copy and connected again. So nothing in
