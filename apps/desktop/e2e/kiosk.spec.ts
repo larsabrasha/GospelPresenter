@@ -6,6 +6,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { launch, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
 import { addSongs, closeAdmin, createPresentation, createSong, openAdmin, pickItem } from './flows.ts';
+import { solidPng } from './png.ts';
 import { testDir } from './temp.ts';
 
 let server: ChildProcess | undefined;
@@ -209,4 +210,29 @@ test("under the policy Aldrig a kiosk shows no QR code, and its page says remote
   await closeAdmin(admin);
   await scan(admin, link);
   await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Fjärrstyrning är avstängd i inställningarna');
+});
+
+test('a kiosk shows a picture whole, fetched when the presentation opens, not as its thumbnail', async () => {
+  const url = await serve();
+  const admin = await setUpAdmin(url);
+  await openAdmin(admin, 'Bilder');
+  await admin.getByTestId('image-file').setInputFiles([{ name: 'Kollekt.png', mimeType: 'image/png', buffer: solidPng(2400, 1350, [200, 30, 30]) }]);
+  await expect(admin.locator('[data-library-item]')).toHaveCount(1);
+  await createPresentation(admin, 'Gudstjänst', await today(admin), '10:00');
+  await admin.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await admin.getByRole('menuitem', { name: 'Bild', exact: true }).click();
+  const picker = admin.getByRole('dialog', { name: 'Lägg till' });
+  await picker.getByRole('button', { name: 'Kollekt.png', exact: true }).click();
+  await picker.getByRole('button', { name: 'Lägg till Kollekt.png' }).click();
+  await picker.getByRole('button', { name: 'Stäng' }).click();
+  kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
+  const link = await addByDigits(admin, kiosk.page);
+
+  await scan(admin, link);
+  await admin.getByTestId('kiosk-page').getByTestId('kiosk-first').click();
+  await admin.getByRole('button', { name: 'Kollekt.png 1' }).click();
+
+  // At 1920 px as on the output window (MEDIA-A2); the thumbnail every device has is 400 px wide.
+  const shown = kiosk.page.getByTestId('kiosk-slide').getByTestId('slide-image');
+  await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 10_000 }).toBe(1920);
 });

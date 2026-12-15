@@ -175,7 +175,9 @@ levels:
    free on `free`, starts again on `restart`, and goes back to its code when sync answers 401 (Koppla från). The token
    lives in the web page's storage, as a person's session, not in Electron's safeStorage: in plain text on the disk
    either way on a Linux without a keyring. `kiosk.spec.ts` runs it against `serve`. Not built: fetching ahead the
-   files of the next 7 days (LIVE-R60: the files come as on any device, when shown), and anything for the Admin's
+   files of the next 7 days (LIVE-R60: the files come as on any device, when shown; the presentation opened is fetched
+   whole as it opens, as Starta presentation does, since a picture on the ProDesk showed as its 400 px thumbnail
+   until it was, 2026-12-15, `usePresentedFiles`), and anything for the Admin's
    Starta om confirmation (step 4b). A downloaded update is installed by a free kiosk since step 5.
 4. The protocol (`open`, `end` from a controller, the free session) and the phone's page with the choice. The
    server's half built 2026-12-15: the kiosk's sockets (poke, live) over its token; its session free with no

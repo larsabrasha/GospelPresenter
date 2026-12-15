@@ -12,6 +12,7 @@ import { KEEP_COMING_CHANGED, keepComingSetting } from './ui/KeepOffline.tsx';
 import { CACHE_LIMIT_CHANGED, cacheLimitSetting, Storage } from './pages/Storage.tsx';
 import { useCcliCounter } from './live/ccli.ts';
 import { useLiveOwner } from './live/owner.ts';
+import { usePresentedFiles } from './live/presentedFiles.ts';
 import type { LiveLink } from './live/remote.ts';
 import { About } from './pages/About.tsx';
 import { BibleDetail } from './pages/BibleDetail.tsx';
@@ -89,14 +90,9 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
   // And counts the songs it shows for the CCLI report (SONG-R48).
   useCcliCounter(live, db);
   // Starta presentation fetches the presentation's files here, at once and quietly; looking around fetches none.
+  usePresentedFiles(live, db);
   // The app's keys, and the desktop app's menu bar (Inställningar…, Gå).
   useAppKeys();
-  useEffect(() => {
-    let last: string | null | undefined;
-    return live.subscribe((p) => {
-      if (p.presentationId !== last) void db.present((last = p.presentationId));
-    });
-  }, [live, db]);
   // "Spara kommande presentationer offline" is this device's choice, kept by the page; the worker follows it.
   useEffect(() => {
     const send = () => void db.keepComing(keepComingSetting());

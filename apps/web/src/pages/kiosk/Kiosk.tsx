@@ -7,6 +7,7 @@ import { useKioskCodes, useKioskCommands } from '../../live/kiosk.ts';
 import { useKioskUpdate } from '../../live/kioskUpdate.ts';
 import type { LiveChannel } from '../../live/live.ts';
 import { useLiveOwner } from '../../live/owner.ts';
+import { usePresentedFiles } from '../../live/presentedFiles.ts';
 import type { Playback } from '../../live/playback.ts';
 import type { Player } from '../../live/player.ts';
 import { useLiveSessions, type LiveLink } from '../../live/remote.ts';
@@ -82,6 +83,8 @@ export function Kiosk({ me, live, link, sessionId, playback, player }: { me: Me;
   const { code, shown, hashes } = useKioskCodes(free);
   useKioskUpdate(free);
   useLiveOwner(live, link, db, sessionId, playback, me.name, hashes);
+  // The presentation opened from a phone fetched whole here, as Starta presentation does: else its pictures stay thumbnails.
+  usePresentedFiles(live, db);
   useKioskCommands(live, link, sessionId, shown, restartApp);
   useDisconnected();
   useWakeLock();
