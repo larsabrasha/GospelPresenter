@@ -209,10 +209,29 @@ username and password asked for. Found on the way: the kiosk's answer is DTLS's 
 must say so; the camera sends `|` in a link as `%7C`, so the link uses `_`; and a page opened from the camera had no
 pairing when the pairing was made in a tab with storage of its own (a private tab, or another Safari profile).
 
-Not tried: with no internet on the network at all (nothing used it, but no cable was pulled); the page over https and
-from the service worker's copy; the app added to the home screen; more than one phone (the kiosk needs a connection
-ready per paired phone, and the QR code a port per phone or one shared); a phone that sleeps and comes back; the ProDesk
-under Linux; a guest Wi-Fi that keeps devices apart, which stops it as it would any local way.
+**Tried in production** (2026-12-15): `/rtc-test.html` (apps/web/src/rtcTest.ts), a page built into the app and not
+linked from it, `#kiosk` for the kiosk and the phone without; the phone's pairing is pasted into the kiosk, where the
+app would carry it through the cloud. The kiosk's page in Electron on a Mac, Safari on Lars's iPhone, both from
+`https://app.gospelpresenter.com`: they connected and answered both ways; then with the router's internet cable out
+and the phone's mobile data off, both pages opened from the service worker's copy and connected again. So nothing in
+the chain needs the internet once the phone is paired and the app kept. On the way: the page must take its role after
+`#`, as the service worker finds its kept copy by path and query, and with `?role=kiosk` the page stayed white without
+the network.
+
+Two gaps before a real kiosk works without the internet:
+
+- **The kiosk's window does not start without the internet.** The desktop app registers no service worker
+  (`keepApp`, apps/web/src/keepApp.ts, skips it where `window.gpDesktop` is), so the kiosk's window, which loads the
+  web app from the server, has no copy to start from; the test's Electron window had no preload and so had one. The
+  kiosk is to start from the web app the AppImage carries when the server does not answer, or register the worker in
+  kiosk mode.
+- **Its address.** On the Mac the page chose 192.168.64.1, the bridge for virtual machines, which the phone cannot
+  reach, until the address was given (`#kiosk&ip=…`). The QR code is to carry every private IPv4 address the kiosk
+  has, for the phone to try each, rather than one chosen.
+
+Not tried: the app added to the home screen; more than one phone (the kiosk needs a connection ready per paired phone,
+and the QR code a port per phone or one shared); a phone that sleeps and comes back; the ProDesk under Linux; a guest
+Wi-Fi that keeps devices apart, which stops it as it would any local way.
 
 Open questions: how pairing is offered (on the first control through the cloud, without asking?); how a paired phone
 is removed (with the kiosk under Fasta utgångar?); whether the QR code carries both the cloud's link and the kiosk's
