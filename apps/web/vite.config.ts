@@ -65,7 +65,9 @@ export default defineConfig(({ command }) => ({
   // wa-sqlite and the WebP encoder load their own wasm; pre-bundling would break the URL.
   optimizeDeps: { exclude: ['@journeyapps/wa-sqlite', '@jsquash/webp'] },
   worker: { format: 'es' },
-  build: { target: 'es2022' },
+  // rtc-test.html: a test page of the phone straight to the kiosk over WebRTC (src/rtcTest.ts), built in so the service
+  // worker keeps it.
+  build: { target: 'es2022', rollupOptions: { input: { index: 'index.html', rtcTest: 'rtc-test.html' } } },
   server: {
     // `pnpm dev` talks to a server started with `pnpm --filter @gp/desktop serve` (port 8787).
     proxy: { '/api': { target: 'http://127.0.0.1:8787', ws: true }, '/cal': { target: 'http://127.0.0.1:8787' } },
