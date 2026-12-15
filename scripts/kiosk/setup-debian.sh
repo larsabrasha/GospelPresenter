@@ -156,12 +156,28 @@ EOF
 chown "$KIOSK_USER:$KIOSK_USER" "$HOME_DIR/.bash_profile"
 
 echo '== Boot'
-# No menu and no scrolling text: the GRUB menu's wait is 0, the kernel quiet. GRUB stays (Debian's installer puts it
-# there); systemd-boot would save little once the menu does not wait. In a chroot only the settings are written:
-# update-grub needs the machine's /proc, /sys and /dev, and the image's own install runs it.
+# No text from the firmware's logo to the app (Lars, 2026-12-15: "en väldigt clean upplevelse"). GRUB: no menu, no
+# wait, and not its "Loading Linux …" lines, which Debian's 10_linux prints unless its quiet_boot, fixed in the file, is
+# 1: 05_kiosk_linux runs a copy with it set and comes first, so its entry is the default even if a GRUB update makes
+# 10_linux runnable again (10_linux is a conffile: edited, an update would stop for a question unattended-upgrades never
+# answers). The kernel and systemd: nothing on the screen (loglevel=0, no status lines), everything still in the
+# journal. GRUB stays (Debian's installer puts it there); systemd-boot would save little once the menu does not wait.
+# In a chroot only the settings are written: update-grub needs the machine's /proc, /sys and /dev, and the image's own
+# install runs it.
 if [ -f /etc/default/grub ]; then
   sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
-  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 vt.global_cursor_default=0"/' /etc/default/grub
+  grep -q '^GRUB_TIMEOUT_STYLE=' /etc/default/grub || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /etc/default/grub
+  sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /etc/default/grub
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false udev.log_level=0 rd.udev.log_level=0 vt.global_cursor_default=0"/' /etc/default/grub
+  if [ -f /etc/grub.d/10_linux ]; then
+    cat > /etc/grub.d/05_kiosk_linux <<'GRUB'
+#!/bin/sh
+# Written by setup-debian.sh: Debian's 10_linux with quiet_boot set, so GRUB prints nothing as it loads the kernel.
+sed 's/^quiet_boot="0"$/quiet_boot="1"/' /etc/grub.d/10_linux | sh -s -- "$@"
+GRUB
+    chmod 755 /etc/grub.d/05_kiosk_linux
+    chmod 644 /etc/grub.d/10_linux
+  fi
   if running && command -v update-grub >/dev/null; then update-grub; fi
 fi
 
@@ -229,7 +245,20 @@ logo = Sprite(Image("logo.png"));
 logo.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.GetImage().GetWidth() / 2);
 logo.SetY(Window.GetY() + Window.GetHeight() / 2 - logo.GetImage().GetHeight() / 2);
 SCRIPT
-# -R rebuilds the initramfs, where the theme must be; in a chroot only the setting: the image's install builds it.
+# The UHD 630's driver in the initramfs, so the logo shows as soon as the kernel starts, not once the disk is mounted.
+grep -qx i915 /etc/initramfs-tools/modules 2>/dev/null || echo i915 >> /etc/initramfs-tools/modules
+# The logo stays until cage draws over it: Plymouth leaves its last picture when it quits, and the login on tty1 writes
+# nothing (.hushlogin: no message of the day, no "Last login"; agetty already skips the issue and the prompt).
+mkdir -p /etc/systemd/system/plymouth-quit.service.d
+cat > /etc/systemd/system/plymouth-quit.service.d/retain.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=-/usr/bin/plymouth quit --retain-splash
+UNIT
+touch "$HOME_DIR/.hushlogin"
+chown "$KIOSK_USER:$KIOSK_USER" "$HOME_DIR/.hushlogin"
+# -R rebuilds the initramfs, where the theme and the driver must be; in a chroot only the setting: the image's install
+# builds it.
 if running; then plymouth-set-default-theme -R gospel-presenter; else plymouth-set-default-theme gospel-presenter; fi
 
 echo '== Updates and the clock'
