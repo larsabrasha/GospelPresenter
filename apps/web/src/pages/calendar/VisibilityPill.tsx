@@ -6,6 +6,7 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { Dropdown, MENU_ITEM } from '../../ui/Dropdown.tsx';
 import { CheckIcon, ChevronDownIcon, GlobeIcon, LockClosedIcon } from '../../ui/icons.tsx';
+import { EVENT_CHIP } from './eventChip.ts';
 
 // Who may see an event outside the church (docs/planning.md; Lars, 2026-11-30): a pill under the event's title, Intern
 // with a lock or Publik with a globe, always in sight, as a document's sharing is; a tap opens the two, each told
@@ -20,18 +21,22 @@ export function VisibilityPill({ eventId, visibility }: { eventId: string; visib
   const db = useDb();
   const trySave = useTrySave();
   const chosen = CHOICES.find((c) => c.key === visibility) ?? CHOICES[0]!;
-  const tint = visibility === 'shown' ? 'bg-sky-500/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300' : 'bg-stone-200/80 text-stone-600 dark:bg-raised dark:text-stone-300';
+  // Publik tinted, as a state worth seeing; Intern, the usual, outlined as the chips beside it: grey and filled, it
+  // looked switched off (Lars, 2026-12-15).
+  const shown = visibility === 'shown';
   return (
     <Dropdown
       menuClassName="w-72 p-1.5 rounded-xl!"
       button={{
         'aria-label': t('event.visibilityOf', { state: chosen.label() }),
         title: chosen.hint(),
-        className: `h-8 touch:h-9 px-2.5 sm:px-3 rounded-full text-sm inline-flex items-center gap-1.5 cursor-pointer ${tint}`,
+        className: shown
+          ? 'h-8 touch:h-9 px-2.5 sm:px-3 rounded-full text-sm inline-flex items-center gap-1.5 cursor-pointer bg-sky-500/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300'
+          : EVENT_CHIP,
       }}
       trigger={
         <>
-          {chosen.icon('size-4')}
+          {chosen.icon(shown ? 'size-4' : 'size-4 shrink-0 text-stone-500 dark:text-stone-400')}
           {/* The word on a phone too: the chips under the title wrap, so none needs the room (Lars, 2026-12-02). */}
           <span>{chosen.label()}</span>
           <ChevronDownIcon className="size-3.5 opacity-70" />

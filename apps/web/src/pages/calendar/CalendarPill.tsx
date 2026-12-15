@@ -6,6 +6,7 @@ import { useTrySave } from '../../ui/AutoSave.tsx';
 import { Dropdown, MENU_ITEM } from '../../ui/Dropdown.tsx';
 import { TICK_ROW } from '../../ui/filterChip.ts';
 import { CheckIcon, ChevronDownIcon } from '../../ui/icons.tsx';
+import { EVENT_CHIP } from './eventChip.ts';
 import { calendars as calendarsView, calendarSubscriptions, CALENDAR_READS, type Calendar } from './data.ts';
 import { toneOf } from './tones.ts';
 
@@ -108,8 +109,7 @@ export function CalendarPill({ eventId, calendarId }: { eventId: string; calenda
       menuClassName="w-64 p-1.5 rounded-xl!"
       button={{
         'aria-label': t('event.calendarOf', { name: chosen.name }),
-        className:
-          'h-8 touch:h-9 px-3 max-w-full rounded-full text-sm inline-flex items-center gap-1.5 border-[0.5px] border-stone-300 dark:border-stone-600 bg-surface hover:bg-raised dark:hover:bg-raised-2 cursor-pointer',
+        className: EVENT_CHIP,
       }}
       trigger={
         <>

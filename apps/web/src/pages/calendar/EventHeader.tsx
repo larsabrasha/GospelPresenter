@@ -12,6 +12,7 @@ import { whenLine, type EventPage } from './data.ts';
 import { PlaceField } from './EventForm.tsx';
 import { RoomClashes, RoomTicks } from './EventRooms.tsx';
 import { EventWhenRows, useEventSave } from './EventWhen.tsx';
+import { EVENT_CHIP } from './eventChip.ts';
 import { RentalPill } from './Rentals.tsx';
 import { VisibilityPill } from './VisibilityPill.tsx';
 
@@ -22,9 +23,6 @@ import { VisibilityPill } from './VisibilityPill.tsx';
 // title and the chips under it from the column's edge, in line with the cards below; on a phone too, the chips wrapping.
 // Skriv ut… a round button at the right of ‹'s row (Lars, 2026-12-12: in sight, not a row at the page's foot).
 
-/** A chip under the title: outlined, its icon, its text and ▾, as the pills beside it. */
-const CHIP =
-  'h-8 touch:h-9 px-3 max-w-full rounded-full text-sm inline-flex items-center gap-1.5 border-[0.5px] border-stone-300 dark:border-stone-600 bg-surface hover:bg-raised dark:hover:bg-raised-2 cursor-pointer';
 
 export function EventHeader({ page, backHref, onPrint }: { page: EventPage; backHref: string; onPrint?: () => void }) {
   const save = useEventSave(page.id);
@@ -94,7 +92,7 @@ export function EventHeader({ page, backHref, onPrint }: { page: EventPage; back
 
 function Chip({ label, icon, onClick, children }: { label: string; icon: ReactNode; onClick: () => void; children: ReactNode }) {
   return (
-    <AppButton variant="plain" aria-haspopup="dialog" aria-label={label} onClick={onClick} className={CHIP}>
+    <AppButton variant="plain" aria-haspopup="dialog" aria-label={label} onClick={onClick} className={EVENT_CHIP}>
       {icon}
       <span className="truncate">{children}</span>
       <ChevronDownIcon className="size-3.5 shrink-0 opacity-60" />
