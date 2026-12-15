@@ -88,6 +88,10 @@ export type Route =
    * temporary screen, which `token` (from the operator's QR code) pairs at once.
    */
   | { page: 'display'; id: string | null; name: string | null; token: string | null }
+  /** A kiosk's page, its QR code's link (spec 04 §12): a member chooses what it presents, or takes control. */
+  | { page: 'kiosk'; id: string; code: string | null }
+  /** Adding a kiosk from its QR code (`/kiosks/add?qr=`, spec 01 AUTH-R20), for an Admin. */
+  | { page: 'kioskAdd'; qr: string | null }
   | { page: 'themes' }
   /** An own theme in its editor (docs/themes.md). */
   | { page: 'theme'; id: string }
@@ -207,6 +211,8 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
   if (first === 'signin') return { page: 'signIn', error: query.get('error') };
   if (first === 'output') return { page: 'output' };
   if (first === 'watch' && id) return { page: 'watch', code: id };
+  if (first === 'kiosk' && id) return { page: 'kiosk', id, code: query.get('code') };
+  if (first === 'kiosks' && id === 'add') return { page: 'kioskAdd', qr: query.get('qr') };
   if (first === 'display') return { page: 'display', id: query.get('id'), name: query.get('name'), token: query.get('token') };
   if (first === 'logins') return { page: 'logins', error: query.get('error') };
   if (first === 'settings') return { page: 'settings' };
@@ -304,6 +310,10 @@ export function href(r: Route): string {
       if (r.token) q.set('token', r.token);
       return q.size ? `/display?${q}` : '/display';
     }
+    case 'kiosk':
+      return r.code ? `/kiosk/${encodeURIComponent(r.id)}?${new URLSearchParams({ code: r.code })}` : `/kiosk/${encodeURIComponent(r.id)}`;
+    case 'kioskAdd':
+      return r.qr ? `/kiosks/add?${new URLSearchParams({ qr: r.qr })}` : '/kiosks/add';
     case 'invite':
       return `/invite#${encodeURIComponent(r.token)}`;
     case 'confirmEmail':

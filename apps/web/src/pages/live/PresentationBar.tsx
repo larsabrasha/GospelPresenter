@@ -33,6 +33,7 @@ export function PresentationBar({
   live,
   presenting,
   owner,
+  onKioskEnd,
   canStart,
   onStart,
   onInfo,
@@ -42,6 +43,8 @@ export function PresentationBar({
   presenting: boolean;
   /** This window's own session, which ■ ends; null while controlling one elsewhere, or not presenting. */
   owner: { sessionId: string } | null;
+  /** On a controller of a kiosk's session: ■ ends it there, asked first (LIVE-R56). */
+  onKioskEnd?: () => void;
   canStart: boolean;
   onStart: () => void;
   /** Opens the presentation's info (PresentationInfo). */
@@ -60,6 +63,10 @@ export function PresentationBar({
   const back = from && fromPage !== 'presentations' && fromPage !== 'presentation' ? from : null;
   const backLabel = presentation.isTemplate ? t('nav.backToTemplates') : back ? t('common.back') : t('nav.backToPresentations');
   const end = async () => {
+    if (!owner) {
+      if (onKioskEnd && (await ask({ title: t('live.end'), text: t('kiosk.page.endHere'), confirm: t('live.end'), compact: true }))) onKioskEnd();
+      return;
+    }
     const ok = await ask({ title: funPick(t('live.end'), [t('fun.endTitle1'), t('fun.endTitle2'), t('fun.endTitle3')]), text: t('live.endText'), confirm: fun(t('live.end'), t('fun.endConfirm')), compact: true });
     if (!ok) return;
     // The picture fades and its area closes first (liveMotion.ts), then the presentation ends.
@@ -69,7 +76,7 @@ export function PresentationBar({
     outputWindow().turn(false);
   };
   // ⌘. and ⌘K's Avsluta presentation, while this window presents it.
-  useAppCommand('end', () => presenting && owner && void end());
+  useAppCommand('end', () => presenting && (owner || onKioskEnd) && void end());
   return (
     // On a phone it floats over the slides, with a soft fade from the page's colour under it rather than an edge, as
     // iOS 26's bars (Lars, 2026-11-02); not while presenting, when the picture stands still under it and the fade only
@@ -152,7 +159,7 @@ export function PresentationBar({
             <span className="max-lg:sr-only">{t('presentation.start')}</span>
           </AppButton>
         )}
-        {presenting && owner && (
+        {presenting && (owner || onKioskEnd) && (
           // Filled red as the question's own Avsluta presentation (Lars, 2026-11-02), as ▶ is filled green.
           <AppButton variant="plain" onClick={() => void end()} title={`${t('live.end')} (${ctrlLabel('.')})`} className={`${BAR_BUTTON} bg-red-500 text-white hover:bg-red-600 ${RED_SHADOW}`}>
             <StopIcon className="size-5" />

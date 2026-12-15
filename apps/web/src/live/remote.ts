@@ -248,7 +248,12 @@ export class LiveLink {
     return () => this.videoListeners.delete(fn);
   }
 
-  /** Ends a session whose owner is gone (LIVE-R50). */
+  /** A controller asks a kiosk to open a presentation (LIVE-R55), with the code from the kiosk's QR code. */
+  open(sessionId: string, presentationId: string, code: string) {
+    this.send({ type: 'open', sessionId, presentationId, code });
+  }
+
+  /** Ends a session whose owner is gone (LIVE-R50), or a kiosk's presenting, which then goes free (LIVE-R56). */
   end(sessionId: string) {
     this.send({ type: 'end', sessionId });
   }

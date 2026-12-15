@@ -131,6 +131,7 @@ export function PhoneLive({
         live={live}
         presenting={!!presenting}
         owner={owner}
+        onKioskEnd={presenting?.kioskEnd}
         canStart={canStart}
         onStart={onStart}
         onInfo={onInfo}

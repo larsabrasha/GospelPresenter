@@ -78,5 +78,6 @@ export const ownState = (sessionId: string, over: Partial<LiveOwnState> = {}): L
   canvas: null,
   audio: null,
   video: null,
+  codes: [],
   ...over,
 });

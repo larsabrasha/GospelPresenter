@@ -16,6 +16,7 @@ export * from './search.ts';
 export * from './accounts.ts';
 export * from './sessions.ts';
 export * from './mcp-keys.ts';
+export * from './kiosk-choice.ts';
 export * from './kiosk-codes.ts';
 export * from './kiosks.ts';
 export * from './calendar-feeds.ts';

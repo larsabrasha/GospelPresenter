@@ -7,12 +7,13 @@ export interface LiveStore {
 }
 
 const DDL = [
-  // `kiosk`: a kiosk's session (LIVE-R53), its owner the kiosk; `changed_at`, its last slide change (LIVE-R58).
+  // `kiosk`: a kiosk's session (LIVE-R53), its owner the kiosk; `changed_at`, its last slide change (LIVE-R58); `codes`,
+  // a free kiosk's codes still good, hashed (LIVE-R54).
   `CREATE TABLE IF NOT EXISTS live_sessions (
      id TEXT PRIMARY KEY NOT NULL, owner_user_id TEXT NOT NULL, presentation_id TEXT,
      presentation_name TEXT NOT NULL, device_name TEXT NOT NULL, remote INTEGER NOT NULL,
      pointer TEXT NOT NULL, owner_seen_at INTEGER NOT NULL, slide TEXT, audio TEXT, canvas TEXT, video TEXT,
-     kiosk INTEGER NOT NULL DEFAULT 0, changed_at INTEGER NOT NULL DEFAULT 0)`,
+     kiosk INTEGER NOT NULL DEFAULT 0, changed_at INTEGER NOT NULL DEFAULT 0, codes TEXT)`,
   // Which session an output sends from: at most one (LIVE-R23); `active_at`, its session's last slide change since it was bound (LIVE-R43).
   `CREATE TABLE IF NOT EXISTS live_bindings (display_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, active_at INTEGER NOT NULL)`,
   // Temporary screens paired with the organisation (spec 04 §5), each for the session that paired it.
@@ -24,10 +25,10 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS live_rejoined (display_id TEXT NOT NULL, session_id TEXT NOT NULL, unheard INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (display_id, session_id))`,
 ];
 
-/** Makes the tables; a table made before audio, the canvas, video or kiosks is simply made again, as sessions are short-lived. */
+/** Makes the tables; a table made before audio, the canvas, video, kiosks or their codes is simply made again, as sessions are short-lived. */
 export function prepareLiveTables(store: LiveStore): void {
   for (const d of DDL) store.query(d);
-  if (!(store.query(`SELECT 1 FROM pragma_table_info('live_sessions') WHERE name = 'changed_at'`).length)) {
+  if (!(store.query(`SELECT 1 FROM pragma_table_info('live_sessions') WHERE name = 'codes'`).length)) {
     store.query('DROP TABLE live_sessions');
     store.query(DDL[0]!);
   }
@@ -53,6 +54,7 @@ export interface SessionRow {
   canvas: string | null;
   kiosk: number;
   changed_at: number;
+  codes: string | null;
 }
 
 /** The public slide a session shows (LIVE-R32); null without a session, or black. */
@@ -83,11 +85,11 @@ export function canvasOf(row: SessionRow | undefined): Canvas | null {
  */
 export function saveSession(store: LiveStore, ownerUserId: string, state: LiveOwnState, slide: string | null, now: number, o: { kiosk: boolean; changed: boolean }): void {
   store.query(
-    `INSERT INTO live_sessions (id, owner_user_id, presentation_id, presentation_name, device_name, remote, pointer, owner_seen_at, slide, audio, canvas, video, kiosk, changed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO live_sessions (id, owner_user_id, presentation_id, presentation_name, device_name, remote, pointer, owner_seen_at, slide, audio, canvas, video, kiosk, changed_at, codes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET presentation_id = excluded.presentation_id, presentation_name = excluded.presentation_name,
        device_name = excluded.device_name, remote = excluded.remote, pointer = excluded.pointer, owner_seen_at = excluded.owner_seen_at,
-       slide = excluded.slide, audio = excluded.audio, canvas = excluded.canvas, video = excluded.video,
+       slide = excluded.slide, audio = excluded.audio, canvas = excluded.canvas, video = excluded.video, codes = excluded.codes,
        changed_at = CASE WHEN ? THEN excluded.changed_at ELSE live_sessions.changed_at END`,
     [
       state.sessionId,
@@ -104,6 +106,7 @@ export function saveSession(store: LiveStore, ownerUserId: string, state: LiveOw
       state.video ? JSON.stringify(state.video) : null,
       o.kiosk ? 1 : 0,
       now,
+      o.kiosk && state.codes.length ? JSON.stringify(state.codes) : null,
       o.changed ? 1 : 0,
     ],
   );
@@ -123,5 +126,6 @@ export function sessionInfoOf(r: SessionRow, outputs: LiveSessionInfo['outputs']
     outputs,
     audio: r.audio ? (JSON.parse(r.audio) as LiveSessionInfo['audio']) : null,
     video: r.video ? (JSON.parse(r.video) as LiveVideoState) : null,
+    ...(r.kiosk ? { codes: r.codes ? (JSON.parse(r.codes) as string[]) : [] } : {}),
   };
 }

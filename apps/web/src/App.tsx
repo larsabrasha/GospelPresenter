@@ -22,6 +22,8 @@ import { SlideEditor } from './pages/custom-slides/SlideEditor.tsx';
 import { Videos } from './pages/Videos.tsx';
 import { Overlays } from './pages/Overlays.tsx';
 import { Devices } from './pages/Devices.tsx';
+import { KioskClaim } from './pages/kiosk/KioskClaim.tsx';
+import { KioskControl } from './pages/kiosk/KioskControl.tsx';
 import { Displays } from './pages/Displays.tsx';
 import { Images } from './pages/Images.tsx';
 import { Live } from './pages/live/index.ts';
@@ -237,6 +239,11 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
           ) : (
             <Refused text={t('templates.forbidden')} />
           )
+        ) : under.page === 'kiosk' ? (
+          <KioskControl key={`${under.id}:${under.code ?? ''}`} id={under.id} code={under.code} link={link} />
+        ) : under.page === 'kioskAdd' ? (
+          // Only an Admin adds a kiosk (AUTH-A20): anyone else who scans its code is told so.
+          can(me.role, 'ManageRemoteDisplays') ? <KioskClaim qr={under.qr} /> : <Refused text={t('kiosk.admin.onlyAdmin')} />
         ) : null}
         </ScrollPage>
         </RentalRight.Provider>

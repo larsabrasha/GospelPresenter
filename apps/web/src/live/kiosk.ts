@@ -20,24 +20,43 @@ function goFree(live: LiveChannel) {
 }
 
 /**
- * The codes the QR code shows while the kiosk is free (LIVE-R54): the newest to show, and all those still good for a
- * phone's `open`. None is made while presenting, when no QR code shows; the next one comes as the kiosk goes free.
+ * A kiosk's code as its session lists it (KIOSK_CODE_HASH): the first 16 bytes of its SHA-256, in hex. Null where the
+ * page has no `crypto.subtle` (plain http on a LAN), where a phone then skips the check and the kiosk still makes it.
  */
-export function useKioskCodes(free: boolean): { code: string | null; shown: () => readonly ShownKioskCode[] } {
+export async function kioskCodeHash(code: string): Promise<string | null> {
+  if (!crypto.subtle) return null;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)));
+  return Array.from(digest.subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The codes the QR code shows while the kiosk is free (LIVE-R54): the newest to show, all those still good for a
+ * phone's `open`, and those hashed and joined by commas for its session (useLiveOwner). None is made while
+ * presenting, when no QR code shows; the next one comes as the kiosk goes free.
+ */
+export function useKioskCodes(free: boolean): { code: string | null; shown: () => readonly ShownKioskCode[]; hashes: string } {
   const codes = useRef<readonly ShownKioskCode[]>([]);
-  const [code, setCode] = useState<string | null>(null);
+  const [list, setList] = useState<readonly ShownKioskCode[]>([]);
+  const [hashes, setHashes] = useState('');
   useEffect(() => {
     if (!free) return;
     const renew = () => {
       codes.current = renewKioskCodes(codes.current, Date.now(), newCode);
-      setCode(codes.current[0]!.code);
+      setList(codes.current); // the same list when nothing changed, which renders nothing
     };
     renew();
     const timer = setInterval(renew, RENEW_CHECK_MS);
     return () => clearInterval(timer);
   }, [free]);
+  useEffect(() => {
+    let gone = false;
+    void Promise.all(list.map((c) => kioskCodeHash(c.code))).then((h) => !gone && setHashes(h.filter((x) => x !== null).join(',')));
+    return () => {
+      gone = true;
+    };
+  }, [list]);
   const shown = useCallback(() => codes.current, []); // the same function each render, for useKioskCommands's effect
-  return { code: free ? code : null, shown };
+  return { code: free ? (list[0]?.code ?? null) : null, shown, hashes: free ? hashes : '' };
 }
 
 /**

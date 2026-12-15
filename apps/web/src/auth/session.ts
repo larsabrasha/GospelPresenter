@@ -8,8 +8,11 @@ import { isHostWindow } from '../hostWindow.ts';
 // identity": no client-side expiry). The server decides on every request.
 
 const SESSION_KEY = 'gp.session';
-/** Where a sign-in made for an assistant's OAuth question goes back to once it is done (pages/OAuthAllow.tsx, Boot.tsx). */
-export const OAUTH_RETURN = 'gp.oauthReturn';
+/**
+ * Where a sign-in goes back to once it is done (Boot.tsx): an assistant's OAuth question (pages/OAuthAllow.tsx), a
+ * kiosk's page (spec 04 §12) or adding a kiosk (spec 01 AUTH-R20), opened signed out.
+ */
+export const SIGN_IN_RETURN = 'gp.signInReturn';
 /** The token a desktop host gave this device when it was paired; kept across sign-outs. */
 const DEVICE_KEY = 'gp.device';
 

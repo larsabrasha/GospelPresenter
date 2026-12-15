@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from './auth/api.ts';
-import { forgetSession, saveDeviceToken } from './auth/session.ts';
+import { forgetSession, saveDeviceToken, SIGN_IN_RETURN } from './auth/session.ts';
 import { REPAIR_KEY } from './Boot.tsx';
 import { useDbStatus } from './db/react.tsx';
 import { t } from './i18n.ts';
@@ -18,6 +18,15 @@ import { reportClientError } from './clientErrors.ts';
 function toSignIn() {
   forgetSession();
   location.reload();
+}
+
+/**
+ * Signs out and in again, then back to this page: for a sign-in from the last ten minutes, as a key needs, or a
+ * session the server has ended (OAuthAllow, the kiosk's page).
+ */
+export function signInAgain() {
+  sessionStorage.setItem(SIGN_IN_RETURN, location.pathname + location.search);
+  void signOut();
 }
 
 /**

@@ -1,5 +1,6 @@
 // Kiosks (spec 01 "Kiosk", AUTH-R20–R22; docs/kiosk.md): the kiosk asks for a code and collects its token, an Admin
-// adds it by the code, lists, renames and disconnects the organisation's kiosks, and the kiosk asks who it is.
+// adds it by the code, lists, renames and disconnects the organisation's kiosks, a member reads one's name, and the
+// kiosk asks who it is.
 import type { Hono } from 'hono';
 import { claimKioskRequest, KIOSK_SECRET, renameKioskRequest } from '@gp/core';
 import { THROTTLE } from '../global/index.ts';
@@ -48,6 +49,20 @@ export function kioskRoutes(app: Hono, kit: AuthKit) {
   app.get(
     '/api/kiosks',
     withCaller('ManageRemoteDisplays', async (c, caller) => c.json(await accounts.kiosks.list(caller.orgId))),
+  );
+
+  // A kiosk's name for any member, for the page its QR code opens (spec 04 §12): 403 for a kiosk of another
+  // organisation, which that page reads as not a member; 404 for one removed (Koppla från) or never there. That tells
+  // any member whether an id is a kiosk's somewhere: an id is a random UUID, learnt only from the kiosk's QR code,
+  // which shows it to the room anyway; taken for the clearer text on a removed kiosk's link.
+  app.get(
+    '/api/kiosks/:id',
+    withCaller('Present', async (c, caller) => {
+      const id = c.req.param('id')!;
+      const k = (await accounts.kiosks.list(caller.orgId)).find((x) => x.id === id);
+      if (k) return c.json({ id: k.id, name: k.name });
+      return (await accounts.kiosks.existsAnywhere(id)) ? fail(c, 403, 'forbidden') : fail(c, 404, 'not-found');
+    }),
   );
 
   app.patch(

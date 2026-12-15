@@ -218,6 +218,11 @@ export const videoCommandSchema = z.discriminatedUnion('action', [
 ]);
 export type VideoCommand = z.infer<typeof videoCommandSchema>;
 
+/** The code a free kiosk's QR code carries (LIVE-R54): 16 random bytes, base64url, made by the kiosk. */
+export const KIOSK_LINK_CODE = /^[A-Za-z0-9_-]{22}$/;
+/** A kiosk's code as its session lists it: the first 16 bytes of the code's SHA-256, in hex. */
+export const KIOSK_CODE_HASH = /^[0-9a-f]{32}$/;
+
 /** What the owner reports, whole, on connect, on every reconnect and on every change (LIVE-R47). */
 export const liveOwnStateSchema = z.object({
   sessionId: id,
@@ -241,6 +246,11 @@ export const liveOwnStateSchema = z.object({
   audio: liveAudioSchema.nullable().default(null),
   /** The video item it plays, if any. Absent from an older owner. */
   video: liveVideoStateSchema.nullable().default(null),
+  /**
+   * A free kiosk's codes still good for an `open` (LIVE-R54), each as KIOSK_CODE_HASH: a phone with a link from the
+   * QR code tells at once whether its code is too old, and no one learns a code from the list. Kept only from a kiosk.
+   */
+  codes: z.array(z.string().regex(KIOSK_CODE_HASH)).max(8).default([]),
 });
 export type LiveOwnState = z.infer<typeof liveOwnStateSchema>;
 
@@ -259,8 +269,6 @@ export const STREAM_PING_MS = 15_000;
  */
 export const STREAM_SILENT_MS = 3 * STREAM_PING_MS;
 
-/** The code a free kiosk's QR code carries (LIVE-R54): 16 random bytes, base64url, made by the kiosk. */
-export const KIOSK_LINK_CODE = /^[A-Za-z0-9_-]{22}$/;
 
 export const liveClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('own'), state: liveOwnStateSchema }),
@@ -298,6 +306,8 @@ export interface LiveSessionInfo {
   audio: LiveAudio | null;
   /** Its video, as the owner last reported it. */
   video?: LiveVideoState | null;
+  /** A free kiosk's codes still good, hashed (LiveOwnState's `codes`). */
+  codes?: string[];
 }
 
 /** A temporary screen paired with this organisation (spec 04 §5): numbered for its name, "Tillfällig skärm (n)". */

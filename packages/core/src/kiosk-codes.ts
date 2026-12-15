@@ -44,3 +44,13 @@ export function renewKioskCodes(shown: readonly ShownKioskCode[], now: number, f
 export function kioskCodeAccepted(shown: readonly ShownKioskCode[], code: string, now: number): boolean {
   return shown.some((c) => c.code === code && now - c.shownAt < KIOSK_CODE_GOOD_MS);
 }
+
+/**
+ * Whether a phone takes its link's code as one the kiosk still shows (LIVE-R54), from the code's hash and the hashes
+ * the kiosk's session lists. True where it cannot be told, as the kiosk checks the code anyway and a refused `open`
+ * still ends in Skanna QR-koden igen: the phone cannot hash (`hash` null, plain http), or the list is empty or missing
+ * (a kiosk that cannot hash, one that has not reported its first code yet, or a server of an older deploy).
+ */
+export function kioskCodeListed(hash: string | null, listed: readonly string[] | undefined): boolean {
+  return hash === null || !listed?.length || listed.includes(hash);
+}

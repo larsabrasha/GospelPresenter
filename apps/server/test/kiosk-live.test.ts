@@ -59,6 +59,48 @@ describe.each(adapters)("%s adapter: a kiosk's live socket", (adapterName) => {
     expect([ks!.presentationId, ks!.kiosk, ks!.deviceName, ks!.ownerOnline]).toEqual([null, k.id, 'Kyrksal', true]);
   });
 
+  it("LIVE-R54: a free kiosk's hashed codes reach members with its session", async () => {
+    const k = await added();
+    const phone = await member('bo');
+    const hash = 'a'.repeat(32);
+    const kiosk = await kioskWindow(k.token);
+
+    kiosk.send({ type: 'own', state: { ...free('KS'), codes: [hash] } });
+    const [ks] = await phone.sessions((s) => s.some((x) => x.id === 'KS' && x.codes?.length === 1));
+
+    expect(ks!.codes).toEqual([hash]);
+  });
+
+  it("LIVE-R54: a person's report keeps no codes", async () => {
+    const owner = await member('anna');
+    const phone = await member('bo');
+
+    owner.send({ type: 'own', state: ownState('S1', { codes: ['a'.repeat(32)] }) });
+    const [s1] = await phone.sessions((s) => s.some((x) => x.id === 'S1'));
+
+    expect(s1!.codes).toBeUndefined();
+  });
+
+  it("spec 04 §12: a member reads a kiosk's name; another organisation's member gets 403", async () => {
+    const k = await added();
+    const elsewhere = `org-${crypto.randomUUID()}`;
+    await setRole(h, 'cia', elsewhere, 'admin');
+
+    const mine = await api<{ name: string }>(h, 'GET', `/api/kiosks/${k.id}`, { user: 'bo', org });
+    const other = await api(h, 'GET', `/api/kiosks/${k.id}`, { user: 'cia', org: elsewhere });
+
+    expect([mine.status, mine.body.name, other.status]).toEqual([200, 'Kyrksal', 403]);
+  });
+
+  it("spec 04 §12: a removed kiosk's name answers 404", async () => {
+    const k = await added();
+    await api(h, 'DELETE', `/api/kiosks/${k.id}`, { user: 'anna', org });
+
+    const r = await api(h, 'GET', `/api/kiosks/${k.id}`, { user: 'bo', org });
+
+    expect(r.status).toBe(404);
+  });
+
   it("LIVE-R55: a member's open of the organisation's presentation reaches the kiosk", async () => {
     const k = await added();
     const body = { protocol: PROTOCOL_VERSION, schemaVersion: SCHEMA_VERSION, clientId: crypto.randomUUID(), mutations: [{ id: 1, name: 'createPresentation', v: MUTATOR_VERSIONS.createPresentation, args: { id: 'P', name: 'Söndag' } }] };

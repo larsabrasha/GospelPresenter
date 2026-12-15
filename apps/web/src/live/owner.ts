@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { customPageText, toCanvas, toPublicSlide, type LiveVideoState, type Canvas, type LiveOwnState, type LivePointer, type LiveSessionInfo, type PublicSlide } from '@gp/core';
 import { deviceName } from '../auth/session.ts';
 import { followItemOverlay } from '@gp/core/core';
@@ -127,16 +127,23 @@ function videoState(video: VideoControl): LiveVideoState | null {
  * if it still makes sense (LIVE-R49): this window is presenting, and the
  * item exists. Its own outputs follow the LiveChannel, never the server;
  * public outputs get the slide it reports. Its audio and video play in the
- * primary output, or here (`playback`), and are reported from wherever they play.
+ * primary output, or here (`playback`), and are reported from wherever they play. A kiosk passes its name, and its
+ * codes still good, hashed and joined by commas. The codes are read through a ref: their renewal, every 2 minutes,
+ * reports the free kiosk again without setting the whole owner up anew.
  */
-export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sessionId: string, playback: Playback, kioskName?: string) {
+export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sessionId: string, playback: Playback, kioskName?: string, kioskCodes = '') {
+  const codes = useRef(kioskCodes);
+  useEffect(() => {
+    codes.current = kioskCodes;
+    if (kioskName !== undefined && !live.pointer.presentationId) link.own(freeKiosk(sessionId, kioskName, kioskCodes));
+  }, [live, link, sessionId, kioskName, kioskCodes]);
   useEffect(() => {
     const { audio, video } = playback;
     let current = 0;
     const report = async (p: LivePointer) => {
       const mine = ++current;
       // A kiosk's session lives while it runs, free between presentations (LIVE-R53); a person's ends with presenting.
-      if (!p.presentationId) return link.own(kioskName !== undefined ? freeKiosk(sessionId, kioskName) : null);
+      if (!p.presentationId) return link.own(kioskName !== undefined ? freeKiosk(sessionId, kioskName, codes.current) : null);
       rememberOwned(sessionId);
       // The slide and its overlay only when an output is chosen to show them: the name always (liveSlideView).
       const outputs = chosen.length > 0;
@@ -157,6 +164,7 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
         canvas,
         audio: audio.state(),
         video: videoState(video),
+        codes: [],
       });
     };
     // The overlays the presenting presentation's items carry, for `live.set` (TODO.md "Overlays").
@@ -248,8 +256,8 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
   }, [live, link, db, sessionId, playback, kioskName]);
 }
 
-/** A free kiosk's report: its session, its name, no presentation (LIVE-R53). */
-function freeKiosk(sessionId: string, name: string): LiveOwnState {
+/** A free kiosk's report: its session, its name, no presentation (LIVE-R53), and its codes still good (LIVE-R54). */
+function freeKiosk(sessionId: string, name: string, codes: string): LiveOwnState {
   return {
     sessionId,
     presentationId: null,
@@ -263,5 +271,6 @@ function freeKiosk(sessionId: string, name: string): LiveOwnState {
     canvas: null,
     audio: null,
     video: null,
+    codes: codes ? codes.split(',') : [],
   };
 }

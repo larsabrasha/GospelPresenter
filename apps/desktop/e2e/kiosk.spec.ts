@@ -1,25 +1,22 @@
-// The kiosk (docs/kiosk.md; spec 04 §11): the desktop app in kiosk mode, a client of a server alone (the cloud's
-// part, `serve` here: a desktop host is not a kiosk's server in step 1). An Admin adds it, a controller opens a
-// presentation on it and ends it, and Koppla från sends it back to its code. The phone's page and the Admin's pages
-// (step 4b) are not built: the Admin's API calls and a controller's live socket stand in for them, in this test.
+// The kiosk (docs/kiosk.md; spec 01 AUTH-R20 to R22, spec 04 §11 and §12): the desktop app in kiosk mode, a client
+// of a server alone (the cloud's part, `serve` here: a desktop host is not a kiosk's server in step 1). An Admin adds
+// it from its QR code, a member's phone opens a presentation on it from the kiosk's QR code and ends it from the
+// controller's page, and Koppla från under Fasta utgångar sends it back to its code.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import type { LiveServerMessage, LiveSessionInfo } from '@gp/core';
 import { launch, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
-import { createPresentation } from './flows.ts';
+import { closeAdmin, createPresentation, openAdmin } from './flows.ts';
 import { testDir } from './temp.ts';
 
 let server: ChildProcess | undefined;
 let browser: PasskeyBrowser | undefined;
 let kiosk: Desktop | undefined;
-let socket: WebSocket | undefined;
 
 test.afterEach(async () => {
-  socket?.close();
   await kiosk?.app.close();
   await browser?.close();
   server?.kill();
-  server = browser = kiosk = socket = undefined;
+  server = browser = kiosk = undefined;
 });
 
 const SETUP_TOKEN = 'gpst_e2e-setup-token';
@@ -53,34 +50,16 @@ async function setUpAdmin(url: string): Promise<Page> {
   return page;
 }
 
-/** A call to the server as the signed-in page, with its session. */
-async function call(page: Page, method: string, path: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
-  return page.evaluate(
-    async (a) => {
-      const token = (JSON.parse(localStorage.getItem('gp.session') ?? 'null') as { token: string }).token;
-      const headers = { 'content-type': 'application/json', authorization: `Bearer ${token}` };
-      const r = await fetch(a.path, a.body === undefined ? { method: a.method, headers } : { method: a.method, headers, body: JSON.stringify(a.body) });
-      return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
-    },
-    { method, path, body },
-  );
+/** Opens a link from a QR code in the signed-in page, as the app's own links do: the database in memory stays. */
+async function scan(page: Page, link: string) {
+  const u = new URL(link);
+  await page.evaluate((to) => {
+    history.pushState(null, '', to);
+    dispatchEvent(new Event('gp:navigate'));
+  }, u.pathname + u.search);
 }
 
-/** A controller's live socket, as the phone's page will open it: what it hears, and what it sends. */
-async function controller(url: string, page: Page) {
-  const token = await page.evaluate(() => (JSON.parse(localStorage.getItem('gp.session') ?? 'null') as { token: string }).token);
-  const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/api/live/socket`, ['gp.v1', `gp.auth.${token}`]);
-  socket = ws;
-  let sessions: LiveSessionInfo[] = [];
-  ws.addEventListener('message', (e) => {
-    const m = JSON.parse(String(e.data)) as LiveServerMessage;
-    if (m.type === 'sessions') sessions = m.sessions;
-  });
-  await new Promise((resolve) => ws.addEventListener('open', resolve));
-  return { kiosk: () => sessions.find((s) => s.kiosk), send: (m: unknown) => ws.send(JSON.stringify(m)) };
-}
-
-test('a kiosk added by an Admin opens a presentation from a controller on black, goes free when ended, and shows its code again once disconnected', async () => {
+test("a kiosk added from its QR code presents what a member's phone chooses, goes free when ended, and shows its code again once disconnected", async () => {
   const url = await serve();
   const admin = await setUpAdmin(url);
   await createPresentation(admin, 'Gudstjänst');
@@ -88,35 +67,56 @@ test('a kiosk added by an Admin opens a presentation from a controller on black,
   kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
   const screen = kiosk.page;
 
-  // Not added: "Anslut till Gospel Presenter" and six digits, which the Admin claims by a name.
+  // Not added: "Anslut till Gospel Presenter", and a QR code the Admin scans and names it from (AUTH-R20).
   await expect(screen.getByTestId('kiosk-add')).toContainText('Anslut till Gospel Presenter');
-  const code = (await screen.getByTestId('kiosk-code').textContent())!;
-  expect(code).toMatch(/^\d{6}$/);
-  const claimed = await call(admin, 'POST', '/api/kiosks/claim', { code, name: 'Kyrksal' });
-  expect(claimed.status).toBe(200);
-  const kioskId = (claimed.body.kiosk as { id: string }).id;
+  await expect(screen.getByTestId('kiosk-code')).toHaveText(/^\d{6}$/);
+  await scan(admin, (await screen.getByTestId('kiosk-add').getByRole('img', { name: 'Anslut till Gospel Presenter' }).getAttribute('data-value'))!);
+  await admin.getByTestId('kiosk-claim').getByLabel('Namn').fill('Kyrksal');
+  await admin.getByRole('button', { name: 'Lägg till' }).click();
 
-  // Free: its name, and the QR code a phone scans, to the kiosk's page with a code (LIVE-R54).
+  // Added: Fasta utgångar lists it Online (AUTH-A19), and the kiosk shows its name and its own QR code (LIVE-R54).
+  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText('Online');
   await expect(screen.getByTestId('kiosk-name')).toHaveText('Kyrksal');
+  // Closing Inställningar lands on the start page, not on the form whose code is spent.
+  await closeAdmin(admin);
+  await expect(admin).toHaveURL(`${url}/`);
   const qr = screen.getByTestId('kiosk-free').getByRole('img', { name: 'Skanna för att presentera' });
-  const link = new URL((await qr.getAttribute('data-value'))!);
-  expect(link.pathname).toBe(`/kiosk/${kioskId}`);
-  const phone = await controller(url, admin);
-  await expect.poll(() => phone.kiosk()?.presentationId, { message: 'the free kiosk reports its session' }).toBeNull();
-  expect(phone.kiosk()!.kiosk).toBe(kioskId);
+  const link = (await qr.getAttribute('data-value'))!;
 
-  // Opened with the code from the QR code: the kiosk presents, on black (LIVE-R55).
-  phone.send({ type: 'open', sessionId: phone.kiosk()!.id, presentationId, code: link.searchParams.get('code') });
+  // The phone: a presentation with no event today is in the list at once; chosen, the kiosk shows it on black
+  // and the phone is on the controller's live page (LIVE-A47).
+  await scan(admin, link);
+  await admin.getByTestId('kiosk-page').getByRole('button', { name: 'Gudstjänst' }).click();
   await expect(screen.getByTestId('kiosk-slide')).toBeVisible();
-  await expect.poll(() => phone.kiosk()?.presentationId).toBe(presentationId);
-  expect(phone.kiosk()!.pointer.black).toBe(true);
+  await expect(admin).toHaveURL(new RegExp(`/presentations/${presentationId}\\?remote=true`));
 
-  // Ended from the controller: free again, with its QR code (LIVE-R56).
-  phone.send({ type: 'end', sessionId: phone.kiosk()!.id });
+  // Its QR code's link while it presents: what it shows, Ta kontroll, Byt presentation and Avsluta (LIVE-A51).
+  await scan(admin, link);
+  const kioskPage = admin.getByTestId('kiosk-page');
+  await expect(kioskPage).toContainText('Visar Gudstjänst');
+  await expect(kioskPage.getByRole('button', { name: 'Byt presentation' })).toBeVisible();
+  await expect(kioskPage.getByRole('button', { name: 'Avsluta' })).toBeVisible();
+  await kioskPage.getByRole('button', { name: 'Ta kontroll' }).click();
+  await expect(admin).toHaveURL(new RegExp(`/presentations/${presentationId}\\?remote=true`));
+
+  // Avsluta from the controller's bar, asked first: the kiosk shows its QR code again (LIVE-A50).
+  await admin.getByTestId('presentation-bar').getByRole('button', { name: 'Avsluta presentation' }).click();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Avsluta presentation' }).click();
   await expect(qr).toBeVisible();
-  await expect.poll(() => phone.kiosk()?.presentationId).toBeNull();
 
-  // Koppla från: its token answers 401, and it shows a code to be added again (AUTH-R21).
-  expect((await call(admin, 'DELETE', `/api/kiosks/${kioskId}`)).status).toBe(200);
+  // A link whose code the kiosk never showed: scan again, and it stays free (LIVE-A48).
+  await scan(admin, `${new URL(link).origin}${new URL(link).pathname}?code=${'B'.repeat(22)}`);
+  await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Skanna QR-koden igen');
+
+  // Koppla från under Fasta utgångar, asked first: the kiosk shows a code to be added again (AUTH-A21).
+  await openAdmin(admin, 'Utgångar');
+  await admin.getByRole('button', { name: 'Visa Kyrksal' }).click();
+  await admin.getByRole('button', { name: 'Koppla från' }).click();
+  await admin.getByRole('dialog', { name: 'Koppla från' }).getByRole('button', { name: 'Koppla från' }).click();
   await expect(screen.getByTestId('kiosk-code')).toHaveText(/^\d{6}$/, { timeout: 30_000 });
+  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toHaveCount(0);
+
+  // Its old link now says the kiosk is gone, not that the member needs an invitation (spec 04 §12).
+  await scan(admin, link);
+  await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Den här kiosken finns inte längre. Skanna QR-koden på skärmen igen.');
 });

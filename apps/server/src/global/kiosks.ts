@@ -134,6 +134,11 @@ export class KioskService {
   }
 
   /** Whether `id` is one of `orgId`'s kiosks, added and collected. */
+  /** Whether a kiosk with its token is there, in any organisation: the kiosk's page tells a removed one from another's. */
+  async existsAnywhere(id: string): Promise<boolean> {
+    return (await this.sql.all('SELECT 1 FROM kiosks WHERE id = ? AND token_hash IS NOT NULL', [id])).length > 0;
+  }
+
   async exists(orgId: string, id: string): Promise<boolean> {
     return (await this.sql.all('SELECT 1 FROM kiosks WHERE id = ? AND org_id = ? AND token_hash IS NOT NULL', [id, orgId])).length > 0;
   }

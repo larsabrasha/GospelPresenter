@@ -2,22 +2,12 @@ import { useEffect, useState } from 'react';
 import type { OAuthClientInfo } from '@gp/core';
 import { api } from '../auth/api.ts';
 import { errorText } from '../auth/errors.ts';
-import { OAUTH_RETURN } from '../auth/session.ts';
 import { t } from '../i18n.ts';
-import { signOut } from '../Shell.tsx';
+import { signInAgain } from '../Shell.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
 import { AUTH_SUBMIT, AUTH_TEXT, AuthCard, FormError, TEXT_CHOICE } from './AuthCard.tsx';
 
 type Client = OAuthClientInfo & { redirectUri: string };
-
-/**
- * Signs out and in again, then back to this page: for a sign-in from the last ten minutes, as a key needs, or a
- * session the server has ended.
- */
-function signInAgain() {
-  sessionStorage.setItem(OAUTH_RETURN, location.pathname + location.search);
-  void signOut();
-}
 
 /**
  * `/oauth/authorize` (docs/mcp.md, "OAuth"): an assistant (Claude on claude.ai or a phone) asks to use Gospel Presenter

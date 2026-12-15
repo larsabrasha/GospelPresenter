@@ -345,7 +345,11 @@ nothing, and there is no way out in the app (docs/kiosk.md, "No way out in the a
 
 ### 12. A kiosk's page — `/kiosk/{kioskId}?code={code}` (authenticated; any member) (new in 2.0)
 The page the kiosk's QR code opens. Not signed in: the sign-in, then back here. Signed in but not a member of the
-kiosk's organization: "Be en admin om en inbjudan", and nothing reaches the kiosk. Otherwise, by the kiosk's state:
+kiosk's organization (`GET /api/kiosks/{id}`, a kiosk's name for any member, answers 403): "Be en admin om en
+inbjudan", and nothing reaches the kiosk. A kiosk removed (Koppla från, 404): "Den här kiosken finns inte längre.
+Skanna QR-koden på skärmen igen." No answer at all: "Kunde inte nå kiosken…". A failed open says Skanna QR-koden igen
+above the choice, after Byt presentation too. Closing Inställningar after `/kiosks/add` lands on the start page.
+Otherwise, by the kiosk's state:
 - **Free:** the presentation of today's event nearest in time as one large button, its name and time on it, and
   "Visa fler" under it, which opens the organization's presentations, upcoming first. With no event today, the list
   at once. Choosing one opens it on the kiosk (LIVE-R55), and the phone lands on the controller's live page (§2).
@@ -592,7 +596,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   (LIVE-R50) and reports it again when back. Its session is never ended by LIVE-R42 while its socket is open.
 - **LIVE-R54** While free, the kiosk's QR code links to `/kiosk/{kioskId}?code={code}`, the code 16 random bytes
   (base64url) made by the kiosk, a new one every 2 minutes while it shows it. A code counts for 10 minutes from
-  when it was first shown. The QR code is never shown over a slide.
+  when it was first shown. The QR code is never shown over a slide. The free kiosk's session lists its codes still
+  good, each as the first 16 bytes of its SHA-256 in hex, so the kiosk's page tells at once that a code is too old
+  (§12) and no member learns a code from the list; the kiosk still checks the code itself.
 - **LIVE-R55** A new controller command, `open` (session, presentation, code). The hub forwards it only to a
   kiosk's session, from a member of its organization. A free kiosk takes it only with a code it showed in the
   last 10 minutes; a presenting kiosk takes it from any controller, as any command (LIVE-R48). The presentation
@@ -611,7 +617,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
 - **LIVE-R58** A presenting kiosk whose slide has not changed for 4 hours goes free, as LIVE-R43 lets a screen go.
   A controller that goes away leaves the slide as it is.
 - **LIVE-R59** Starta om (spec 01, AUTH-R22) is sent by the server over the kiosk's live socket (`restart`, never
-  from a controller); the kiosk's app starts again and comes back free.
+  from a controller); the kiosk's app starts again and comes back free. Not on Fasta utgångar yet (Lars,
+  2026-12-15: later, if at all): the server's route and the kiosk's side are there, the Admin's button is not.
 - **LIVE-R60** A kiosk keeps the organization's data on the device and fetches ahead the files of the presentations
   whose event is in the next 7 days, so one of them opens without waiting for its files.
 
@@ -806,8 +813,8 @@ Kiosks (new in 2.0). Setup: kiosk "Kyrksal" added and free, P the presentation o
   shows its QR code again and the sessions list shows "Kyrksal · ledig".
 - **LIVE-A51** Given P presenting on Kyrksal and phone A gone, Then Kyrksal keeps the slide; When phone B scans
   the QR code's link, Then its page offers "Ta kontroll", "Byt presentation" and "Avsluta".
-- **LIVE-A52** Given the policy Aldrig, Then a free Kyrksal shows "Fjärrstyrning är avstängd i församlingens
-  inställningar" in place of its QR code, and an `open` to it is refused.
+- **LIVE-A52** Given the policy Aldrig, Then a free Kyrksal shows "Fjärrstyrning är avstängd i
+  inställningarna" in place of its QR code, and an `open` to it is refused.
 - **LIVE-A53** Given P presenting on Kyrksal, When A goes live from a phone, Then Kyrksal plays it with its sound.
 - **LIVE-A54** Given Kyrksal presenting, When an Admin presses Starta om under Fasta utgångar, Then Kyrksal's app
   starts again and shows its QR code.

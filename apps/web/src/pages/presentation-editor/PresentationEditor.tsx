@@ -61,6 +61,8 @@ export type Presenting = {
   video?: VideoControl;
   owner: { sessionId: string } | null;
   link: LiveLink;
+  /** On a controller of a kiosk's session: ends it, and the kiosk goes free (LIVE-R56). */
+  kioskEnd?: () => void;
 };
 
 /** How long after this window's own write a change of the presentation is taken as its own (a push's round trip). */
@@ -310,6 +312,7 @@ export function PresentationEditor({
           live={live}
           presenting={!!presenting}
           owner={owner}
+          onKioskEnd={presenting?.kioskEnd}
           canStart={startable}
           onStart={start}
           onInfo={() => setInfo(true)}
@@ -332,7 +335,7 @@ export function PresentationEditor({
             return true;
           }}
           live={!!presenting}
-          ends={!!presenting && !!owner}
+          ends={!!presenting && (!!owner || !!presenting.kioskEnd)}
           canStart={startable}
           onStart={start}
           onStep={(delta) => send({ type: 'step', delta })}

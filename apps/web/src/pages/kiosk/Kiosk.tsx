@@ -77,9 +77,9 @@ function restartApp() {
 
 export function Kiosk({ me, live, link, sessionId, playback, player }: { me: Me; live: LiveChannel; link: LiveLink; sessionId: string; playback: Playback; player: Player }) {
   const db = useDb();
-  useLiveOwner(live, link, db, sessionId, playback, me.name);
   const free = useLivePointer(live).presentationId === null;
-  const { code, shown } = useKioskCodes(free);
+  const { code, shown, hashes } = useKioskCodes(free);
+  useLiveOwner(live, link, db, sessionId, playback, me.name, hashes);
   useKioskCommands(live, link, sessionId, shown, restartApp);
   useDisconnected();
   useWakeLock();

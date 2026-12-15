@@ -5,7 +5,7 @@ A computer at the projector that does one thing: shows what someone presents fro
 one clear choice with Visa fler under it, and the phone then controls the kiosk as a remote control. The aim is a
 threshold low enough that anyone who helps on a Sunday can do it with the phone they already know.
 
-Steps 2, 3 and the server's half of step 4 are built (Order of work, below). The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
+Steps 2, 3 and 4 are built (Order of work, below). The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
 AUTH-R20 to AUTH-R22, AUTH-A19 to AUTH-A21, PERM-A3), spec 04 the kiosk as an owner (its concept, §11 and §12,
 LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54).
 
@@ -117,8 +117,8 @@ levels:
 - `end` from a controller, taken only by a kiosk's session, which then goes free rather than off.
 - `restart` from the server, never from a controller: an Admin's Starta om; the kiosk's app starts again, free. The
   server's 200 says only that a socket of the kiosk was there to send it to: one already dead but not yet noticed
-  takes it too. So Fasta utgångar shows "Startar om…" until the kiosk's session comes back under a new id, and
-  "Kiosken svarade inte" if it has not within a minute (step 4's Admin pages; not built).
+  takes it too. So Fasta utgångar is to show "Startar om…" until the kiosk's session comes back under a new id, and
+  "Kiosken svarade inte" if it has not within a minute; the button waits (Lars, 2026-12-15), see step 4.
 - The organisation's policy for remote control holds for kiosks too (Lars, 2026-12-15): under "Presentatören
   väljer" and "Alltid" a kiosk always allows it, since its window has no one to switch it on; under "Aldrig" no
   phone controls a kiosk, and the kiosk shows, in place of its QR code, that remote control is off in the
@@ -159,8 +159,18 @@ levels:
    server's half built 2026-12-15: the kiosk's sockets (poke, live) over its token; its session free with no
    presentation and `kiosk` set to its id, which is also how Fasta utgångar will show it online; `open` and `end`
    from a controller, relayed as `open-command` and `free`; `free` too after 4 hours on one slide; Starta om as
-   `restart` (`POST /api/kiosks/{id}/restart`); Koppla från closes its sockets. Not built: the phone's page, the
-   Admin's pages, and the kiosk's own side (step 3).
+   `restart` (`POST /api/kiosks/{id}/restart`); Koppla från closes its sockets. The pages built 2026-12-15
+   (`apps/web/src/pages/kiosk/`): the kiosk's page `/kiosk/{id}?code=` (KioskControl) with the choice (`kioskChoice`
+   in the core: today's nearest in time, else the list), which sends `open` and lands on the controller's live page
+   once the kiosk shows it, or says Skanna QR-koden igen after 5 s; while it presents, Ta kontroll, Byt presentation
+   and Avsluta. The free kiosk's session lists its codes hashed (LIVE-R54), so the page knows at once that a code is
+   too old. A member reads a kiosk's name at `GET /api/kiosks/{id}` (403 for another organisation's: not a member; 404 for one removed).
+   The controller's bar has Avsluta on a kiosk's session. `/kiosks/add?qr=` (KioskClaim) names and adds a kiosk from
+   its QR code; a sign-in comes back to either page. Fasta utgångar lists the kiosks with the screens, Online while
+   their session is, with Lägg till kiosk (the six digits) and a dialog per kiosk: Byt namn and Koppla från.
+   Starta om is left out of the dialog for now (Lars, 2026-12-15: later, if at all); the server's route and the
+   kiosk's side are built and tested, so adding it is the button and its "Startar om…" line. Not built: a Superadmin's session lists showing
+   kiosks, and the sessions list's "{name} · ledig".
 5. The Linux image's script and the BIOS steps, tried on the ProDesk.
 6. An e2e spec that adds a kiosk, opens today's presentation from a phone, controls it and ends it, and its row in
    [scenarios.md](scenarios.md).

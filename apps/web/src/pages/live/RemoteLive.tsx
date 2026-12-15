@@ -10,6 +10,7 @@ import { useToast } from '../../ui/Toast.tsx';
 import { PresentationEditor } from '../presentation-editor/PresentationEditor.tsx';
 import { RemoteBanner } from './RemoteBanner.tsx';
 import { holdNewBuild } from '../../newBuild.ts';
+import { navigate } from '../../ui/router.ts';
 import { CloudOffIcon } from '../../ui/icons.tsx';
 
 /**
@@ -71,7 +72,7 @@ export function RemoteLive({ id, role, link, ownSessionId, wanted }: { id: strin
     );
   }
   if (!chosen.remote) return notReady(t('remote.off'));
-  return <ControlledLive key={chosen.id} id={id} role={role} link={link} sessionId={chosen.id} />;
+  return <ControlledLive key={chosen.id} id={id} role={role} link={link} sessionId={chosen.id} kiosk={!!chosen.kiosk} />;
 }
 
 /** Nothing to control yet: the presentation's bar is not there, so this page has its own way back. */
@@ -87,12 +88,19 @@ function Waiting({ children }: { children: ReactNode }) {
   );
 }
 
-function ControlledLive({ id, role, link, sessionId }: { id: string; role: Role; link: LiveLink; sessionId: string }) {
+function ControlledLive({ id, role, link, sessionId, kiosk }: { id: string; role: Role; link: LiveLink; sessionId: string; kiosk: boolean }) {
   const toast = useToast();
   const control = useMemo(() => new RemoteControl(link, sessionId, () => toast(t('remote.unconfirmed'), 'warning')), [link, sessionId, toast]);
   const audio = useMemo(() => new RemoteAudio(link, sessionId), [link, sessionId]);
   const video = useMemo(() => new RemoteVideo(link, sessionId), [link, sessionId]);
   useEffect(() => () => control.dispose(), [control]);
   useEffect(holdNewBuild, []); // a reload would drop the session this window drives
-  return <PresentationEditor id={id} role={role} live={control} presenting={{ audio, video, owner: null, link }} />;
+  // A kiosk's session ends from here (LIVE-R56): the kiosk goes free, and the phone to the start page.
+  const kioskEnd = kiosk
+    ? () => {
+        link.end(sessionId);
+        navigate({ page: 'presentations' });
+      }
+    : undefined;
+  return <PresentationEditor id={id} role={role} live={control} presenting={{ audio, video, owner: null, link, kioskEnd }} />;
 }

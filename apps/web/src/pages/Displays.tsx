@@ -14,7 +14,8 @@ import { deleteAsk, Dialog, DialogButtons, useConfirm } from '../ui/Dialog.tsx';
 import { FloatingInput } from '../ui/Floating.tsx';
 import { ACTION_ROW, DANGER_ROW, Group } from '../ui/Group.tsx';
 import { ArrowDownTrayIcon, PlusIcon, QrCodeIcon, ScreenIcon } from '../ui/icons.tsx';
-import { RowChevron } from '../ui/List.tsx';
+import { OutputRow } from './OutputRow.tsx';
+import { KioskAddForm, KioskDialog, kioskSessions, useKiosks } from './kiosk/KioskAdmin.tsx';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
 import { href } from '../ui/router.ts';
 import { useToast } from '../ui/Toast.tsx';
@@ -142,41 +143,26 @@ async function copyLink(url: string, done: () => void) {
   if (await copyText(url)) done();
 }
 
-/** An output's row: its kind's icon, its name and a line under it, its status at the end; a tap opens its link. */
-function OutputRow({ icon, name, line, status, live, label, onOpen }: { icon: ReactNode; name: string; line?: string | null; status: string; live: boolean; label: string; onOpen: () => void }) {
-  return (
-    <li aria-label={name}>
-      <AppButton variant="plain" aria-label={label} className="flex items-center gap-3 w-full px-4 min-h-12 py-2 text-left cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]" onClick={onOpen}>
-        <span className={`shrink-0 ${live ? 'text-green-500' : 'text-stone-300 dark:text-stone-600'}`}>{icon}</span>
-        <span className="flex-1 min-w-0">
-          <span className="block truncate">{name}</span>
-          {line && <span className="block text-xs text-stone-500 dark:text-stone-400 truncate">{line}</span>}
-        </span>
-        <span className={`text-sm ${live ? 'text-green-600 dark:text-green-400' : 'text-stone-400 dark:text-stone-500'}`}>{status}</span>
-        <RowChevron />
-      </AppButton>
-    </li>
-  );
-}
-
 /**
  * A group of outputs with its row that adds one; empty, the row alone, as iOS's Settings has it (Lars, 2026-11-07).
  * An empty list is left out, else the group's hairline between its children drew one over the row (Lars, 2026-12-13).
  */
-function OutputGroup({ title, label, add, onAdd, children }: { title: string; label: string; add: string; onAdd: () => void; children: ReactNode }) {
+function OutputGroup({ title, label, adds, footer, children }: { title: string; label: string; adds: { text: string; onAdd: () => void }[]; footer?: string; children: ReactNode }) {
   return (
-    <Group title={title}>
+    <Group title={title} footer={footer}>
       {Children.count(children) > 0 && (
         <ul aria-label={label} className="flex flex-col [&>li+li]:border-t-[0.5px] [&>li+li]:border-separator">
           {children}
         </ul>
       )}
-      <AppButton variant="plain" className={ACTION_ROW} onClick={onAdd}>
-        <span className="flex items-center gap-2">
-          <PlusIcon className="size-4" />
-          {add}
-        </span>
-      </AppButton>
+      {adds.map((a) => (
+        <AppButton key={a.text} variant="plain" className={ACTION_ROW} onClick={a.onAdd}>
+          <span className="flex items-center gap-2">
+            <PlusIcon className="size-4" />
+            {a.text}
+          </span>
+        </AppButton>
+      ))}
     </Group>
   );
 }
@@ -201,6 +187,12 @@ export function Displays({ link }: { link: LiveLink }) {
   const base = useServerBase();
   const [creating, setCreating] = useState<Display['kind'] | null>(null);
   const [showing, setShowing] = useState<Display | null>(null);
+  // The kiosks are the server's, not the database's (spec 01 AUTH-R22): online while their session is (LIVE-R53).
+  const { kiosks, reload } = useKiosks(sessions);
+  const [addingKiosk, setAddingKiosk] = useState(false);
+  // The open kiosk by id, read from the list, so a rename shows in its dialog once the list is fetched again.
+  const [kioskId, setKioskId] = useState<string | null>(null);
+  const kiosk = kiosks?.find((k) => k.id === kioskId);
 
   /** The session sending to a public output, if one is, and how many watch it. */
   const status = (d: Display) => {
@@ -227,7 +219,16 @@ export function Displays({ link }: { link: LiveLink }) {
       {!all && <div className="loading-line px-7 py-4 text-stone-400">{loadingText()}</div>}
       {all && (
         <>
-          <OutputGroup title={t('screens.title')} label={t('screens.title')} add={t('screens.addTitle')} onAdd={() => setCreating('screen')}>
+          <OutputGroup
+            title={t('screens.title')}
+            label={t('screens.title')}
+            adds={[
+              { text: t('screens.addTitle'), onAdd: () => setCreating('screen') },
+              { text: t('kiosk.admin.addTitle'), onAdd: () => setAddingKiosk(true) },
+            ]}
+            // What a kiosk is, under the group, as iOS's Settings explains a group (Lars, 2026-12-15: not everyone knows).
+            footer={t('kiosk.admin.explain')}
+          >
             {screens?.map((d) => {
               const on = online.includes(d.id);
               return (
@@ -242,8 +243,23 @@ export function Displays({ link }: { link: LiveLink }) {
                 />
               );
             })}
+            {kiosks?.map((k) => {
+              const on = kioskSessions(sessions, k.id).length > 0;
+              return (
+                <OutputRow
+                  key={k.id}
+                  icon={<ScreenIcon className="size-5" offline={known && !on} />}
+                  name={k.name}
+                  line={t('kiosk.admin.kind')}
+                  status={!known ? '' : on ? t('screens.online') : t('screens.offline')}
+                  live={on}
+                  label={t('kiosk.admin.open', { name: k.name })}
+                  onOpen={() => setKioskId(k.id)}
+                />
+              );
+            })}
           </OutputGroup>
-          <OutputGroup title={t('displays.public')} label={t('displays.public')} add={t('displays.create')} onAdd={() => setCreating('public')}>
+          <OutputGroup title={t('displays.public')} label={t('displays.public')} adds={[{ text: t('displays.create'), onAdd: () => setCreating('public') }]}>
             {displays?.map((d) => {
               const { sending, viewers } = status(d);
               return (
@@ -271,6 +287,19 @@ export function Displays({ link }: { link: LiveLink }) {
           }}
         />
       )}
+      {addingKiosk && (
+        <Dialog title={t('kiosk.admin.addTitle')} onClose={() => setAddingKiosk(false)} maxWidthClass="max-w-lg">
+          <KioskAddForm
+            onAdded={(k) => {
+              setAddingKiosk(false);
+              reload();
+              toast(t('kiosk.admin.added', { name: k.name }));
+            }}
+            onCancel={() => setAddingKiosk(false)}
+          />
+        </Dialog>
+      )}
+      {kiosk && <KioskDialog key={kiosk.id} kiosk={kiosk} sessions={sessions} onChanged={reload} onClose={() => setKioskId(null)} />}
       {showing && (
         <LinkDialog
           title={showing.name}

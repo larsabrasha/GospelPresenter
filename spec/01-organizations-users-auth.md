@@ -710,8 +710,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   (Koppla från), a Superadmin ends it, or the organization is deleted; then its next request gets 401, its
   sockets are closed at once, and the kiosk shows Anslut till Gospel Presenter again.
 - **AUTH-R22** Fasta utgångar lists the organization's kiosks with name, Online or Offline, and when each was
-  last used (written at most every 5 minutes). Renaming, Starta om (spec 04, LIVE-R59) and Koppla från need
-  ManageRemoteDisplays; Koppla från asks first. Starta om of a kiosk that is not connected is refused: "Kiosken är
+  last used (written at most every 5 minutes). Renaming, Starta om (spec 04, LIVE-R59; not on the page yet) and
+  Koppla från need ManageRemoteDisplays; Koppla från asks first. Starta om of a kiosk that is not connected is refused: "Kiosken är
   inte ansluten just nu". A Superadmin's session lists show a kiosk as Kiosk, with Logga ut.
 
 **Super admin views**
@@ -884,8 +884,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   LIVE-A47), and Fasta utgångar lists Kyrksal as Online.
 - **AUTH-A20** Given a kiosk's QR code to add it, when a User (not an Admin) opens it, then the page says that
   only an Admin can add a kiosk, and nothing is added.
-- **AUTH-A21** Given kiosk Kyrksal, when an Admin presses Koppla från and confirms, then the kiosk shows Koppla
-  till församling within 3 s, Kyrksal is gone from Fasta utgångar, and a request with its old token gets 401.
+- **AUTH-A21** Given kiosk Kyrksal, when an Admin presses Koppla från and confirms, then the kiosk shows Anslut
+  till Gospel Presenter within 3 s, Kyrksal is gone from Fasta utgångar, and a request with its old token gets 401.
 - **PERM-A3** Given a kiosk's token, when it pushes a song's rename, then the server refuses it and nothing
   changes; when it pushes a CCLI record with collection on, then the record is kept; when it asks for the
   account or the users, then it gets 403.

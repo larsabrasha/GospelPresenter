@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, OutputApp } from './App.tsx';
-import { OAUTH_RETURN, storedSession, workerSession } from './auth/session.ts';
+import { SIGN_IN_RETURN, storedSession, workerSession } from './auth/session.ts';
 import { Boot, REPAIR_KEY } from './Boot.tsx';
 import { CrashGuard, errorMessage, Stopped } from './Stopped.tsx';
 import { Starting } from './pages/AuthCard.tsx';
@@ -159,8 +159,8 @@ else if (route.page === 'watch') {
     clearTimeout(slow);
   }
 } else {
-  // An assistant's question to someone signed out: they sign in, and Boot comes back to it.
-  if (route.page === 'oauthAllow') sessionStorage.setItem(OAUTH_RETURN, location.pathname + location.search);
+  // An assistant's question, or a kiosk's QR code, to someone signed out: they sign in, and Boot comes back to it.
+  if (route.page === 'oauthAllow' || route.page === 'kiosk' || route.page === 'kioskAdd') sessionStorage.setItem(SIGN_IN_RETURN, location.pathname + location.search);
   root.render(
     <StrictMode>
       <Boot boot={route.page === 'invite' ? { invite: route.token } : route.page === 'signedIn' ? { signedIn: true } : { error: route.page === 'signIn' ? route.error : null }} />
