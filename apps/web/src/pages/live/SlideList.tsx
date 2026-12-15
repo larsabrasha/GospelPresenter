@@ -190,9 +190,12 @@ export function SlideList({
         // A column, so the footer (a phone's offline and Fjärrstyrning lines) stands at the foot of the page when the
         // items are few, and after them when they are many; never floating over them (Lars, 2026-11-02). On a phone the
         // room at the foot is more than the floating + takes, so the last item's … scrolls clear of it (Lars, 2026-11-04).
-        className={`${wide ? 'elevated' : ''} relative flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col px-4 lg:px-6 pb-safe-28 lg:pb-safe-12 max-lg:landscape:pt-3 bg-ground`}
+        className={`${wide ? 'elevated' : ''} relative flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col px-4 lg:px-6 pb-safe-28 lg:pb-safe-12 bg-ground`}
         data-testid={wide ? 'live-slides' : 'live-order'}
       >
+        {/* A phone lying down: room above the first item that scrolls away. Not the list's padding: a sticky row stops
+            inside that, and the slides under it showed through above it (Lars, 2026-12-15). */}
+        <div className="hidden max-lg:landscape:block h-3 shrink-0" />
         {header}
         {!items.length && (
           <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12 select-none">

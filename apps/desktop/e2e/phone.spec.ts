@@ -387,3 +387,26 @@ test('on a phone an item opened stays open when another is opened', async () => 
   await expect(liveOrder.getByRole('button', { name: 'Sång A 1', exact: true })).toBeAttached();
   await expect(liveOrder.getByRole('button', { name: 'Sång B 1', exact: true })).toBeAttached();
 });
+
+test("on a phone lying down an opened item's row sticks flush with the list's top, so no slide shows above it", async () => {
+  // Arrange: a song of four parts, opened, on a phone lying down.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett'], ['Verse 2', 'A två'], ['Verse 3', 'A tre'], ['Verse 4', 'A fyra']]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A']);
+  await page.setViewportSize({ width: 932, height: 430 });
+  await page.reload();
+  const liveOrder = page.getByTestId('live-order');
+  await liveOrder.getByRole('button', { name: 'Sång A', exact: true }).click();
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 4', exact: true })).toBeAttached();
+
+  // Act: the list scrolled past the song's first slides.
+  await liveOrder.evaluate((el) => el.scrollTo(0, 400));
+
+  // Assert: the row's backing starts at the list's top, with no gap for the slides under it to show through.
+  const top = (await liveOrder.boundingBox())!.y;
+  const heading = (await liveOrder.locator('[data-heading]').first().boundingBox())!;
+  expect(heading.y).toBeLessThanOrEqual(top);
+});
