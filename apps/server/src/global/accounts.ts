@@ -5,6 +5,7 @@ import { CalendarFeedService } from './calendar-feeds.ts';
 import { DebugService } from './debug.ts';
 import { EmailService } from './emails.ts';
 import { InvitationService } from './invitations.ts';
+import { KioskService } from './kiosks.ts';
 import { LegacyUserService } from './legacy-users.ts';
 import { LoginService } from './logins.ts';
 import { McpKeyService } from './mcp-keys.ts';
@@ -58,6 +59,8 @@ export class Accounts {
   readonly oauth: OAuthService;
   /** Calendar feeds: a member's own links and an organisation's public one (docs/planning.md, "Calendar feeds"). */
   readonly calendarFeeds: CalendarFeedService;
+  /** Kiosks: devices of an organisation that present, and no members (docs/kiosk.md). */
+  readonly kiosks: KioskService;
   readonly desktopOwner: DesktopOwnerService;
   /** Debug servers and tests only. */
   readonly debug: DebugService;
@@ -82,6 +85,7 @@ export class Accounts {
     this.mcpKeys = new McpKeyService(sql, now);
     this.oauth = new OAuthService(sql, now);
     this.calendarFeeds = new CalendarFeedService(sql, now);
+    this.kiosks = new KioskService(sql, now);
     this.desktopOwner = new DesktopOwnerService(sql, this.members);
     this.debug = new DebugService(sql, now, this.members);
   }

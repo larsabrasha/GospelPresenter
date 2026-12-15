@@ -304,6 +304,8 @@ export class MemberService {
       ['DELETE FROM screens WHERE org_id = ?', [orgId]],
       ['DELETE FROM screen_tokens WHERE org_id = ?', [orgId]],
       ['DELETE FROM play_tokens WHERE org_id = ?', [orgId]],
+      ['DELETE FROM kiosk_codes WHERE kiosk_id IN (SELECT id FROM kiosks WHERE org_id = ?)', [orgId]],
+      ['DELETE FROM kiosks WHERE org_id = ?', [orgId]],
       ['UPDATE users SET last_org_id = NULL WHERE last_org_id = ?', [orgId]],
       ['DELETE FROM orgs WHERE id = ?', [orgId]],
     ]);

@@ -477,7 +477,7 @@ worker.all('*', async (c) => {
   const { accounts, auth } = await globals(c.env);
   // With the execution context, so work after an answer (a mail) is kept alive with waitUntil.
   if (!orgPaths.some((p) => c.req.path.startsWith(p))) return auth.fetch(c.req.raw, c.env, c.executionCtx);
-  const caller = await authenticate(c.req.raw, accounts);
+  const caller = await authenticate(c.req.raw, accounts, { kiosk: !SOCKET_PATHS.includes(c.req.path) }); // a kiosk: no socket yet (docs/kiosk.md)
   if (caller instanceof Response) return caller;
   // A video's play token ends with the session (`x-session`).
   return toOrg(c, caller.orgId, { 'x-user': caller.ctx.userId, 'x-session': caller.sessionId, 'x-role': caller.ctx.role, 'x-org': caller.orgId });

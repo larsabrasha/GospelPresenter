@@ -8,6 +8,7 @@ import { MutationError, type MutatorCtx } from './mutation.ts';
 import { getMutator, runMutator } from './mutators/registry.ts';
 import type { Tx } from './mutators/base.ts';
 import { orgSchemaPlan, schemaMetaDdl, schemaStateSql } from './org-schema.ts';
+import { mayRun } from './permissions.ts';
 import * as schema from './schema.ts';
 import { runSyncCommand, SYNC_COMMANDS } from './sync-commands.ts';
 import { syncStepView } from './sync-driver.ts';
@@ -71,6 +72,7 @@ async function runMutatorCommand(name: string, args: unknown, ctx: MutatorCtx | 
   const mutator = getMutator(name);
   if (!mutator) throw new MutationError('unknown-mutator', `no mutator ${name}`);
   if (!ctx) throw new MutationError('forbidden', `${name} needs a caller`);
+  if (!mayRun(ctx.role, name)) throw new MutationError('forbidden', `${ctx.role} may not run ${name}`);
   try {
     await runMutator(mutator, drizzleOver(sql), args, ctx);
   } catch (e) {

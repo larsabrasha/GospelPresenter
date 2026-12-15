@@ -39,7 +39,7 @@ export const recordCcliUseArgs = z.object({
  * as they were shown. Anyone who presents may record; only admins see the report.
  */
 export async function recordCcliUse(tx: Tx, a: z.output<typeof recordCcliUseArgs>, ctx: MutatorCtx) {
-  requirePermission(ctx, 'ManagePresentations');
+  requirePermission(ctx, 'Present');
   if (!a.ccli || !(await ccliCollectionOn(tx))) return;
   await tx
     .insert(ccliEntries)

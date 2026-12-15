@@ -11,6 +11,7 @@ import { calendarFeedRoutes } from './calendar-feed-routes.ts';
 import { clientErrorRoutes } from './client-error-routes.ts';
 import { debugRoutes } from './debug-routes.ts';
 import { invitationRoutes } from './invitation-routes.ts';
+import { kioskRoutes } from './kiosk-routes.ts';
 import { authKit, type AuthDeps } from './kit.ts';
 import { loginRoutes } from './login-routes.ts';
 import { mcpKeyRoutes } from './mcp-key-routes.ts';
@@ -40,6 +41,7 @@ export function authRoutes(deps: AuthDeps) {
   accountRoutes(app, kit);
   userRoutes(app, kit);
   mcpKeyRoutes(app, kit);
+  kioskRoutes(app, kit);
   calendarFeedRoutes(app, kit);
   oauthRoutes(app, kit);
   invitationRoutes(app, kit);

@@ -416,6 +416,8 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('global database, %
     'host_owner',
     'invitations',
     'invites',
+    'kiosk_codes',
+    'kiosks',
     'login_flows',
     'mcp_keys',
     'memberships',

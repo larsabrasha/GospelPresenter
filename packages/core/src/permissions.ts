@@ -3,16 +3,18 @@
 
 /**
  * The role a caller acts with: their membership's (`MemberRole`), or `superAdmin` while a Superadmin has
- * superadminläge on (docs/accounts-and-roles.md).
+ * superadminläge on (docs/accounts-and-roles.md), or `kiosk` for a kiosk's token, which is no member (PERM-R11).
  */
-export type Role = 'user' | 'admin' | 'superAdmin';
+export type Role = 'user' | 'admin' | 'superAdmin' | 'kiosk';
 
 /** The roles a membership can have. */
-export type MemberRole = Exclude<Role, 'superAdmin'>;
+export type MemberRole = Exclude<Role, 'superAdmin' | 'kiosk'>;
 
 export type Permission =
   | 'ViewPresentations'
   | 'ManagePresentations'
+  /** Owning a live session and recording a song shown for the CCLI report: every member's, and a kiosk's (PERM-R11). */
+  | 'Present'
   | 'ViewSongs'
   | 'ManageSongs'
   | 'ViewTemplates'
@@ -40,7 +42,7 @@ export type Permission =
   | 'ManageCcliReport'
   | 'ManageOrganizations';
 
-const everyone: Permission[] = ['ViewPresentations', 'ManagePresentations', 'ViewTemplates', 'ViewSongs', 'ManageSongs', 'ViewBibles', 'ViewThemes', 'ViewImages', 'ManageImages', 'ViewAudios', 'ManageAudios', 'ViewVideos', 'ManageVideos', 'ViewOverlays', 'ManageOverlays', 'ViewEvents', 'ManageEvents'];
+const everyone: Permission[] = ['ViewPresentations', 'ManagePresentations', 'Present','ViewTemplates', 'ViewSongs', 'ManageSongs', 'ViewBibles', 'ViewThemes', 'ViewImages', 'ManageImages', 'ViewAudios', 'ManageAudios', 'ViewVideos', 'ManageVideos', 'ViewOverlays', 'ManageOverlays', 'ViewEvents', 'ManageEvents'];
 /**
  * Importing and deleting Bibles, and making and editing templates, is for admins (D24); everyone uses them.
  * The organisation's settings (remote control, CCLI collection) and the CCLI report are for admins too (SONG-R4, 02 Q11),
@@ -64,7 +66,20 @@ const grants: Record<Role, ReadonlySet<Permission>> = {
   user: new Set(everyone),
   admin: new Set(admin),
   superAdmin: new Set([...admin, 'ManageOrganizations']),
+  // What presenting reads, and presenting itself; nothing it could change (PERM-R11).
+  kiosk: new Set(['ViewPresentations', 'ViewSongs', 'ViewBibles', 'ViewThemes', 'ViewImages', 'ViewAudios', 'ViewVideos', 'ViewOverlays', 'ViewEvents', 'Present']),
 };
+
+/** The one mutator a kiosk may run (PERM-R11): the window that presents records a song shown (SONG-R51). */
+const KIOSK_MUTATORS: ReadonlySet<string> = new Set(['recordCcliUse']);
+
+/**
+ * Whether `role` may run the mutator `name` at all, before the mutator checks its own permission: a kiosk only the
+ * one it needs to present, so no mutator that forgets a check lets it change anything (PERM-R11).
+ */
+export function mayRun(role: Role, name: string): boolean {
+  return role !== 'kiosk' || KIOSK_MUTATORS.has(name);
+}
 
 /**
  * The permission policy: a pure function, used by mutators on both ends, by

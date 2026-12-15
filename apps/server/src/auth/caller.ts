@@ -1,6 +1,7 @@
 // Who is calling: the credentials a request carries and the session they name.
-import type { AuthError, MutatorCtx } from '@gp/core';
+import { KIOSK_TOKEN_PREFIX, type AuthError, type MutatorCtx } from '@gp/core';
 import type { Accounts } from '../global/index.ts';
+import type { KioskCaller } from '../global/kiosks.ts';
 
 export interface Caller {
   orgId: string;
@@ -10,6 +11,8 @@ export interface Caller {
   signedInAt: number;
   /** The session was made by pairing at a desktop host, not by the user signing in. */
   paired: boolean;
+  /** A kiosk's token, not a person's session (PERM-R11): `ctx.userId` is then the kiosk's id. */
+  kiosk?: KioskCaller;
 }
 
 /** The WebSocket subprotocol a poke socket is answered with; the others carry credentials. */
@@ -37,12 +40,24 @@ export function credentials(req: Request): { token: string | null; device: strin
 const refuse = (status: 401 | 403, error: AuthError) => Response.json({ error }, { status });
 
 /**
+ * A kiosk's token (PERM-R11): it acts with the role `kiosk` in its organisation, and only where `allowed`, the routes
+ * presenting needs; anywhere else, a person's API, it is refused. One disconnected gets 401 (AUTH-R21).
+ */
+async function kioskCaller(token: string, accounts: Accounts, allowed: boolean): Promise<Caller | Response> {
+  const k = await accounts.kiosks.authenticate(token);
+  if (!k) return refuse(401, 'unauthenticated');
+  if (!allowed) return refuse(403, 'forbidden');
+  return { orgId: k.orgId, sessionId: k.kioskId, ctx: { userId: k.kioskId, role: 'kiosk' }, signedInAt: k.createdAt, paired: false, kiosk: k };
+}
+
+/**
  * Who is calling: a session that exists, is not revoked or idle too long,
  * and whose user is still a member of its organisation, with the role read
  * now (D22). The organisation is the session's, never the client's (SYNC-R1).
  */
-export async function authenticate(req: Request, accounts: Accounts): Promise<Caller | Response> {
+export async function authenticate(req: Request, accounts: Accounts, opts: { kiosk?: boolean } = {}): Promise<Caller | Response> {
   const { token } = credentials(req);
+  if (token?.startsWith(KIOSK_TOKEN_PREFIX)) return kioskCaller(token, accounts, !!opts.kiosk);
   const s = token ? await accounts.members.session(token) : null;
   if (!s) return refuse(401, 'unauthenticated');
   if (!s.role) return refuse(403, 'not-a-member');

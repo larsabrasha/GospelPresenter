@@ -4,7 +4,7 @@ import { schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 17;
+export const GLOBAL_SCHEMA_VERSION = 18;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -250,6 +250,19 @@ const feedCalendarsDdl = [`ALTER TABLE calendar_feeds ADD COLUMN calendars TEXT`
  */
 const sessionSignInDdl = [`ALTER TABLE sessions ADD COLUMN sign_in_id TEXT`];
 
+/**
+ * Version 18: kiosks (spec 01 "Kiosk", AUTH-R20), devices of an organisation and no members. A kiosk's token is null
+ * until the kiosk collects it, once. A code waits in `kiosk_codes` under the hash of the kiosk's own id, with the
+ * six digits and the QR token it shows, until an Admin claims it (`kiosk_id`) and the kiosk collects its token.
+ */
+const kiosksDdl = [
+  `CREATE TABLE IF NOT EXISTS kiosks (id TEXT PRIMARY KEY NOT NULL, org_id TEXT NOT NULL, name TEXT NOT NULL, token_hash TEXT UNIQUE,
+     created_by TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS kiosks_org ON kiosks (org_id)`,
+  `CREATE TABLE IF NOT EXISTS kiosk_codes (id_hash TEXT PRIMARY KEY NOT NULL, code TEXT NOT NULL UNIQUE, qr TEXT NOT NULL UNIQUE,
+     expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, kiosk_id TEXT)`,
+];
+
 const globalDdl = [
   membershipsDdl,
   ...accountDdl,
@@ -264,6 +277,7 @@ const globalDdl = [
   ...publicLimitsDdl,
   ...feedCalendarsDdl,
   ...sessionSignInDdl,
+  ...kiosksDdl,
 ];
 
 const globalMigrations: Record<number, string[]> = {
@@ -331,6 +345,8 @@ const globalMigrations: Record<number, string[]> = {
   16: feedCalendarsDdl,
   // The sign-in a session belongs to, for Inloggade enheter.
   17: sessionSignInDdl,
+  // Kiosks.
+  18: kiosksDdl,
 };
 
 /**

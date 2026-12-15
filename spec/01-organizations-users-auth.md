@@ -703,8 +703,9 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   (spec 04, LIVE-R28). An Admin (ManageRemoteDisplays) claims it by scanning the QR code or typing the digits,
   signed in, and names it; the kiosk's next ask gets its token, once. Claiming needs a sign-in of the Admin's own
   from the last 10 minutes, as making an Admin does (`reauth-required` otherwise; Lars, 2026-12-15): a kiosk's token
-  outlives every session, so a stolen session must not be able to leave one behind that survives Logga ut överallt. A wrong code counts against the address
-  with the other pairing codes, and five wrong guesses kill a code.
+  outlives every session, so a stolen session must not be able to leave one behind that survives Logga ut överallt. A wrong code counts against the address,
+  the user and the organization, as a temporary screen's does (LIVE-R28; 20 in 15 minutes). A wrong guess kills no
+  code: unlike the desktop host's one pairing code, a claim does not say which kiosk it meant.
 - **AUTH-R21** A kiosk's token has no idle limit and no expiry. It ends only when an Admin disconnects the kiosk
   (Koppla från), a Superadmin ends it, or the organization is deleted; then its next request gets 401, its
   sockets are closed at once, and the kiosk shows Koppla till församling again.

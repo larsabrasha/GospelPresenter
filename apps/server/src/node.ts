@@ -370,7 +370,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     }, media),
   );
   const resolveCaller = async (c: Context) => {
-    const caller = await authenticate(c.req.raw, accounts);
+    const caller = await authenticate(c.req.raw, accounts, { kiosk: true }); // the organisation's routes, a kiosk's too (PERM-R11)
     if (caller instanceof Response) return caller;
     return { caller, org: openOrg(caller.orgId) };
   };

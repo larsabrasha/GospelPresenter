@@ -135,7 +135,11 @@ levels:
 
 1. Spec 01 and spec 04: the kiosk as a device and its role, the commands, the states (written 2026-12-15).
 2. The server and the core: the kiosks' table, adding one by code, the `kiosk` role (refused mutations, the CCLI
-   record allowed), disconnecting; tests on the three adapters.
+   record allowed), disconnecting; tests on the three adapters. Built 2026-12-15 (global schema 18, `Present` beside
+   `ManagePresentations` for owning a session and the CCLI record, the routes `/api/kiosk/start`, `/api/kiosk/me` and
+   `/api/kiosks`). A kiosk's token reaches the organisation's routes over HTTP only: its sockets (poke, live) come
+   with step 4, with the online state, Starta om and a disconnect that closes them; a Superadmin's session lists do
+   not show kiosks yet.
 3. The desktop app's kiosk mode and its four states.
 4. The protocol (`open`, `end` from a controller, the free session) and the phone's page with the choice.
 5. The Linux image's script and the BIOS steps, tried on the ProDesk.
