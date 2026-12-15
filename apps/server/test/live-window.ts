@@ -13,8 +13,13 @@ export class Window {
     });
   }
 
-  static async open(h: Harness, org: string, user: string): Promise<Window> {
-    const ws = new WebSocket(h.url.replace(/^http/, 'ws') + '/api/live/socket', pokeProtocols(h, org, user));
+  static open(h: Harness, org: string, user: string): Promise<Window> {
+    return Window.openWith(h, pokeProtocols(h, org, user));
+  }
+
+  /** A socket opened with these credentials (a kiosk's token, say). */
+  static async openWith(h: Harness, protocols: string[]): Promise<Window> {
+    const ws = new WebSocket(h.url.replace(/^http/, 'ws') + '/api/live/socket', protocols);
     const w = new Window(ws);
     await new Promise<void>((resolve, reject) => {
       ws.addEventListener('open', () => resolve());

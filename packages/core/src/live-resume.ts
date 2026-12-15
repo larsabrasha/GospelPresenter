@@ -29,13 +29,14 @@ export function mayRejoin(away: AwayScreen, now: number, sessionLive: boolean, b
  * the device), while the server still has it and its owner is gone, and only when this window owns another
  * (`ownId`). Null otherwise.
  */
-export function resumableSession(sessions: LiveSessionInfo[], lastOwned: string | null, ownId: string): LiveSessionInfo | null {
+export function resumableSession(sessions: LiveSessionInfo[], lastOwned: string | null, ownId: string): (LiveSessionInfo & { presentationId: string }) | null {
   if (!lastOwned || lastOwned === ownId) return null;
-  return sessions.find((s) => s.id === lastOwned && !s.ownerOnline) ?? null;
+  // A kiosk's session is the kiosk's to go on with, never a person's window's (LIVE-R53).
+  return sessions.find((s): s is LiveSessionInfo & { presentationId: string } => s.id === lastOwned && !s.ownerOnline && !s.kiosk && s.presentationId !== null) ?? null;
 }
 
 /** Where a resumed session goes on (LIVE-R50): the slide it showed, its outputs, under its own id, so no output asks "Ta över" (LIVE-R23). */
-export function resumedSession(s: LiveSessionInfo): { sessionId: string; pointer: LivePointer; outputs: string[] } {
+export function resumedSession(s: LiveSessionInfo & { presentationId: string }): { sessionId: string; pointer: LivePointer; outputs: string[] } {
   const { itemId, partIndex, black, overlayId, rev } = s.pointer;
   return {
     sessionId: s.id,

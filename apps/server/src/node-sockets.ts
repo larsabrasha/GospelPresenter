@@ -72,7 +72,7 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
     const request = new Request(url, { headers });
     if (deps.pairing && !(await deviceOf(request, accounts, deps.pairing))) return void socket.destroy();
-    const caller = await authenticate(request, accounts);
+    const caller = await authenticate(request, accounts, { kiosk: true }); // a kiosk owns its session (LIVE-R53)
     if (caller instanceof Response) return void socket.destroy();
     const org = deps.openOrg(caller.orgId);
     if (url.pathname === '/api/live/socket') {
@@ -109,8 +109,12 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
       upgrade(req, socket, head).catch(() => socket.destroy());
     },
-    /** Checks `userId`'s live sockets in `orgId` at once: they were signed out, removed or given another role. */
-    async recheckUser(orgId: string, userId: string) {
+    /**
+     * Checks `userId`'s live sockets in `orgId` at once: they were signed out, removed or given another role, or the
+     * kiosk was disconnected. `restart`: a kiosk's Starta om (LIVE-R59), sent to its sockets instead.
+     */
+    async recheckUser(orgId: string, userId: string, restart = false) {
+      if (restart) return void (await deps.openOrg(orgId).queue.run(() => deps.openOrg(orgId).live.restartKiosk(userId)));
       await Promise.all([...sessions].filter(([, s]) => s.orgId === orgId && s.who.userId === userId).map(([ws, s]) => recheck(ws, s)));
     },
     close() {

@@ -7,7 +7,7 @@ import { authenticate } from './caller.ts';
 import { body, fail, type AuthKit } from './kit.ts';
 
 export function kioskRoutes(app: Hono, kit: AuthKit) {
-  const { accounts, withCaller, mayMakeAdmin, tooMany, deps } = kit;
+  const { accounts, withCaller, mayMakeAdmin, tooMany, deps, liveSessionsChanged } = kit;
 
   // The kiosk's own ask, anonymous, every 2 s while not added (AUTH-R20). A code handed out counts against the address
   // as a temporary screen's does (LIVE-R28), so one machine can neither fill the table nor hold the codes.
@@ -60,12 +60,25 @@ export function kioskRoutes(app: Hono, kit: AuthKit) {
     }),
   );
 
-  // Koppla från (AUTH-R21).
+  // Koppla från (AUTH-R21): its open sockets are checked at once, and closed.
   app.delete(
     '/api/kiosks/:id',
     withCaller('ManageRemoteDisplays', async (c, caller) => {
-      const r = await accounts.kiosks.remove(caller.orgId, c.req.param('id')!);
-      return r === 'ok' ? c.json({ ok: true }) : fail(c, 404, 'not-found');
+      const id = c.req.param('id')!;
+      if ((await accounts.kiosks.remove(caller.orgId, id)) !== 'ok') return fail(c, 404, 'not-found');
+      liveSessionsChanged(c, caller.orgId, id);
+      return c.json({ ok: true });
+    }),
+  );
+
+  // Starta om (AUTH-R22, LIVE-R59): sent over the kiosk's live socket; a kiosk not connected hears nothing.
+  app.post(
+    '/api/kiosks/:id/restart',
+    withCaller('ManageRemoteDisplays', async (c, caller) => {
+      const id = c.req.param('id')!;
+      if (!(await accounts.kiosks.exists(caller.orgId, id))) return fail(c, 404, 'not-found');
+      liveSessionsChanged(c, caller.orgId, id, true);
+      return c.json({ ok: true });
     }),
   );
 

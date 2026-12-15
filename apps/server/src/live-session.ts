@@ -8,6 +8,7 @@ import type { Accounts } from './global/index.ts';
 // Object) when it sends nothing or only pings, which the Worker's runtime answers without waking the object. The
 // check runs after a message, so a slide change never waits for the database; at most one more message gets through.
 // Signing out, removing a member and changing a role also check that user's sockets at once (`liveSessionsChanged`).
+// A kiosk's socket holds while the kiosk does: Koppla från ends it (AUTH-R21).
 
 /** How long a live socket's session is trusted before it is checked again. */
 export const LIVE_SESSION_CHECK_MS = 60_000;
@@ -23,6 +24,7 @@ export const liveTokenHash = (token: string | null) => (token ? sha256(token) : 
 
 /** Whether the session behind `tokenHash` still stands for `who`: not signed out or revoked, a member with the same role. */
 async function liveSessionHolds(accounts: Accounts, tokenHash: string | null, who: { userId: string; role: Role }): Promise<boolean> {
+  if (who.role === 'kiosk') return !!tokenHash && accounts.kiosks.holds(tokenHash, who.userId);
   const s = tokenHash ? await accounts.members.sessionByHash(tokenHash) : null;
   return !!s && s.userId === who.userId && s.role === who.role;
 }

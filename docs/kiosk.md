@@ -137,11 +137,14 @@ levels:
 2. The server and the core: the kiosks' table, adding one by code, the `kiosk` role (refused mutations, the CCLI
    record allowed), disconnecting; tests on the three adapters. Built 2026-12-15 (global schema 18, `Present` beside
    `ManagePresentations` for owning a session and the CCLI record, the routes `/api/kiosk/start`, `/api/kiosk/me` and
-   `/api/kiosks`). A kiosk's token reaches the organisation's routes over HTTP only: its sockets (poke, live) come
-   with step 4, with the online state, Starta om and a disconnect that closes them; a Superadmin's session lists do
-   not show kiosks yet.
+   `/api/kiosks`). A Superadmin's session lists do not show kiosks yet.
 3. The desktop app's kiosk mode and its four states.
-4. The protocol (`open`, `end` from a controller, the free session) and the phone's page with the choice.
+4. The protocol (`open`, `end` from a controller, the free session) and the phone's page with the choice. The
+   server's half built 2026-12-15: the kiosk's sockets (poke, live) over its token; its session free with no
+   presentation and `kiosk` set to its id, which is also how Fasta utgångar will show it online; `open` and `end`
+   from a controller, relayed as `open-command` and `free`; `free` too after 4 hours on one slide; Starta om as
+   `restart` (`POST /api/kiosks/{id}/restart`); Koppla från closes its sockets. Not built: the phone's page, the
+   Admin's pages, and the kiosk's own side (step 3).
 5. The Linux image's script and the BIOS steps, tried on the ProDesk.
 6. An e2e spec that adds a kiosk, opens today's presentation from a phone, controls it and ends it, and its row in
    [scenarios.md](scenarios.md).

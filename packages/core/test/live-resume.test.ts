@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mayRejoin, resumableSession, resumedSession, SCREEN_REJOIN_MS, type LiveSessionInfo } from '@gp/core';
 
-function session(over: Partial<LiveSessionInfo> = {}): LiveSessionInfo {
+function session(over: Partial<LiveSessionInfo> & { presentationId?: string } = {}): LiveSessionInfo & { presentationId: string } {
   return {
     id: 'S1',
     presentationId: 'P1',
@@ -51,6 +51,10 @@ describe('a frozen session the device may go on with (LIVE-R50)', () => {
 
   it('offers nothing when the window already owns that session', () => {
     expect(resumableSession([session()], 'S1', 'S1')).toBeNull();
+  });
+
+  it("never offers a kiosk's session, which only the kiosk goes on with", () => {
+    expect(resumableSession([session({ kiosk: 'K1' })], 'S1', 'S2')).toBeNull();
   });
 
   it('goes on under the same id, at its slide and with its outputs, newer than the slide it left', () => {

@@ -221,7 +221,8 @@ export type VideoCommand = z.infer<typeof videoCommandSchema>;
 /** What the owner reports, whole, on connect, on every reconnect and on every change (LIVE-R47). */
 export const liveOwnStateSchema = z.object({
   sessionId: id,
-  presentationId: id,
+  /** Null only from a free kiosk (LIVE-R53): the hub refuses it from anyone else. */
+  presentationId: id.nullable(),
   presentationName: z.string().max(200),
   /** The presenting device, as controllers see it in a picker. */
   deviceName: z.string().max(100),
@@ -258,6 +259,9 @@ export const STREAM_PING_MS = 15_000;
  */
 export const STREAM_SILENT_MS = 3 * STREAM_PING_MS;
 
+/** The code a free kiosk's QR code carries (LIVE-R54): 16 random bytes, base64url, made by the kiosk. */
+export const KIOSK_LINK_CODE = /^[A-Za-z0-9_-]{22}$/;
+
 export const liveClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('own'), state: liveOwnStateSchema }),
   /** The owner stops; or anyone ends a session whose owner is gone (LIVE-R50). */
@@ -267,6 +271,8 @@ export const liveClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('audio'), sessionId: id, command: audioCommandSchema }),
   /** A controller's video command (play, pause, seek), relayed to the owner like `audio`. */
   z.object({ type: z.literal('video'), sessionId: id, command: videoCommandSchema }),
+  /** A controller asks a kiosk to open a presentation (LIVE-R55); `code`, from the kiosk's QR code, which the kiosk checks. */
+  z.object({ type: z.literal('open'), sessionId: id, presentationId: id, code: z.string().regex(KIOSK_LINK_CODE) }),
   /** Whether the socket still reaches the server: answered with `pong` at once, whatever the role. */
   z.object({ type: z.literal('ping') }),
 ]);
@@ -275,7 +281,10 @@ export type LiveClientMessage = z.infer<typeof liveClientMessageSchema>;
 /** A session as every member of the organisation sees it. */
 export interface LiveSessionInfo {
   id: string;
-  presentationId: string;
+  /** Null: a free kiosk (LIVE-R53). */
+  presentationId: string | null;
+  /** A kiosk's session: the kiosk's id, which its list under Fasta utgångar finds it by (spec 01, AUTH-R22). */
+  kiosk?: string;
   presentationName: string;
   deviceName: string;
   remote: boolean;
@@ -316,7 +325,13 @@ export type LiveServerMessage =
   | { type: 'released'; sessionId: string; outputs: string[] }
   /** To the owner only: saved screens that came back within SCREEN_REJOIN_MS and are this session's again (LIVE-R24); switch them on. */
   | { type: 'rejoined'; sessionId: string; outputs: string[] }
-  | { type: 'error'; error: 'invalid-message' | 'not-owner' | 'not-found' | 'remote-off' | 'owner-offline' | 'forbidden' | 'output-taken' };
+  /** To a kiosk only: a controller's `open` (LIVE-R55); the kiosk checks the code while free, and opens it on black. */
+  | { type: 'open-command'; sessionId: string; presentationId: string; code: string }
+  /** To a kiosk only: a controller's `end` (LIVE-R56), or its slide unchanged for SCREEN_IDLE_MS (LIVE-R58): go free. */
+  | { type: 'free'; sessionId: string }
+  /** To a kiosk only, from the server: an Admin's Starta om (LIVE-R59). */
+  | { type: 'restart' }
+  | { type: 'error'; error: 'invalid-message' | 'not-owner' | 'not-found' | 'remote-off' | 'owner-offline' | 'forbidden' | 'output-taken' | 'not-kiosk' };
 
 /** A session whose owner has been gone this long is ended (LIVE-R50's reaper). */
 export const ABANDONED_SESSION_MS = 2 * 60 * 60 * 1000;

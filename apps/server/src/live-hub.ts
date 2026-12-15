@@ -20,6 +20,8 @@ import {
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
 import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
 import { bindOutputs } from './live-bind.ts';
+import { idleKiosks, kioskIdleDue, otherKioskSessions, presentationOpenable } from './live-kiosk.ts';
+import { commandFor, relay } from './live-relay.ts';
 import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
 import { OutputViewers, SCREEN_GRACE_MS, type Viewer, type Watching } from './live-viewers.ts';
 
@@ -122,46 +124,49 @@ export class LiveHub {
     const m = liveClientMessageSchema.safeParse(parsed);
     if (!m.success) return reply(s, { type: 'error', error: 'invalid-message' });
     if (m.data.type === 'ping') return reply(s, { type: 'pong' });
-    // Starting and controlling a presentation need ManagePresentations (ADR 0007 decision 5).
-    if (!can(s.role, 'ManagePresentations')) return reply(s, { type: 'error', error: 'forbidden' });
     const msg = m.data;
+    // Starting and controlling a presentation need ManagePresentations (ADR 0007 decision 5); a kiosk only reports
+    // and ends its own session (PERM-R11).
+    const kiosk = s.role === 'kiosk';
+    if (kiosk ? msg.type !== 'own' && msg.type !== 'end' : !can(s.role, 'ManagePresentations')) return reply(s, { type: 'error', error: 'forbidden' });
     if (msg.type === 'own') return this.own(s, msg.state);
     const row = this.row(msg.sessionId);
     if (!row) return reply(s, { type: 'error', error: 'not-found' });
-    if (msg.type === 'end') {
-      // The owner stops; anyone may end a session whose owner is gone (LIVE-R50).
-      if (!s.owns.includes(row.id) && this.ownerOnline(row.id)) return reply(s, { type: 'error', error: 'not-owner' });
+    // The owner stops; anyone but a kiosk may end a session whose owner is gone (LIVE-R50).
+    if (msg.type === 'end' && (s.owns.includes(row.id) || (!kiosk && !this.ownerOnline(row.id)))) {
       this.endSession(row.id);
       return this.broadcast();
     }
+    // Only a kiosk's session takes `end` from a controller, which frees it (LIVE-R56), and `open` (LIVE-R55).
+    if (msg.type === 'end' && (kiosk || !row.kiosk)) return reply(s, { type: 'error', error: 'not-owner' });
+    if (msg.type === 'open' && !row.kiosk) return reply(s, { type: 'error', error: 'not-kiosk' });
+    if (msg.type === 'open' && !presentationOpenable(this.store, msg.presentationId)) return reply(s, { type: 'error', error: 'not-found' });
     // A command (LIVE-R48): only with remote control on and the owner there; never queued.
     if (!this.remoteAllowed(row)) return reply(s, { type: 'error', error: 'remote-off' });
     const owners = this.sockets().filter((o) => o.owns.includes(row.id));
     if (!owners.length) return reply(s, { type: 'error', error: 'owner-offline' });
-    const command = JSON.stringify(
-      (msg.type === 'audio'
-        ? { type: 'audio-command', sessionId: row.id, command: msg.command }
-        : msg.type === 'video'
-          ? { type: 'video-command', sessionId: row.id, command: msg.command }
-          : { type: 'command', sessionId: row.id, change: msg.change }) satisfies LiveServerMessage,
-    );
-    for (const o of owners) {
-      try {
-        o.send(command);
-      } catch {
-        // closing: the command is dropped, never queued (LIVE-R48)
-      }
-    }
+    relay(owners, commandFor(row.id, msg));
   }
 
-  private own(s: LiveSocket, state: LiveOwnState) {
+  /** An Admin's Starta om (LIVE-R59): to the kiosk's own sockets, never from a controller. */
+  restartKiosk(kioskId: string) {
+    relay(this.sockets().filter((o) => o.role === 'kiosk' && o.userId === kioskId), JSON.stringify({ type: 'restart' } satisfies LiveServerMessage));
+  }
+
+  private own(s: LiveSocket, report: LiveOwnState) {
+    const kiosk = s.role === 'kiosk';
+    // Only a kiosk is free, with no presentation (LIVE-R53); its session allows remote control unless the policy is Aldrig (LIVE-R57).
+    if (report.presentationId === null && !kiosk) return reply(s, { type: 'error', error: 'invalid-message' });
+    const state = kiosk ? { ...report, remote: true } : report;
     const existing = this.row(state.sessionId);
     // A session id is the owner's; another user cannot take it over by naming it.
     if (existing && existing.owner_user_id !== s.userId) return reply(s, { type: 'error', error: 'not-owner' });
     const slide = state.slide ? JSON.stringify(state.slide) : null;
     // A slide change (another slide, black, an overlay, an edit to what shows) is the screens' activity (LIVE-R43).
     const changed = !existing || existing.pointer !== JSON.stringify(state.pointer) || existing.slide !== slide;
-    saveSession(this.store, s.userId, state, slide, this.now());
+    saveSession(this.store, s.userId, state, slide, this.now(), { kiosk, changed });
+    // A kiosk owns one session (LIVE-R53): one it reported before a restart ends.
+    if (kiosk) for (const old of otherKioskSessions(this.store, s.userId, state.sessionId)) this.endSession(old);
     if (!s.owns.includes(state.sessionId)) s.owns = [...s.owns, state.sessionId];
     const touched = this.bind(s, state);
     if (changed) this.store.query('UPDATE live_bindings SET active_at = ? WHERE session_id = ?', [this.now(), state.sessionId]);
@@ -218,24 +223,17 @@ export class LiveHub {
     }
   }
 
-  /** A message for a session's owner only (`released`, `rejoined`); one closing hears it with its next report (`bind`). */
+  /** A message for a session's owner only (`released`, `rejoined`, `free`); one closing hears it with its next report (`bind`). */
   private tellOwners(m: Extract<LiveServerMessage, { sessionId: string }>) {
-    const message = JSON.stringify(m);
-    for (const o of this.sockets().filter((x) => x.owns.includes(m.sessionId))) {
-      try {
-        o.send(message);
-      } catch {
-        // closing
-      }
-    }
+    relay(this.sockets().filter((x) => x.owns.includes(m.sessionId)), JSON.stringify(m));
   }
 
-  /** When the screen that idles out first does (LIVE-R43), or null while no screen is bound. */
+  /** When the screen that idles out first does (LIVE-R43) or a presenting kiosk goes free (LIVE-R58); null while neither is due. */
   idleDue(): number | null {
     const [first] = this.store.query(
       `SELECT min(active_at) AS at FROM live_bindings WHERE display_id IN (SELECT id FROM live_screens UNION SELECT id FROM displays WHERE kind = 'screen')`,
     ) as { at: number | null }[];
-    return first?.at == null ? null : Number(first.at) + SCREEN_IDLE_MS;
+    return kioskIdleDue(this.store, first?.at == null ? null : Number(first.at) + SCREEN_IDLE_MS);
   }
 
   /** The runtime's wake-up (`wake`): lets go of the screens idle by now, and says when the next is due. */
@@ -454,11 +452,13 @@ export class LiveHub {
   sessions(): LiveSessionInfo[] {
     this.releaseIdleScreens();
     const online = new Set(this.sockets().flatMap((o) => o.owns));
+    for (const id of idleKiosks(this.store, this.now(), online)) this.tellOwners({ type: 'free', sessionId: id });
     const rows = this.store.query('SELECT * FROM live_sessions ORDER BY id') as unknown as SessionRow[];
     const policy = this.policy();
     const out: LiveSessionInfo[] = [];
     for (const r of rows) {
-      if (r.owner_seen_at < this.now() - (online.has(r.id) ? SESSION_IDLE_MS : ABANDONED_SESSION_MS)) {
+      // A kiosk's session never idles out while its socket is open (LIVE-R53).
+      if (r.owner_seen_at < this.now() - (online.has(r.id) ? (r.kiosk ? Infinity : SESSION_IDLE_MS) : ABANDONED_SESSION_MS)) {
         this.endSession(r.id, true);
         continue;
       }

@@ -233,11 +233,11 @@ export class OrgDurableObject extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
       return new Response(null, { status: 204 });
     }
-    // A user was signed out, removed or given another role (`liveSessionsChanged`): their live sockets are checked now.
+    // A user signed out, removed or given another role, or a kiosk disconnected: their live sockets checked now (`liveSessionsChanged`); or a kiosk's Starta om (LIVE-R59).
     if (new URL(request.url).pathname === '/internal/live-recheck' && request.method === 'POST') {
-      const { userId } = (await request.json()) as { userId: string };
+      const { userId, restart } = (await request.json()) as { userId: string; restart?: boolean };
       const theirs = this.ctx.getWebSockets('live').filter((ws) => liveSocket(ws).userId === userId);
-      await Promise.all(theirs.map((ws) => recheckLive(ws, this.accounts, this.liveSessionCheckMs, true)));
+      await Promise.all(restart ? [this.org.queue.run(() => this.live.restartKiosk(userId))] : theirs.map((ws) => recheckLive(ws, this.accounts, this.liveSessionCheckMs, true)));
       return new Response(null, { status: 204 });
     }
     // The nightly backup (backup-r2.ts), started by the Worker's hourly trigger with the organisation's name and users.
@@ -322,8 +322,8 @@ function globals(env: Env) {
         await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/drop', { method: 'POST' });
         if (env.MEDIA) await r2Storage(env.MEDIA as unknown as R2Like).deleteAll(`org/${orgId}/`);
       },
-      liveSessionsChanged: async (orgId, userId) => {
-        await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/live-recheck', { method: 'POST', body: JSON.stringify({ userId }) });
+      liveSessionsChanged: async (orgId, userId, restart) => {
+        await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/live-recheck', { method: 'POST', body: JSON.stringify({ userId, restart }) });
       },
       debug: env.SPIKE_DEBUG === '1',
       log,
@@ -477,7 +477,7 @@ worker.all('*', async (c) => {
   const { accounts, auth } = await globals(c.env);
   // With the execution context, so work after an answer (a mail) is kept alive with waitUntil.
   if (!orgPaths.some((p) => c.req.path.startsWith(p))) return auth.fetch(c.req.raw, c.env, c.executionCtx);
-  const caller = await authenticate(c.req.raw, accounts, { kiosk: !SOCKET_PATHS.includes(c.req.path) }); // a kiosk: no socket yet (docs/kiosk.md)
+  const caller = await authenticate(c.req.raw, accounts, { kiosk: true }); // a kiosk: the organisation's routes and sockets (PERM-R11)
   if (caller instanceof Response) return caller;
   // A video's play token ends with the session (`x-session`).
   return toOrg(c, caller.orgId, { 'x-user': caller.ctx.userId, 'x-session': caller.sessionId, 'x-role': caller.ctx.role, 'x-org': caller.orgId });

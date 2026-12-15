@@ -29,8 +29,11 @@ export interface AuthDeps {
   mail?: MailConfig | null;
   /** Deletes an organisation's data and files once its accounts are gone (`DELETE /api/orgs/{id}`). */
   dropOrgData?: (orgId: string) => Promise<void>;
-  /** Checks a user's live sockets in an organisation at once, after they were signed out, removed or given another role (live-session.ts). */
-  liveSessionsChanged?: (orgId: string, userId: string) => Promise<void>;
+  /**
+   * Checks a user's live sockets in an organisation at once, after they were signed out, removed or given another
+   * role, or a kiosk's after it was disconnected (live-session.ts). `restart`: a kiosk's Starta om (LIVE-R59) instead.
+   */
+  liveSessionsChanged?: (orgId: string, userId: string, restart?: boolean) => Promise<void>;
   /** Set on a desktop host. */
   pairing?: Pairing;
   debug?: boolean;
@@ -180,9 +183,9 @@ export function authKit(deps: AuthDeps) {
   };
 
   /** `userId`'s live sockets in `orgId`, checked again after the answer: they were signed out, removed or given another role. */
-  const liveSessionsChanged = (c: Context, orgId: string, userId: string) => {
+  const liveSessionsChanged = (c: Context, orgId: string, userId: string, restart = false) => {
     const changed = deps.liveSessionsChanged;
-    if (changed) inBackground(c, () => changed(orgId, userId));
+    if (changed) inBackground(c, () => changed(orgId, userId, restart));
   };
 
   /** `userId`'s live sockets in every organisation, checked again after the answer: a reset link ended all their sessions. */

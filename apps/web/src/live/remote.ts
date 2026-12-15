@@ -172,6 +172,8 @@ export class LiveLink {
       else if (m.type === 'released') for (const fn of this.releasedListeners) fn(m.sessionId, m.outputs);
       else if (m.type === 'rejoined') for (const fn of this.rejoinedListeners) fn(m.sessionId, m.outputs);
       else if (m.type === 'pong') return;
+      // A kiosk's own messages (LIVE-R55, R56, R59): never sent to a person's window.
+      else if (m.type === 'open-command' || m.type === 'free' || m.type === 'restart') return;
       // An older server knows no ping and refuses it: that answer is a pong as well, and no error to show.
       else if (answered && m.error === 'invalid-message') return;
       else {

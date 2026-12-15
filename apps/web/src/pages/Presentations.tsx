@@ -234,7 +234,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
     const what = view === 'week' ? t('week.title', { n: weekNumber(week) }) : pickingDay ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : t('print.coming');
     print(<EventsPrint title={`${orgName} · ${what}`} today={today} data={{ columns: all.columns, rows: all.rows.filter(keep) }} />);
   };
-  const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId;
+  const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId ?? undefined;
   // What this window presents may be past, or another month's: looked up among all.
   const ownLive = useDataReading((db) => (livePresentation ? listPresentations(db) : Promise.resolve([])), [livePresentation], ['presentations'])?.find((p) => p.id === livePresentation);
   // Drawn once the calendars are read too: before, a row showed white, or an event of a calendar unticked showed, for

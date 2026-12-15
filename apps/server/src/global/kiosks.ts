@@ -133,6 +133,11 @@ export class KioskService {
     return (await this.sql.run('UPDATE kiosks SET name = ? WHERE id = ? AND org_id = ?', [name, id, orgId])) === 1 ? 'ok' : 'not-found';
   }
 
+  /** Whether `id` is one of `orgId`'s kiosks, added and collected. */
+  async exists(orgId: string, id: string): Promise<boolean> {
+    return (await this.sql.all('SELECT 1 FROM kiosks WHERE id = ? AND org_id = ? AND token_hash IS NOT NULL', [id, orgId])).length > 0;
+  }
+
   /** Koppla från (AUTH-R21): the kiosk and its token go, and its next request is refused. */
   async remove(orgId: string, id: string): Promise<'ok' | 'not-found'> {
     const [n] = await this.sql.batch([
@@ -153,6 +158,11 @@ export class KioskService {
     // Written at most every 5 minutes (AUTH-R22): the list shows the day, not the second.
     if (now - Number(r.last_used_at) > 5 * 60_000) await this.sql.run('UPDATE kiosks SET last_used_at = ? WHERE id = ?', [now, r.id]);
     return { kioskId: String(r.id), orgId: String(r.org_id), name: String(r.name), createdAt: Number(r.created_at) };
+  }
+
+  /** Whether the kiosk behind `tokenHash` is still `kioskId`: a live socket's check (live-session.ts), false once disconnected. */
+  async holds(tokenHash: string, kioskId: string): Promise<boolean> {
+    return (await this.sql.all('SELECT 1 FROM kiosks WHERE id = ? AND token_hash = ?', [kioskId, tokenHash])).length > 0;
   }
 
   /** The kiosk's own answer to who it is. */
