@@ -161,11 +161,62 @@ levels:
   phone controls a kiosk, and the kiosk shows, in place of its QR code, that remote control is off in the
   organisation's settings.
 
+## Without the internet: a local remote (sketched, not built)
+
+Lars, 2026-12-15: controlling the computer right beside you should not need the internet. Today it does: the phone
+reaches the kiosk only through our cloud. The sketch below is not built; Lars answered its questions the same day.
+
+The phone needs no copy of the app for this. The kiosk already holds the presentations of the next 7 days and their
+files (step 3); a remote only sends what to do (this item, this part, next, previous, black) and gets back what is
+shown. So the phone does not run the web app against the kiosk, with its database, its sign-in and sync, which is
+what made "the kiosk as a desktop host on the LAN" look large ([lan-https-and-addresses.md](lan-https-and-addresses.md)):
+it opens a small page the kiosk itself serves, as a Chromecast or an Apple TV is reached.
+
+- **The server on the kiosk.** In kiosk mode the desktop app's main process listens on the LAN (port 47800, as the
+  desktop host does) and serves the remote's page and one WebSocket. The main process passes each command to the
+  kiosk's window over IPC, where the live owner takes it as it takes a controller's command from the cloud; what is
+  shown goes back the same way. The kiosk's window stays the one owner, so the cloud's controllers and the local
+  ones see the same slide.
+- **One remote, two ways to send.** The remote's page is built in apps/web from the controller's live page and its
+  components, not written apart: one remote that sends its commands either through the cloud or to the kiosk on the
+  LAN, so the two cannot drift apart in look or behaviour. Its build goes into the AppImage, as it must work without
+  the internet; a change to it reaches a kiosk with a new AppImage, not with a deploy. It needs no OPFS and no Web
+  Crypto, so plain http is enough.
+- **Plain http** (Lars, 2026-12-15: http, not https). Someone on the same Wi-Fi could read the token, but it gives
+  only what the digits on the screen give anyone in the room; https would need a certificate the phone trusts, which
+  on a LAN needs the internet. Safari shows the address as not secure and is not expected to stop the page: the
+  desktop host's tablets already use plain http (lan-https-and-addresses.md, "A tablet over plain http"); not tried
+  on an iPhone for the kiosk.
+- **The kiosk's window without the internet at start.** Today it loads the web app from the server, and from the
+  service worker's copy when the server is silent for 3 s; a kiosk that never reached the server since it was
+  installed has no copy and stays black. The window is to load the web app the AppImage carries when the server
+  does not answer, so a kiosk starts with no internet at all. The server's build stays the first choice, so a deploy
+  still reaches a kiosk that is online.
+- **Reaching it.** The kiosk's screen always shows, under its digits, its local address, with the internet or
+  without (Lars, 2026-12-15), so the same way works every Sunday (`http://192.168.1.220:47800`, or its `.local` name
+  where the phone resolves it). The phone must be on a network that reaches the kiosk: a guest Wi-Fi with client
+  isolation does not.
+- **Who may control it.** Whoever types the six digits on the screen, member or not, with the internet or without
+  (Lars, 2026-12-15: "Alla vid skärmen"): seeing the screen is the proof, as with a Chromecast. The same digits and
+  the same limit of five wrong a minute (`kioskCodeCheck` in packages/core/src/kiosk-codes.ts). The cloud's way, the
+  QR code to the kiosk's page in the web app, still asks for a member (above, The phone). The kiosk answers with a
+  token that the phone keeps for that address until the kiosk goes free.
+- **What the remote does.** The presentations the kiosk holds, upcoming first, and today's as one button, as the
+  kiosk's page in the web app offers; then the items and their parts, next and previous, black, play and pause for
+  sound and video (Lars, 2026-12-15), and Avsluta. Not editing, not songs added on the spot, not the overlays' text.
+- **With the internet back.** Nothing to merge: the remote changes nothing in the database, only what is shown.
+
+Guessed at a few days' work, not measured against the code.
+
+A proposal beside it, set aside for now (Lars, 2026-12-15): **a presenter clicker**, one with a USB receiver, for next, previous and black,
+with no network at all. The kiosk swallows every key today (kiosk mode in the desktop app, above); it would let
+through only the keys such clickers send (Page Up and Page Down, often B or a period for black) and take them as the
+live page's keys. It cannot choose a presentation, but covers what is done most during a service.
+
 ## Not in step 1
 
 - **Without the internet.** The phone reaches the kiosk through our cloud, so with no internet there is no control.
-  A kiosk that is also a desktop host on the LAN is the way later, with the certificate question of
-  [lan-https-and-addresses.md](lan-https-and-addresses.md).
+  A local remote served by the kiosk is sketched above, not built.
 - **Wi-Fi set from a phone** through the kiosk's own network (above, The machine).
 - **More than one screen** on the kiosk, or saved screens it drives. A kiosk's session drives saved screens as any
   session does, if switched on from the phone's Utgångar; nothing more is planned.
