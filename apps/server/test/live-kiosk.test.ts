@@ -79,14 +79,20 @@ describe("a kiosk's live session", () => {
     expect([lastError(phone), heard(window, 'open-command').length]).toEqual(['not-kiosk', 0]);
   });
 
-  it('LIVE-R55: a deleted or unknown presentation is not opened', () => {
+  it('LIVE-R55: a deleted presentation is not opened', () => {
     const { kiosk, phone, say } = setup();
 
     say(phone, { type: 'open', sessionId: 'KS', presentationId: 'GONE', code: CODE });
-    const deleted = lastError(phone);
+
+    expect([lastError(phone), heard(kiosk, 'open-command').length]).toEqual(['not-found', 0]);
+  });
+
+  it('LIVE-R55: an unknown presentation is not opened', () => {
+    const { kiosk, phone, say } = setup();
+
     say(phone, { type: 'open', sessionId: 'KS', presentationId: 'NONE', code: CODE });
 
-    expect([deleted, lastError(phone), heard(kiosk, 'open-command').length]).toEqual(['not-found', 'not-found', 0]);
+    expect([lastError(phone), heard(kiosk, 'open-command').length]).toEqual(['not-found', 0]);
   });
 
   it('LIVE-R57: under the policy Aldrig no open reaches a kiosk', () => {
@@ -115,14 +121,30 @@ describe("a kiosk's live session", () => {
     expect([lastError(phone), lastSessions(phone).some((s) => s.id === 'S1')]).toEqual(['not-owner', true]);
   });
 
-  it('PERM-R11: a kiosk sends no command, not even to another kiosk', () => {
+  it("PERM-R11: a kiosk sends no command to a person's session", () => {
     const { kiosk, say } = setup();
 
     say(kiosk, { type: 'set', sessionId: 'S1', change: { presentationId: 'P', itemId: 'I1', partIndex: 1, black: false } });
-    const set = lastError(kiosk);
+
+    expect(lastError(kiosk)).toBe('forbidden');
+  });
+
+  it('PERM-R11: a kiosk sends no open, not even to a kiosk', () => {
+    const { kiosk, say } = setup();
+
     say(kiosk, { type: 'open', sessionId: 'KS', presentationId: 'P', code: CODE });
 
-    expect([set, lastError(kiosk)]).toEqual(['forbidden', 'forbidden']);
+    expect(lastError(kiosk)).toBe('forbidden');
+  });
+
+  it("PERM-R11: a kiosk's report takes over no output another session sends to", () => {
+    const { db, kiosk, window, phone, say } = setup();
+    db.query(`INSERT INTO displays (id, name, code, kind) VALUES ('D1', 'Webb', 'abc', 'watch')`);
+    say(window, { type: 'own', state: ownState('S1', { outputs: ['D1'] }) });
+
+    say(kiosk, { type: 'own', state: ownState('KS', { deviceName: 'Kyrksal', outputs: ['D1'], takeOver: ['D1'] }) });
+
+    expect(lastSessions(phone).find((s) => s.id === 'S1')!.outputs.map((o) => o.id)).toEqual(['D1']);
   });
 
   it("LIVE-R50: a kiosk cannot end a person's session whose owner is gone", () => {
@@ -145,11 +167,24 @@ describe("a kiosk's live session", () => {
   });
 
   it('LIVE-R53: a kiosk reporting a new session, after a restart, ends its old one', () => {
-    const { kiosk, phone, say } = setup();
+    const { hub, kiosk, phone, listed, say } = setup();
+    const restarted = socket('k2', 'K1', 'kiosk');
+    listed.splice(listed.indexOf(kiosk), 1, restarted);
+    hub.closed(kiosk);
 
-    say(kiosk, { type: 'own', state: ownState('KS2', { presentationId: null, presentationName: '', deviceName: 'Kyrksal' }) });
+    say(restarted, { type: 'own', state: ownState('KS2', { presentationId: null, presentationName: '', deviceName: 'Kyrksal' }) });
 
     expect(lastSessions(phone).filter((s) => s.kiosk === 'K1').map((s) => s.id)).toEqual(['KS2']);
+  });
+
+  it("LIVE-R53: a second open socket of the same kiosk does not end the first one's session", () => {
+    const { phone, listed, say } = setup();
+    const second = socket('k2', 'K1', 'kiosk');
+    listed.push(second);
+
+    say(second, { type: 'own', state: ownState('KS2', { presentationId: null, presentationName: '', deviceName: 'Kyrksal' }) });
+
+    expect(lastSessions(phone).filter((s) => s.kiosk === 'K1').map((s) => s.id)).toEqual(['KS', 'KS2']);
   });
 
   it('LIVE-R58: a presenting kiosk whose slide has not changed for 4 hours is told to go free', () => {
@@ -161,6 +196,38 @@ describe("a kiosk's live session", () => {
     hub.checkIdle();
 
     expect([due, heard(kiosk, 'free')]).toEqual([1_000_000 + SCREEN_IDLE_MS, [{ type: 'free', sessionId: 'KS' }]]);
+  });
+
+  it('LIVE-R53: the old socket closing after the new one reported ends its session', () => {
+    const { hub, kiosk, phone, listed, say } = setup();
+    const restarted = socket('k2', 'K1', 'kiosk');
+    listed.push(restarted);
+    say(restarted, { type: 'own', state: ownState('KS2', { presentationId: null, presentationName: '', deviceName: 'Kyrksal' }) });
+
+    listed.splice(listed.indexOf(kiosk), 1);
+    hub.closed(kiosk);
+
+    expect(lastSessions(phone).filter((s) => s.kiosk === 'K1').map((s) => s.id)).toEqual(['KS2']);
+  });
+
+  it("LIVE-R50: a kiosk's only socket closing freezes its session, as any owner's", () => {
+    const { hub, kiosk, phone, listed } = setup();
+
+    listed.splice(listed.indexOf(kiosk), 1);
+    hub.closed(kiosk);
+
+    expect(lastSessions(phone).filter((s) => s.kiosk === 'K1').map((s) => [s.id, s.ownerOnline])).toEqual([['KS', false]]);
+  });
+
+  it('LIVE-R58: a presenting kiosk gone offline schedules no check, so none comes due again and again', () => {
+    const { hub, clock, kiosk, listed, say } = setup();
+    say(kiosk, { type: 'own', state: ownState('KS', { deviceName: 'Kyrksal' }) });
+    listed.splice(listed.indexOf(kiosk), 1);
+    hub.closed(kiosk);
+
+    clock.now += SCREEN_IDLE_MS + 60_000;
+
+    expect(hub.idleDue()).toBeNull();
   });
 
   it('LIVE-R58: a slide change puts going free off', () => {
@@ -180,8 +247,14 @@ describe("a kiosk's live session", () => {
     const other = socket('k2', 'K2', 'kiosk');
     listed.push(other);
 
-    hub.restartKiosk('K1');
+    const heardIt = hub.restartKiosk('K1');
 
-    expect([heard(kiosk, 'restart').length, heard(other, 'restart').length, heard(phone, 'restart').length]).toEqual([1, 0, 0]);
+    expect([heardIt, heard(kiosk, 'restart').length, heard(other, 'restart').length, heard(phone, 'restart').length]).toEqual([true, 1, 0, 0]);
+  });
+
+  it('LIVE-R59: Starta om of a kiosk with no socket says nobody heard it', () => {
+    const { hub } = setup();
+
+    expect(hub.restartKiosk('K9')).toBe(false);
   });
 });

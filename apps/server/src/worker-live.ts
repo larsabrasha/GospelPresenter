@@ -1,6 +1,7 @@
 import type { Role } from '@gp/core';
+import type { SerialQueue } from '@gp/sync/server';
 import type { Accounts } from './global/index.ts';
-import type { LiveSocket } from './live-hub.ts';
+import type { LiveHub, LiveSocket } from './live-hub.ts';
 import { endIfGone, recheckDue, sweepMs } from './live-session.ts';
 
 // An organisation's Durable Object's live sockets: hibernatable, so who each is, what it owns and its session to check
@@ -52,6 +53,40 @@ export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number,
   if (a.tokenHash === undefined || (!force && !recheckDue(a.checkedAt, ms))) return;
   ws.serializeAttachment({ ...a, checkedAt: Date.now() } satisfies LiveAttachment);
   await endIfGone(accounts, a.tokenHash, a, (code, reason) => ws.close(code, reason));
+}
+
+/** A poke socket's tags: `poke`, its client, and for a kiosk its id, role and token's hash, to check it as a live one. */
+export const pokeTags = (clientId: string, userId: string, role: string, tokenHash: string | null) => ['poke', clientId, userId, role, tokenHash ?? ''];
+
+/**
+ * The Worker's `liveSessionsChanged` in the object: `userId` was signed out, removed or given another role, or a kiosk
+ * was disconnected, so their live sockets, and a kiosk's poke sockets (AUTH-R21), are checked now; or with `restart`,
+ * a kiosk's Starta om (LIVE-R59), answered with whether one of its sockets heard it.
+ */
+export async function liveRecheck(ctx: DurableObjectState, o: { accounts: Accounts; ms: number; live: LiveHub; queue: SerialQueue }, body: { userId: string; restart?: boolean }): Promise<Response> {
+  const { userId } = body;
+  if (body.restart) return Response.json({ heard: await o.queue.run(() => o.live.restartKiosk(userId)) });
+  const theirs = ctx.getWebSockets('live').filter((ws) => liveSocket(ws).userId === userId);
+  await Promise.all(theirs.map((ws) => recheckLive(ws, o.accounts, o.ms, true)));
+  await recheckKioskPokes(ctx, o.accounts, userId);
+  return Response.json({ heard: false });
+}
+
+/** The kiosks' poke sockets, `userId`'s only if given: each closed once its kiosk is disconnected (AUTH-R21). */
+export async function recheckKioskPokes(ctx: DurableObjectState, accounts: Accounts, userId?: string): Promise<void> {
+  for (const ws of ctx.getWebSockets('poke')) {
+    const [, , user, role, hash] = ctx.getTags(ws);
+    if (user && role === 'kiosk' && (!userId || user === userId)) await endIfGone(accounts, hash || null, { userId: user, role }, (code, reason) => ws.close(code, reason));
+  }
+}
+
+/**
+ * While a kiosk's poke socket is open, the alarm comes at least once an interval to check it again: the runtime answers
+ * its pings unwoken, and a recheck at Koppla från that failed would otherwise leave it open. A whole interval, not half,
+ * as the kiosk's live socket wakes the object about as often anyway.
+ */
+export function kioskPokeDue(ctx: DurableObjectState, ms: number): number | null {
+  return ctx.getWebSockets('poke').some((ws) => ctx.getTags(ws)[3] === 'kiosk') ? Date.now() + ms : null;
 }
 
 /**

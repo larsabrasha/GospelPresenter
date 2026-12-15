@@ -29,6 +29,7 @@ const known = new Set<string>([
   'no-email',
   'super-admin-home',
   'last-admin',
+  'kiosk-offline',
 ]);
 
 /** The Swedish text for a refusal from the auth API (one error contract, spec README). */

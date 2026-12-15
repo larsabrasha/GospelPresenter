@@ -14,7 +14,7 @@ import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
 import { logServerErrors } from './server-error.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
-import { answerCode, armLiveCheck, liveSocket, recheckLive, type LiveAttachment } from './worker-live.ts';
+import { answerCode, armLiveCheck, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
 import { webFetch, webFetchPicture, type WebFetch } from './picture-fetch.ts';
 import { calendarImportRoutes } from './calendar-import.ts';
@@ -221,7 +221,7 @@ export class OrgDurableObject extends DurableObject<Env> {
         const s = liveSocket(pair[1]);
         void this.org.queue.run(() => this.live.opened(s));
         await this.arm();
-      } else this.ctx.acceptWebSocket(pair[1], ['poke', url.searchParams.get('clientId') ?? '']);
+      } else this.ctx.acceptWebSocket(pair[1], pokeTags(url.searchParams.get('clientId') ?? '', request.headers.get('x-user')!, request.headers.get('x-role')!, request.headers.get('x-role') === 'kiosk' ? await liveTokenHash(credentials(request).token) : null));
       // The client offered credentials as subprotocols too; the answer names only this one.
       return new Response(null, { status: 101, webSocket: pair[0], headers: { 'sec-websocket-protocol': WS_PROTOCOL } });
     }
@@ -233,12 +233,9 @@ export class OrgDurableObject extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
       return new Response(null, { status: 204 });
     }
-    // A user signed out, removed or given another role, or a kiosk disconnected: their live sockets checked now (`liveSessionsChanged`); or a kiosk's Starta om (LIVE-R59).
+    // A user signed out, removed or given another role, a kiosk disconnected or restarted (`liveSessionsChanged`).
     if (new URL(request.url).pathname === '/internal/live-recheck' && request.method === 'POST') {
-      const { userId, restart } = (await request.json()) as { userId: string; restart?: boolean };
-      const theirs = this.ctx.getWebSockets('live').filter((ws) => liveSocket(ws).userId === userId);
-      await Promise.all(restart ? [this.org.queue.run(() => this.live.restartKiosk(userId))] : theirs.map((ws) => recheckLive(ws, this.accounts, this.liveSessionCheckMs, true)));
-      return new Response(null, { status: 204 });
+      return liveRecheck(this.ctx, { accounts: this.accounts, ms: this.liveSessionCheckMs, live: this.live, queue: this.org.queue }, (await request.json()) as { userId: string; restart?: boolean });
     }
     // The nightly backup (backup-r2.ts), started by the Worker's hourly trigger with the organisation's name and users.
     if (new URL(request.url).pathname === '/internal/backup' && request.method === 'POST' && this.env.MEDIA && this.env.BACKUPS) {
@@ -262,13 +259,14 @@ export class OrgDurableObject extends DurableObject<Env> {
   /** Live sockets due a check (worker-live.ts), outputs' sockets gone silent, idle screens; then, whatever failed, the next alarm. */
   override async alarm() {
     await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs))))
+      .then(() => recheckKioskPokes(this.ctx, this.accounts))
       .then(() => this.viewers.sweep())
       .then(() => ((this.live.idleDue() ?? Infinity) <= Date.now() ? this.org.queue.run(() => this.live.checkIdle()) : undefined))
       .finally(() => this.arm())
       .catch((e: unknown) => log({ event: 'alarm-failed', message: String(e) })); // logged, not retried: the next is set
   }
   private arm() {
-    return armLiveCheck(this.ctx, this.liveSessionCheckMs, [this.viewers.due(), this.live.idleDue()]);
+    return armLiveCheck(this.ctx, this.liveSessionCheckMs, [this.viewers.due(), this.live.idleDue(), kioskPokeDue(this.ctx, this.liveSessionCheckMs)]);
   }
   override async webSocketClose(ws: WebSocket, code: number) {
     await this.gone(ws);
@@ -323,7 +321,8 @@ function globals(env: Env) {
         if (env.MEDIA) await r2Storage(env.MEDIA as unknown as R2Like).deleteAll(`org/${orgId}/`);
       },
       liveSessionsChanged: async (orgId, userId, restart) => {
-        await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/live-recheck', { method: 'POST', body: JSON.stringify({ userId, restart }) });
+        const r = await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/live-recheck', { method: 'POST', body: JSON.stringify({ userId, restart }) });
+        return r.status === 200 && ((await r.json()) as { heard: boolean }).heard; // an object of an older deploy answers 204
       },
       debug: env.SPIKE_DEBUG === '1',
       log,

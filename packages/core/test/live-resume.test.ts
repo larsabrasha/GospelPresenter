@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mayRejoin, resumableSession, resumedSession, SCREEN_REJOIN_MS, type LiveSessionInfo } from '@gp/core';
+import { controllableSessions, mayRejoin, resumableSession, resumedSession, SCREEN_REJOIN_MS, type LiveSessionInfo } from '@gp/core';
 
 function session(over: Partial<LiveSessionInfo> & { presentationId?: string } = {}): LiveSessionInfo & { presentationId: string } {
   return {
@@ -63,5 +63,33 @@ describe('a frozen session the device may go on with (LIVE-R50)', () => {
       pointer: { presentationId: 'P1', itemId: 'I1', partIndex: 2, black: false, overlayId: null, rev: 8 },
       outputs: ['K1'],
     });
+  });
+});
+
+describe('the sessions a window offers to take control of', () => {
+  it('offers another session that allows remote control', () => {
+    expect(controllableSessions([session({ remote: true, ownerOnline: true })], 'S2').map((s) => s.id)).toEqual(['S1']);
+  });
+
+  it("leaves out the window's own session", () => {
+    expect(controllableSessions([session({ remote: true, ownerOnline: true })], 'S1')).toEqual([]);
+  });
+
+  it('leaves out a session that does not allow remote control', () => {
+    expect(controllableSessions([session({ remote: false, ownerOnline: true })], 'S2')).toEqual([]);
+  });
+
+  it('LIVE-R50: leaves out a frozen session, its owner gone', () => {
+    expect(controllableSessions([session({ remote: true, ownerOnline: false })], 'S2')).toEqual([]);
+  });
+
+  it('LIVE-R53: leaves out a free kiosk', () => {
+    const free: LiveSessionInfo = { ...session({ remote: true, ownerOnline: true, kiosk: 'K1' }), presentationId: null };
+
+    expect(controllableSessions([free], 'S2')).toEqual([]);
+  });
+
+  it('LIVE-R53: offers a presenting kiosk', () => {
+    expect(controllableSessions([session({ remote: true, ownerOnline: true, kiosk: 'K1' })], 'S2').map((s) => s.id)).toEqual(['S1']);
   });
 });

@@ -35,6 +35,15 @@ export function resumableSession(sessions: LiveSessionInfo[], lastOwned: string 
   return sessions.find((s): s is LiveSessionInfo & { presentationId: string } => s.id === lastOwned && !s.ownerOnline && !s.kiosk && s.presentationId !== null) ?? null;
 }
 
+/**
+ * The sessions a window offers to take control of ("Visas just nu", spec 04 §2): those allowing remote control, not
+ * its own, not frozen (LIVE-R50: its owner gone, nothing to control; Lars, 2026-12-15), and not a free kiosk, which has
+ * nothing to take control of and waits for a phone at its QR code (LIVE-R53).
+ */
+export function controllableSessions(sessions: LiveSessionInfo[], ownId: string): LiveSessionInfo[] {
+  return sessions.filter((s) => s.remote && s.ownerOnline && s.id !== ownId && s.presentationId !== null);
+}
+
 /** Where a resumed session goes on (LIVE-R50): the slide it showed, its outputs, under its own id, so no output asks "Ta över" (LIVE-R23). */
 export function resumedSession(s: LiveSessionInfo & { presentationId: string }): { sessionId: string; pointer: LivePointer; outputs: string[] } {
   const { itemId, partIndex, black, overlayId, rev } = s.pointer;

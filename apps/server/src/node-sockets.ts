@@ -98,9 +98,15 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
       });
     }
     const clientId = url.searchParams.get('clientId') ?? '';
+    // A kiosk's poke socket is checked as its live one, so Koppla från closes it too (AUTH-R21).
+    const kiosk: LiveSession | null = caller.kiosk ? { orgId: caller.orgId, tokenHash: await liveTokenHash(credentials(request).token), who: caller.ctx, checkedAt: Date.now() } : null;
     accept(req, socket, head, (ws) => {
       org.sockets.set(ws, clientId);
-      ws.on('close', () => org.sockets.delete(ws));
+      if (kiosk) sessions.set(ws, kiosk);
+      ws.on('close', () => {
+        org.sockets.delete(ws);
+        sessions.delete(ws);
+      });
     });
   }
 
@@ -111,10 +117,10 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     },
     /**
      * Checks `userId`'s live sockets in `orgId` at once: they were signed out, removed or given another role, or the
-     * kiosk was disconnected. `restart`: a kiosk's Starta om (LIVE-R59), sent to its sockets instead.
+     * kiosk was disconnected. `restart`: a kiosk's Starta om (LIVE-R59), sent to its sockets instead; true when one heard it.
      */
-    async recheckUser(orgId: string, userId: string, restart = false) {
-      if (restart) return void (await deps.openOrg(orgId).queue.run(() => deps.openOrg(orgId).live.restartKiosk(userId)));
+    async recheckUser(orgId: string, userId: string, restart = false): Promise<boolean | void> {
+      if (restart) return deps.openOrg(orgId).queue.run(() => deps.openOrg(orgId).live.restartKiosk(userId));
       await Promise.all([...sessions].filter(([, s]) => s.orgId === orgId && s.who.userId === userId).map(([ws, s]) => recheck(ws, s)));
     },
     close() {

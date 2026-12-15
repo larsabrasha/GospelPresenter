@@ -71,14 +71,15 @@ export function kioskRoutes(app: Hono, kit: AuthKit) {
     }),
   );
 
-  // Starta om (AUTH-R22, LIVE-R59): sent over the kiosk's live socket; a kiosk not connected hears nothing.
+  // Starta om (AUTH-R22, LIVE-R59): sent over the kiosk's live socket; 409 when no socket of it got it, or the
+  // organisation's object could not be asked.
   app.post(
     '/api/kiosks/:id/restart',
     withCaller('ManageRemoteDisplays', async (c, caller) => {
       const id = c.req.param('id')!;
       if (!(await accounts.kiosks.exists(caller.orgId, id))) return fail(c, 404, 'not-found');
-      liveSessionsChanged(c, caller.orgId, id, true);
-      return c.json({ ok: true });
+      const heard = await deps.liveSessionsChanged?.(caller.orgId, id, true).catch(() => false);
+      return heard ? c.json({ ok: true }) : fail(c, 409, 'kiosk-offline');
     }),
   );
 

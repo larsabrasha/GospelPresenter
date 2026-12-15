@@ -31,9 +31,10 @@ export interface AuthDeps {
   dropOrgData?: (orgId: string) => Promise<void>;
   /**
    * Checks a user's live sockets in an organisation at once, after they were signed out, removed or given another
-   * role, or a kiosk's after it was disconnected (live-session.ts). `restart`: a kiosk's Starta om (LIVE-R59) instead.
+   * role, or a kiosk's after it was disconnected (live-session.ts). `restart`: a kiosk's Starta om (LIVE-R59) instead,
+   * true when one of its sockets heard it.
    */
-  liveSessionsChanged?: (orgId: string, userId: string, restart?: boolean) => Promise<void>;
+  liveSessionsChanged?: (orgId: string, userId: string, restart?: boolean) => Promise<boolean | void>;
   /** Set on a desktop host. */
   pairing?: Pairing;
   debug?: boolean;
@@ -183,9 +184,9 @@ export function authKit(deps: AuthDeps) {
   };
 
   /** `userId`'s live sockets in `orgId`, checked again after the answer: they were signed out, removed or given another role. */
-  const liveSessionsChanged = (c: Context, orgId: string, userId: string, restart = false) => {
+  const liveSessionsChanged = (c: Context, orgId: string, userId: string) => {
     const changed = deps.liveSessionsChanged;
-    if (changed) inBackground(c, () => changed(orgId, userId, restart));
+    if (changed) inBackground(c, async () => void (await changed(orgId, userId)));
   };
 
   /** `userId`'s live sockets in every organisation, checked again after the answer: a reset link ended all their sessions. */

@@ -1,4 +1,4 @@
-import type { Presentation } from '@gp/core';
+import { controllableSessions, type Presentation } from '@gp/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useDataReading, useDb } from '../db/react.tsx';
 import { itemsOf, listPresentations, recentTemplates } from '../db/queries.ts';
@@ -102,8 +102,7 @@ function OwnLive({ p }: { p: Presentation }) {
 function LiveNow({ link, ownSessionId }: { link: LiveLink; ownSessionId: string }) {
   const { sessions } = useLiveSessions(link);
   // By presentation name, then id, so the cards keep their places (Dashboard.razor).
-  const shown = sessions
-    .filter((s) => s.remote && s.id !== ownSessionId)
+  const shown = controllableSessions(sessions, ownSessionId)
     .toSorted((a, b) => (a.presentationName ?? '').localeCompare(b.presentationName ?? '', locale(), { sensitivity: 'base' }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (!shown.length) return null;
   return (

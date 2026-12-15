@@ -224,7 +224,7 @@ to any session, open `windowCount` live windows, and turn the external display o
 ### 2. Remote control mode — `/presentations/{id}?remote=true[&session={sessionId}]`
 Entry points: dashboard card **Ta kontroll** (one card "Visas just nu" + presentation name or "Aktiv
 presentation" per remote-enabled session in the user's active org, excluding the viewer's own tab
-session; `GospelPresenter/GospelPresenter.Shared/Components/Dashboard.razor:34-56`, `:241-253`), or the
+session, a frozen one (LIVE-R50: its owner gone; Lars, 2026-12-15) and a free kiosk (LIVE-R53); `GospelPresenter/GospelPresenter.Shared/Components/Dashboard.razor:34-56`, `:241-253`), or the
 QR/link from §9.
 - Amber banner "Fjärrstyrningsläge – du styr en aktiv presentation".
 - Session resolution (`Presentation.razor:566-578`): candidates = active sessions of this presentation in

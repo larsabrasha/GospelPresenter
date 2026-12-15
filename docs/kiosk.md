@@ -115,7 +115,10 @@ levels:
 - A new controller command, `open` (session, presentation, the code from the QR code), which only a kiosk's session
   takes; the kiosk checks the code, that the presentation is the organisation's, and opens it.
 - `end` from a controller, taken only by a kiosk's session, which then goes free rather than off.
-- `restart` from the server, never from a controller: an Admin's Starta om; the kiosk's app starts again, free.
+- `restart` from the server, never from a controller: an Admin's Starta om; the kiosk's app starts again, free. The
+  server's 200 says only that a socket of the kiosk was there to send it to: one already dead but not yet noticed
+  takes it too. So Fasta utgångar shows "Startar om…" until the kiosk's session comes back under a new id, and
+  "Kiosken svarade inte" if it has not within a minute (step 4's Admin pages; not built).
 - The organisation's policy for remote control holds for kiosks too (Lars, 2026-12-15): under "Presentatören
   väljer" and "Alltid" a kiosk always allows it, since its window has no one to switch it on; under "Aldrig" no
   phone controls a kiosk, and the kiosk shows, in place of its QR code, that remote control is off in the

@@ -411,7 +411,8 @@ export type AuthError =
   | 'no-email'
   | 'super-admin-home'
   | 'last-admin'
-  | 'current-session';
+  | 'current-session'
+  | 'kiosk-offline';
 
 export interface Actor {
   id: string;

@@ -711,7 +711,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   sockets are closed at once, and the kiosk shows Koppla till församling again.
 - **AUTH-R22** Fasta utgångar lists the organization's kiosks with name, Online or Offline, and when each was
   last used (written at most every 5 minutes). Renaming, Starta om (spec 04, LIVE-R59) and Koppla från need
-  ManageRemoteDisplays; Koppla från asks first. A Superadmin's session lists show a kiosk as Kiosk, with Logga ut.
+  ManageRemoteDisplays; Koppla från asks first. Starta om of a kiosk that is not connected is refused: "Kiosken är
+  inte ansluten just nu". A Superadmin's session lists show a kiosk as Kiosk, with Logga ut.
 
 **Super admin views**
 - **ORG-R16** Connected users are counted per open web page connection and grouped per user. A

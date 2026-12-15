@@ -94,14 +94,43 @@ describe.each(adapters)("%s adapter: a kiosk's live socket", (adapterName) => {
     expect([r.status, await heard]).toEqual([200, { type: 'restart' }]);
   });
 
-  it("AUTH-R22: Starta om is the Admin's, and only for the organisation's own kiosk", async () => {
+  it("AUTH-R22: a User may not Starta om", async () => {
+    const k = await added();
+
+    const r = await api(h, 'POST', `/api/kiosks/${k.id}/restart`, { user: 'bo', org });
+
+    expect(r.status).toBe(403);
+  });
+
+  it("AUTH-R22: another organisation's Admin may not Starta om the kiosk", async () => {
     const k = await added();
     const other = `org-${crypto.randomUUID()}`;
     await setRole(h, 'cia', other, 'admin');
 
-    const user = await api(h, 'POST', `/api/kiosks/${k.id}/restart`, { user: 'bo', org });
-    const stranger = await api(h, 'POST', `/api/kiosks/${k.id}/restart`, { user: 'cia', org: other });
+    const r = await api(h, 'POST', `/api/kiosks/${k.id}/restart`, { user: 'cia', org: other });
 
-    expect([user.status, stranger.status]).toEqual([403, 404]);
+    expect(r.status).toBe(404);
+  });
+
+  it('AUTH-R22: Starta om of a kiosk not connected is refused as kiosk-offline', async () => {
+    const k = await added();
+
+    const r = await api<{ error: string }>(h, 'POST', `/api/kiosks/${k.id}/restart`, { user: 'anna', org });
+
+    expect([r.status, r.body.error]).toEqual([409, 'kiosk-offline']);
+  });
+
+  it("AUTH-R21: Koppla från closes the kiosk's poke socket too", async () => {
+    const k = await added();
+    const ws = new WebSocket(h.url.replace(/^http/, 'ws') + '/api/sync/poke?clientId=k1', socketProtocols({ token: k.token }));
+    await new Promise<void>((resolve, reject) => {
+      ws.addEventListener('open', () => resolve());
+      ws.addEventListener('error', () => reject(new Error('socket refused')));
+    });
+    const code = new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
+
+    await api(h, 'DELETE', `/api/kiosks/${k.id}`, { user: 'anna', org });
+
+    expect(await code).toBe(4401);
   });
 });
