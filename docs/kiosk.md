@@ -200,5 +200,12 @@ levels:
    another output), video decoding on the UHD 630, the start time, and the AppImage updating itself. The released
    2.0.0-beta.6 has no kiosk mode: the kiosk needs a release made after it.
 6. An e2e spec that adds a kiosk, opens today's presentation from a phone, controls it and ends it, and its row in
-   [scenarios.md](scenarios.md).
+   [scenarios.md](scenarios.md): `kiosk.spec.ts`, "a Sunday at a kiosk" (2026-12-15), beside the first test (added
+   from its QR code, Ta kontroll, an old code, Koppla från, the update). It adds the kiosk with the six digits under
+   Fasta utgångar, opens today's presentation with the large button (the undated one under Visa fler), drives two
+   slides from the phone and sees them on the kiosk, and ends it from the kiosk's page. A test of its own sets the policy
+   Aldrig: the kiosk shows "Fjärrstyrning är avstängd i inställningarna" in place of its QR code, and so does its
+   page (the open refused is live-kiosk.test.ts's). A run within 30 s of midnight waits for it first, so the
+   event and the phone's page see the same day. Not
+   covered: the kiosk offline on its page, a member of another organisation, audio and video on a kiosk.
 

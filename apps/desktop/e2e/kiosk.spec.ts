@@ -5,7 +5,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { launch, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
-import { closeAdmin, createPresentation, openAdmin } from './flows.ts';
+import { addSongs, closeAdmin, createPresentation, createSong, openAdmin, pickItem } from './flows.ts';
 import { testDir } from './temp.ts';
 
 let server: ChildProcess | undefined;
@@ -127,4 +127,86 @@ test("a kiosk added from its QR code presents what a member's phone chooses, goe
   // Its old link now says the kiosk is gone, not that the member needs an invitation (spec 04 §12).
   await scan(admin, link);
   await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Den här kiosken finns inte längre. Skanna QR-koden på skärmen igen.');
+});
+
+/** Adds the kiosk under Fasta utgångar with the six digits it shows, as an Admin at a computer does (AUTH-R20). */
+async function addByDigits(admin: Page, screen: Page): Promise<string> {
+  const digits = screen.getByTestId('kiosk-code');
+  await expect(digits).toHaveText(/^\d{6}$/);
+  await openAdmin(admin, 'Utgångar');
+  await admin.getByRole('button', { name: 'Lägg till kiosk' }).click();
+  const add = admin.getByRole('dialog', { name: 'Lägg till kiosk' });
+  await add.getByLabel('Kod').fill((await digits.textContent())!);
+  await add.getByLabel('Namn').fill('Kyrksal');
+  await add.getByRole('button', { name: 'Lägg till' }).click();
+  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText('Online');
+  const link = (await screen.getByTestId('kiosk-free').getByRole('img', { name: 'Skanna för att presentera' }).getAttribute('data-value'))!;
+  await closeAdmin(admin);
+  return link;
+}
+
+/** Today as a date field takes it, by this machine's clock; past midnight first if it is close, so the run is in one day. */
+async function today(page: Page): Promise<string> {
+  const toMidnight = new Date().setHours(24, 0, 0, 0) - Date.now();
+  // 30 s: the rest of the test takes about 10 s, and the wait stays inside its 90 s (playwright.config.ts).
+  if (toMidnight < 30_000) await page.waitForTimeout(toMidnight + 1_000); // the event and the phone's page must see the same day
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+test("a Sunday at a kiosk: added with its six digits, today's presentation opened with one tap, its slides driven from the phone, ended from the kiosk's page", async () => {
+  const url = await serve();
+  const admin = await setUpAdmin(url);
+  await createSong(admin, 'Sång A', [
+    ['Verse 1', 'A ett'],
+    ['Verse 2', 'A två'],
+  ]);
+  await createPresentation(admin, 'Gudstjänst', await today(admin), '10:00');
+  await addSongs(admin, ['Sång A']);
+  await createPresentation(admin, 'Övrigt');
+  kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
+  const screen = kiosk.page;
+  const link = await addByDigits(admin, screen);
+  const qr = screen.getByTestId('kiosk-free').getByRole('img', { name: 'Skanna för att presentera' });
+
+  // The phone: today's presentation is the large button, the undated one under Visa fler (spec 04 §12, LIVE-A47).
+  await scan(admin, link);
+  const page = admin.getByTestId('kiosk-page');
+  await expect(page.getByTestId('kiosk-first')).toContainText('Gudstjänst');
+  await page.getByRole('button', { name: 'Visa fler' }).click();
+  await expect(page.getByRole('button', { name: /Övrigt/ })).toBeVisible();
+  await page.getByTestId('kiosk-first').click();
+  await expect(screen.getByTestId('kiosk-slide')).toBeVisible();
+  await expect(admin).toHaveURL(/\?remote=true/);
+
+  // Driven from the phone: the slide chosen there is the kiosk's (LIVE-R56, as a person's session).
+  await pickItem(admin, 'Sång A');
+  await admin.getByRole('button', { name: 'Sång A 2' }).click();
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A två');
+  await admin.getByRole('button', { name: 'Sång A 1' }).click();
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
+
+  // Ended from the kiosk's page, asked first: the kiosk is free and shows its QR code again (LIVE-A50).
+  await scan(admin, link);
+  await page.getByRole('button', { name: 'Avsluta' }).click();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Avsluta' }).click();
+  await expect(qr).toBeVisible();
+});
+
+test("under the policy Aldrig a kiosk shows no QR code, and its page says remote control is off", async () => {
+  const url = await serve();
+  const admin = await setUpAdmin(url);
+  kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
+  const screen = kiosk.page;
+  const link = await addByDigits(admin, screen);
+
+  await openAdmin(admin, 'Organisationen');
+  await admin.getByRole('combobox', { name: 'Fjärrstyrning av presentationer' }).selectOption({ label: 'Aldrig' });
+
+  // LIVE-A52; that an open to it is then refused is the hub's test (live-kiosk.test.ts, LIVE-R57).
+  await expect(screen.getByText('Fjärrstyrning är avstängd i inställningarna')).toBeVisible();
+  await expect(screen.getByTestId('kiosk-free').getByRole('img', { name: 'Skanna för att presentera' })).toHaveCount(0);
+  await closeAdmin(admin);
+  await scan(admin, link);
+  await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Fjärrstyrning är avstängd i inställningarna');
 });
