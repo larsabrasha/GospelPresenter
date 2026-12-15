@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
+import { AppButton } from './AppButton.tsx';
 import { ChevronRightIcon } from './icons.tsx';
 
 /**
@@ -46,6 +47,7 @@ export function ListSection({ title, children }: { title: string; children: Reac
 /**
  * A row that opens something: a title, a grey line under it, and whatever goes at the end. Without `href` it opens
  * nothing (a subscribed calendar's event, docs/calendars.md): no hover, no chevron, still a stop of a roving list.
+ * With `onClick` in place of `href` it is a button that does something rather than a link (a kiosk's choice, §12).
  */
 export function ListLinkRow({
   href,
@@ -56,8 +58,10 @@ export function ListLinkRow({
   end,
   after,
   nav,
+  onClick,
 }: {
   href?: string;
+  onClick?: () => void;
   /** What goes before the title: a presentation's date tile. */
   start?: ReactNode;
   title: ReactNode;
@@ -71,27 +75,36 @@ export function ListLinkRow({
 }) {
   // The same element's attributes either way; a div takes no href.
   const Row = (href ? 'a' : 'div') as 'a';
+  const opens = !!href || !!onClick;
+  const rowClass = 'flex-1 min-w-0 flex items-center gap-3 px-5 py-3 no-underline text-inherit rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500';
+  const inside = (
+    <>
+      {start}
+      <div className="flex-1 min-w-0">
+        <div className="truncate">{title}</div>
+        {subtitle && (
+          <div className="text-xs text-stone-400 dark:text-stone-500 truncate" title={subtitleTitle}>
+            {subtitle}
+          </div>
+        )}
+      </div>
+      {end}
+      {/* A row that opens a page says so, as iOS's lists do (Lars, 2026-11-03); not beside a control of its own. */}
+      {!after && opens && <RowChevron />}
+    </>
+  );
   return (
     // The row is the hover's, edge to edge, the control after the link too (Lars, 2026-11-07: it stopped short of it).
-    <li className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-[calc(var(--radius-xl)-0.5px)] last:rounded-b-[calc(var(--radius-xl)-0.5px)] ${href ? ROW_HOVER : ''}`}>
-      <Row
-        {...nav}
-        href={href}
-        className="flex-1 min-w-0 flex items-center gap-3 px-5 py-3 no-underline text-inherit rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500"
-      >
-        {start}
-        <div className="flex-1 min-w-0">
-          <div className="truncate">{title}</div>
-          {subtitle && (
-            <div className="text-xs text-stone-400 dark:text-stone-500 truncate" title={subtitleTitle}>
-              {subtitle}
-            </div>
-          )}
-        </div>
-        {end}
-        {/* A row that opens a page says so, as iOS's lists do (Lars, 2026-11-03); not beside a control of its own. */}
-        {!after && href && <RowChevron />}
-      </Row>
+    <li className={`flex items-center border-b border-separator last:border-b-0 first:rounded-t-[calc(var(--radius-xl)-0.5px)] last:rounded-b-[calc(var(--radius-xl)-0.5px)] ${opens ? ROW_HOVER : ''}`}>
+      {onClick ? (
+        <AppButton variant="plain" onClick={onClick} className={`${rowClass} text-left cursor-pointer`}>
+          {inside}
+        </AppButton>
+      ) : (
+        <Row {...nav} href={href} className={rowClass}>
+          {inside}
+        </Row>
+      )}
       {after && <div className="shrink-0 pr-3 -ml-2">{after}</div>}
     </li>
   );

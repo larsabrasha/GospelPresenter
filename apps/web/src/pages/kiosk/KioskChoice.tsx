@@ -5,13 +5,36 @@ import { startPage } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { localDate } from '../../live/ccli.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { Group } from '../../ui/Group.tsx';
+import { ListLinkRow, ListSection } from '../../ui/List.tsx';
 import { loadingText } from '../../ui/playful.ts';
+import { byWeek, groupTitle } from '../calendar/week.ts';
+import { fullDate } from '../dashboard.ts';
+import { DateTile, withToday } from '../StartRows.tsx';
 
-/** When a presentation's event is, as the choice shows it: the time alone today, else the date and the time. */
-function whenOf(p: Presentation, today: string): string {
-  if (!p.eventDate) return '';
-  return p.eventDate === today ? (p.time ?? '') : [p.eventDate, p.time].filter(Boolean).join(' ');
+/**
+ * Every presentation as the start page lists its events (Lars, 2026-12-15): a heading per week, Utan datum last, and
+ * each row with its date tile, its name, and its time and place under it, "Idag" first on today's.
+ */
+function ChoiceList({ rows, today, onChoose }: { rows: Presentation[]; today: string; onChoose: (p: Presentation) => void }) {
+  const weeks = byWeek(rows.map((p) => ({ p, date: p.eventDate })));
+  return (
+    <div className="space-y-5" aria-label={t('kiosk.page.all')} role="group">
+      {weeks.map((w) => (
+        <ListSection key={w.monday} title={groupTitle(w.monday, today)}>
+          {w.rows.map(({ p }) => (
+            <ListLinkRow
+              key={p.id}
+              onClick={() => onChoose(p)}
+              start={<DateTile date={p.eventDate} month={false} />}
+              title={p.name}
+              subtitle={withToday(p.eventDate === today, p.time, p.location)}
+              subtitleTitle={p.eventDate ? fullDate(p.eventDate) : undefined}
+            />
+          ))}
+        </ListSection>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -32,7 +55,8 @@ export function KioskChoice({ onChoose }: { onChoose: (p: Presentation) => void 
   return (
     <div className="space-y-6">
       {first && (
-        <AppButton variant="primary" filled className="w-full flex flex-col items-center gap-1 py-5! text-lg" onClick={() => onChoose(first)} data-testid="kiosk-first">
+        // As tall as its name and time, which a pill's fixed height cut off; a long name wraps.
+        <AppButton variant="primary" filled className="w-full flex flex-col items-center gap-1 py-5! h-auto! whitespace-normal! rounded-2xl! text-lg" onClick={() => onChoose(first)} data-testid="kiosk-first">
           <span className="font-semibold">{first.name}</span>
           {first.time && <span className="text-sm opacity-80">{first.time}</span>}
         </AppButton>
@@ -44,18 +68,7 @@ export function KioskChoice({ onChoose }: { onChoose: (p: Presentation) => void 
           </AppButton>
         </div>
       ) : (
-        <Group>
-          <ul aria-label={t('kiosk.page.all')} className="flex flex-col [&>li+li]:border-t-[0.5px] [&>li+li]:border-separator">
-            {all.map((p) => (
-              <li key={p.id}>
-                <AppButton variant="plain" className="flex items-center gap-3 w-full px-4 min-h-12 py-2 text-left cursor-pointer hover:bg-stone-200/60 dark:hover:bg-white/[0.06]" onClick={() => onChoose(p)}>
-                  <span className="flex-1 min-w-0 truncate">{p.name}</span>
-                  <span className="text-sm text-stone-500 dark:text-stone-400 shrink-0">{whenOf(p, today)}</span>
-                </AppButton>
-              </li>
-            ))}
-          </ul>
-        </Group>
+        <ChoiceList rows={all} today={today} onChoose={onChoose} />
       )}
     </div>
   );
