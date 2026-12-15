@@ -1,5 +1,5 @@
 // A test page, /rtc-test.html, not linked from the app (docs/kiosk.md, "Without the internet: the phone straight to the
-// kiosk over WebRTC"): a data channel between a "kiosk" (?role=kiosk, in Electron with WebRtcHideLocalIpsWithMdns off)
+// kiosk over WebRTC"): a data channel between a "kiosk" (#kiosk, or #kiosk&ip=… to choose its address, in Electron with WebRtcHideLocalIpsWithMdns off)
 // and a phone, with no signalling server and no STUN. The phone's certificate and ICE credentials reach the kiosk once,
 // pasted (in the app: through the cloud); afterwards the kiosk's side reaches the phone through its QR code alone. Built
 // into the app, so the service worker keeps it and it opens with no network. Swedish only: it is a test, not the app.
@@ -23,7 +23,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style = ''
   return e;
 }
 
-const kiosk = new URLSearchParams(location.search).get('role') === 'kiosk';
+// The role and the kiosk's address after `#`, never in a query: the service worker finds its kept copy by the path and
+// the query, so with a query the page would not open without the network.
+const hashParams = new URLSearchParams(location.hash.slice(1));
+const kiosk = hashParams.has('kiosk');
 el('h2', kiosk ? 'Kiosk' : 'Telefon');
 const stateLine = el('h3', '', 'color:#0369a1');
 const logBox = el('pre', '', 'white-space:pre-wrap;font-size:13px;color:#555');
@@ -101,7 +104,7 @@ async function phone() {
   } else log('identitet kvar', me.fingerprint.slice(0, 11));
   const theirs = decodeURIComponent(location.hash.slice(1)).split('_');
   const pairing = [me.ufrag, me.pwd, me.fingerprint.replaceAll(':', '')].join('_');
-  if (theirs.length !== 5 || new URLSearchParams(location.search).has('pair')) {
+  if (theirs.length !== 5 || hashParams.has('pair')) {
     state('Kopiera parningen och klistra in den i kiosken. Skanna sedan kioskens QR-kod.');
     const box = el('textarea', pairing, 'width:100%;height:5em;font-size:14px');
     box.readOnly = true;
@@ -116,9 +119,9 @@ async function phone() {
   state('Ansluter till kiosken…');
   log('till', ip, port);
   setTimeout(() => {
-    if (channel.readyState !== 'open') state(`Kom inte fram (ICE ${pc.iceConnectionState}, ${pc.connectionState}). Har telefonen parats med kiosken? Öppna ${location.pathname}?pair och para igen.`);
+    if (channel.readyState !== 'open') state(`Kom inte fram (ICE ${pc.iceConnectionState}, ${pc.connectionState}). Har telefonen parats med kiosken? Öppna ${location.pathname}#pair och para igen.`);
   }, 15_000);
-  el('p', `Para igen: öppna ${location.origin}${location.pathname}?pair`, 'font-size:13px;color:#888');
+  el('p', `Para igen: öppna ${location.origin}${location.pathname}#pair`, 'font-size:13px;color:#888');
 }
 
 /** The kiosk: the phone pasted once, then its own side in a QR code, waiting for the phone's checks. */
@@ -142,7 +145,7 @@ async function kioskSide() {
   const ku = rand(4);
   const kp = rand(22);
   await pc.setLocalDescription({ type: 'answer', sdp: withCredentials(answer.sdp!, ku, kp) });
-  const wanted = new URLSearchParams(location.search).get('ip');
+  const wanted = hashParams.get('ip');
   const qr = el('div', '', 'width:320px;margin-top:12px');
   let shown = false;
   state('Väntar på kioskens adress…');
