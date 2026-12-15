@@ -12,7 +12,7 @@ import { SlideGrid } from '../presentation-editor/SlideGrid.tsx';
 import { OverlayChip } from './OverlayChip.tsx';
 import { ItemContextMenu, type ItemMenuSource, type OpenItemMenu } from './ItemContextMenu.tsx';
 import { useFollowShown } from './followShown.ts';
-import { ItemRow, ToShownButton, useItemOverview, useKeepInPlace } from './phone/ItemOverview.tsx';
+import { FoldAllButton, ItemRow, ToShownButton, useItemOverview, useKeepInPlace } from './phone/ItemOverview.tsx';
 
 /** A slide picked before presenting: outlined in blue, shown nowhere. */
 export type SlidePick = { itemId: string; partIndex: number };
@@ -102,7 +102,7 @@ export function SlideList({
     setOwnPicked(null);
   }
   const picked = pickedShown === undefined ? ownPicked : pickedShown;
-  // A phone's overview (Lars, 2026-11-26): items closed to a row each, the shown one and the one opened open.
+  // A phone's overview (Lars, 2026-11-26): items closed to a row each, the shown one and those opened open.
   const overview = !wide && only === undefined;
   const shownKey = `${pointer.itemId}/${pointer.partIndex}`;
   const fold = useItemOverview({ overview, shownId: onShow ? pointer.itemId : null, toItem });
@@ -181,92 +181,98 @@ export function SlideList({
       />
     );
 
+  // Items that open: every one but a programme point (a heading item), which has no parts.
+  const foldable = overview ? listed.filter((i) => i.type !== 'header').map((i) => i.id) : [];
   return (
-    <div
-      ref={box}
-      // A column, so the footer (a phone's offline and Fjärrstyrning lines) stands at the foot of the page when the
-      // items are few, and after them when they are many; never floating over them (Lars, 2026-11-02). On a phone the
-      // room at the foot is more than the floating + takes, so the last item's … scrolls clear of it (Lars, 2026-11-04).
-      className={`${wide ? 'elevated' : ''} relative flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col px-4 lg:px-6 pb-safe-28 lg:pb-safe-12 max-lg:landscape:pt-3 bg-ground`}
-      data-testid={wide ? 'live-slides' : 'live-order'}
-    >
-      {header}
-      {!items.length && (
-        <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12 select-none">
-          <EmptySlidesPicture className="w-48 h-auto mb-6 text-stone-300 dark:text-stone-600" />
-          <h2 className="text-lg/7 font-semibold text-stone-500 dark:text-stone-400 mb-2">{t(template ? 'templates.emptyTemplate' : 'presentation.empty')}</h2>
-          <p className="text-sm text-stone-400 dark:text-stone-500 max-w-xs leading-relaxed">{withBold(t('presentation.emptyText'), '{add}', t('presentation.add'))}</p>
-        </div>
-      )}
-      {listed.map((item) => {
-        const set = slides.get(item.id);
-        const song = item.type === 'song' ? songs.get(item.sourceId) : undefined;
-        const editing = !onItemMenu && item.type === 'image' && editingImages === item.id;
-        // A phone's overview: the item's row, the same closed and open, sticking at the top while its parts scroll under
-        // it as a heading did; a programme point (a heading item) has no parts and nothing to open.
-        if (overview) {
-          const open = item.type !== 'header' && fold.isOpen(item.id);
-          const warnings = <ItemWarnings item={item} set={set} songName={song?.name} />;
+    <>
+      <div
+        ref={box}
+        // A column, so the footer (a phone's offline and Fjärrstyrning lines) stands at the foot of the page when the
+        // items are few, and after them when they are many; never floating over them (Lars, 2026-11-02). On a phone the
+        // room at the foot is more than the floating + takes, so the last item's … scrolls clear of it (Lars, 2026-11-04).
+        className={`${wide ? 'elevated' : ''} relative flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col px-4 lg:px-6 pb-safe-28 lg:pb-safe-12 max-lg:landscape:pt-3 bg-ground`}
+        data-testid={wide ? 'live-slides' : 'live-order'}
+      >
+        {header}
+        {!items.length && (
+          <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12 select-none">
+            <EmptySlidesPicture className="w-48 h-auto mb-6 text-stone-300 dark:text-stone-600" />
+            <h2 className="text-lg/7 font-semibold text-stone-500 dark:text-stone-400 mb-2">{t(template ? 'templates.emptyTemplate' : 'presentation.empty')}</h2>
+            <p className="text-sm text-stone-400 dark:text-stone-500 max-w-xs leading-relaxed">{withBold(t('presentation.emptyText'), '{add}', t('presentation.add'))}</p>
+          </div>
+        )}
+        {listed.map((item) => {
+          const set = slides.get(item.id);
+          const song = item.type === 'song' ? songs.get(item.sourceId) : undefined;
+          const editing = !onItemMenu && item.type === 'image' && editingImages === item.id;
+          // A phone's overview: the item's row, the same closed and open, sticking at the top while its parts scroll under
+          // it as a heading did; a programme point (a heading item) has no parts and nothing to open.
+          if (overview) {
+            const open = item.type !== 'header' && fold.isOpen(item.id);
+            const warnings = <ItemWarnings item={item} set={set} songName={song?.name} />;
+            return (
+              <section key={item.id} data-item={item.id} aria-label={item.title} className="flex flex-col gap-1.5">
+                {/* Straight in the section, so it sticks while the item's tiles scroll under it, until the next item pushes it away. */}
+                <div data-heading className="sticky -top-px z-[2] -mx-4 px-4 pt-[calc(0.5rem+1px)] bg-ground">
+                  <ItemRow
+                    item={item}
+                    overlays={overlays}
+                    open={open}
+                    shown={item.id === pointer.itemId && !pointer.black}
+                    marked={item.id === markedId}
+                    onToggle={item.type === 'header' ? undefined : () => fold.toggle(item.id)}
+                    menuButton={itemMenuButton(item, 'row')}
+                  />
+                </div>
+                {warnings}
+                {open && partsOf(item, set, editing)}
+              </section>
+            );
+          }
           return (
-            <section key={item.id} data-item={item.id} aria-label={item.title} className="flex flex-col gap-1.5">
-              {/* Straight in the section, so it sticks while the item's tiles scroll under it, until the next item pushes it away. */}
-              <div data-heading className="sticky -top-px z-[2] -mx-4 px-4 pt-[calc(0.5rem+1px)] bg-ground">
-                <ItemRow
-                  item={item}
-                  overlays={overlays}
-                  open={open}
-                  shown={item.id === pointer.itemId && !pointer.black}
-                  marked={item.id === markedId}
-                  onToggle={item.type === 'header' ? undefined : () => fold.toggle(item.id)}
-                  menuButton={itemMenuButton(item, 'row')}
-                />
+            <section key={item.id} data-item={item.id} aria-label={item.title} className="flex flex-col gap-1.5 lg:gap-2 max-lg:mb-2 lg:pb-3">
+              {/* As iOS's grouped lists on a phone: the heading close above its rows, the space between sections above it. It
+                  sticks a pixel above the top, a pixel taller, so no sliver of a row's red frame shows above it where the
+                  scroll lands between pixels (Lars, 2026-11-02). Its name starts where the rows' text does, as the start
+                  page's captions (Lars, 2026-11-03). */}
+              <h3
+                data-heading
+                className={`sticky -top-px z-[2] -mx-4 lg:-mx-6 pl-8 pr-5 lg:pl-10 lg:pr-6 pt-[calc(1.25rem+1px)] lg:pt-[calc(0.875rem+1px)] pb-0.5 lg:pb-2 lg:min-h-[44px] flex items-center gap-2 lg:gap-2.5 text-sm/5 font-semibold bg-ground transition-colors ${item.id === markedId ? 'text-sky-500' : 'text-stone-500 dark:text-stone-400'}`}
+              >
+                {/* The item's name, not renamed here: that confused (Lars, 2026-11-02). */}
+                {/* The dot of the item shown stands in the room left of its name, so the name never moves (Lars, 2026-11-03). */}
+                <span className="relative min-w-0 flex">
+                  {item.id === pointer.itemId && !pointer.black && <span className="absolute -left-3 top-1/2 -translate-y-1/2 size-2 rounded-full bg-red-500" aria-label={t('live.badge')} />}
+                  <span className="min-w-0 truncate">{item.title}</span>
+                </span>
+                {editing ? (
+                  // While its pictures are edited, ✓ (Klar) ends it at once.
+                  <AppButton variant="plain" aria-label={t('presentation.doneEditingImages')} title={t('presentation.doneEditingImages')} onClick={() => setEditingImages(null)} className={`ml-auto size-7 ${ROUND_DONE}`}>
+                    <CheckIcon className="size-4" />
+                  </AppButton>
+                ) : (
+                  itemMenuButton(item)
+                )}
+              </h3>
+              {/* The overlay it carries on a line of its own under the heading, then its comment (Lars, 2026-11-25), close
+                  under the heading and a step further from the slides, as the heading's they are, and in from the slides'
+                  edge where the heading's name starts (Lars, 2026-11-25). */}
+              <div className="flex flex-col gap-1.5 ml-4 -mt-0.5 lg:-mt-2 mb-1 empty:hidden">
+                <OverlayChip item={item} overlays={overlays} />
+                <ItemNote item={item} />
               </div>
-              {warnings}
-              {open && partsOf(item, set, editing)}
+              <ItemWarnings item={item} set={set} songName={song?.name} />
+              {partsOf(item, set, editing)}
             </section>
           );
-        }
-        return (
-          <section key={item.id} data-item={item.id} aria-label={item.title} className="flex flex-col gap-1.5 lg:gap-2 max-lg:mb-2 lg:pb-3">
-            {/* As iOS's grouped lists on a phone: the heading close above its rows, the space between sections above it. It
-                sticks a pixel above the top, a pixel taller, so no sliver of a row's red frame shows above it where the
-                scroll lands between pixels (Lars, 2026-11-02). Its name starts where the rows' text does, as the start
-                page's captions (Lars, 2026-11-03). */}
-            <h3
-              data-heading
-              className={`sticky -top-px z-[2] -mx-4 lg:-mx-6 pl-8 pr-5 lg:pl-10 lg:pr-6 pt-[calc(1.25rem+1px)] lg:pt-[calc(0.875rem+1px)] pb-0.5 lg:pb-2 lg:min-h-[44px] flex items-center gap-2 lg:gap-2.5 text-sm/5 font-semibold bg-ground transition-colors ${item.id === markedId ? 'text-sky-500' : 'text-stone-500 dark:text-stone-400'}`}
-            >
-              {/* The item's name, not renamed here: that confused (Lars, 2026-11-02). */}
-              {/* The dot of the item shown stands in the room left of its name, so the name never moves (Lars, 2026-11-03). */}
-              <span className="relative min-w-0 flex">
-                {item.id === pointer.itemId && !pointer.black && <span className="absolute -left-3 top-1/2 -translate-y-1/2 size-2 rounded-full bg-red-500" aria-label={t('live.badge')} />}
-                <span className="min-w-0 truncate">{item.title}</span>
-              </span>
-              {editing ? (
-                // While its pictures are edited, ✓ (Klar) ends it at once.
-                <AppButton variant="plain" aria-label={t('presentation.doneEditingImages')} title={t('presentation.doneEditingImages')} onClick={() => setEditingImages(null)} className={`ml-auto size-7 ${ROUND_DONE}`}>
-                  <CheckIcon className="size-4" />
-                </AppButton>
-              ) : (
-                itemMenuButton(item)
-              )}
-            </h3>
-            {/* The overlay it carries on a line of its own under the heading, then its comment (Lars, 2026-11-25), close
-                under the heading and a step further from the slides, as the heading's they are, and in from the slides'
-                edge where the heading's name starts (Lars, 2026-11-25). */}
-            <div className="flex flex-col gap-1.5 ml-4 -mt-0.5 lg:-mt-2 mb-1 empty:hidden">
-              <OverlayChip item={item} overlays={overlays} />
-              <ItemNote item={item} />
-            </div>
-            <ItemWarnings item={item} set={set} songName={song?.name} />
-            {partsOf(item, set, editing)}
-          </section>
-        );
-      })}
-      <ToShownButton key={shownKey} box={box} active={fold.hold && !!onShow} />
-      {footer && <div className="mt-auto flex flex-col items-center gap-1 pt-4 empty:hidden">{footer}</div>}
-      {menu && menuSource && <ItemContextMenu menu={menu} source={menuSource} onClose={() => setMenu(null)} />}
-    </div>
+        })}
+        <ToShownButton key={shownKey} box={box} active={fold.hold && !!onShow} />
+        {footer && <div className="mt-auto flex flex-col items-center gap-1 pt-4 empty:hidden">{footer}</div>}
+        {menu && menuSource && <ItemContextMenu menu={menu} source={menuSource} onClose={() => setMenu(null)} />}
+      </div>
+      {/* Beside the list, not in it, so it stays at the foot as the list scrolls: the + floats there too (PhoneLive). */}
+      {foldable.length > 0 && <FoldAllButton anyOpen={foldable.some(fold.isOpen)} onFold={(open) => fold.setAll(open, foldable)} />}
+    </>
   );
 }
 

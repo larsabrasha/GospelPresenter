@@ -116,10 +116,9 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await onScreen(picture);
   await onScreen(page.getByRole('button', { name: 'Släck' }));
   await expect(liveOrder.locator('section')).toHaveCount(2);
-  // Sång B, just added, is the item open; a tap on Sång A's row opens it and closes Sång B, showing nothing.
-  await liveOrder.getByRole('button', { name: 'Sång A', exact: true }).click();
-  await expect(liveOrder.getByRole('button', { name: 'Sång A 2', exact: true })).toBeVisible();
-  await expect(liveOrder.getByRole('button', { name: 'Sång B 1', exact: true })).toHaveCount(0);
+  // Sång B, just added, opened, and Sång A, opened before, stayed open beside it; opening shows nothing.
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 2', exact: true })).toBeAttached();
+  await expect(liveOrder.getByRole('button', { name: 'Sång B 1', exact: true })).toBeAttached();
   await expect(picture).not.toContainText('A ett');
 
   // A tap on a part shows it: VISAS on it (no NÄSTA on the next: Lars, 2026-11-25), the picture on the outputs.
@@ -344,4 +343,47 @@ test("on a phone an opened item's row sticks at the top while its slides scroll 
   // Assert: the row is at the list's top, not scrolled away.
   const [top, rowBox] = [(await liveOrder.boundingBox())!.y, (await row.boundingBox())!];
   expect(Math.abs(rowBox.y - top)).toBeLessThan(20);
+});
+
+test('on a phone the round button at the bottom left opens every item, then closes every one', async () => {
+  // Arrange: three songs, none open, as wide as a phone.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  for (const name of ['Sång A', 'Sång B', 'Sång C']) await createSong(page, name, [['Verse 1', `${name} ett`]]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A', 'Sång B', 'Sång C']);
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  const liveOrder = page.getByTestId('live-order');
+  const tiles = ['Sång A 1', 'Sång B 1', 'Sång C 1'].map((name) => liveOrder.getByRole('button', { name, exact: true }));
+  await expect(tiles[0]!).toHaveCount(0);
+
+  // Act and assert: Fäll ut alla opens all three; then it is Fäll ihop alla, which closes them.
+  await page.getByRole('button', { name: 'Fäll ut alla' }).click();
+  for (const tile of tiles) await expect(tile).toBeAttached();
+  await page.getByRole('button', { name: 'Fäll ihop alla' }).click();
+  for (const tile of tiles) await expect(tile).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Fäll ut alla' })).toBeVisible();
+});
+
+test('on a phone an item opened stays open when another is opened', async () => {
+  // Arrange: two songs, none open, as wide as a phone.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  for (const name of ['Sång A', 'Sång B']) await createSong(page, name, [['Verse 1', `${name} ett`]]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A', 'Sång B']);
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  const liveOrder = page.getByTestId('live-order');
+
+  // Act
+  await liveOrder.getByRole('button', { name: 'Sång A', exact: true }).click();
+  await liveOrder.getByRole('button', { name: 'Sång B', exact: true }).click();
+
+  // Assert
+  await expect(liveOrder.getByRole('button', { name: 'Sång A 1', exact: true })).toBeAttached();
+  await expect(liveOrder.getByRole('button', { name: 'Sång B 1', exact: true })).toBeAttached();
 });

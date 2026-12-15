@@ -4,36 +4,77 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import type { Overlay, PresentationItem } from '@gp/core';
 import { t } from '../../../i18n.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
-import { ChevronDownIcon, ChevronRightIcon, CommentIcon, ItemBadge, SquaresOverlapIcon } from '../../../ui/icons.tsx';
+import { FLOATING_EDGE, LIFTED } from '../../../ui/glass.ts';
+import { ChevronDownIcon, ChevronRightIcon, ChevronsApartIcon, ChevronsTogetherIcon, CommentIcon, ItemBadge, SquaresOverlapIcon } from '../../../ui/icons.tsx';
 import { NOTE_CHIP, OVERLAY_CHIP } from '../OverlayChip.tsx';
 
 /**
- * Which items show their parts: the one shown while presenting, and the one the user opened, kept open when the shown
- * one moves on, so nothing closes under a finger. At most two: opening another closes the one opened before. The shown
- * one closes by its chevron too, and opens again when the next item is shown. An item just added opens, as the list
- * goes to it. On a computer (`overview` false) every item shows its parts.
+ * Which items show their parts: those the user opened, as many as they like, each open until they close it, so nothing
+ * closes and moves under a finger (Lars, 2026-12-15: one at a time moved things unexpectedly, the slides being tall);
+ * and the one shown while presenting, which closes again when the shown part moves on unless the user opened it. The
+ * shown one closes by its chevron too, and opens again when the next item is shown. An item just added opens, as the
+ * list goes to it. Fäll ihop alla closes every one, the shown one too; Fäll ut alla opens every one. On a computer
+ * (`overview` false) every item shows its parts.
  */
 export function useItemOverview({ overview, shownId, toItem }: { overview: boolean; shownId: string | null; toItem: { id: string } | null }) {
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  // The item the user opened last, which the list keeps in place and does not follow away from (`hold`).
+  const [last, setLast] = useState<string | null>(null);
   const [closedShown, setClosedShown] = useState<string | null>(null);
   const [lastTo, setLastTo] = useState(toItem);
   if (toItem !== lastTo) {
     setLastTo(toItem);
-    if (toItem) setOpened(toItem.id);
+    if (toItem) {
+      setOpened((o) => new Set(o).add(toItem.id));
+      setLast(toItem.id);
+    }
   }
-  const isOpen = (itemId: string) => !overview || itemId === opened || (itemId === shownId && itemId !== closedShown);
+  const isOpen = (itemId: string) => !overview || opened.has(itemId) || (itemId === shownId && itemId !== closedShown);
+  const anchor = overview && last !== null && opened.has(last) ? last : null;
   return {
     isOpen,
     /** Opens an item, or closes it, the shown one too. */
     toggle: (itemId: string) => {
       const open = isOpen(itemId);
-      setOpened(open ? (o) => (o === itemId ? null : o) : itemId);
+      setOpened((o) => {
+        const next = new Set(o);
+        if (open) next.delete(itemId);
+        else next.add(itemId);
+        return next;
+      });
+      setLast(open ? null : itemId);
       setClosedShown(open && itemId === shownId ? itemId : null);
     },
-    opened: overview ? opened : null,
+    /** Fäll ihop alla with `false`, the shown one too; Fäll ut alla with `true`, the items given. */
+    setAll: (open: boolean, itemIds: string[]) => {
+      setOpened(new Set(open ? itemIds : []));
+      setLast(null);
+      setClosedShown(open ? null : shownId);
+    },
+    opened: anchor,
     /** Whether the user is looking at an item other than the shown one: the list then neither follows nor jumps. */
-    hold: overview && opened !== null && opened !== shownId,
+    hold: anchor !== null && anchor !== shownId,
   };
+}
+
+/**
+ * Fäll ihop alla while any item is open, else Fäll ut alla: a round button at the bottom left of a phone's running
+ * order, the + at the right its pair, the same size and height (Lars, 2026-12-15).
+ */
+export function FoldAllButton({ anyOpen, onFold }: { anyOpen: boolean; onFold: (open: boolean) => void }) {
+  const label = t(anyOpen ? 'live.collapseAll' : 'live.expandAll');
+  const Icon = anyOpen ? ChevronsTogetherIcon : ChevronsApartIcon;
+  return (
+    <AppButton
+      variant="plain"
+      aria-label={label}
+      title={label}
+      onClick={() => onFold(!anyOpen)}
+      className={`absolute z-10 left-7 bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer text-stone-700 dark:text-stone-200 ${LIFTED} ${FLOATING_EDGE}`}
+    >
+      <Icon className="size-6" />
+    </AppButton>
+  );
 }
 
 /**

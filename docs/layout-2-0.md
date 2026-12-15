@@ -129,9 +129,12 @@ tapped shows nothing, and ▶ starts it.
   to ⌄ as Notes' sections, its parts under it and the row sticking at the top while they scroll (Lars, 2026-11-26),
   its warnings and its tiles under the row; the
   chevron is at the far right, the … left of it, both at the same place in every row, and the shown item's row has the
-  red dot at its left. Open are the item shown, following the shown part from item to item however it moves, and the
-  one the user opened, kept open when the shown one moves on; opening another closes the one opened before, and an item
-  just added opens. A tap on an open row closes it, the shown one's too, which opens again with the next item shown.
+  red dot at its left. Open are the item shown, following the shown part from item to item however it moves and closing
+  again as it moves on, and those the user opened, as many as they like, each open until they close it (Lars,
+  2026-12-15: one at a time, opening another closed the one before, and things moved unexpectedly with the tall
+  slides); an item just added opens. A tap on an open row closes it, the shown one's too, which opens again with the
+  next item shown. A round button at the bottom left, the + at the right its pair, says Fäll ihop alla while any item
+  is open, closing every one, the shown one too, and Fäll ut alla while none is, opening every one.
   While the user has
   another item open the list neither follows the shown part nor moves what they look at, and when the shown part is
   out of view a red "Till det som visas" at the foot glides to it. A part's number and VISAS are on its tile, as a

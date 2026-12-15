@@ -785,6 +785,24 @@ export function ArrowsRightLeftIcon({ className, strokeWidth = 1.5 }: StrokeIcon
   );
 }
 
+/** Two chevrons pointing apart: Fäll ut alla, every item of a phone's running order opened. */
+export function ChevronsApartIcon({ className, strokeWidth = 2 }: StrokeIconProps) {
+  return (
+    <Outline className={className} strokeWidth={strokeWidth}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="m7.5 8.25 4.5-4.5 4.5 4.5m-9 7.5 4.5 4.5 4.5-4.5" />
+    </Outline>
+  );
+}
+
+/** Two chevrons pointing together: Fäll ihop alla, every item of a phone's running order closed. */
+export function ChevronsTogetherIcon({ className, strokeWidth = 2 }: StrokeIconProps) {
+  return (
+    <Outline className={className} strokeWidth={strokeWidth}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="m7.5 3.75 4.5 4.5 4.5-4.5m-9 16.5 4.5-4.5 4.5 4.5" />
+    </Outline>
+  );
+}
+
 /** An arrow up and one down (Heroicons' arrows-up-down): Sortera, as iOS draws it beside the word. */
 export function ArrowsUpDownIcon({ className, strokeWidth = 1.75 }: StrokeIconProps) {
   return (
