@@ -196,9 +196,14 @@ levels:
 5. The Linux image's script and the BIOS steps, written 2026-12-15 (above, "The machine"). Tried in a Debian 13
    container (amd64): the script runs, twice, every library the AppImage needs is there, and the app built from
    main runs under cage on Wayland (headless) in kiosk mode, showing its six digits and QR code against a local
-   server. Not tried on the ProDesk: the BIOS steps, booting, sound over HDMI or DisplayPort (PipeWire may choose
-   another output), video decoding on the UHD 630, the start time, and the AppImage updating itself. The released
-   2.0.0-beta.6 has no kiosk mode: the kiosk needs a release made after it.
+   server. Run on the ProDesk G5 Mini (2026-12-15): Debian 13 installed from a USB stick, the script run as root with
+   `--user presenter` (the account made at install was named `kiosk`, which the script refuses as not its own), and
+   the AppImage replaced by one built from main (e37a171) in an amd64 container, as beta.6 has none. It boots, logs
+   in on tty1 and shows its six digits and QR code against production. The first boot found fusermount missing (the
+   container had missed it, as FUSE does not work under Docker), so cage quit at once; the script now installs fuse3.
+   Not tried on the ProDesk: the BIOS steps, sound over HDMI or DisplayPort (PipeWire may choose another output),
+   video decoding on the UHD 630, the start time, the script from the start with fuse3 in it, and the AppImage
+   updating itself. The released 2.0.0-beta.6 has no kiosk mode: the kiosk needs a release made after it.
 6. An e2e spec that adds a kiosk, opens today's presentation from a phone, controls it and ends it, and its row in
    [scenarios.md](scenarios.md): `kiosk.spec.ts`, "a Sunday at a kiosk" (2026-12-15), beside the first test (added
    from its QR code, Ta kontroll, an old code, Koppla från, the update). It adds the kiosk with the six digits under
