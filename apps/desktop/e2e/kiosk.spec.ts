@@ -236,3 +236,56 @@ test('a kiosk shows a picture whole, fetched when the presentation opens, not as
   const shown = kiosk.page.getByTestId('kiosk-slide').getByTestId('slide-image');
   await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 10_000 }).toBe(1920);
 });
+
+/** Anna presents Sång A at its second part on her computer, with Kyrksal added and free beside her (LIVE-R62). */
+async function presentingBeside(): Promise<{ admin: Page; screen: Page }> {
+  const url = await serve();
+  const admin = await setUpAdmin(url);
+  await createSong(admin, 'Sång A', [
+    ['Verse 1', 'A ett'],
+    ['Verse 2', 'A två'],
+  ]);
+  await createPresentation(admin, 'Gudstjänst');
+  await addSongs(admin, ['Sång A']);
+  kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
+  await addByDigits(admin, kiosk.page);
+  await admin.getByRole('button', { name: 'Starta presentation' }).click();
+  await pickItem(admin, 'Sång A');
+  await admin.getByRole('button', { name: 'Sång A 2' }).click();
+  return { admin, screen: kiosk.page };
+}
+
+/** Kyrksal's row under Utgångar in the live column, and the digits typed in its dialog. */
+async function handOver(admin: Page, digits: string) {
+  const row = admin.getByTestId('live-panel').getByRole('listitem').filter({ hasText: 'Kyrksal' });
+  await row.getByRole('button', { name: 'Visa på kiosken' }).click();
+  const dialog = admin.getByRole('dialog', { name: 'Visa på Kyrksal' });
+  await dialog.getByLabel('Kod').fill(digits);
+  await dialog.getByRole('button', { name: 'Visa på kiosken' }).click();
+  return dialog;
+}
+
+test('a presentation handed over to a free kiosk from Visning goes on at the same slide, and the computer becomes its remote control', async () => {
+  const { admin, screen } = await presentingBeside();
+
+  await handOver(admin, (await screen.getByTestId('kiosk-digits').textContent())!);
+
+  // LIVE-A55: the kiosk at part 2, the computer no longer presenting but driving the kiosk's session.
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A två');
+  await expect(admin).toHaveURL(/\?remote=true/);
+  await admin.getByRole('button', { name: 'Sång A 1' }).click();
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
+});
+
+test('wrong digits for a kiosk say so, and the computer goes on presenting while the kiosk stays free', async () => {
+  const { admin, screen } = await presentingBeside();
+  const shown = (await screen.getByTestId('kiosk-digits').textContent())!;
+
+  const dialog = await handOver(admin, shown === '000000' ? '111111' : '000000');
+
+  // LIVE-A56, after the 5 s the computer waits for the kiosk.
+  await expect(dialog.getByRole('alert')).toHaveText('Fel kod. Ange koden som visas på kiosken.', { timeout: 10_000 });
+  await expect(screen.getByTestId('kiosk-digits')).toBeVisible();
+  await expect(admin).not.toHaveURL(/\?remote=true/);
+  await expect(admin.getByTestId('live-panel')).toBeVisible();
+});

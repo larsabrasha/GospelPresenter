@@ -41,7 +41,7 @@ export function LivePanel({
       <LivePicture slide={current} theme={theme} overlay={overlay} black={pointer.black} onClear={() => live.set({ black: true })} players={presenting} itemId={pointer.itemId} />
       {/* Utgångar first: whether anything shows is what matters most while presenting (Lars, 2026-11-02). */}
       {/* A kiosk's controller ends it from the bar (LIVE-R56): no line that only the computer can. */}
-      {owner ? <OutputsPanel link={link} sessionId={owner.sessionId} /> : !presenting.kioskEnd && <p className="text-xs text-stone-500 dark:text-stone-400 text-center">{t('remote.onlyOwnerStops')}</p>}
+      {owner ? <OutputsPanel link={link} live={live} sessionId={owner.sessionId} /> : !presenting.kioskEnd && <p className="text-xs text-stone-500 dark:text-stone-400 text-center">{t('remote.onlyOwnerStops')}</p>}
       {!!overlays.length && <OverlaysPanel overlays={overlays} pointer={pointer} live={live} />}
     </aside>
   );

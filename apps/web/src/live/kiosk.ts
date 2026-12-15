@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { kioskCodeAccepted, kioskLinkCode, renewKioskCodes, type ShownKioskCode } from '@gp/core';
+import { kioskCodeCheck, kioskDigits, kioskLinkCode, NO_DIGIT_TRIES, renewKioskCodes, type ShownKioskCode } from '@gp/core';
 import type { LiveChannel } from './live.ts';
 import { chosenOutputs, setOutput } from './owner.ts';
 import type { LiveLink } from './remote.ts';
@@ -11,7 +11,8 @@ import type { LiveLink } from './remote.ts';
 /** How often a free kiosk looks whether its code is due for a new one (KIOSK_CODE_RENEW_MS). */
 const RENEW_CHECK_MS = 5000;
 
-const newCode = () => kioskLinkCode((n) => crypto.getRandomValues(new Uint8Array(n)));
+const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+const newCode = () => ({ code: kioskLinkCode(random), digits: kioskDigits(random) });
 
 /** Stops presenting: the kiosk goes free, and lets go of the outputs it had switched on (LIVE-R56, LIVE-R25). */
 function goFree(live: LiveChannel) {
@@ -30,11 +31,12 @@ export async function kioskCodeHash(code: string): Promise<string | null> {
 }
 
 /**
- * The codes the QR code shows while the kiosk is free (LIVE-R54): the newest to show, all those still good for a
- * phone's `open`, and those hashed and joined by commas for its session (useLiveOwner). None is made while
+ * The codes the QR code shows while the kiosk is free (LIVE-R54): the newest to show with its six digits (LIVE-R61),
+ * all those still good for a phone's `open`, and the QR code's hashed and joined by commas for its session
+ * (useLiveOwner); never the digits, whose million hashes a member could try. None is made while
  * presenting, when no QR code shows; the next one comes as the kiosk goes free.
  */
-export function useKioskCodes(free: boolean): { code: string | null; shown: () => readonly ShownKioskCode[]; hashes: string } {
+export function useKioskCodes(free: boolean): { code: string | null; digits: string | null; shown: () => readonly ShownKioskCode[]; hashes: string } {
   const codes = useRef<readonly ShownKioskCode[]>([]);
   const [list, setList] = useState<readonly ShownKioskCode[]>([]);
   const [hashes, setHashes] = useState('');
@@ -56,16 +58,18 @@ export function useKioskCodes(free: boolean): { code: string | null; shown: () =
     };
   }, [list]);
   const shown = useCallback(() => codes.current, []); // the same function each render, for useKioskCommands's effect
-  return { code: free ? (list[0]?.code ?? null) : null, shown, hashes: free ? hashes : '' };
+  return { code: free ? (list[0]?.code ?? null) : null, digits: free ? (list[0]?.digits ?? null) : null, shown, hashes: free ? hashes : '' };
 }
 
 /**
  * Applies the server's commands to this kiosk's own live channel. A free kiosk opens a presentation only with a code
- * it showed in the last 10 minutes; a presenting one from any controller (LIVE-R55), the one it shows ended first, as
- * the core presents one presentation at a time. It opens on black (Lars, 2026-12-15). The server has checked that the
- * presentation is the organisation's and not deleted; one not synced here yet shows once it arrives.
+ * it showed in the last 10 minutes, or its six digits within their limit of tries (LIVE-R61); a presenting one from
+ * any controller (LIVE-R55), the one it shows ended first, as the core presents one presentation at a time. It opens
+ * on black (Lars, 2026-12-15), or on the slide a hand-over from Visning sends (`at`, LIVE-R62). The server has checked
+ * that the presentation is the organisation's and not deleted; one not synced here yet shows once it arrives.
  */
 export function useKioskCommands(live: LiveChannel, link: LiveLink, sessionId: string, shown: () => readonly ShownKioskCode[], restart: () => void) {
+  const tries = useRef(NO_DIGIT_TRIES);
   useEffect(
     () =>
       link.onKiosk((m) => {
@@ -73,10 +77,14 @@ export function useKioskCommands(live: LiveChannel, link: LiveLink, sessionId: s
         if (m.sessionId !== sessionId) return;
         const presenting = live.pointer.presentationId;
         if (m.type === 'free') return presenting ? goFree(live) : undefined;
-        if (!presenting && !kioskCodeAccepted(shown(), m.code, Date.now())) return;
+        if (!presenting) {
+          const checked = kioskCodeCheck(shown(), tries.current, m.code, Date.now());
+          tries.current = checked.tries;
+          if (!checked.ok) return;
+        }
         if (presenting === m.presentationId) return;
         if (presenting) goFree(live);
-        live.set({ presentationId: m.presentationId, itemId: null, partIndex: 0, black: true });
+        live.set(m.at ? { presentationId: m.presentationId, ...m.at } : { presentationId: m.presentationId, itemId: null, partIndex: 0, black: true });
       }),
     [live, link, sessionId, shown, restart],
   );

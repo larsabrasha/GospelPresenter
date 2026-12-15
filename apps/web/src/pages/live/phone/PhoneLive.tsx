@@ -231,7 +231,7 @@ export function PhoneLive({
       {/* Visning: the outputs and the overlays in one sheet, each its group (Lars, 2026-11-02). */}
       {open === 'display' && presenting && (
         <Sheet title={t('live.display')} onClose={() => setOpen(null)}>
-          {owner && <OutputsPanel link={presenting.link} sessionId={owner.sessionId} sheet />}
+          {owner && <OutputsPanel link={presenting.link} live={live} sessionId={owner.sessionId} sheet />}
           <OverlaysPanel overlays={overlays} pointer={pointer} live={live} sheet />
         </Sheet>
       )}

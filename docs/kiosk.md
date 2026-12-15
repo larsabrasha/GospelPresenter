@@ -130,13 +130,27 @@ levels:
 - **Ending.** On a kiosk's session the controller's page has Avsluta, where a person's session says "Bara datorn som
   presenterar kan stoppa presentationen."; the kiosk goes back to free. A phone that just goes away leaves the slide
   as it is, and the next person who scans takes over.
+- **Handing over from Visning** (Lars, 2026-12-15). Someone already presenting, on a computer or a phone, chooses the
+  kiosk under Utgångar in Visning, where each kiosk of the organisation is a row, and types the six digits the free
+  kiosk shows under its QR code. The kiosk takes over the presentation where it stood (the item, the slide, black
+  and the overlay), the window it came from stops presenting and lets its outputs go, and lands on the controller's
+  live page of the kiosk's session, as after a scan. Only a free kiosk takes it: a presenting kiosk shows no code;
+  its row says what it shows, and its own page ends it first. Typing is the way on a computer, which seldom scans. The
+  digits, not the QR code's 22 characters, which no one types; six as the code that adds a kiosk, not four: with the
+  kiosk's limit of five wrong tries a minute, four digits would be guessed in a few hours. The digits are never in
+  the session's list of hashed codes, where a member could try all million. Scanning stays the way to open a
+  presentation from the kiosk's own page; a button there to hand over what this person presents elsewhere is not
+  built: it would have to stop a session in another window, which no command does (a controller cannot end a
+  person's session, LIVE-R56).
 
 ## The live protocol
 
 - The kiosk reports a session while free, with no presentation, marked as a kiosk's, so the sessions list can say
   "Kyrksal · ledig".
-- A new controller command, `open` (session, presentation, the code from the QR code), which only a kiosk's session
-  takes; the kiosk checks the code, that the presentation is the organisation's, and opens it.
+- A new controller command, `open` (session, presentation, the code from the QR code or the six digits), which only
+  a kiosk's session takes; the kiosk checks the code, that the presentation is the organisation's, and opens it. A
+  hand-over from Visning adds `at`, the slide to open on (item, slide, black, overlay); without it the kiosk opens on
+  black.
 - `end` from a controller, taken only by a kiosk's session, which then goes free rather than off.
 - `restart` from the server, never from a controller: an Admin's Starta om; the kiosk's app starts again, free. The
   server's 200 says only that a socket of the kiosk was there to send it to: one already dead but not yet noticed
@@ -215,4 +229,7 @@ levels:
    page (the open refused is live-kiosk.test.ts's). A run within 30 s of midnight waits for it first, so the
    event and the phone's page see the same day. Not
    covered: the kiosk offline on its page, a member of another organisation, audio and video on a kiosk.
+7. Handing over from Visning (Lars, 2026-12-15; above, The phone): the six digits under the free kiosk's QR code,
+   the kiosk as a row under Utgångar in Visning, `open` with `at`, and the window that handed over stopping and
+   becoming the kiosk's controller.
 

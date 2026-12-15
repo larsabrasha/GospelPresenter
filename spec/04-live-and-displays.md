@@ -339,8 +339,9 @@ One window, full screen on the only display, no menu, no bar, the cursor hidden.
 nothing, and there is no way out in the app (docs/kiosk.md, "No way out in the app"). It is in one of three states:
 - **Not added:** "Anslut till Gospel Presenter" (Lars, 2026-12-15: neither "församling" nor "sånger" on the kiosk), a QR code and the six digits (spec 01, AUTH-R20), and under them "En admin
   skannar QR-koden eller anger koden i Gospel Presenter, under Fasta utgångar".
-- **Free:** a QR code, "Skanna för att presentera", and the kiosk's name small. Under the policy Aldrig, in place
-  of the QR code: "Fjärrstyrning är avstängd i inställningarna".
+- **Free:** a QR code, "Skanna för att presentera", under it six digits (LIVE-R61) with "Eller ange koden under
+  Visning", and the kiosk's name small. Under the policy Aldrig, in place of the QR code and the digits:
+  "Fjärrstyrning är avstängd i inställningarna".
 - **Presenting:** the slide as an output window draws it, black included; never the QR code.
 
 ### 12. A kiosk's page — `/kiosk/{kioskId}?code={code}` (authenticated; any member) (new in 2.0)
@@ -621,6 +622,17 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   2026-12-15: later, if at all): the server's route and the kiosk's side are there, the Admin's button is not.
 - **LIVE-R60** A kiosk keeps the organization's data on the device and fetches ahead the files of the presentations
   whose event is in the next 7 days, so one of them opens without waiting for its files.
+- **LIVE-R61** With each code of its QR code (LIVE-R54) the free kiosk makes six digits, shown under the QR code and
+  good as long. `open` takes them in place of the QR code's code. The digits are never in the session's list of
+  hashed codes. After five wrong digits within a minute the kiosk takes no digits for a minute (the QR code's codes
+  still count).
+- **LIVE-R62** Visning (§1, Utgångar) lists each kiosk of the organization as a row with its name (Lars, 2026-12-15).
+  Free and online: "Visa på kiosken"; tapping it asks for the six digits, and the right ones send `open` with `at`,
+  the slide this window shows (item, slide, black, overlay), so the kiosk takes over the presentation where it
+  stood; once the kiosk shows it, this window stops presenting, lets go of its outputs (LIVE-R25) and opens the
+  controller's live page of the kiosk's session (§2). Digits refused, or no answer within 5 s: "Fel kod. Ange koden
+  som visas på kiosken." Presenting: "Visar {presentation}", not chosen. Offline: "Offline", not chosen. Under the
+  policy Aldrig no kiosk is listed. `open` without `at` opens on black (LIVE-R55).
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
@@ -818,6 +830,11 @@ Kiosks (new in 2.0). Setup: kiosk "Kyrksal" added and free, P the presentation o
 - **LIVE-A53** Given P presenting on Kyrksal, When A goes live from a phone, Then Kyrksal plays it with its sound.
 - **LIVE-A54** Given Kyrksal presenting, When an Admin presses Starta om under Fasta utgångar, Then Kyrksal's app
   starts again and shows its QR code.
+- **LIVE-A55** Given A presenting P on a computer at part 2 of S, When A chooses Kyrksal under Visning and types the
+  six digits Kyrksal shows, Then Kyrksal shows part 2 of S, A's computer no longer presents, and A is on the
+  controller's live page of Kyrksal's session.
+- **LIVE-A56** Given A presenting P, When A types six wrong digits for Kyrksal, Then A sees "Fel kod. Ange koden som
+  visas på kiosken.", A still presents, and Kyrksal stays free.
 
 ## Implementation artefacts
 

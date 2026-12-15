@@ -26,6 +26,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Audio and video during the service | `audio.spec.ts`: "live: an audio slide plays alone", `video.spec.ts`: "live: the output window plays the video" |
 | A kiosk at the projector: added by an Admin from its QR code, a presentation chosen on a member's phone, taken control of, ended from the controller's page, disconnected under Fasta utgångar | `kiosk.spec.ts`: "a kiosk added from its QR code" |
 | A Sunday at a kiosk: added with its six digits, today's presentation opened from a phone with one tap, its slides driven from the phone, ended from the kiosk's page | `kiosk.spec.ts`: "a Sunday at a kiosk" |
+| A presentation handed over to the kiosk from Visning: the six digits the kiosk shows, typed on the computer that presents; the kiosk goes on at the same slide and the computer becomes its remote control | `kiosk.spec.ts`: "a presentation handed over to a free kiosk from Visning" |
 | Someone else drives from a second computer or a phone | `remote.spec.ts`: "a second computer takes control", `remote.spec.ts`: "a phone on the LAN", `remote.spec.ts`: "a phone controlling remotely sees each item as a row" |
 | A clicker: next, previous and black from its keys | `milestone6.spec.ts`: "a clicker's keys" |
 | The presenting computer drops out mid-service | `remote.spec.ts`: "when the presenting computer drops out" |

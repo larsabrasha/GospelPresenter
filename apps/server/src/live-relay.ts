@@ -13,7 +13,7 @@ export function commandFor(sessionId: string, command: Command): string {
       : command.type === 'video'
         ? { type: 'video-command', sessionId, command: command.command }
         : command.type === 'open'
-          ? { type: 'open-command', sessionId, presentationId: command.presentationId, code: command.code }
+          ? { type: 'open-command', sessionId, presentationId: command.presentationId, code: command.code, ...(command.at ? { at: command.at } : {}) }
           : command.type === 'end'
             ? { type: 'free', sessionId }
             : { type: 'command', sessionId, change: command.change }) satisfies LiveServerMessage,

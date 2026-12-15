@@ -1,5 +1,6 @@
 import { t } from '../../i18n.ts';
-import type { LiveLink } from '../../live/remote.ts';
+import type { LiveControl, LiveLink } from '../../live/remote.ts';
+import { KioskOutputRows } from './KioskOutputs.tsx';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { CloseIcon, DesktopIcon, QrCodeIcon } from '../../ui/icons.tsx';
 import { ToggleRow } from '../../ui/Toggle.tsx';
@@ -17,8 +18,9 @@ import { SMALL_ACTION } from '../../ui/Group.tsx';
  * open (LIVE-A21), an output gone saying so on its row; and temporary screens paired, with ✕ to let one go (Anslut
  * tillfällig utgång is in the info sheet from the bar's name, PresentationInfo; Lars, 2026-11-29). Taking an output
  * from another presentation asks first (LIVE-R23). Under this computer's own, Ljud: where the sound goes (SoundOutputRow), on a computer.
+ * Last the organisation's kiosks, to hand the presentation over to (KioskOutputRows, LIVE-R62).
  */
-export function OutputsPanel({ link, sessionId, sheet }: { link: LiveLink; sessionId: string; sheet?: boolean }) {
+export function OutputsPanel({ link, live, sessionId, sheet }: { link: LiveLink; live: LiveControl; sessionId: string; sheet?: boolean }) {
   const { dialog, own, rows, temporary, askScreens } = useOutputs(link, sessionId);
   return (
     <>
@@ -91,6 +93,7 @@ export function OutputsPanel({ link, sessionId, sheet }: { link: LiveLink; sessi
               </AppButton>
             </li>
           ))}
+          <KioskOutputRows link={link} live={live} sheet={sheet} />
         </ul>
       </PanelGroup>
     </>

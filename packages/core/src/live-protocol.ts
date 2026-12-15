@@ -220,6 +220,8 @@ export type VideoCommand = z.infer<typeof videoCommandSchema>;
 
 /** The code a free kiosk's QR code carries (LIVE-R54): 16 random bytes, base64url, made by the kiosk. */
 export const KIOSK_LINK_CODE = /^[A-Za-z0-9_-]{22}$/;
+/** The six digits a free kiosk shows under its QR code (LIVE-R61), typed under Visning in place of the QR code's code. */
+export const KIOSK_DIGITS = /^\d{6}$/;
 /** A kiosk's code as its session lists it: the first 16 bytes of the code's SHA-256, in hex. */
 export const KIOSK_CODE_HASH = /^[0-9a-f]{32}$/;
 
@@ -279,12 +281,23 @@ export const liveClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('audio'), sessionId: id, command: audioCommandSchema }),
   /** A controller's video command (play, pause, seek), relayed to the owner like `audio`. */
   z.object({ type: z.literal('video'), sessionId: id, command: videoCommandSchema }),
-  /** A controller asks a kiosk to open a presentation (LIVE-R55); `code`, from the kiosk's QR code, which the kiosk checks. */
-  z.object({ type: z.literal('open'), sessionId: id, presentationId: id, code: z.string().regex(KIOSK_LINK_CODE) }),
+  /**
+   * A controller asks a kiosk to open a presentation (LIVE-R55); `code`, from the kiosk's QR code or its six digits,
+   * which the kiosk checks; `at`, from a hand-over under Visning (LIVE-R62), the slide to open on, else black.
+   */
+  z.object({
+    type: z.literal('open'),
+    sessionId: id,
+    presentationId: id,
+    code: z.union([z.string().regex(KIOSK_LINK_CODE), z.string().regex(KIOSK_DIGITS)]),
+    at: z.object({ itemId: id.nullable(), partIndex: z.number().int().min(0).max(100_000), black: z.boolean(), overlayId: id.nullable() }).optional(),
+  }),
   /** Whether the socket still reaches the server: answered with `pong` at once, whatever the role. */
   z.object({ type: z.literal('ping') }),
 ]);
 export type LiveClientMessage = z.infer<typeof liveClientMessageSchema>;
+/** Where a kiosk opens a presentation handed over from Visning (LIVE-R62): the slide that window showed. */
+export type KioskOpenAt = NonNullable<Extract<LiveClientMessage, { type: 'open' }>['at']>;
 
 /** A session as every member of the organisation sees it. */
 export interface LiveSessionInfo {
@@ -336,7 +349,7 @@ export type LiveServerMessage =
   /** To the owner only: saved screens that came back within SCREEN_REJOIN_MS and are this session's again (LIVE-R24); switch them on. */
   | { type: 'rejoined'; sessionId: string; outputs: string[] }
   /** To a kiosk only: a controller's `open` (LIVE-R55); the kiosk checks the code while free, and opens it on black. */
-  | { type: 'open-command'; sessionId: string; presentationId: string; code: string }
+  | { type: 'open-command'; sessionId: string; presentationId: string; code: string; at?: KioskOpenAt }
   /** To a kiosk only: a controller's `end` (LIVE-R56), or its slide unchanged for SCREEN_IDLE_MS (LIVE-R58): go free. */
   | { type: 'free'; sessionId: string }
   /** To a kiosk only, from the server: an Admin's Starta om (LIVE-R59). */

@@ -39,7 +39,7 @@ function KioskSlide({ live, player }: { live: LiveChannel; player: Player }) {
 }
 
 /** Free: the QR code and "Skanna för att presentera", or under the policy Aldrig the line that says it is off (LIVE-R57). */
-function KioskFree({ me, code, remoteOff }: { me: Me; code: string | null; remoteOff: boolean }) {
+function KioskFree({ me, code, digits, remoteOff }: { me: Me; code: string | null; digits: string | null; remoteOff: boolean }) {
   return (
     <Waiting testId="kiosk-free">
       {remoteOff ? (
@@ -51,6 +51,15 @@ function KioskFree({ me, code, remoteOff }: { me: Me; code: string | null; remot
           <>
             <QrCode value={kioskUrl(me.userId, code)} label={t('kiosk.scan')} size={Math.round(Math.min(innerWidth, innerHeight) * 0.45)} />
             <div className="text-[3.5vw] font-semibold">{t('kiosk.scan')}</div>
+            {/* The six digits for a hand-over typed under Visning (LIVE-R61, R62), smaller than the add screen's. */}
+            {digits && (
+              <div className="flex flex-col items-center gap-[0.5vw]">
+                <div className="text-[4vw] leading-none font-bold tracking-[0.3em] font-mono" data-testid="kiosk-digits">
+                  {digits}
+                </div>
+                <div className="text-stone-500 text-[1.6vw]">{t('kiosk.digits')}</div>
+              </div>
+            )}
           </>
         )
       )}
@@ -80,7 +89,7 @@ function restartApp() {
 export function Kiosk({ me, live, link, sessionId, playback, player }: { me: Me; live: LiveChannel; link: LiveLink; sessionId: string; playback: Playback; player: Player }) {
   const db = useDb();
   const free = useLivePointer(live).presentationId === null;
-  const { code, shown, hashes } = useKioskCodes(free);
+  const { code, digits, shown, hashes } = useKioskCodes(free);
   useKioskUpdate(free);
   useLiveOwner(live, link, db, sessionId, playback, me.name, hashes);
   // The presentation opened from a phone fetched whole here, as Starta presentation does: else its pictures stay thumbnails.
@@ -90,5 +99,5 @@ export function Kiosk({ me, live, link, sessionId, playback, player }: { me: Me;
   useWakeLock();
   // The kiosk's own session as the server sees it: remote off only under the policy Aldrig (LIVE-R57).
   const remoteOff = useLiveSessions(link).sessions.find((s) => s.id === sessionId)?.remote === false;
-  return <div className="cursor-none">{free ? <KioskFree me={me} code={code} remoteOff={remoteOff} /> : <KioskSlide live={live} player={player} />}</div>;
+  return <div className="cursor-none">{free ? <KioskFree me={me} code={code} digits={digits} remoteOff={remoteOff} /> : <KioskSlide live={live} player={player} />}</div>;
 }

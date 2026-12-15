@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   LIVE_PING, liveReconnectDelay,
   type AudioCommand,
+  type KioskOpenAt,
   type VideoCommand,
   type LiveChange,
   type LiveOwnState,
@@ -248,9 +249,12 @@ export class LiveLink {
     return () => this.videoListeners.delete(fn);
   }
 
-  /** A controller asks a kiosk to open a presentation (LIVE-R55), with the code from the kiosk's QR code. */
-  open(sessionId: string, presentationId: string, code: string) {
-    this.send({ type: 'open', sessionId, presentationId, code });
+  /**
+   * A controller asks a kiosk to open a presentation (LIVE-R55), with the code from the kiosk's QR code or its six
+   * digits; `at`, from a hand-over under Visning (LIVE-R62), the slide to open on.
+   */
+  open(sessionId: string, presentationId: string, code: string, at?: KioskOpenAt) {
+    this.send({ type: 'open', sessionId, presentationId, code, ...(at ? { at } : {}) });
   }
 
   /** Ends a session whose owner is gone (LIVE-R50), or a kiosk's presenting, which then goes free (LIVE-R56). */

@@ -71,6 +71,23 @@ describe("a kiosk's live session", () => {
     expect(heard(kiosk, 'open-command')).toEqual([{ type: 'open-command', sessionId: 'KS', presentationId: 'P', code: CODE }]);
   });
 
+  it("LIVE-R62: a hand-over's open reaches the kiosk with the six digits and the slide to open on", () => {
+    const { kiosk, phone, say } = setup();
+    const at = { itemId: 'I2', partIndex: 1, black: false, overlayId: null };
+
+    say(phone, { type: 'open', sessionId: 'KS', presentationId: 'P', code: '012345', at });
+
+    expect(heard(kiosk, 'open-command')).toEqual([{ type: 'open-command', sessionId: 'KS', presentationId: 'P', code: '012345', at }]);
+  });
+
+  it('LIVE-R61: an open with five digits is refused as invalid', () => {
+    const { kiosk, phone, say } = setup();
+
+    say(phone, { type: 'open', sessionId: 'KS', presentationId: 'P', code: '12345' });
+
+    expect([lastError(phone), heard(kiosk, 'open-command').length]).toEqual(['invalid-message', 0]);
+  });
+
   it("LIVE-R55: open to a person's session is refused", () => {
     const { window, phone, say } = setup();
 
