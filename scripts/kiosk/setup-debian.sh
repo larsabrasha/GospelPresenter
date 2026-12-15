@@ -45,11 +45,12 @@ running() { [ -d /run/systemd/system ]; }
 echo '== Packages'
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-# cage: the one-app Wayland compositor. libfuse2t64: what an AppImage mounts itself with. intel-media-va-driver: video
+# cage: the one-app Wayland compositor. libfuse2t64 and fuse3: what an AppImage mounts itself with, the library and
+# fusermount (fuse3 has it, the library alone does not; found on the ProDesk 2026-12-15). intel-media-va-driver: video
 # decoded by the UHD 630. PipeWire: sound over HDMI or DisplayPort. Fonts for slides whose theme names none it brings.
 # unattended-upgrades: security updates, since no one logs in to apply them. timesyncd: the clock the codes run on.
 apt-get install -y -q --no-install-recommends \
-  ca-certificates curl cage libfuse2t64 \
+  ca-certificates curl cage libfuse2t64 fuse3 \
   intel-media-va-driver mesa-va-drivers libgl1-mesa-dri \
   pipewire pipewire-pulse wireplumber \
   fonts-noto-core fonts-noto-color-emoji \
