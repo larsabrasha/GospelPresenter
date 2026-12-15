@@ -45,7 +45,11 @@ export function testUpdates(given: string, log: (event: object) => void): Update
   );
 }
 
-export function startUpdates(mode: UpdateMode, changed: (state: UpdateState) => void, log: (event: object) => void): Updates {
+/**
+ * `runAfter` false: the installed version is not started by the updater (the kiosk under cage, whose loop starts it
+ * again with its own arguments; a copy the updater started would have no screen and no --kiosk).
+ */
+export function startUpdates(mode: UpdateMode, changed: (state: UpdateState) => void, log: (event: object) => void, runAfter = true): Updates {
   if (mode === 'off') return updates(() => null, () => undefined);
   let state: UpdateState | null = null;
   const set = (next: UpdateState) => {
@@ -67,6 +71,6 @@ export function startUpdates(mode: UpdateMode, changed: (state: UpdateState) => 
   // Silent (no installer's pages on Windows), and the app starts again.
   return updates(
     () => state,
-    () => autoUpdater.quitAndInstall(true, true),
+    () => autoUpdater.quitAndInstall(true, runAfter),
   );
 }

@@ -16,10 +16,9 @@ export function installAppUpdate(isBusy: () => boolean, subscribe: (fn: () => vo
   onBusy = subscribe;
 }
 
-/** The newer version to show now; null with none, in a browser, or while presenting. */
-export function useAppUpdate(): AppUpdate | null {
+/** The newer version the desktop app knows of, whatever the page does; null with none, or in a browser. */
+export function useDesktopUpdate(): AppUpdate | null {
   const [update, setUpdate] = useState<AppUpdate | null>(null);
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     const desktop = window.gpDesktop;
     if (!desktop?.update || !desktop.onUpdate) return;
@@ -31,6 +30,13 @@ export function useAppUpdate(): AppUpdate | null {
       off();
     };
   }, []);
+  return update;
+}
+
+/** The newer version to show now; null with none, in a browser, or while presenting. */
+export function useAppUpdate(): AppUpdate | null {
+  const update = useDesktopUpdate();
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   // Read as it is drawn, and followed only once there is a version to show: every slide change tells, and there
   // almost never is one.
   const shown = update !== null;

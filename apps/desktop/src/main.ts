@@ -313,6 +313,7 @@ app.whenReady().then(async () => {
         updateMode({ packaged: app.isPackaged, platform: process.platform, appImage: !!process.env.APPIMAGE }),
         (state) => mainWindow?.webContents.send('update-changed', state),
         log,
+        process.env.GP_KIOSK_SUPERVISED !== '1',
       );
   ipcMain.handle('update-state', () => updates.state());
   ipcMain.handle('install-update', async () => {

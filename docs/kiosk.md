@@ -29,15 +29,36 @@ DisplayPort and HDMI), NVMe. Some G5 Minis have DisplayPort only; HDMI is an opt
 
 - **BIOS:** Fast Boot on, network boot (PXE) off, the HP logo off, After Power Loss: Power On (it starts when the
   power strip is switched on), optionally a scheduled power-on before the service.
-- **System:** Debian minimal, systemd-boot, automatic login of an unprivileged user, no desktop. cage (a Wayland
-  compositor that runs one app, full screen) runs the desktop app's AppImage in kiosk mode, Electron on Wayland.
-  The AppImage updates itself already ([desktop-app.md](desktop-app.md), "Updates").
+- **System:** Debian 13 minimal, automatic login of an unprivileged user, no desktop. cage (a Wayland compositor
+  that runs one app, full screen) runs the desktop app's AppImage in kiosk mode, Electron on Wayland, started again
+  whenever it quits. GRUB stays, its menu not waiting (systemd-boot was the plan; it would save little once the menu
+  does not wait). The AppImage updates itself ([desktop-app.md](desktop-app.md), "Updates"), on a free kiosk (below).
 - **Network:** a cable in step 1; Wi-Fi only as set in the image. Later, for a church without Lars at hand: a kiosk
   that finds no network opens one of its own ("GospelPresenter-Kyrksal"), and a phone joined to it picks the
   church's Wi-Fi on a page, as a Chromecast or Sonos is set up (balena's wifi-connect does this).
 - **Start time:** guessed at 12–20 s from power to the QR code, most of it the BIOS. Not measured.
 
-A script in the repository makes the image or sets up a fresh Debian, with the steps for the BIOS written beside it.
+`scripts/kiosk/setup-debian.sh` sets up a fresh Debian 13 (or a chroot that is to become an image): run as root
+after installing Debian with SSH and no desktop, `--server` for a church's own server. It installs cage, the
+AppImage's libraries, the UHD 630's video driver, PipeWire, fonts, security updates and the clock; makes the user
+`kiosk`, logged in on tty1 without a password (refusing root or an account it did not make); downloads the newest
+release's AppImage into its home; and makes GRUB not wait (in a chroot only its settings). Run again, it keeps the
+AppImage. tty1's login becomes a loop (`/usr/local/lib/gospel-presenter-kiosk`) that starts cage with the app
+whenever it quits, ignores Ctrl+C, Ctrl+\ and Ctrl+Z (a keyboard plugged in finds no shell between two starts), and
+keeps the last two starts' logs. Under it the app runs with `GP_KIOSK_SUPERVISED=1`: Starta om only quits
+(`restartKiosk`), as cage ends with its app, and the updater does not start the new version itself (`runAfter`).
+A kiosk installs a downloaded version once it has stood free for a minute (`useKioskUpdate`): no one quits it, so
+installing on quit, as on a person's computer, would never come. Wi-Fi is not in the script: a cable, or Wi-Fi set up
+in Debian's installer.
+
+The BIOS, by hand (F10 at power on, HP Computer Setup; the names as HP's manuals give them for the G5, not yet
+checked on Lars's machine):
+
+1. Advanced → Boot Options: Fast Boot on, Network (PXE) Boot off, POST Delay none. The HP logo: off where the BIOS
+   offers it (some G5 BIOSes do not).
+2. Advanced → Power-On Options: After Power Loss: Power On, so the kiosk starts when the power strip is switched on.
+3. Optionally Advanced → BIOS Power-On: the days and time to start before the service.
+4. Secure Boot stays on: Debian boots signed (shim).
 
 ## The kiosk's identity
 
@@ -152,9 +173,8 @@ levels:
    free on `free`, starts again on `restart`, and goes back to its code when sync answers 401 (Koppla från). The token
    lives in the web page's storage, as a person's session, not in Electron's safeStorage: in plain text on the disk
    either way on a Linux without a keyring. `kiosk.spec.ts` runs it against `serve`. Not built: fetching ahead the
-   files of the next 7 days (LIVE-R60: the files come as on any device, when shown), installing a downloaded update
-   (Starta om quits with `app.exit`, which electron-updater's install on quit does not see), and anything for the
-   Admin's Starta om confirmation (step 4b).
+   files of the next 7 days (LIVE-R60: the files come as on any device, when shown), and anything for the Admin's
+   Starta om confirmation (step 4b). A downloaded update is installed by a free kiosk since step 5.
 4. The protocol (`open`, `end` from a controller, the free session) and the phone's page with the choice. The
    server's half built 2026-12-15: the kiosk's sockets (poke, live) over its token; its session free with no
    presentation and `kiosk` set to its id, which is also how Fasta utgångar will show it online; `open` and `end`
@@ -171,7 +191,12 @@ levels:
    Starta om is left out of the dialog for now (Lars, 2026-12-15: later, if at all); the server's route and the
    kiosk's side are built and tested, so adding it is the button and its "Startar om…" line. Not built: a Superadmin's session lists showing
    kiosks, and the sessions list's "{name} · ledig".
-5. The Linux image's script and the BIOS steps, tried on the ProDesk.
+5. The Linux image's script and the BIOS steps, written 2026-12-15 (above, "The machine"). Tried in a Debian 13
+   container (amd64): the script runs, twice, every library the AppImage needs is there, and the app built from
+   main runs under cage on Wayland (headless) in kiosk mode, showing its six digits and QR code against a local
+   server. Not tried on the ProDesk: the BIOS steps, booting, sound over HDMI or DisplayPort (PipeWire may choose
+   another output), video decoding on the UHD 630, the start time, and the AppImage updating itself. The released
+   2.0.0-beta.6 has no kiosk mode: the kiosk needs a release made after it.
 6. An e2e spec that adds a kiosk, opens today's presentation from a phone, controls it and ends it, and its row in
    [scenarios.md](scenarios.md).
 
