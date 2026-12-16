@@ -157,7 +157,9 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
 - **What is planned here now.** An event that takes the kiosk's room, has a presentation, and runs now: from 2 hours
   before its start, to cover the rehearsal and getting ready (Lars, 2026-12-16), to its end, or to 3 hours after
   its start when it has no end time (Claude's proposal, not tried). Two such events at once: the one nearest in time. None: the page says "Inget planerat här
-  just nu" and offers the sign-in for members.
+  just nu" and offers the sign-in for members. The times are the church's wall clock, in its time zone (the setting
+  `timeZone`, [planning.md](planning.md)). The window holds for opening only: once the presentation is open on the
+  kiosk, a guest may take it over until the kiosk goes free, so a service that runs late loses no helper.
 - **From the QR code on the screen.** A phone not signed in that scans the free kiosk's QR code gets one large
   button, the event's name and time; it opens the presentation on black, and the phone becomes its controller. No
   digits to type: the QR code on the screen is seen only in the room, and its code lives 10 minutes as above.
@@ -172,6 +174,14 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   otherwise fill the screen with digits from home), gone once used or after a minute. Four are enough: they live a
   minute and the kiosk's limit of five wrong tries a minute holds. Never in the session's list of hashed codes. The
   audience and a livestream see them for a few seconds; a stranger at home still needs the printed code too.
+- **A limit per address and presentation** (Lars, 2026-12-16: the same address is not to try too often during one
+  presentation). An address (IPv6 by its /64) that has asked for digits it never used, or typed wrong ones, 10 times
+  (Claude's number, not tried) during one presentation gets no digits for 5 minutes (Lars, 2026-12-16: a pause, not
+  until the end); its page says "För många försök. Försök igen om en stund." and the count starts again after the
+  pause. A try that ends in a take-over does not count. The phones on a church's Wi-Fi share one public address, so
+  only failures count, or the helpers of one Sunday would use up the limit together; a prankster on that Wi-Fi
+  pauses them too, for 5 minutes at a time, and has to stand in the room to read the digits. A member takes over at
+  once, past the limit.
 - **What a guest may do.** Next, previous, a slide, black and Avsluta (asked first, LIVE-R56), on that presentation
   only; nothing else is read or changed. The phone keeps its key in the browser, so it comes back after a reload or
   a lock, until the kiosk goes free. The policy Aldrig (LIVE-R57) refuses guests too.
