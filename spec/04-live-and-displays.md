@@ -694,7 +694,9 @@ phone helps on a Sunday, with no account; simple before clever, and people trust
   token (spec 01, AUTH-R23) and becomes a controller of the session. No digits: that QR code is seen only in the
   room, and its code lives 10 minutes.
 - **LIVE-R66** The printed QR code: an Admin (ManageRemoteDisplays) prints it from the kiosk's dialog under Fasta
-  utgångar (Skriv ut QR-kod), an A5 page with the kiosk's name, the QR code and "Skanna för att ta över bilderna".
+  utgångar (Skriv ut QR-kod), an A5 page with the kiosk's name, the QR code and "Skanna för att styra presentationen"
+  (Lars, 2026-12-16: a stranger gets the gist; the digits are asked for on the page it opens. It was "Skanna för att ta
+  över bilderna").
   It links to `/kiosk/{kioskId}` (§13), with no code and no secret, so a new print changes nothing. The page asks
   for digits only when there is something a guest may have: on a free kiosk, something planned here now; on a
   presenting one, a presentation of LIVE-R64. Otherwise it says "Inget planerat här just nu" and the kiosk shows

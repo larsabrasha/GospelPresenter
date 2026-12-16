@@ -16,7 +16,7 @@ export function KioskPrint({ name, link }: { name: string; link: string }) {
       <div className="flex flex-col items-center text-center gap-[10mm] pt-[10mm]" data-testid="kiosk-print">
         <h1 className="text-[26pt] font-semibold leading-tight">{name}</h1>
         <QrCode value={link} label={t('kiosk.print.qr')} size={340} />
-        <p className="text-[16pt]">{t('kiosk.print.line')}</p>
+        <p className="text-[16pt] text-balance">{t('kiosk.print.line')}</p>
       </div>
     </>
   );
