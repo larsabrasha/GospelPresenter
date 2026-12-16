@@ -109,7 +109,9 @@ New in the rewrite (Lars, 2026-12-15; docs/kiosk.md): the desktop app started in
 one display is the projector, added to the organization as a device of its own (spec 01, "Kiosk"). It owns one live
 session the whole time it runs, free (no presentation) or presenting, and its window is the output: the primary
 output, which plays audio and video with their sound. Nobody presents at the kiosk; members control it from their
-phones through remote control, after scanning the QR code it shows while free. Only a member controls a kiosk.
+phones through remote control, after scanning the QR code it shows while free. Only a member controls a kiosk;
+planned (not built; docs/kiosk.md, "Without an account"): where the organization turns on Styrning utan konto, a
+guest without an account presents what is planned in the kiosk's room now (LIVE-R63 to LIVE-R68).
 
 ### Lifecycle of a session
 `not presenting` → **Start** (slide cleared to black, session activated) → operator selects slides /
@@ -344,8 +346,9 @@ nothing, and there is no way out in the app (docs/kiosk.md, "No way out in the a
   "Fjärrstyrning är avstängd i inställningarna".
 - **Presenting:** the slide as an output window draws it, black included; never the QR code.
 
-### 12. A kiosk's page — `/kiosk/{kioskId}?code={code}` (authenticated; any member) (new in 2.0)
-The page the kiosk's QR code opens. Not signed in: the sign-in, then back here. Signed in but not a member of the
+### 12. A kiosk's page — `/kiosk/{kioskId}?code={code}` (authenticated; any member; planned: a guest, LIVE-R65) (new in 2.0)
+The page the kiosk's QR code opens. Not signed in: the sign-in, then back here (planned: where Styrning utan konto
+is on, the guest's choice below instead, with the sign-in under it). Signed in but not a member of the
 kiosk's organization (`GET /api/kiosks/{id}`, a kiosk's name for any member, answers 403): "Be en admin om en
 inbjudan", and nothing reaches the kiosk. A kiosk removed (Koppla från, 404): "Den här kiosken finns inte längre.
 Skanna QR-koden på skärmen igen." No answer at all: "Kunde inte nå kiosken…". A failed open says Skanna QR-koden igen
@@ -357,6 +360,21 @@ Otherwise, by the kiosk's state:
 - **Presenting:** what it shows, with "Ta kontroll" (§2), "Byt presentation" (the choice above) and "Avsluta".
 - **Offline:** "{name} är inte ansluten just nu".
 - **The code too old** (LIVE-R54), while free: "Skanna QR-koden igen".
+- **No code** (planned; a member from the printed QR code, §13), while free: "Ange koden som visas på skärmen",
+  and the six digits under the QR code (LIVE-R61) stand in for the link's code.
+- **A guest** (planned; LIVE-R65), not signed in where Styrning utan konto is on: what is planned in the kiosk's
+  room now as one large button, its name and time on it, without Visa fler; with nothing planned, "Inget planerat
+  här just nu" and the sign-in for members. Tapping it opens it, and the phone lands on the controller's live page
+  (§2) without editing.
+
+### 13. The printed QR code — `/kiosk/{kioskId}` (anonymous) (new in 2.0; planned, not built)
+The page a printed QR code at the desk opens (LIVE-R66), to take over the presentation planned here now, or to open
+it on a free kiosk. It says "Ange koden som visas på skärmen" and offers a box per digit: the six under a free
+kiosk's QR code, or the four a presenting kiosk shows when asked (LIVE-R66); the right digits land on the
+controller's live page (§2) without editing. Wrong: "Fel kod. Ange koden som visas på skärmen." Too many failures
+(LIVE-R67): "För många försök. Försök igen om en stund." Nothing a guest may have (LIVE-R66): "Inget planerat här
+just nu". A phone signed in as a member, or any phone while Styrning utan konto is off (after the sign-in): the
+kiosk's page (§12), which on a free kiosk takes the six digits under its QR code in place of the link's code.
 
 ### Keyboard shortcuts during live
 | Where | Key | Effect | Source |
@@ -634,6 +652,46 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   som visas på kiosken." Presenting: "Visar {presentation}", not chosen. Offline: "Offline", not chosen. Under the
   policy Aldrig no kiosk is listed. `open` without `at` opens on black (LIVE-R55).
 
+**A guest at a kiosk** (planned, not built; docs/kiosk.md, "Without an account"; Lars, 2026-12-16: anyone with a
+phone helps on a Sunday, with no account; simple before clever, and people trust one another)
+- **LIVE-R63** Styrning utan konto: an organization setting under Fjärrstyrning av presentationer, off by default
+  (`org_settings` row `guestControl`, beside `remoteControl`). Off, none of LIVE-R64 to LIVE-R68 holds: the kiosk's
+  QR code asks for the sign-in (§12) and the printed one shows no digits. Under Aldrig (LIVE-R57) it does nothing
+  either way. A kiosk with no room (spec 01, "Kiosk") is for members only. Turned off, or Aldrig chosen, while a
+  guest controls a kiosk: the guest's token ends at once (spec 01, AUTH-R23), as a change of policy reaches a running
+  kiosk at once (LIVE-R57).
+- **LIVE-R64** What is planned here now: an event that takes the kiosk's room and has a presentation, from 2 hours
+  before its start (the rehearsal and getting ready) to its end, or to 3 hours after its start when it has none,
+  in the organization's time zone. Two at once: the one nearest in time. The window holds for opening only: once
+  such a presentation is open on the kiosk, a guest may take it over until the kiosk goes free, so a service that
+  runs late loses no helper. A presentation a member opened that was not planned here then is never a guest's.
+- **LIVE-R65** A phone not signed in that opens the free kiosk's QR code link (LIVE-R54) is offered what is planned
+  here now (§12). Its `open` carries the code as a member's does, names only that presentation, and is refused for
+  any other; the hub forwards it without a member (the exception to LIVE-R55). Taken, the phone gets a guest's
+  token (spec 01, AUTH-R23) and becomes a controller of the session. No digits: that QR code is seen only in the
+  room, and its code lives 10 minutes.
+- **LIVE-R66** The printed QR code: an Admin (ManageRemoteDisplays) prints it from the kiosk's dialog under Fasta
+  utgångar (Skriv ut QR-kod), an A5 page with the kiosk's name, the QR code and "Skanna för att ta över bilderna".
+  It links to `/kiosk/{kioskId}` (§13), with no code and no secret, so a new print changes nothing. The page asks
+  for digits only when there is something a guest may have: on a free kiosk, something planned here now; on a
+  presenting one, a presentation of LIVE-R64. Otherwise it says "Inget planerat här just nu" and the kiosk shows
+  nothing. On a free kiosk the page takes the six digits under its QR code (LIVE-R61), so the screen never shows two
+  codes. On a presenting kiosk it asks for digits, and the kiosk shows four small in a corner, over the slide too:
+  one set at a time; a new set at most every 10 s; gone once used or after 60 s; never in the session's list of
+  hashed codes. A guest's wrong digits, six or four, count by address: five within a minute stop that address for a
+  minute, and they never count toward LIVE-R61's limit for the kiosk as a whole, which anyone with the page's
+  address could otherwise keep shut. The right digits give the phone a guest's token, and it opens what is planned
+  here now on a free kiosk, or takes over the presentation on a presenting one. Among guests the phone that came in
+  last controls: the guest before it loses its token. Members stay controllers as any (LIVE-R48).
+- **LIVE-R67** A limit per address and presentation: an address (IPv6 by its /64) that has asked for digits it
+  never used, or typed wrong ones, 10 times while the kiosk presents one presentation (or stands free between two)
+  gets no digits for 5 minutes, then may try again, the count started afresh. A try that ends in a take-over does not count, as the phones on a church's Wi-Fi
+  share one address. A member takes over at once, past the limit.
+- **LIVE-R68** A guest's controller (§2, without editing) sends what a member's controller sends within the
+  presentation (a part, black, an overlay, audio and video, so a song with a video plays) and `end` (asked first,
+  LIVE-R56), to its kiosk's session and its presentation only. The hub refuses it `open` of any other
+  presentation and every command after the kiosk has gone free. Its data come from its own pull (spec 01, PERM-R12).
+
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
   every surface showing that session without polling: projector windows, paired screens, LivePanels,
@@ -818,7 +876,7 @@ Kiosks (new in 2.0). Setup: kiosk "Kyrksal" added and free, P the presentation o
   controller's live page of P; When the member taps part 1 of S, Then Kyrksal shows it.
 - **LIVE-A48** Given Kyrksal free and a link from its QR code 11 minutes old, When a member opens it, Then the page
   says "Skanna QR-koden igen" and Kyrksal stays free.
-- **LIVE-A49** Given someone not signed in scans the QR code, Then the sign-in opens, and after it the choice of
+- **LIVE-A49** Given Styrning utan konto off, and someone not signed in scans the QR code, Then the sign-in opens, and after it the choice of
   presentation. Given someone signed in who is not a member, Then the page says "Be en admin om en inbjudan" and
   Kyrksal stays free.
 - **LIVE-A50** Given P presenting on Kyrksal from phone A, When phone A taps Avsluta and confirms, Then Kyrksal
@@ -835,6 +893,28 @@ Kiosks (new in 2.0). Setup: kiosk "Kyrksal" added and free, P the presentation o
   controller's live page of Kyrksal's session.
 - **LIVE-A56** Given A presenting P, When A types six wrong digits for Kyrksal, Then A sees "Fel kod. Ange koden som
   visas på kiosken.", A still presents, and Kyrksal stays free.
+
+A guest at a kiosk (planned, not built). Setup as above, Styrning utan konto on, Kyrksal in the room Kyrksal, and
+P's event in that room at 11:00 to 12:00 today.
+- **LIVE-A57** Given 10:15 and someone not signed in, When they scan Kyrksal's QR code, Then the phone shows P as
+  the large button without "Visa fler"; When they tap it, Then within 2 s Kyrksal shows black and the phone is on
+  the controller's live page of P without editing; When they tap part 1 of S, Then Kyrksal shows it.
+- **LIVE-A58** Given 8:30, When someone not signed in scans Kyrksal's QR code, Then the page says "Inget planerat
+  här just nu" and offers the sign-in, and Kyrksal stays free.
+- **LIVE-A59** Given P presenting on Kyrksal from phone A, a guest, When phone B opens the printed QR code, Then
+  Kyrksal shows four digits in a corner over the slide; When B types them, Then the digits are gone, B is on the
+  controller's live page of P, and A's token is ended: Kyrksal refuses A's commands until A comes in again.
+- **LIVE-A60** Given 12:30 and P still presenting on Kyrksal, When phone B opens the printed QR code and types the
+  digits, Then B controls P.
+- **LIVE-A61** Given one address that has asked for digits 10 times without using them during P, When it opens the
+  printed QR code again, Then the page says "För många försök. Försök igen om en stund." and no digits show; 5
+  minutes later, Then digits show again.
+- **LIVE-A62** Given Styrning utan konto off, When the printed QR code is opened by someone not signed in, Then the
+  sign-in opens and Kyrksal shows no digits.
+- **LIVE-A63** Given P presenting on Kyrksal, When one address types wrong digits five times within a minute, Then
+  that address gets no digits for a minute, and phone B on another address still comes in with the right digits.
+- **LIVE-A64** Given Q presenting on Kyrksal, opened by a member and not planned in the room, When someone not
+  signed in opens the printed QR code, Then the page says "Inget planerat här just nu" and Kyrksal shows no digits.
 
 ## Implementation artefacts
 

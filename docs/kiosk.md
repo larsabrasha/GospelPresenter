@@ -7,7 +7,8 @@ threshold low enough that anyone who helps on a Sunday can do it with the phone 
 
 Steps 2, 3 and 4 are built (Order of work, below). The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
 AUTH-R20 to AUTH-R22, AUTH-A19 to AUTH-A21, PERM-A3), spec 04 the kiosk as an owner (its concept, §11 and §12,
-LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54).
+LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54). The guest mode, planned and not built, is PERM-R12, AUTH-R23, PERM-A4
+and AUTH-A22 in spec 01, and §13, LIVE-R63 to LIVE-R68 and LIVE-A57 to LIVE-A64 in spec 04.
 
 ## The way chosen: the kiosk presents, the phone controls
 
@@ -171,13 +172,19 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   mid-service, or the next helper, would have no way in. An Admin chooses Skriv ut QR-kod in the kiosk's dialog: an
   A5 page, as the app's other printouts look, with the kiosk's name, a large QR code and one line, Skanna för att ta
   över bilderna, kept at the desk. It links to `/kiosk/{kioskId}` with no code and no secret, so it can hang there for
-  years and a new print changes nothing. Scanned, the kiosk shows four digits small in a corner, over the slide too;
-  typed on the phone, the phone takes over the presentation planned here now, or opens it on a free kiosk. The phone
-  that came in last controls.
+  years and a new print changes nothing. Scanned at a free kiosk, the page takes the six digits under its QR code,
+  so the screen never shows two codes. Scanned at a presenting kiosk, the kiosk shows four digits small in a corner,
+  over the slide too; typed on the phone, the phone takes over the presentation, if it was planned here when it was
+  opened (a presentation a member opened that was not is never a guest's). Among guests the phone that came in last
+  controls, and the one before loses its key; members stay controllers as any. The page asks for digits only when
+  there is something a guest may have, so no digits show over a presentation that is not a guest's; a member who
+  scans it gets the kiosk's page, which on a free kiosk takes the six digits in place of the link's code.
 - **The digits.** One set at a time, at most one new set every 10 seconds (a photo of the printed code could
-  otherwise fill the screen with digits from home), gone once used or after a minute. Four are enough: they live a
-  minute and the kiosk's limit of five wrong tries a minute holds. Never in the session's list of hashed codes. The
-  audience and a livestream see them for a few seconds; a stranger at home still needs the printed code too.
+  otherwise fill the screen with digits from home), gone once used or after a minute. Never in the session's list of
+  hashed codes. The audience and a livestream see them for a few seconds; a stranger at home still needs the printed
+  code too. A guest's wrong digits, six or four, count by address: five in a minute stop that address for a minute,
+  and never count toward the kiosk-wide limit of LIVE-R61, which anyone with the page's address could otherwise keep
+  shut (review of 2026-12-16). Four are enough: they live a minute, and one address gets five tries in it.
 - **A limit per address and presentation** (Lars, 2026-12-16: the same address is not to try too often during one
   presentation). An address (IPv6 by its /64) that has asked for digits it never used, or typed wrong ones, 10 times
   (Claude's number, not tried) during one presentation gets no digits for 5 minutes (Lars, 2026-12-16: a pause, not
@@ -186,9 +193,10 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   only failures count, or the helpers of one Sunday would use up the limit together; a prankster on that Wi-Fi
   pauses them too, for 5 minutes at a time, and has to stand in the room to read the digits. A member takes over at
   once, past the limit.
-- **What a guest may do.** Next, previous, a slide, black and Avsluta (asked first, LIVE-R56), on that presentation
-  only; nothing else is read or changed. The phone keeps its key in the browser, so it comes back after a reload or
-  a lock, until the kiosk goes free. The policy Aldrig (LIVE-R57) refuses guests too.
+- **What a guest may do.** What a member's controller does within the presentation (a part, black, an overlay,
+  audio and video, so a song with a video plays; review of 2026-12-16, in place of next, previous and black alone) and
+  Avsluta (asked first, LIVE-R56), on that presentation only; nothing else is read or changed. The phone keeps its
+  key in the browser, so it comes back after a reload or a lock, until the kiosk goes free or another guest comes in. The policy Aldrig (LIVE-R57) refuses guests too.
 
 **The guest's page is the controller's** (Lars, 2026-12-16: one page, so the views do not drift apart). A guest gets
 RemoteLive and its PresentationEditor as a member's controller does, from its own database through the core's views,

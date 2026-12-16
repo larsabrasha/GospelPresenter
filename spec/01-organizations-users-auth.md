@@ -112,11 +112,13 @@ see who is online and which presentations are live.
 ### Kiosk (new in 2.0)
 
 New in the rewrite (Lars, 2026-12-15; docs/kiosk.md): a computer at a projector that presents for the organisation
-and is controlled from members' phones (spec 04, "Kiosk"). It is a device of the organisation, not a user: it is
+and is controlled from members' phones (spec 04, "Kiosk"), and, planned, from a guest's where the organization turns
+that on (PERM-R12, AUTH-R23). It is a device of the organisation, not a user: it is
 never under Användare, is no member, has no logins and signs in to nothing else.
 - Plaintext token: `gpkt_` + 43 characters. Only the SHA-256 hash is stored.
-- Fields: `Name` (≤ 200), `OrganizationId`, `CreatedBy` (the Admin who added it), `CreatedAt`, `LastUsedAt`.
-  Disconnecting deletes the row; deleting the organization deletes its kiosks.
+- Fields: `Name` (≤ 200), `OrganizationId`, `CreatedBy` (the Admin who added it), `CreatedAt`, `LastUsedAt`, and,
+  planned (not built; docs/kiosk.md, "Without an account"), `RoomId`: one of the church's rooms or none, for the
+  guest mode (spec 04, LIVE-R64). Disconnecting deletes the row; deleting the organization deletes its kiosks.
 - An organization has at most 20 kiosks.
 - Its token acts with the role `kiosk` (PERM-R11), never a person's role.
 
@@ -614,6 +616,13 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   ViewEvents, and no Manage permission. The server refuses every mutation it pushes but recording a song shown for
   the CCLI report (SONG-R50, SONG-R51), and every API of a person's (account, logins, sessions, users, settings).
   It may own one live session without ManagePresentations (spec 04, LIVE-R53).
+- **PERM-R12** (New in 2.0; planned, not built: docs/kiosk.md, "Without an account".) A guest's token (AUTH-R23)
+  acts with the role `guest`, for one kiosk's session and the one presentation it opened or took over. It has no
+  permission. The server refuses every mutation it pushes (403, before any mutator runs) and every API of a
+  person's. Its pull is not the change log: it answers with the presentation's rows alone (the presentation, its
+  items, and the songs, parts, arrangements, labels, pictures, audio, video, custom slides, themes, overlays,
+  organization settings and Bible books its views read), as a reset, so the phone holds nothing else of the
+  organization. `GET /api/media/{hash}` answers it only for a blob those rows name.
 
 **Organizations**
 - **ORG-R1** Organization name: required (enforced in the UI) and ≤ 200 chars (enforced on the server) (`GospelPresenter/GospelPresenter.Shared/Services/UserService.cs:416,449`).
@@ -713,6 +722,14 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   last used (written at most every 5 minutes). Renaming, Starta om (spec 04, LIVE-R59; not on the page yet) and
   Koppla från need ManageRemoteDisplays; Koppla från asks first. Starta om of a kiosk that is not connected is refused: "Kiosken är
   inte ansluten just nu". A Superadmin's session lists show a kiosk as Kiosk, with Logga ut.
+- **AUTH-R23** (Planned, not built: docs/kiosk.md, "Without an account".) A guest's token. Where the organization
+  has turned on Styrning utan konto (spec 04, LIVE-R63), a phone not signed in gets one when its `open` of what is
+  planned in the kiosk's room is taken (LIVE-R65), or when it types the digits the kiosk shows for the printed QR
+  code (LIVE-R66). Its user id is `guest:{kioskId}`. It lives until the kiosk goes free, another guest comes in
+  (LIVE-R66), the kiosk is disconnected, or Styrning utan konto is turned off, whichever comes first; the phone keeps
+  it in the browser so a reload or a lock brings it back. It is kept apart from a sign-in: it never replaces a member's
+  session on the same phone, and a phone signed in as a member is a member when it scans, never a guest. The
+  phone's database for it is in memory, not a file, so nothing is left on the phone and nothing meets a member's.
 
 **Super admin views**
 - **ORG-R16** Connected users are counted per open web page connection and grouped per user. A
@@ -889,6 +906,11 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 - **PERM-A3** Given a kiosk's token, when it pushes a song's rename, then the server refuses it and nothing
   changes; when it pushes a CCLI record with collection on, then the record is kept; when it asks for the
   account or the users, then it gets 403.
+- **PERM-A4** (Planned.) Given a guest's token for presentation P, when it pushes a song's rename, then the server
+  refuses it and nothing changes; when it pulls, then it gets P's rows alone as a reset, and no other presentation;
+  when it asks for a picture P does not show, then it gets 404.
+- **AUTH-A22** (Planned.) Given Styrning utan konto on and a phone signed in as a member, when it scans the kiosk's
+  QR code, then it acts as the member (the choice with Visa fler), and no guest's token is made.
 
 **Mock mode**
 - **AUTH-A18** Given mock mode, when `/` is opened, then the browser goes to `/mock-login`. Choosing
