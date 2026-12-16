@@ -63,14 +63,14 @@ what a device is follows the device. Spec 04 has it as §7b, LIVE-R69 to LIVE-R7
 - **How a TV becomes a saved screen.** The Admin's client makes the output's code and sends it with the four digits
   (`POST /api/live/screens/save`, ManageRemoteDisplays; a wrong code counts as a temporary screen's does). The
   server marks the TV's row in `screens` (`save_code`, `save_org`, global schema 19), and the TV, asking every 3 s,
-  is told to wait. The client makes the `displays` row once the device is named (Klar, or the dialog closed, under
-  "Ny enhet"), so the TV shows its name from the start; once the server's index holds that code for that
+  is told to wait. The client makes the `displays` row once the device is named (Klar), so the TV shows its name from the start; once the server's index holds that code for that
   organisation, the TV is told it on every ask (an answer lost on the way is asked for again), keeps it in local
   storage and opens it as a saved screen; its row in `screens` goes with the day-old ones. Not named within 10
   minutes, the TV gets a new code. A kiosk's six digits are checked first (`POST /api/kiosks/check`: the code is good, the organisation
-  has room, a fresh sign-in; nothing claimed), then the kiosk is claimed by Klar, under its name, as it reads its name once. Closed once a code is in, the
-  dialog goes at once, even with Klar's request on its way, and the device is made all the same, under the name typed
-  or "Ny enhet"; a refusal then is a toast. An operator's QR link opened on a saved device pairs it for that session,
+  has room, a fresh sign-in; nothing claimed), then the kiosk is claimed by Klar, under its name, as it reads its name once. Esc, ✕ or Avbryt cancel
+  where one stands (Lars, 2026-12-16): before Klar nothing is added, and a TV held for the dialog is let go
+  (`POST /api/live/screens/save/cancel`) to show a new code, also when the dialog closed while its four digits were on
+  their way; Klar already on its way adds the device all the same, and a refusal then is a toast. An operator's QR link opened on a saved device pairs it for that session,
   as on any TV, and once the session lets it go it is the saved screen again. A saved screen renamed is told its new
   name at once; a free kiosk reads its name again every minute. A saved TV forgets its code only when its output
   answers 404 three more times, 5 s apart, so a server starting up does not make it a temporary screen.

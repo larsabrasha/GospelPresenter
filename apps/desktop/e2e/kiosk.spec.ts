@@ -304,7 +304,7 @@ test('six digits no kiosk shows are refused under Lägg till enhet before a name
   await expect(add.getByLabel('Siffra 1')).toHaveValue('');
 });
 
-test('a kiosk whose digits were checked is added as "Ny enhet" when Lägg till enhet is closed before Klar (LIVE-R70)', async () => {
+test('Esc before Klar adds no kiosk, though its digits were checked, and the kiosk keeps waiting (LIVE-R70)', async () => {
   const admin = await setUpAdmin(await serve());
   kiosk = await launch({ server: new URL(admin.url()).origin, env: { GP_KIOSK: '1' } });
   const shown = (await kiosk.page.getByTestId('kiosk-code').textContent())!;
@@ -318,8 +318,8 @@ test('a kiosk whose digits were checked is added as "Ny enhet" when Lägg till e
   await admin.keyboard.press('Escape');
 
   await expect(add).toHaveCount(0);
-  await expect(admin.getByRole('listitem', { name: 'Ny enhet' })).toContainText('Kiosk · Ledig');
-  await expect(kiosk.page.getByTestId('kiosk-name')).toHaveText('Ny enhet');
+  await expect(admin.getByRole('listitem', { name: 'Ny enhet' })).toHaveCount(0);
+  await expect(kiosk.page.getByTestId('kiosk-code')).toHaveText(shown);
 });
 
 test('wrong digits for a kiosk say so, and the computer goes on presenting while the kiosk stays free', async () => {

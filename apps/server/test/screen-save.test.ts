@@ -60,6 +60,29 @@ describe.each(adapters)('%s adapter: a screen saved by its code', (adapterName) 
     expect(again.body).toEqual({ id: first.body.id, saved: 'fyajenm' });
   });
 
+  it('lets the TV go with a new code when Lägg till enhet is closed before the device is named', async () => {
+    const first = await tv();
+    await save(first.body.pin!, 'fyajenp');
+
+    const cancelled = await api(h, 'POST', '/api/live/screens/save/cancel', { user: 'anna', org, body: { code: 'fyajenp' } });
+    const after = await tv({ id: first.body.id });
+
+    expect(cancelled.status).toBe(200);
+    expect(after.body.pin).toMatch(/^\d{4}$/);
+  });
+
+  it('keeps the TV held when the output was made before the cancel came', async () => {
+    const first = await tv();
+    await save(first.body.pin!, 'fyajenq');
+    await admin.client.mutate('createDisplay', { id: 'D1', name: 'Foajén', code: 'fyajenq', kind: 'screen' });
+    await admin.client.sync();
+
+    await api(h, 'POST', '/api/live/screens/save/cancel', { user: 'anna', org, body: { code: 'fyajenq' } });
+    const after = await tv({ id: first.body.id });
+
+    expect(after.body).toEqual({ id: first.body.id, saved: 'fyajenq' });
+  });
+
   it('does not tell the TV a code that another organisation holds', async () => {
     const first = await tv();
     await save(first.body.pin!, 'fyajenp');

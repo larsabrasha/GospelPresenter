@@ -719,10 +719,10 @@ device, as a HomePod is a HomePod; most churches have one kiosk at most, so addi
 - **LIVE-R70** Lägg till enhet (ManageRemoteDisplays) takes the code a device shows. Six digits, or the kiosk's QR
   code, claim a kiosk as AUTH-R20 does (spec 01): six digits are checked first (`POST /api/kiosks/check`, which claims
 nothing and counts a wrong code as the claim does), so a wrong or expired code is said before the name is asked for;
-then the kiosk is claimed under the name typed (Klar), or as "Ny enhet" when the dialog is closed first. Four digits from
+then the kiosk is claimed under the name typed (Klar). Esc, ✕ or Avbryt before Klar add nothing (a TV held for the
+dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). Four digits from
   `/display` without `id` add a saved screen: the Admin's client makes its output code, the server holds the TV to
-  it, the client makes the `displays` row of kind `screen` once the device is named (or the dialog closed, as "Ny
-  enhet"), and once the server's index holds that code the TV is told it, keeps it on the device and opens that saved
+  it, the client makes the `displays` row of kind `screen` once the device is named (Klar), and once the server's index holds that code the TV is told it, keeps it on the device and opens that saved
   screen from then on, at `/display`. Not named within 10 minutes, the TV shows a new code. Removed (Ta bort enhet),
   it shows a code again. A wrong or expired code counts as a temporary screen's does
   (LIVE-R28). There is no choice of kind and no switch between kinds: a kiosk is the desktop app in kiosk mode on a

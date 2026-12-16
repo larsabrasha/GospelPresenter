@@ -130,6 +130,19 @@ export class ScreenRegistry {
     return changed === 1;
   }
 
+  /**
+   * Lägg till enhet closed before the device was named (LIVE-R70, Esc cancels): the TV held for `code` is let go, and
+   * shows a new code at its next ask. Not once the organisation holds the code: the output was made after all.
+   */
+  async unsave(orgId: string, code: string): Promise<void> {
+    if (!DISPLAY_CODE.test(code)) return;
+    await this.sql.run(
+      `UPDATE screens SET save_code = NULL, save_org = NULL, pin_expires = NULL WHERE save_code = ? AND save_org = ? AND org_id IS NULL
+       AND NOT EXISTS (SELECT 1 FROM watch_codes WHERE code = ? AND org_id = ?)`,
+      [code, orgId, code, orgId],
+    );
+  }
+
   /** A QR token for the pairing dialog: single use, ten minutes (LIVE-R28). */
   async newToken(orgId: string): Promise<{ token: string; expiresAt: number }> {
     const token = secret();

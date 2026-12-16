@@ -116,6 +116,17 @@ export function screenPairRoutes(resolve: (c: Context) => Promise<{ caller: Call
     return saved instanceof Response ? saved : c.json({ ok: true });
   });
 
+  // Lägg till enhet closed before the TV was named: Esc cancels, so the TV is let go and shows a new code.
+  app.post('/api/live/screens/save/cancel', async (c) => {
+    const r = await resolve(c);
+    if (r instanceof Response) return r;
+    if (!can(r.caller.ctx.role, 'ManageRemoteDisplays')) return c.json({ error: 'forbidden' }, 403);
+    const { code } = ((await c.req.json().catch(() => null)) ?? {}) as { code?: unknown };
+    if (typeof code !== 'string' || !DISPLAY_CODE.test(code)) return c.json({ error: 'invalid-request' }, 400);
+    await deps.screens.unsave(r.caller.orgId, code);
+    return c.json({ ok: true });
+  });
+
   app.post('/api/live/screens/token', async (c) => {
     const r = await withOrg(c);
     if (r instanceof Response) return r;

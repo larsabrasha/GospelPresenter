@@ -173,6 +173,27 @@ test("a device saved as a screen pairs for a session all the same when an operat
   await expect(screen.getByTestId('display-idle')).toContainText('Kyrksal', { timeout: 10_000 });
 });
 
+test('Esc before Klar adds no screen, and the TV shows a new code at once (LIVE-R70)', async () => {
+  const page = await presenting();
+  await openAdmin(page, 'Utgångar');
+  const screen = await tv(`${new URL(page.url()).origin}/display`);
+  const code = (await screen.getByTestId('display-pin').textContent())!;
+  await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
+  await dialog.getByLabel('Siffra 1').click();
+  await page.keyboard.type(code);
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByLabel('Namn')).toBeVisible();
+  // Held for the dialog, the TV shows no code (the next ask, at most 3 s).
+  await expect(screen.getByTestId('display-pin')).toHaveCount(0, { timeout: 10_000 });
+
+  await page.keyboard.press('Escape');
+
+  await expect(dialog).toHaveCount(0);
+  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{4}$/, { timeout: 10_000 });
+  await expect(page.getByRole('list', { name: 'Enheter' })).toHaveCount(0);
+});
+
 test('a four-digit code with an emptied fifth box after it can be added (LIVE-R69)', async () => {
   const page = await presenting();
   await openAdmin(page, 'Utgångar');

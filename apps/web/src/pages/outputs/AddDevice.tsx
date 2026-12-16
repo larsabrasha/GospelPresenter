@@ -19,8 +19,8 @@ import { randomDisplayCode } from './displayCodes.ts';
 // never a choice: six digits are a kiosk's (spec 01 AUTH-R20), four a TV's at /display, which becomes a saved screen.
 // Each is made once it is named (Klar), so the device shows that name from the start: a kiosk reads its name once,
 // as it collects its token, and a TV as it opens. A kiosk's digits are checked first, so a wrong code is said at once.
-// Closed once a code is in, the dialog goes at once and the device is made all the same, under the name typed or "Ny
-// enhet": a TV is held for it from the four digits on, and a kiosk's code was checked.
+// Esc or ✕ cancel where one stands (Lars, 2026-12-16): before Klar nothing is added, and a TV held for the dialog is
+// let go to show a new code; after Klar, on its way, the device is made all the same.
 
 /** The code typed: a kiosk's digits, claimed by Klar, or the output code a TV was told to wait for. */
 type Added = { kind: 'kiosk'; digits: string } | { kind: 'screen'; output: string };
@@ -60,6 +60,11 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
     const output = randomDisplayCode();
     const r = await (kiosk ? api('POST', '/api/kiosks/check', { code: typed }) : api('POST', '/api/live/screens/save', { pin: typed, code: output })).catch(() => null);
     setBusy(false);
+    // Closed while the four digits were on their way: the TV held for nothing is let go.
+    if (closed.current) {
+      if (!kiosk && r && !r.error) release(output);
+      return;
+    }
     if (!r) setError(t('auth.offline'));
     else if (r.error === 'pin-invalid' || r.error === 'pair-code-invalid') wrongCode();
     else if (r.error) setError(errorText(r));
@@ -83,17 +88,11 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
     return (await trySave(db.mutate('createDisplay', { id, name: named, code: output, kind: 'screen' }))) ? { kind: 'screen', id, name: named } : null;
   };
 
-  /**
-   * Klar (`closing` false): the device made under `named`, and the dialog closes once it is; a refusal keeps it open,
-   * to try again. Closed once a code is in (`closing`): the dialog goes at once, even while Klar's request is on its
-   * way, and the device is made all the same; `onClose` hears it once it is.
-   */
-  const finish = async (a: Added, named: string, closing: boolean) => {
-    if (closing) {
-      closed.current = true;
-      onClose(null);
-    }
-    // Klar's finish on its way hands the device over itself.
+  /** A TV held for `output` let go: it shows a new code at its next ask. Not reached, it gets one after 10 minutes. */
+  const release = (output: string) => void api('POST', '/api/live/screens/save/cancel', { code: output }).catch(() => undefined);
+
+  /** Klar: the device made under `named`, and the dialog closes once it is; a refusal keeps it open, to try again. */
+  const finish = async (a: Added, named: string) => {
     if (finishing.current) return;
     finishing.current = true;
     setError(null);
@@ -102,14 +101,21 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
     if (made) onClose(made);
   };
 
+  /** Esc or ✕: nothing added, the dialog gone at once. Klar on its way hands its device over itself, as `onClose` hears. */
+  const cancel = () => {
+    closed.current = true;
+    onClose(null);
+    if (!finishing.current && added?.kind === 'screen') release(added.output);
+  };
+
   return (
-    <Dialog title={t('outputs.add')} onClose={() => (added ? void finish(added, name.trim() || NEW_NAME(), true) : onClose(null))} maxWidthClass="max-w-md">
+    <Dialog title={t('outputs.add')} onClose={cancel} maxWidthClass="max-w-md">
       {added ? (
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (name.trim()) void finish(added, name.trim(), false);
+            if (name.trim()) void finish(added, name.trim());
           }}
         >
           <div className="flex flex-col items-center text-center gap-1" role="status">
@@ -148,7 +154,7 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
           )}
           <p className="text-sm text-center text-stone-500 dark:text-stone-400 leading-relaxed">{t('outputs.codeHint', { server: base.replace(/^https?:\/\//, '') })}</p>
           <DialogButtons>
-            <AppButton variant="cancel" onClick={() => onClose(null)}>
+            <AppButton variant="cancel" onClick={cancel}>
               {t('common.cancel')}
             </AppButton>
             <AppButton type="submit" disabled={![4, 6].includes(code.length)} loading={busy}>
