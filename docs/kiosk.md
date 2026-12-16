@@ -190,11 +190,43 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   only; nothing else is read or changed. The phone keeps its key in the browser, so it comes back after a reload or
   a lock, until the kiosk goes free. The policy Aldrig (LIVE-R57) refuses guests too.
 
-Open: what the guest's page draws and from where. The controller's live page reads the presentation from the phone's
-own database, which a phone without an account does not have: either the server hands a guest that one presentation
-and its files, or the kiosk sends what the page shows through the session (a second remote to keep in step). Not
-checked: whether a song's text on a phone with no account is within the CCLI licence; how long the web app takes to
-start on a phone that has never opened it (its start is about 1 MB compressed, measured 2026-12-16, plus sync).
+**The guest's page is the controller's** (Lars, 2026-12-16: one page, so the views do not drift apart). A guest gets
+RemoteLive and its PresentationEditor as a member's controller does, from its own database through the core's views,
+as every page reads. Only two things differ: the role and what the sync sends.
+
+- **The role `guest`.** A guest's token acts with a role of its own, beside `kiosk` (PERM-R11): no permissions in
+  `grants`, and `mayRun` refuses every mutator, so a push is 403 before any runs; the server is where read-only is
+  held, and the app queues no mutation in guest mode either. The editor hides editing by `can(role, …)` already, so
+  the page is a member's controller without editing. The token opens the poke and live sockets, as a kiosk's does,
+  and lives until the kiosk goes free.
+- **A snapshot, not the change log.** `handlePull` sends every role the organisation's whole change log today. A
+  guest's pull answers instead with `clear: true` and every row the presentation needs, in one page: the client
+  already empties its tables on `clear` and takes what came (sync-commands.ts). No deletes to follow, nothing new
+  in the client. A poke after any change in the organisation pulls the snapshot again, so a song added at the last
+  minute arrives.
+- **The rows.** A function in the core works them out from what the live page's views read
+  (`presentationPageView`, `liveSlideView` and those they call): the presentation and its items; the songs the items
+  show with their parts and arrangements; the labels; the pictures, audio, video and custom slides the items name;
+  the themes; the overlays; `org_settings`; the rows of `bible_texts` for the books the Bible items show.
+- **The files.** `GET /api/media/{hash}` answers a guest only for a blob the guest's rows name; for a member it
+  stays every blob of the organisation (ViewImages).
+- **Its own namespace.** The guest's database is in memory (the worker's `?storage=memory`), not a file: the
+  snapshot is small and pulled again on a reload, nothing is left on the phone, and nothing meets a member's
+  database. Its user id, `guest:{kioskId}`, gives it a channel between tabs of its own too, as `dbFileName` and
+  `shareChannelName` name them. The guest's token is kept apart from a sign-in: it never replaces a member's session
+  on the same phone, and a phone signed in as a member is a member when it scans, not a guest.
+- **The test that holds them together.** If a view starts reading a table the guest's rows leave out, a guest sees
+  empty slides on a Sunday and no one sees why. A differential test runs `presentationPageView` and `liveSlideView`
+  on the whole database and on the guest's rows alone, for presentations of every kind of item, and asks for the
+  same answers.
+
+Not checked: where the app keeps its session, so how the guest's token is kept apart from it; whether the memory
+database works with `letGo` and several tabs; whether `org_settings` holds a row a guest should not have (those
+found, 2026-12-16, are the default theme, remote control, CCLI collection, rentals and the time zone); how a Bible
+text's blobs are fetched in detail; whether a snapshot on every poke weighs too much for a long presentation (not
+measured); whether a song's text on a phone with no account is within the CCLI licence; how long the web app takes to
+start on a phone that has never opened it (its start is about 1 MB compressed, measured 2026-12-16, plus the
+snapshot).
 
 ## The live protocol
 
