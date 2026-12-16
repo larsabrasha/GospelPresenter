@@ -39,6 +39,9 @@ export type KioskStart = { id: string; code: string; qr: string; expiresAt: numb
 const kioskName = z.string().trim().min(1).max(KIOSK_LIMITS.name);
 
 /** `POST /api/kiosks/claim`: an Admin adds the kiosk showing this code or QR token, by a name. */
+/** `POST /api/kiosks/check`: whether six digits are a kiosk's, before it is named (spec 04 LIVE-R70). */
+export const checkKioskRequest = z.object({ code: z.string().regex(KIOSK_CODE) });
+
 export const claimKioskRequest = z.union([
   z.object({ code: z.string().regex(KIOSK_CODE), name: kioskName }),
   z.object({ qr: z.string().regex(KIOSK_SECRET), name: kioskName }),

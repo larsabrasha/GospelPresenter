@@ -1,10 +1,10 @@
 // Kiosks (spec 01 "Kiosk", AUTH-R20–R22; docs/kiosk.md): the kiosk asks for a code and collects its token, an Admin
 // adds it by the code, lists, renames and disconnects the organisation's kiosks, a member reads one's name, and the
 // kiosk asks who it is.
-import type { Hono } from 'hono';
-import { claimKioskRequest, KIOSK_SECRET, renameKioskRequest } from '@gp/core';
+import type { Context, Hono } from 'hono';
+import { checkKioskRequest, claimKioskRequest, KIOSK_SECRET, renameKioskRequest } from '@gp/core';
 import { THROTTLE } from '../global/index.ts';
-import { authenticate } from './caller.ts';
+import { authenticate, type Caller } from './caller.ts';
 import { body, fail, type AuthKit } from './kit.ts';
 
 export function kioskRoutes(app: Hono, kit: AuthKit) {
@@ -24,25 +24,47 @@ export function kioskRoutes(app: Hono, kit: AuthKit) {
     return c.json(r.start);
   });
 
-  // An Admin adds the kiosk showing the code. Its token outlives every session, so, as making an Admin, only from a
-  // fresh sign-in: a stolen session cannot leave a kiosk behind that survives Logga ut överallt (AUTH-R20). A wrong
-  // code counts against the address, the user and the organisation, as a screen's code does (LIVE-R28).
+  /**
+   * An Admin's try at a kiosk's code: as making an Admin, only from a fresh sign-in, since the kiosk's token outlives
+   * every session (AUTH-R20); a wrong code counts against the address, the user and the organisation, as a screen's
+   * code does (LIVE-R28). `attempt` says what came of the code; a refusal is the answer to send.
+   */
+  const tryCode = async (c: Context, caller: Caller, attempt: () => Promise<'invalid' | 'limit' | Response>): Promise<Response> => {
+    if (!(await mayMakeAdmin(c, caller))) return fail(c, 403, 'reauth-required');
+    const keys = [`address:${deps.clientAddress(c)}`, `kiosk-code-user:${caller.ctx.userId}`, `kiosk-code-org:${caller.orgId}`];
+    const locked = await accounts.throttle.lockedUntil(keys);
+    if (locked) return tooMany(locked);
+    const r = await attempt();
+    if (r === 'limit') return fail(c, 409, 'limit');
+    if (r !== 'invalid') return r;
+    await accounts.throttle.fail(keys, THROTTLE.address);
+    return fail(c, 400, 'pair-code-invalid');
+  };
+
+  // Lägg till enhet asks whether six digits are a kiosk's before it asks for the name (spec 04 LIVE-R70); nothing is claimed.
+  app.post(
+    '/api/kiosks/check',
+    withCaller('ManageRemoteDisplays', async (c, caller) => {
+      const a = await body(c, checkKioskRequest);
+      if (!a) return fail(c, 400, 'invalid-request');
+      return tryCode(c, caller, async () => {
+        const r = await accounts.kiosks.check(a.code, caller.orgId);
+        return r === 'ok' ? c.json({ ok: true }) : r;
+      });
+    }),
+  );
+
+  // An Admin adds the kiosk showing the code, under its name: a stolen session cannot leave a kiosk behind that
+  // survives Logga ut överallt (`tryCode`).
   app.post(
     '/api/kiosks/claim',
     withCaller('ManageRemoteDisplays', async (c, caller) => {
       const a = await body(c, claimKioskRequest);
       if (!a) return fail(c, 400, 'invalid-request');
-      if (!(await mayMakeAdmin(c, caller))) return fail(c, 403, 'reauth-required');
-      const keys = [`address:${deps.clientAddress(c)}`, `kiosk-code-user:${caller.ctx.userId}`, `kiosk-code-org:${caller.orgId}`];
-      const locked = await accounts.throttle.lockedUntil(keys);
-      if (locked) return tooMany(locked);
-      const r = await accounts.kiosks.claim('code' in a ? { code: a.code } : { qr: a.qr }, caller.orgId, caller.ctx.userId, a.name);
-      if (r === 'limit') return fail(c, 409, 'limit');
-      if (r === 'invalid') {
-        await accounts.throttle.fail(keys, THROTTLE.address);
-        return fail(c, 400, 'pair-code-invalid');
-      }
-      return c.json({ kiosk: r });
+      return tryCode(c, caller, async () => {
+        const r = await accounts.kiosks.claim('code' in a ? { code: a.code } : { qr: a.qr }, caller.orgId, caller.ctx.userId, a.name);
+        return typeof r === 'string' ? r : c.json({ kiosk: r });
+      });
     }),
   );
 

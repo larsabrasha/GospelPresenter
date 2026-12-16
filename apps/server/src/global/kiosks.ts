@@ -92,6 +92,18 @@ export class KioskService {
    * An Admin adds the kiosk showing `code` or `qr` to `orgId` as `name` (AUTH-R20): single use, while good, at most
    * KIOSK_LIMITS.perOrg kiosks. 'invalid' for a code no kiosk shows now; 'limit' when the organisation has its share.
    */
+  /**
+   * Whether six digits are a kiosk's that waits to be added, and whether the organisation has room for it, without
+   * claiming it: Lägg till enhet asks before the name (spec 04 LIVE-R70), and the claim checks both again.
+   */
+  async check(code: string, orgId: string): Promise<'ok' | 'invalid' | 'limit'> {
+    if (!KIOSK_CODE.test(code)) return 'invalid';
+    const [c] = await this.sql.all('SELECT 1 FROM kiosk_codes WHERE code = ? AND expires_at > ? AND kiosk_id IS NULL', [code, this.now()]);
+    if (!c) return 'invalid';
+    const [n] = await this.sql.all('SELECT count(*) AS n FROM kiosks WHERE org_id = ?', [orgId]);
+    return Number(n?.n ?? 0) < KIOSK_LIMITS.perOrg ? 'ok' : 'limit';
+  }
+
   async claim(by: { code: string } | { qr: string }, orgId: string, userId: string, name: string): Promise<KioskRow | 'invalid' | 'limit'> {
     const now = this.now();
     const [column, value] = 'code' in by ? ['code', by.code] : ['qr', by.qr];

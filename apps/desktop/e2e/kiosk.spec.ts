@@ -147,7 +147,7 @@ async function addByDigits(admin: Page, screen: Page): Promise<string> {
   await add.getByLabel('Siffra 1').click();
   await admin.keyboard.type((await digits.textContent())!);
   // Six digits are a kiosk's: named before it is claimed, so it shows that name from the start (AUTH-R20).
-  await expect(add.getByText('Kiosk', { exact: true })).toBeVisible();
+  await expect(add.getByText('Ansluten', { exact: true })).toBeVisible();
   await add.getByLabel('Namn').fill('Kyrksal');
   await add.getByRole('button', { name: 'Klar', exact: true }).click();
   await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText(/^Kyrksal\s*Kiosk · Ledig/);
@@ -286,6 +286,22 @@ test('a presentation handed over to a free kiosk from Visning goes on at the sam
   await expect(admin).toHaveURL(/\?remote=true/);
   await admin.getByRole('button', { name: 'Sång A 1' }).click();
   await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
+});
+
+test('six digits no kiosk shows are refused under Lägg till enhet before a name is asked for (LIVE-R70, LIVE-A68)', async () => {
+  const admin = await setUpAdmin(await serve());
+  kiosk = await launch({ server: new URL(admin.url()).origin, env: { GP_KIOSK: '1' } });
+  const shown = (await kiosk.page.getByTestId('kiosk-code').textContent())!;
+  await openAdmin(admin, 'Utgångar');
+  await admin.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const add = admin.getByRole('dialog', { name: 'Lägg till enhet' });
+  await add.getByLabel('Siffra 1').click();
+
+  await admin.keyboard.type(shown === '000000' ? '111111' : '000000');
+
+  await expect(add.getByRole('alert')).toHaveText('Ogiltig eller utgången kod');
+  await expect(add.getByLabel('Namn')).toHaveCount(0);
+  await expect(add.getByLabel('Siffra 1')).toHaveValue('');
 });
 
 test('wrong digits for a kiosk say so, and the computer goes on presenting while the kiosk stays free', async () => {

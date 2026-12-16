@@ -17,7 +17,7 @@ import { randomDisplayCode } from './displayCodes.ts';
 // Lägg till enhet (spec 04 §7b, LIVE-R70): the code the device shows, then its name. What it becomes follows the code,
 // never a choice: six digits are a kiosk's (spec 01 AUTH-R20), four a TV's at /display, which becomes a saved screen.
 // Each is made once it is named (Klar), so the device shows that name from the start: a kiosk reads its name once,
-// as it collects its token, and a TV as it opens. A TV is held for it from the four digits on, and made under "Ny
+// as it collects its token, and a TV as it opens. A kiosk's digits are checked first, so a wrong code is said at once. A TV is held for it from the four digits on, and made under "Ny
 // enhet" if the dialog is closed before; a kiosk is claimed only by Klar, so closing before adds nothing.
 
 /** The code typed: a kiosk's digits, claimed by Klar, or the output code a TV was told to wait for. */
@@ -48,17 +48,17 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
   const submit = async (typed: string) => {
     if (busy) return;
     setError(null);
-    // Six digits: a kiosk, claimed once named.
-    if (typed.length === 6) return setAdded({ kind: 'kiosk', digits: typed });
-    // Four: the TV waits for the output this dialog makes, and is then told its code (LIVE-R70).
     setBusy(true);
+    // Six digits: a kiosk's, checked by the server and claimed once named. Four: the TV waits for the output this
+    // dialog makes, and is then told its code (LIVE-R70).
+    const kiosk = typed.length === 6;
     const output = randomDisplayCode();
-    const r = await api('POST', '/api/live/screens/save', { pin: typed, code: output }).catch(() => null);
+    const r = await (kiosk ? api('POST', '/api/kiosks/check', { code: typed }) : api('POST', '/api/live/screens/save', { pin: typed, code: output })).catch(() => null);
     setBusy(false);
     if (!r) setError(t('auth.offline'));
-    else if (r.error === 'pin-invalid') wrongCode();
+    else if (r.error === 'pin-invalid' || r.error === 'pair-code-invalid') wrongCode();
     else if (r.error) setError(errorText(r));
-    else setAdded({ kind: 'screen', output });
+    else setAdded(kiosk ? { kind: 'kiosk', digits: typed } : { kind: 'screen', output });
   };
 
   /** The kiosk claimed under its name (AUTH-R20); null when it was refused, which is shown. */
@@ -102,8 +102,8 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
         >
           <div className="flex flex-col items-center text-center gap-1" role="status">
             <DevicePicture online />
-            {/* A TV is held for this dialog: connected. A kiosk is known by its six digits, claimed by Klar. */}
-            <div className="font-semibold text-lg">{added.kind === 'screen' ? t('outputs.connected') : t('kiosk.admin.kind')}</div>
+            {/* A TV is held for this dialog, a kiosk's code checked: either is connected, and made by Klar. */}
+            <div className="font-semibold text-lg">{t('outputs.connected')}</div>
             <p className="text-sm text-stone-500 dark:text-stone-400">{added.kind === 'screen' ? t('outputs.mirrors') : t('outputs.kioskText')}</p>
           </div>
           <FloatingInput label={t('displays.name')} autoFocus onFocus={(e) => e.target.select()} maxChars={nameMax(added.kind)} value={name} onChange={(e) => setName(e.target.value)} />

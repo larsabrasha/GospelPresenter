@@ -268,6 +268,45 @@ describe('kiosks: the rules on the auth routes', () => {
     expect(r.status).toBe(429);
   });
 
+  it('LIVE-R70: checking a kiosk\'s six digits says they are good and claims nothing', async () => {
+    const s = await server();
+    const w = await s.start();
+
+    const r = await s.call('POST', '/api/kiosks/check', { code: w.code });
+
+    expect(r).toEqual({ status: 200, body: { ok: true } });
+    expect((await s.sql.all('SELECT kiosk_id FROM kiosk_codes WHERE code = ?', [w.code]))[0]?.kiosk_id).toBeNull();
+  });
+
+  it('LIVE-R70: checking digits no kiosk shows says so, and counts as a wrong code', async () => {
+    const s = await server();
+    for (let i = 0; i < THROTTLE.address.free - 1; i++) await s.call('POST', '/api/kiosks/check', { code: '000000' });
+
+    const wrong = await s.call('POST', '/api/kiosks/check', { code: '000000' });
+    const locked = await s.call('POST', '/api/kiosks/check', { code: (await s.start()).code });
+
+    expect(wrong).toEqual({ status: 400, body: { error: 'pair-code-invalid' } });
+    expect(locked.status).toBe(429);
+  });
+
+  it('LIVE-R70: checking a code asks for a fresh sign-in, as the claim does', async () => {
+    const s = await server();
+    const w = await s.start();
+
+    const r = await s.call('POST', '/api/kiosks/check', { code: w.code }, s.stale);
+
+    expect(r).toEqual({ status: 403, body: { error: 'reauth-required' } });
+  });
+
+  it('LIVE-R70: checking a code when the organisation has its 20 kiosks says limit', async () => {
+    const s = await server();
+    for (let i = 0; i < KIOSK_LIMITS.perOrg; i++) await s.call('POST', '/api/kiosks/claim', { code: (await s.start()).code, name: `K${i}` });
+
+    const r = await s.call('POST', '/api/kiosks/check', { code: (await s.start()).code });
+
+    expect(r).toEqual({ status: 409, body: { error: 'limit' } });
+  });
+
   it('AUTH-R20: handing out codes counts against the address, so one machine cannot fill the table', async () => {
     const s = await server();
     for (let i = 0; i < THROTTLE.screen.free; i++) await s.call('POST', '/api/kiosk/start', {}, null);
