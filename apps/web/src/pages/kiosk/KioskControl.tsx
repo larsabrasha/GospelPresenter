@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { kioskCodeListed, type LiveSessionInfo, type Presentation } from '@gp/core';
+import { kioskCodeListed, type GuestKiosk, type LiveSessionInfo, type Presentation } from '@gp/core';
 import { api } from '../../auth/api.ts';
+import { beGuestHere } from '../../auth/guest.ts';
 import { t } from '../../i18n.ts';
 import { kioskCodeHash } from '../../live/kiosk.ts';
 import { useLiveSessions, type LiveLink } from '../../live/remote.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
+import { CodeBoxes } from '../../ui/CodeBoxes.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { PageContainer, PageHeader } from '../../ui/PageContainer.tsx';
 import { loadingText } from '../../ui/playful.ts';
@@ -34,11 +36,22 @@ function useKioskName(id: string): KioskName | null {
   useEffect(() => {
     void api<{ name: string }>('GET', `/api/kiosks/${encodeURIComponent(id)}`).then(
       // A session the server has ended, though this device still keeps it: signed in again, back here.
-      (r) => (r.error === 'unauthenticated' ? signInAgain() : setName(r.status === 403 ? 'other' : r.status === 404 ? 'gone' : r.error ? 'failed' : { name: r.body.name })),
+      (r) => (r.error === 'unauthenticated' ? signInAgain() : r.status === 403 ? void asGuest(id, () => setName('other')) : setName(r.status === 404 ? 'gone' : r.error ? 'failed' : { name: r.body.name })),
       () => setName('failed'),
     );
   }, [id]);
   return name;
+}
+
+/**
+ * Another organisation's kiosk: where it takes guests (LIVE-R63), the page again as a guest's (`guestHere`, main.tsx);
+ * otherwise `other`.
+ */
+async function asGuest(id: string, other: () => void) {
+  const r = await api<GuestKiosk>('GET', `/api/guest/${encodeURIComponent(id)}`).catch(() => null);
+  if (!r || r.error || r.body.state === 'off') return other();
+  beGuestHere(id);
+  location.reload();
 }
 
 /** Whether the link's code is still one the kiosk takes (LIVE-R54, `kioskCodeListed`); null while it is worked out. */
@@ -58,7 +71,11 @@ export function KioskControl({ id, code, link }: { id: string; code: string | nu
   const { dialog, ask } = useConfirm();
   // After a restart its older session may linger, frozen, until the hub ends it: the one online is the kiosk.
   const session = sessions.find((s) => s.kiosk === id && s.ownerOnline);
-  const codeGood = useCodeGood(code, session);
+  // The printed QR code carries no code (LIVE-R66): a member types the six digits under a free kiosk's QR code, which
+  // the kiosk checks itself as any code it is sent (LIVE-R61).
+  const [typed, setTyped] = useState<string | null>(null);
+  const linkGood = useCodeGood(code, session);
+  const codeGood = typed ? true : linkGood;
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -81,7 +98,7 @@ export function KioskControl({ id, code, link }: { id: string; code: string | nu
     if (!session) return;
     setFailed(false);
     setOpening(p.id);
-    link.open(session.id, p.id, code ?? NO_CODE);
+    link.open(session.id, p.id, code ?? typed ?? NO_CODE);
   };
   const end = async (s: LiveSessionInfo, kiosk: string) => {
     if (await ask({ title: t('kiosk.page.end'), text: t('kiosk.page.endText', { name: kiosk, presentation: s.presentationName }), confirm: t('kiosk.page.end'), compact: true })) link.end(s.id);
@@ -111,6 +128,14 @@ export function KioskControl({ id, code, link }: { id: string; code: string | nu
     if (!session.remote) return page(name, line(t('kiosk.remoteOff')));
     if (opening) return page(name, line(t('kiosk.page.opening', { name })));
     const free = session.presentationId === null;
+    // The boxes again after the kiosk refused the digits typed, empty, with what went wrong.
+    if (free && !code && (!typed || failed)) {
+      const retype = (digits: string) => {
+        setFailed(false);
+        setTyped(digits);
+      };
+      return page(name, <div className="space-y-5">{line(t(failed ? 'guest.wrongCode' : 'guest.typeCode'))}<CodeBoxes lengths={[6]} label={t('guest.code')} onComplete={retype} /></div>);
+    }
     if (free && (codeGood === false || failed)) return page(name, line(t('kiosk.page.scanAgain')));
     if (free && codeGood === null) return page(name, <div className="loading-line px-4 py-4 text-stone-400">{loadingText()}</div>);
     if (free || changing) {

@@ -19,7 +19,8 @@ import {
 } from '@gp/core';
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
 import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
-import { bindOutputs } from './live-bind.ts';
+import { bindOutputs, firstScreenActive, idleScreenBindings } from './live-bind.ts';
+import { GuestDesk } from './live-guest.ts';
 import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentationOpenable, restartSockets } from './live-kiosk.ts';
 import { commandFor, relay } from './live-relay.ts';
 import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
@@ -40,6 +41,8 @@ export interface LiveSocket {
   readonly role: Role;
   /** The sessions this socket reported as their owner. */
   owns: string[];
+  /** A guest's: the hash of its token, which its kiosk's session must still hold (live-guest.ts). */
+  readonly tokenHash?: string | null;
   send(message: string): void;
 }
 
@@ -54,6 +57,7 @@ export class LiveHub {
   private gone = new Set<string>();
   /** The pending check for idle screens (LIVE-R43), due at `at`; a timer whose entry was replaced does nothing. */
   private idleCheck: { at: number; timer: unknown } | null = null;
+  readonly guests: GuestDesk; // at the kiosks (live-guest.ts)
 
   constructor(
     private store: LiveStore,
@@ -67,6 +71,7 @@ export class LiveHub {
     private wake?: () => void,
   ) {
     prepareLiveTables(store);
+    this.guests = new GuestDesk(store, () => this.sockets(), () => this.broadcast(), now);
     this.viewers = new OutputViewers(
       () => this.broadcast(),
       (displayId) => {
@@ -94,7 +99,7 @@ export class LiveHub {
 
   /** A new socket gets the sessions at once. */
   opened(s: LiveSocket) {
-    s.send(this.snapshot());
+    s.send(this.guests.seen(s, this.snapshot()));
   }
 
   /** A socket went away: what it owned freezes (LIVE-R50) until its owner reports again. */
@@ -125,14 +130,15 @@ export class LiveHub {
     if (m.data.type === 'ping') return reply(s, { type: 'pong' });
     const msg = m.data;
     // Starting and controlling a presentation need ManagePresentations (ADR 0007 decision 5); a kiosk only reports
-    // and ends its own session (PERM-R11).
-    const kiosk = s.role === 'kiosk';
-    if (kiosk ? msg.type !== 'own' && msg.type !== 'end' : !can(s.role, 'ManagePresentations')) return reply(s, { type: 'error', error: 'forbidden' });
+    // and ends its own session (PERM-R11); a guest only controls its kiosk's presentation (LIVE-R68).
+    const [kiosk, guest] = [s.role === 'kiosk', s.role === 'guest'];
+    const allowed = guest ? this.guests.mayCommand(s, msg) : kiosk ? msg.type === 'own' || msg.type === 'end' : can(s.role, 'ManagePresentations');
+    if (!allowed) return reply(s, { type: 'error', error: 'forbidden' });
     if (msg.type === 'own') return this.own(s, msg.state);
     const row = this.row(msg.sessionId);
     if (!row) return reply(s, { type: 'error', error: 'not-found' });
     // The owner stops; anyone but a kiosk may end a session whose owner is gone (LIVE-R50).
-    if (msg.type === 'end' && (s.owns.includes(row.id) || (!kiosk && !this.ownerOnline(row.id)))) {
+    if (msg.type === 'end' && (s.owns.includes(row.id) || (!kiosk && !guest && !this.ownerOnline(row.id)))) {
       this.endSession(row.id);
       return this.broadcast();
     }
@@ -207,11 +213,7 @@ export class LiveHub {
    * screen its name. Their owners hear `released`, to switch them off.
    */
   private releaseIdleScreens() {
-    const idle = this.store.query(
-      `SELECT b.display_id, b.session_id, (t.id IS NOT NULL) AS temporary FROM live_bindings b LEFT JOIN live_screens t ON t.id = b.display_id
-       WHERE b.active_at <= ? AND (t.id IS NOT NULL OR b.display_id IN (SELECT id FROM displays WHERE kind = 'screen'))`,
-      [this.now() - SCREEN_IDLE_MS],
-    ) as { display_id: string; session_id: string; temporary: number }[];
+    const idle = idleScreenBindings(this.store, this.now() - SCREEN_IDLE_MS);
     if (!idle.length) return;
     this.releaseScreens(idle.filter((b) => b.temporary).map((b) => b.display_id));
     for (const b of idle.filter((x) => !x.temporary)) {
@@ -231,10 +233,8 @@ export class LiveHub {
 
   /** When the screen that idles out first does (LIVE-R43) or a presenting kiosk goes free (LIVE-R58); null while neither is due. */
   idleDue(): number | null {
-    const [first] = this.store.query(
-      `SELECT min(active_at) AS at FROM live_bindings WHERE display_id IN (SELECT id FROM live_screens UNION SELECT id FROM displays WHERE kind = 'screen')`,
-    ) as { at: number | null }[];
-    return kioskIdleDue(this.store, first?.at == null ? null : Number(first.at) + SCREEN_IDLE_MS, new Set(this.sockets().flatMap((o) => o.owns)));
+    const first = firstScreenActive(this.store);
+    return kioskIdleDue(this.store, first === null ? null : first + SCREEN_IDLE_MS, new Set(this.sockets().flatMap((o) => o.owns)));
   }
 
   /** The runtime's wake-up (`wake`): lets go of the screens idle by now, and says when the next is due. */
@@ -426,6 +426,7 @@ export class LiveHub {
 
   /** The organisation's remote control policy changed: everyone sees at once which may be driven; commands read it each time. */
   remoteControlChanged() {
+    this.guests.settingsChanged(); // a guest's token ends with Styrning utan konto or with Aldrig (AUTH-R23)
     this.broadcast();
   }
 
@@ -481,7 +482,7 @@ export class LiveHub {
     const msg = this.snapshot();
     for (const s of this.sockets()) {
       try {
-        s.send(msg);
+        s.send(this.guests.seen(s, msg));
       } catch {
         // A socket that is closing: its close is on its way.
       }

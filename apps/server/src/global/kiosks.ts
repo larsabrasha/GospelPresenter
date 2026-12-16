@@ -21,7 +21,15 @@ const kioskRow = (r: Row): KioskRow => ({
   createdBy: String(r.created_by_name ?? ''),
   createdAt: Number(r.created_at),
   lastUsedAt: Number(r.last_used_at),
+  roomId: r.room_id == null ? null : String(r.room_id),
 });
+
+/** A kiosk as a guest's routes know it (live-guest.ts): its id, name and room (LIVE-R64). */
+export interface GuestKioskRef {
+  id: string;
+  name: string;
+  roomId: string | null;
+}
 
 export class KioskService {
   constructor(
@@ -122,7 +130,7 @@ export class KioskService {
       ['UPDATE kiosk_codes SET kiosk_id = ? WHERE id_hash = ? AND kiosk_id IS NULL AND expires_at > ? AND changes() = 1', [id, c.id_hash, now]],
       ['DELETE FROM kiosks WHERE id = ? AND NOT EXISTS (SELECT 1 FROM kiosk_codes WHERE kiosk_id = ?)', [id, id]],
     ]);
-    if (claimed === 1) return { id, name, createdBy: await this.userName(userId), createdAt: now, lastUsedAt: now };
+    if (claimed === 1) return { id, name, createdBy: await this.userName(userId), createdAt: now, lastUsedAt: now, roomId: null };
     return made === 0 ? 'limit' : 'invalid';
   }
 
@@ -134,7 +142,7 @@ export class KioskService {
   /** The organisation's kiosks that have their token, by name (AUTH-R22). */
   async list(orgId: string): Promise<KioskRow[]> {
     const rows = await this.sql.all(
-      `SELECT k.id, k.name, k.created_at, k.last_used_at, u.name AS created_by_name FROM kiosks k LEFT JOIN users u ON u.id = k.created_by
+      `SELECT k.id, k.name, k.created_at, k.last_used_at, k.room_id, u.name AS created_by_name FROM kiosks k LEFT JOIN users u ON u.id = k.created_by
        WHERE k.org_id = ? AND k.token_hash IS NOT NULL ORDER BY k.name, k.id`,
       [orgId],
     );
@@ -145,12 +153,26 @@ export class KioskService {
     return (await this.sql.run('UPDATE kiosks SET name = ? WHERE id = ? AND org_id = ?', [name, id, orgId])) === 1 ? 'ok' : 'not-found';
   }
 
-  /** Whether `id` is one of `orgId`'s kiosks, added and collected. */
+  /**
+   * Lokal (spec 04 LIVE-R64): the kiosk's room, or none. The id is the organisation's database's, not checked here: a
+   * room that is not the organisation's, or one deleted, has no events, so the kiosk is then for members only.
+   */
+  async setRoom(orgId: string, id: string, roomId: string | null): Promise<'ok' | 'not-found'> {
+    return (await this.sql.run('UPDATE kiosks SET room_id = ? WHERE id = ? AND org_id = ?', [roomId, id, orgId])) === 1 ? 'ok' : 'not-found';
+  }
+
   /** Whether a kiosk with its token is there, in any organisation: the kiosk's page tells a removed one from another's. */
   async existsAnywhere(id: string): Promise<boolean> {
     return (await this.sql.all('SELECT 1 FROM kiosks WHERE id = ? AND token_hash IS NOT NULL', [id])).length > 0;
   }
 
+  /** A kiosk a guest comes to (spec 04 §13): its organisation, name and room; null for one removed or never collected. */
+  async guestTarget(id: string): Promise<{ orgId: string; kiosk: GuestKioskRef } | null> {
+    const [r] = await this.sql.all('SELECT id, org_id, name, room_id FROM kiosks WHERE id = ? AND token_hash IS NOT NULL', [id]);
+    return r ? { orgId: String(r.org_id), kiosk: { id: String(r.id), name: String(r.name), roomId: r.room_id == null ? null : String(r.room_id) } } : null;
+  }
+
+  /** Whether `id` is one of `orgId`'s kiosks, added and collected. */
   async exists(orgId: string, id: string): Promise<boolean> {
     return (await this.sql.all('SELECT 1 FROM kiosks WHERE id = ? AND org_id = ? AND token_hash IS NOT NULL', [id, orgId])).length > 0;
   }

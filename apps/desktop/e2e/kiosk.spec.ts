@@ -3,21 +3,24 @@
 // it from its QR code, a member's phone opens a presentation on it from the kiosk's QR code and ends it from the
 // controller's page, and Koppla från on its page under Utgångar sends it back to its code.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
-import { launch, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
-import { addSongs, closeAdmin, createPresentation, createSong, openAdmin, pickItem } from './flows.ts';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
+import { launch, MUTED, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
+import { addSongs, backToPresentation, closeAdmin, createPresentation, createSong, openAdmin, openEventOf, pickItem } from './flows.ts';
 import { solidPng } from './png.ts';
 import { testDir } from './temp.ts';
 
 let server: ChildProcess | undefined;
 let browser: PasskeyBrowser | undefined;
 let kiosk: Desktop | undefined;
+/** The phones with no account (spec 04 §13). */
+let phones: Browser | undefined;
 
 test.afterEach(async () => {
   await kiosk?.app.close();
   await browser?.close();
+  await phones?.close();
   server?.kill();
-  server = browser = kiosk = undefined;
+  server = browser = kiosk = phones = undefined;
 });
 
 const SETUP_TOKEN = 'gpst_e2e-setup-token';
@@ -333,4 +336,112 @@ test('wrong digits for a kiosk say so, and the computer goes on presenting while
   await expect(screen.getByTestId('kiosk-digits')).toBeVisible();
   await expect(admin).not.toHaveURL(/\?remote=true/);
   await expect(admin.getByTestId('live-panel')).toBeVisible();
+});
+
+/** The church's wall clock now (Europe/Stockholm, the default time zone): the date and time an event planned now has. */
+function churchNow(): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/** A phone with no account, at the width of one (390 px). */
+async function phone(): Promise<Page> {
+  phones ??= await chromium.launch({ args: MUTED });
+  return (await phones.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+}
+
+test("a member at the printed QR code's page who types wrong digits is told so and can type them again (spec 04 §12)", async () => {
+  // Arrange: Kyrksal added and free, a presentation to choose, the printed QR code's link (no code).
+  const admin = await setUpAdmin(await serve());
+  await createPresentation(admin, 'Gudstjänst');
+  kiosk = await launch({ server: new URL(admin.url()).origin, env: { GP_KIOSK: '1' } });
+  const screen = kiosk.page;
+  const link = await addByDigits(admin, screen);
+  const digits = (await screen.getByTestId('kiosk-digits').textContent())!.replace(/\s/g, '');
+  await scan(admin, `${new URL(link).origin}${new URL(link).pathname}`);
+  const page = admin.getByTestId('kiosk-page');
+  await page.getByLabel('Siffra 1').click();
+
+  // Act: wrong digits, then a presentation chosen, which the kiosk refuses (LIVE-R61).
+  await admin.keyboard.type(digits === '000000' ? '111111' : '000000');
+  await page.getByRole('button', { name: /Gudstjänst/ }).first().click();
+
+  // Assert: after the kiosk's 5 s the page says so, with the boxes empty again, and the kiosk stays free.
+  await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Fel kod. Ange koden som visas på skärmen.', { timeout: 10_000 });
+  await expect(page.getByLabel('Siffra 1')).toHaveValue('');
+  await expect(screen.getByTestId('kiosk-free')).toBeVisible();
+});
+
+/** Shows a part of Sång A from a phone's live order, opening the song first when it is closed (remote.spec.ts). */
+async function showOnPhone(p: Page, part: string) {
+  const order = p.getByTestId('live-order');
+  await expect(order.getByRole('button', { name: /^Sång A/ }).first()).toBeVisible();
+  const slide = order.getByRole('button', { name: part, exact: true });
+  if (!(await slide.isVisible())) await order.getByRole('button', { name: 'Sång A', exact: true }).click();
+  await slide.click();
+}
+
+test("without an account: a phone opens what is planned in the kiosk's room now, and another takes it over with the printed QR code and the digits on the screen", async () => {
+  // Arrange: Gudstjänst planned now in Kyrksalen, Styrning utan konto on, and Kyrksal added there (LIVE-R63, R64).
+  const url = await serve();
+  const admin = await setUpAdmin(url);
+  await openAdmin(admin, 'Lokaler');
+  await admin.getByRole('button', { name: 'Ny lokal' }).click();
+  await admin.getByRole('dialog', { name: 'Ny lokal' }).getByLabel('Namn').fill('Kyrksalen');
+  await admin.getByRole('dialog', { name: 'Ny lokal' }).getByLabel('Namn').press('Enter');
+  await expect(admin.getByRole('list', { name: 'Lokaler' }).getByRole('listitem')).toHaveText([/Kyrksalen/]);
+  await openAdmin(admin, 'Organisationen');
+  await admin.getByRole('switch', { name: 'Styrning utan konto' }).click();
+  await expect(admin.getByRole('switch', { name: 'Styrning utan konto' })).toBeChecked();
+  await closeAdmin(admin);
+  await createSong(admin, 'Sång A', [
+    ['Verse 1', 'A ett'],
+    ['Verse 2', 'A två'],
+  ]);
+  const now = churchNow();
+  await createPresentation(admin, 'Gudstjänst', now.date, now.time);
+  await addSongs(admin, ['Sång A']);
+  await openEventOf(admin);
+  await admin.getByTestId('event-place').getByRole('button').click();
+  const place = admin.getByRole('dialog', { name: 'Plats' });
+  await place.getByRole('menuitemcheckbox', { name: 'Kyrksalen' }).click();
+  await place.getByRole('button', { name: 'Stäng', exact: true }).first().click();
+  await expect(admin.getByTestId('event-place')).toContainText('Kyrksalen');
+  await backToPresentation(admin);
+  kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
+  const screen = kiosk.page;
+  const link = await addByDigits(admin, screen);
+  await openAdmin(admin, 'Utgångar');
+  await admin.getByRole('button', { name: 'Visa Kyrksal' }).click();
+  const device = admin.getByRole('dialog', { name: 'Kyrksal' });
+  await device.getByLabel('Lokal').selectOption({ label: 'Kyrksalen' });
+  await expect(device.getByRole('button', { name: 'Skriv ut QR-kod' })).toBeVisible();
+  await admin.keyboard.press('Escape'); // the device's dialog first, as Esc goes one step at a time
+  await expect(device).toHaveCount(0);
+  await closeAdmin(admin);
+
+  // Act 1: a phone with no account scans the free kiosk's QR code and taps the one large button (LIVE-R65).
+  const first = await phone();
+  await first.goto(link);
+  await first.getByTestId('guest-open').click();
+  await expect(screen.getByTestId('kiosk-slide')).toBeVisible();
+  await showOnPhone(first, 'Sång A 2');
+
+  // Assert 1: the phone drives the kiosk (LIVE-R68); that it edits nothing is the server's test (guest.test.ts, PERM-R12).
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A två');
+
+  // Act 2: another phone opens the printed QR code's link, and types the digits the kiosk now shows (LIVE-R66).
+  const second = await phone();
+  await second.goto(`${url}/kiosk/${new URL(link).pathname.split('/').pop()}`);
+  const shown = screen.getByTestId('kiosk-take-digits');
+  await expect(shown).toHaveText(/^\d\d \d\d \d\d$/);
+  await second.getByLabel('Siffra 1').click();
+  await second.keyboard.type((await shown.textContent())!.replaceAll(' ', ''));
+  await showOnPhone(second, 'Sång A 1');
+
+  // Assert 2: the second phone drives the kiosk, the digits are gone, and the first phone is back on the guest page.
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
+  await expect(shown).toHaveCount(0);
+  await expect(first.getByTestId('guest-page')).toBeVisible({ timeout: 10_000 });
 });

@@ -19,7 +19,8 @@ import { newSecret } from './crypto.ts';
 import { GoogleOidc, TEST_ISSUER_BUILD, type GoogleConfig } from './google.ts';
 import { webFetch, webFetchPicture } from './picture-fetch.ts';
 import { calendarImportRoutes } from './calendar-import.ts';
-import { calendarSubscriptionRoutes, refreshSubscriptions } from './calendar-subscriptions.ts';
+import { calendarSubscriptionRoutes, refreshEveryHour } from './calendar-subscriptions.ts';
+import { guestEntryRoutes, withGuestGate } from './guest-routes.ts';
 import { threadPictureMaker } from './picture-thread.ts';
 import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql } from './global/index.ts';
 import { LiveHub, type LiveSocket } from './live-hub.ts';
@@ -369,11 +370,11 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
       return orgId ? { org: openOrg(orgId), orgId } : null;
     }, media),
   );
-  const resolveCaller = async (c: Context) => {
-    const caller = await authenticate(c.req.raw, accounts, { kiosk: true }); // the organisation's routes, a kiosk's too (PERM-R11)
-    if (caller instanceof Response) return caller;
-    return { caller, org: openOrg(caller.orgId) };
-  };
+  // The organisation's routes, a kiosk's too (PERM-R11), and a guest's where it may (AUTH-R23).
+  const resolveCaller = withGuestGate(async (c: Context) => {
+    const caller = await authenticate(c.req.raw, accounts, { kiosk: true });
+    return caller instanceof Response ? caller : { caller, org: openOrg(caller.orgId) };
+  });
   // A calendar feed's secret names its organisation (docs/planning.md, "Calendar feeds").
   app.route(
     '/',
@@ -406,28 +407,16 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   app.route('/', calendarImportRoutes(resolveCaller, () => fetchCalendar));
   app.route('/', calendarSubscriptionRoutes(resolveCaller, fetchCalendar, log));
   // The subscribed calendars due, of every organisation: a minute after the start, then each hour.
-  // One run at a time: a timer that fires while one is still fetching joins it rather than fetching the same again.
-  let refreshing: Promise<void> | null = null;
-  const refreshAll = () => (refreshing ??= refreshOnce().finally(() => (refreshing = null)));
-  // One organisation that fails, to open or to fetch, is logged and the next goes on; nothing it throws leaves the timer.
-  const refreshOnce = async () => {
-    let orgIds: unknown[];
-    try {
-      orgIds = (await globalSql.all('SELECT id FROM orgs ORDER BY id')).map((r) => r.id);
-    } catch (e) {
-      return log({ event: 'subscriptions-failed', error: String(e) });
-    }
-    for (const id of orgIds)
-      try {
-        await refreshSubscriptions(openOrg(String(id)), fetchCalendar, Date.now(), log);
-      } catch (e) {
-        log({ event: 'subscriptions-failed', orgId: id, error: String(e) });
-      }
-  };
-  const every = opts.subscriptionsEveryMs ?? 3_600_000;
-  const hourly = () => void refreshAll().catch(() => undefined);
-  const timers = every > 0 ? [setTimeout(hourly, 60_000), setInterval(hourly, every)] : [];
-  for (const t of timers) t.unref();
+  const { timers, refreshAll } = refreshEveryHour(async () => (await globalSql.all('SELECT id FROM orgs ORDER BY id')).map((r) => String(r.id)), openOrg, fetchCalendar, log, opts.subscriptionsEveryMs ?? 3_600_000);
+  // A guest at a kiosk (spec 04 §13): anonymous; the kiosk names its organisation.
+  app.route(
+    '/',
+    guestEntryRoutes(async (c, id) => {
+      const t = await accounts.kiosks.guestTarget(id);
+      const org = t && openOrg(t.orgId);
+      return t && org ? { org, live: org.live, kiosk: t.kiosk, address: clientAddress(c) } : null;
+    }),
+  );
   app.route('/', screenStartRoutes({ screens, accounts, clientAddress }));
   app.route('/', screenPairRoutes(resolveCaller, { screens, accounts, clientAddress }));
   app.route(

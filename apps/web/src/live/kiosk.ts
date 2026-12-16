@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { kioskCodeCheck, kioskDigits, kioskLinkCode, NO_DIGIT_TRIES, renewKioskCodes, type ShownKioskCode } from '@gp/core';
+import { GUEST_LIMITS, kioskCodeCheck, kioskDigits, kioskLinkCode, NO_DIGIT_TRIES, renewKioskCodes, type ShownKioskCode } from '@gp/core';
 import type { LiveChannel } from './live.ts';
 import { chosenOutputs, setOutput } from './owner.ts';
 import type { LiveLink } from './remote.ts';
@@ -33,10 +33,11 @@ export async function kioskCodeHash(code: string): Promise<string | null> {
 /**
  * The codes the QR code shows while the kiosk is free (LIVE-R54): the newest to show with its six digits (LIVE-R61),
  * all those still good for a phone's `open`, and the QR code's hashed and joined by commas for its session
- * (useLiveOwner); never the digits, whose million hashes a member could try. None is made while
- * presenting, when no QR code shows; the next one comes as the kiosk goes free.
+ * (useLiveOwner); never the digits hashed, whose million hashes a member could try. The digits still good go to the
+ * server alone, joined by commas (`allDigits`), for a guest who types them from the printed QR code (LIVE-R66). None
+ * is made while presenting, when no QR code shows; the next one comes as the kiosk goes free.
  */
-export function useKioskCodes(free: boolean): { code: string | null; digits: string | null; shown: () => readonly ShownKioskCode[]; hashes: string } {
+export function useKioskCodes(free: boolean): { code: string | null; digits: string | null; shown: () => readonly ShownKioskCode[]; hashes: string; allDigits: string } {
   const codes = useRef<readonly ShownKioskCode[]>([]);
   const [list, setList] = useState<readonly ShownKioskCode[]>([]);
   const [hashes, setHashes] = useState('');
@@ -58,7 +59,8 @@ export function useKioskCodes(free: boolean): { code: string | null; digits: str
     };
   }, [list]);
   const shown = useCallback(() => codes.current, []); // the same function each render, for useKioskCommands's effect
-  return { code: free ? (list[0]?.code ?? null) : null, digits: free ? (list[0]?.digits ?? null) : null, shown, hashes: free ? hashes : '' };
+  const allDigits = free ? list.map((c) => c.digits).join(',') : '';
+  return { code: free ? (list[0]?.code ?? null) : null, digits: free ? (list[0]?.digits ?? null) : null, shown, hashes: free ? hashes : '', allDigits };
 }
 
 /**
@@ -74,7 +76,7 @@ export function useKioskCommands(live: LiveChannel, link: LiveLink, sessionId: s
     () =>
       link.onKiosk((m) => {
         if (m.type === 'restart') return restart();
-        if (m.sessionId !== sessionId) return;
+        if (m.sessionId !== sessionId || m.type === 'take-digits') return;
         const presenting = live.pointer.presentationId;
         if (m.type === 'free') return presenting ? goFree(live) : undefined;
         if (!presenting) {
@@ -88,4 +90,19 @@ export function useKioskCommands(live: LiveChannel, link: LiveLink, sessionId: s
       }),
     [live, link, sessionId, shown, restart],
   );
+}
+
+/**
+ * The digits a presenting kiosk shows in a corner for a guest to take over (LIVE-R66): the server's, until it hides
+ * them, they are used, or GUEST_LIMITS.digitsMs has passed; null while there are none.
+ */
+export function useTakeDigits(link: LiveLink, sessionId: string): string | null {
+  const [digits, setDigits] = useState<string | null>(null);
+  useEffect(() => link.onKiosk((m) => m.type === 'take-digits' && m.sessionId === sessionId && setDigits(m.digits)), [link, sessionId]);
+  useEffect(() => {
+    if (!digits) return;
+    const timer = setTimeout(() => setDigits(null), GUEST_LIMITS.digitsMs);
+    return () => clearTimeout(timer);
+  }, [digits]);
+  return digits;
 }

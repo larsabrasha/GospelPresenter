@@ -82,6 +82,9 @@ export function orgRemoteControl(db: ReadDb): Promise<RemoteControlPolicy> {
   return db.view<RemoteControlPolicy>('remoteControlView', {});
 }
 
+/** Whether Styrning utan konto is on (spec 04 LIVE-R63); no row is off. */
+export const orgGuestControl = (db: ReadDb): Promise<boolean> => db.view<boolean>('guestControlView', {});
+
 /**
  * The CCLI report (ccliReportView): the entries by date, newest first, then presentation and song name in the page's
  * language (SONG-R52), and whether collection is on (SONG-R49).

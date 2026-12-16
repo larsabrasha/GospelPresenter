@@ -62,3 +62,20 @@ export function bindOutputs(store: LiveStore, state: LiveOwnState, ctx: BindCont
   if (refused) ctx.say({ type: 'error', error: 'output-taken' });
   return touched;
 }
+
+/** The screens, saved and temporary, whose session has not changed slide since `before` (LIVE-R43). */
+export function idleScreenBindings(store: LiveStore, before: number) {
+  return store.query(
+    `SELECT b.display_id, b.session_id, (t.id IS NOT NULL) AS temporary FROM live_bindings b LEFT JOIN live_screens t ON t.id = b.display_id
+     WHERE b.active_at <= ? AND (t.id IS NOT NULL OR b.display_id IN (SELECT id FROM displays WHERE kind = 'screen'))`,
+    [before],
+  ) as { display_id: string; session_id: string; temporary: number }[];
+}
+
+/** When the screen bound longest without a slide change last had one (LIVE-R43); null with none bound. */
+export function firstScreenActive(store: LiveStore): number | null {
+  const [first] = store.query(
+    `SELECT min(active_at) AS at FROM live_bindings WHERE display_id IN (SELECT id FROM live_screens UNION SELECT id FROM displays WHERE kind = 'screen')`,
+  ) as { at: number | null }[];
+  return first?.at == null ? null : Number(first.at);
+}

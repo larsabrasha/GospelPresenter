@@ -96,7 +96,7 @@ export const LIVE_PING_MS = 20_000;
 const LIVE_PONG_MS = 10_000;
 
 /** The server's messages to a kiosk alone. */
-export type KioskMessage = Extract<LiveServerMessage, { type: 'open-command' | 'free' | 'restart' }>;
+export type KioskMessage = Extract<LiveServerMessage, { type: 'open-command' | 'free' | 'restart' | 'take-digits' }>;
 
 export class LiveLink {
   sessions: LiveSessionInfo[] = [];
@@ -177,8 +177,8 @@ export class LiveLink {
       else if (m.type === 'released') for (const fn of this.releasedListeners) fn(m.sessionId, m.outputs);
       else if (m.type === 'rejoined') for (const fn of this.rejoinedListeners) fn(m.sessionId, m.outputs);
       else if (m.type === 'pong') return;
-      // A kiosk's own messages (LIVE-R55, R56, R59): never sent to a person's window, so only a kiosk listens.
-      else if (m.type === 'open-command' || m.type === 'free' || m.type === 'restart') for (const fn of this.kioskListeners) fn(m);
+      // A kiosk's own messages (LIVE-R55, R56, R59, R66): never sent to a person's window, so only a kiosk listens.
+      else if (m.type === 'open-command' || m.type === 'free' || m.type === 'restart' || m.type === 'take-digits') for (const fn of this.kioskListeners) fn(m);
       // An older server knows no ping and refuses it: that answer is a pong as well, and no error to show.
       else if (answered && m.error === 'invalid-message') return;
       else {
@@ -302,7 +302,7 @@ export class LiveLink {
     return () => this.rejoinedListeners.delete(fn);
   }
 
-  /** What the server sends a kiosk only: open a presentation, go free, start again (LIVE-R55, R56, R58, R59). */
+  /** What the server sends a kiosk only: open a presentation, go free, start again, show digits (LIVE-R55, R56, R58, R59, R66). */
   onKiosk(fn: (m: KioskMessage) => void): () => void {
     this.kioskListeners.add(fn);
     return () => this.kioskListeners.delete(fn);

@@ -223,7 +223,7 @@ import { createRoom, createRoomArgs, deleteRoom, deleteRoomArgs, renameRoom, ren
 import { setEventRental, setEventRentalArgs, setRentals, setRentalsArgs } from './rentals.ts';
 import { restoreEventVersion, restoreEventVersionArgs } from './event-history.ts';
 import { restorePresentationVersion, restorePresentationVersionArgs } from './presentation-history.ts';
-import { setRemoteControlArgs, setRemoteControl, setTimeZone, setTimeZoneArgs } from './org-settings.ts';
+import { setGuestControl, setGuestControlArgs, setRemoteControlArgs, setRemoteControl, setTimeZone, setTimeZoneArgs } from './org-settings.ts';
 import {
   createDisplayArgs,
   createDisplay,
@@ -329,6 +329,7 @@ export const mutators = {
   updateTheme: m(updateThemeArgs, updateTheme),
   deleteTheme: m(deleteThemeArgs, deleteTheme),
   setRemoteControl: m(setRemoteControlArgs, setRemoteControl),
+  setGuestControl: m(setGuestControlArgs, setGuestControl),
   setTimeZone: m(setTimeZoneArgs, setTimeZone),
   addImage: m(addImageArgs, addImage),
   editImage: m(editImageArgs, editImage),

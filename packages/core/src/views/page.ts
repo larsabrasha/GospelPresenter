@@ -4,6 +4,7 @@
 import {
   ccliUseView,
   displaysView,
+  guestControlView,
   itemAudioView,
   itemOverlaysView,
   livePlaybackView,
@@ -26,6 +27,7 @@ export const pageViews: Record<string, View> = {
   ccliUseView,
   displaysView,
   remoteControlView,
+  guestControlView,
   presentationPageView,
 };
 export const pagePureViews: Record<string, PureView> = {

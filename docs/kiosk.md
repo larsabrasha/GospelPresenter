@@ -7,7 +7,7 @@ threshold low enough that anyone who helps on a Sunday can do it with the phone 
 
 Steps 2, 3 and 4 are built (Order of work, below). The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
 AUTH-R20 to AUTH-R22, AUTH-A19 to AUTH-A21, PERM-A3), spec 04 the kiosk as an owner (its concept, §11 and §12,
-LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54). The guest mode, planned and not built, is PERM-R12, AUTH-R23, PERM-A4
+LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54). The guest mode, built 2026-12-16, is PERM-R12, AUTH-R23, PERM-A4
 and AUTH-A22 in spec 01, and §13, LIVE-R63 to LIVE-R68 and LIVE-A57 to LIVE-A64 in spec 04. One list of devices
 under Fasta utgångar, built, is §7b, LIVE-R69 to LIVE-R73 and LIVE-A65 to LIVE-A68 in spec 04.
 
@@ -188,8 +188,8 @@ levels:
   let someone open presentations from home next week.
 - **Not signed in:** the sign-in, then back to the kiosk's page. Signed in but not a member: a line to ask an Admin
   for an invitation. Only a member controls a kiosk; the QR code alone gives a guest nothing (Lars, 2026-12-15).
-  Planned: a guest without an account may present what is planned in the kiosk's room now, where the organisation
-  has turned it on (below, Without an account).
+  Where the organisation has turned it on, a guest without an account may present what is planned in the kiosk's
+  room now (below, Without an account); a member of another organisation is then a guest there too.
 - **The choice.** The presentation of today's event nearest in time, as one large button with its name and time;
   Visa fler under it opens the presentations, upcoming first. A presentation with a date is always an event's
   ([planning.md](planning.md)). The kiosk opens it on black (Lars, 2026-12-15), and the phone lands on the controller's live page that
@@ -212,7 +212,7 @@ levels:
   built: it would have to stop a session in another window, which no command does (a controller cannot end a
   person's session, LIVE-R56).
 
-## Without an account: what is planned here now (planned, not built)
+## Without an account: what is planned here now (built 2026-12-16)
 
 Lars, 2026-12-16: anyone with a phone should be able to help with the slides on a Sunday, and an account is in the
 way; "man måste kunna lite på varandra", someone can always find a way to make mischief, and a clever scheme would
@@ -239,8 +239,8 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   A5 page, as the app's other printouts look, with the kiosk's name, a large QR code and one line, Skanna för att ta
   över bilderna, kept at the desk. It links to `/kiosk/{kioskId}` with no code and no secret, so it can hang there for
   years and a new print changes nothing. Scanned at a free kiosk, the page takes the six digits under its QR code,
-  so the screen never shows two codes. Scanned at a presenting kiosk, the kiosk shows four digits small in a corner,
-  over the slide too; typed on the phone, the phone takes over the presentation, if it was planned here when it was
+  so the screen never shows two codes. Scanned at a presenting kiosk, the kiosk shows six digits in pairs (12 34 56)
+  small in a corner, over the slide too; typed on the phone, the phone takes over the presentation, if it was planned here when it was
   opened (a presentation a member opened that was not is never a guest's). Among guests the phone that came in last
   controls, and the one before loses its key; members stay controllers as any. The page asks for digits only when
   there is something a guest may have, so no digits show over a presentation that is not a guest's; a member who
@@ -248,9 +248,11 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
 - **The digits.** One set at a time, at most one new set every 10 seconds (a photo of the printed code could
   otherwise fill the screen with digits from home), gone once used or after a minute. Never in the session's list of
   hashed codes. The audience and a livestream see them for a few seconds; a stranger at home still needs the printed
-  code too. A guest's wrong digits, six or four, count by address: five in a minute stop that address for a minute,
+  code too. A guest's wrong digits count by address: five in a minute stop that address for a minute,
   and never count toward the kiosk-wide limit of LIVE-R61, which anyone with the page's address could otherwise keep
-  shut (review of 2026-12-16). Four are enough: they live a minute, and one address gets five tries in it.
+  shut (review of 2026-12-16). Six in pairs, as everywhere else the app asks for digits (Lars, 2026-12-16); four
+  would have done, as they live a minute and one address gets five tries in it. The page has Visa en ny kod på
+  skärmen for when they are gone; a phone that lost its key comes back to the page without asking for new ones.
 - **A limit per address and presentation** (Lars, 2026-12-16: the same address is not to try too often during one
   presentation). An address (IPv6 by its /64) that has asked for digits it never used, or typed wrong ones, 10 times
   (Claude's number, not tried) during one presentation gets no digits for 5 minutes (Lars, 2026-12-16: a pause, not
@@ -281,26 +283,38 @@ as every page reads. Only two things differ: the role and what the sync sends.
 - **The rows.** A function in the core works them out from what the live page's views read
   (`presentationPageView`, `liveSlideView` and those they call): the presentation and its items; the songs the items
   show with their parts and arrangements; the labels; the pictures, audio, video and custom slides the items name;
-  the themes; the overlays; `org_settings`; the rows of `bible_texts` for the books the Bible items show.
+  the themes; the overlays; of `org_settings` only the default theme, remote control and the time zone (Lars,
+  2026-12-16). A Bible item keeps its verses in its own row, so no Bible's text is sent (`guestRows`,
+  `packages/core/src/kiosk-guest.ts`).
 - **The files.** `GET /api/media/{hash}` answers a guest only for a blob the guest's rows name; for a member it
   stays every blob of the organisation (ViewImages).
 - **Its own namespace.** The guest's database is in memory (the worker's `?storage=memory`), not a file: the
   snapshot is small and pulled again on a reload, nothing is left on the phone, and nothing meets a member's
   database. Its user id, `guest:{kioskId}`, gives it a channel between tabs of its own too, as `dbFileName` and
   `shareChannelName` name them. The guest's token is kept apart from a sign-in: it never replaces a member's session
-  on the same phone, and a phone signed in as a member is a member when it scans, not a guest.
+  on the same phone (`gp.guest` in local storage, `apps/web/src/auth/guest.ts`), and a phone signed in as a member of
+  the kiosk's organisation is a member when it scans, not a guest; a member of another organisation is a guest there
+  (Lars, 2026-12-16).
 - **The test that holds them together.** If a view starts reading a table the guest's rows leave out, a guest sees
   empty slides on a Sunday and no one sees why. A differential test runs `presentationPageView` and `liveSlideView`
   on the whole database and on the guest's rows alone, for presentations of every kind of item, and asks for the
   same answers.
 
-Not checked: where the app keeps its session, so how the guest's token is kept apart from it; whether the memory
-database works with `letGo` and several tabs; whether `org_settings` holds a row a guest should not have (those
-found, 2026-12-16, are the default theme, remote control, CCLI collection, rentals and the time zone); how a Bible
-text's blobs are fetched in detail; whether a snapshot on every poke weighs too much for a long presentation (not
-measured); whether a song's text on a phone with no account is within the CCLI licence; how long the web app takes to
-start on a phone that has never opened it (its start is about 1 MB compressed, measured 2026-12-16, plus the
-snapshot).
+**How it is built** (2026-12-16). The server checks every code: the free kiosk's QR code by its hash in the session's
+list, its six digits sent privately in the kiosk's report (`own.digits`, never broadcast), and the take-over digits,
+which the server makes and sends the kiosk (`take-digits`). `/api/guest/{kioskId}` answers what the page shows, and
+`open`, `digits` and `claim` under it (`apps/server/src/guest-routes.ts`, `live-guest.ts`); the tries and pauses are
+kept in the live table `live_guest_tries`. The token (`gpgt_`) holds while the kiosk shows the presentation it was
+given for, or is still free a minute after the guest came in; it ends when the presentation changes, when another
+guest comes in, and when Styrning utan konto is turned off or Aldrig chosen. A guest's live socket sees only its
+kiosk's session, without its codes or outputs, and may send it what LIVE-R68 lists. The phone (`GuestKiosk.tsx`,
+`GuestBoot.tsx`) opens RemoteLive with the role `guest` over a database in memory, and goes back to the page 2 s
+after its kiosk's session is gone from its socket or its token is refused.
+
+Not checked: whether a snapshot on every poke weighs too much for a long presentation (not measured); whether a
+song's text on a phone with no account is within the CCLI licence (Lars, 2026-12-16: fine for now); how long the web
+app takes to start on a phone that has never opened it (its start is about 1 MB compressed, measured 2026-12-16,
+plus the snapshot); a real phone on a church's Wi-Fi.
 
 ## The live protocol
 
@@ -402,8 +416,6 @@ local side (in the link's fragment, which never reaches a server). Guessed at a 
 
 - **Without the internet.** The phone reaches the kiosk through our cloud, so with no internet there is no control.
   The phone straight to the kiosk over WebRTC is sketched above, not built.
-- **Without an account**, planned (above): the presentation planned in the kiosk's room now, from the QR code on
-  the screen or the printed one with digits on the screen.
 - **A presenter clicker**, set aside for now (Lars, 2026-12-15): one with a USB receiver, for next, previous and black
   with no network at all. The kiosk swallows every key today; it would let through only the keys such clickers send
   (Page Up and Page Down, often B or a period for black). It cannot choose a presentation.
@@ -473,4 +485,10 @@ local side (in the link's fragment, which never reaches a server). Guessed at a 
 7. Handing over from Visning (Lars, 2026-12-15; above, The phone): the six digits under the free kiosk's QR code,
    the kiosk as a row under Utgångar in Visning, `open` with `at`, and the window that handed over stopping and
    becoming the kiosk's controller.
+8. Without an account (above), built 2026-12-16: Styrning utan konto, the kiosk's Lokal and Skriv ut QR-kod under
+   Enheter, the guest's entry and token, the role `guest` and its snapshot pull, and the take-over digits. Tested:
+   `guestRows` against the views (`kiosk-guest.test.ts`), the server on the three adapters (`guest.test.ts`), and
+   `kiosk.spec.ts`, "without an account", a phone with no account that opens what is planned and another that takes
+   it over with the printed QR code. Not covered by e2e: the limits per address (server tests only), a member of
+   another organisation as a guest, and a guest's audio and video.
 

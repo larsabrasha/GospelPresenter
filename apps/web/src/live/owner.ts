@@ -128,15 +128,15 @@ function videoState(video: VideoControl): LiveVideoState | null {
  * item exists. Its own outputs follow the LiveChannel, never the server;
  * public outputs get the slide it reports. Its audio and video play in the
  * primary output, or here (`playback`), and are reported from wherever they play. A kiosk passes its name, and its
- * codes still good, hashed and joined by commas. The codes are read through a ref: their renewal, every 2 minutes,
- * reports the free kiosk again without setting the whole owner up anew.
+ * codes still good, hashed and joined by commas, with their digits (useKioskCodes). The codes are read through a ref:
+ * their renewal, every 2 minutes, reports the free kiosk again without setting the whole owner up anew.
  */
-export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sessionId: string, playback: Playback, kioskName?: string, kioskCodes = '') {
-  const codes = useRef(kioskCodes);
+export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sessionId: string, playback: Playback, kioskName?: string, kioskCodes = '', kioskDigits = '') {
+  const codes = useRef({ hashes: kioskCodes, digits: kioskDigits });
   useEffect(() => {
-    codes.current = kioskCodes;
-    if (kioskName !== undefined && !live.pointer.presentationId) link.own(freeKiosk(sessionId, kioskName, kioskCodes));
-  }, [live, link, sessionId, kioskName, kioskCodes]);
+    codes.current = { hashes: kioskCodes, digits: kioskDigits };
+    if (kioskName !== undefined && !live.pointer.presentationId) link.own(freeKiosk(sessionId, kioskName, codes.current));
+  }, [live, link, sessionId, kioskName, kioskCodes, kioskDigits]);
   useEffect(() => {
     const { audio, video } = playback;
     let current = 0;
@@ -165,6 +165,7 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
         audio: audio.state(),
         video: videoState(video),
         codes: [],
+        digits: [],
       });
     };
     // The overlays the presenting presentation's items carry, for `live.set` (TODO.md "Overlays").
@@ -256,8 +257,8 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
   }, [live, link, db, sessionId, playback, kioskName]);
 }
 
-/** A free kiosk's report: its session, its name, no presentation (LIVE-R53), and its codes still good (LIVE-R54). */
-function freeKiosk(sessionId: string, name: string, codes: string): LiveOwnState {
+/** A free kiosk's report: its session, its name, no presentation (LIVE-R53), and its codes still good (LIVE-R54, R61). */
+function freeKiosk(sessionId: string, name: string, codes: { hashes: string; digits: string }): LiveOwnState {
   return {
     sessionId,
     presentationId: null,
@@ -271,6 +272,7 @@ function freeKiosk(sessionId: string, name: string, codes: string): LiveOwnState
     canvas: null,
     audio: null,
     video: null,
-    codes: codes ? codes.split(',') : [],
+    codes: codes.hashes ? codes.hashes.split(',') : [],
+    digits: codes.digits ? codes.digits.split(',') : [],
   };
 }

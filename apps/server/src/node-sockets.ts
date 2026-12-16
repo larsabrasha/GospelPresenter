@@ -5,6 +5,7 @@ import { LIVE_MESSAGE_MAX, type Role } from '@gp/core';
 import type { SerialQueue } from '@gp/sync/server';
 import { authenticate, credentials, deviceOf, SOCKET_PATHS, WS_PROTOCOL, type Pairing } from './auth/index.ts';
 import type { Accounts } from './global/index.ts';
+import { guestSocketHolds } from './guest-routes.ts';
 import type { LiveHub, LiveSocket } from './live-hub.ts';
 import { endIfGone, liveTokenHash, recheckDue, sweepMs } from './live-session.ts';
 import { nodeViewers, type FetchApp } from './node-viewers.ts';
@@ -75,11 +76,12 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     const caller = await authenticate(request, accounts, { kiosk: true }); // a kiosk owns its session (LIVE-R53)
     if (caller instanceof Response) return void socket.destroy();
     const org = deps.openOrg(caller.orgId);
+    if (!(await guestSocketHolds(org, caller.ctx.userId, credentials(request).token ?? null))) return void socket.destroy();
     if (url.pathname === '/api/live/socket') {
       // Live sessions (spec 04): every call runs in the organisation's queue, never inside a mutation.
       const tokenHash = await liveTokenHash(credentials(request).token);
       return void accept(req, socket, head, (ws) => {
-        const s: LiveSocket = { id: crypto.randomUUID(), userId: caller.ctx.userId, role: caller.ctx.role, owns: [], send: (m) => ws.send(m) };
+        const s: LiveSocket = { id: crypto.randomUUID(), userId: caller.ctx.userId, role: caller.ctx.role, tokenHash, owns: [], send: (m) => ws.send(m) };
         const session: LiveSession = { orgId: caller.orgId, tokenHash, who: caller.ctx, checkedAt: Date.now() };
         org.liveSockets.set(ws, s);
         sessions.set(ws, session);

@@ -28,6 +28,8 @@ export interface KioskRow {
   createdBy: string;
   createdAt: number;
   lastUsedAt: number;
+  /** One of the church's rooms (docs/planning.md, "Rooms"), for the guest mode (spec 04 LIVE-R64); null: members only. */
+  roomId: string | null;
 }
 
 /**
@@ -49,6 +51,9 @@ export const claimKioskRequest = z.union([
 
 /** `PATCH /api/kiosks/{id}`: a new name. */
 export const renameKioskRequest = z.object({ name: kioskName });
+
+/** `PUT /api/kiosks/{id}/room`: the kiosk's room under Lokal (spec 04 LIVE-R64), or none. */
+export const kioskRoomRequest = z.object({ roomId: z.string().min(1).max(100).nullable() });
 
 /** `GET /api/kiosk/me`, the kiosk's own: who it is. */
 export interface KioskMe {

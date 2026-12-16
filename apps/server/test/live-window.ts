@@ -79,5 +79,6 @@ export const ownState = (sessionId: string, over: Partial<LiveOwnState> = {}): L
   audio: null,
   video: null,
   codes: [],
+  digits: [],
   ...over,
 });

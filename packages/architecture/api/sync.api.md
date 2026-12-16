@@ -55,6 +55,7 @@ SerialQueue (re-export)
 SyncResult (type)
 currentSeq (function)
 dump (function)
+handleGuestPull (function)
 handlePull (function)
 handlePush (function)
 

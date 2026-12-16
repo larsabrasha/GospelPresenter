@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { RemoteControlPolicy } from '@gp/core';
-import { orgRemoteControl } from '../db/queries.ts';
+import { orgGuestControl, orgRemoteControl } from '../db/queries.ts';
 import { useData, useDataReading, useDb } from '../db/react.tsx';
 import { t, type TextKey } from '../i18n.ts';
 import { useTrySave } from '../ui/AutoSave.tsx';
@@ -70,6 +70,7 @@ export function OrgSettings({ orgName, experiments }: { orgName: string; experim
             </PopUp>
           </label>
         </Group>
+        <GuestControl />
         <TimeZone />
         <PublicCalendar />
         {experiments && <Experiments />}
@@ -77,6 +78,22 @@ export function OrgSettings({ orgName, experiments }: { orgName: string; experim
         <LegacyImport />
       </div>
     </PageContainer>
+  );
+}
+
+/**
+ * Styrning utan konto (spec 04 LIVE-R63), under remote control: off by default; on, a guest may present what is
+ * planned in a kiosk's room now. Under Aldrig it does nothing either way, as no phone controls a kiosk then.
+ */
+function GuestControl() {
+  const db = useDb();
+  const trySave = useTrySave();
+  const on = useDataReading(orgGuestControl, [], ['org_settings']);
+  if (on === undefined) return null;
+  return (
+    <Group footer={t('orgSettings.guestControlHint')}>
+      <SwitchRow title={t('orgSettings.guestControl')} checked={on} onChange={(v) => void trySave(db.mutate('setGuestControl', { on: v }))} />
+    </Group>
   );
 }
 

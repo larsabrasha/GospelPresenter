@@ -2,7 +2,7 @@
 // adds it by the code, lists, renames and disconnects the organisation's kiosks, a member reads one's name, and the
 // kiosk asks who it is.
 import type { Context, Hono } from 'hono';
-import { checkKioskRequest, claimKioskRequest, KIOSK_SECRET, renameKioskRequest } from '@gp/core';
+import { checkKioskRequest, claimKioskRequest, KIOSK_SECRET, kioskRoomRequest, renameKioskRequest } from '@gp/core';
 import { THROTTLE } from '../global/index.ts';
 import { authenticate, type Caller } from './caller.ts';
 import { body, fail, type AuthKit } from './kit.ts';
@@ -93,6 +93,17 @@ export function kioskRoutes(app: Hono, kit: AuthKit) {
       const a = await body(c, renameKioskRequest);
       if (!a) return fail(c, 400, 'invalid-request');
       const r = await accounts.kiosks.rename(caller.orgId, c.req.param('id')!, a.name);
+      return r === 'ok' ? c.json({ ok: true }) : fail(c, 404, 'not-found');
+    }),
+  );
+
+  // Lokal (spec 04 LIVE-R64): the room whose planned presentations a guest may present.
+  app.put(
+    '/api/kiosks/:id/room',
+    withCaller('ManageRemoteDisplays', async (c, caller) => {
+      const a = await body(c, kioskRoomRequest);
+      if (!a) return fail(c, 400, 'invalid-request');
+      const r = await accounts.kiosks.setRoom(caller.orgId, c.req.param('id')!, a.roomId);
       return r === 'ok' ? c.json({ ok: true }) : fail(c, 404, 'not-found');
     }),
   );

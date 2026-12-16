@@ -62,6 +62,7 @@ describe('live reports', () => {
       audio: { itemId: id, playing: true, position: 86_399.123456789, duration: 86_399.123456789, fading: true },
       video: { itemId: id, playing: true, position: 86_399.123456789, duration: 86_399.123456789 },
       codes: Array.from({ length: 8 }, () => 'f'.repeat(32)),
+      digits: Array.from({ length: 8 }, () => '123456'),
     };
     const message = { type: 'own', state };
     expect(liveClientMessageSchema.safeParse(message).success).toBe(true);

@@ -31,11 +31,12 @@ export function answerCode(code: number): number {
 
 /** A hibernatable live socket as the hub sees it. */
 export function liveSocket(ws: WebSocket): LiveSocket {
-  const { id, userId, role } = attachment(ws);
+  const { id, userId, role, tokenHash } = attachment(ws);
   return {
     id,
     userId,
     role,
+    tokenHash,
     get owns() {
       return attachment(ws).owns.slice();
     },

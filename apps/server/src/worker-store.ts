@@ -1,6 +1,7 @@
 import { serverChangeBackfill, serverChangeTriggers, serverSyncDdl } from '@gp/core';
 import { Core } from '@gp/core/core';
 import type { OrgStore } from '@gp/sync/server';
+import type { GlobalSql, Row } from './global/index.ts';
 
 /** An organisation's data in its Durable Object's own SQLite (evaluation option (a)). */
 export function durableSqliteStore(storage: DurableObjectStorage): OrgStore {
@@ -19,5 +20,14 @@ export function durableSqliteStore(storage: DurableObjectStorage): OrgStore {
     // wait for an async mutator. The async storage.transaction() can: it runs
     // the closure as an explicit transaction and rolls back if it throws.
     transaction: (fn) => storage.transaction(() => fn()),
+  };
+}
+
+/** The global tables' SQL against D1. */
+export function d1Sql(db: D1Database): GlobalSql {
+  return {
+    all: async (sql, params = []) => (await db.prepare(sql).bind(...params).all<Row>()).results,
+    run: async (sql, params = []) => (await db.prepare(sql).bind(...params).run()).meta.changes,
+    batch: async (statements) => (await db.batch(statements.map(([sql, params]) => db.prepare(sql).bind(...params)))).map((r) => r.meta.changes),
   };
 }

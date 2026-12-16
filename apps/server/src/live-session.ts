@@ -25,6 +25,8 @@ export const liveTokenHash = (token: string | null) => (token ? sha256(token) : 
 /** Whether the session behind `tokenHash` still stands for `who`: not signed out or revoked, a member with the same role. */
 async function liveSessionHolds(accounts: Accounts, tokenHash: string | null, who: { userId: string; role: Role }): Promise<boolean> {
   if (who.role === 'kiosk') return !!tokenHash && accounts.kiosks.holds(tokenHash, who.userId);
+  // A guest's token is the kiosk session's to end (live-guest.ts): its socket goes with the kiosk, and sees nothing before.
+  if (who.role === 'guest') return accounts.kiosks.existsAnywhere(who.userId.slice('guest:'.length));
   const s = tokenHash ? await accounts.members.sessionByHash(tokenHash) : null;
   return !!s && s.userId === who.userId && s.role === who.role;
 }

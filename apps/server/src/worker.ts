@@ -6,7 +6,7 @@ import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, credentials, isApiPath, SOCKET_PATHS, WS_PROTOCOL } from './auth/index.ts';
 import { mailConfigFrom } from './mail.ts';
 import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
-import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql, type Row } from './global/index.ts';
+import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts } from './global/index.ts';
 import { LiveHub } from './live-hub.ts';
 import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mcp.ts';
 import { capBodies } from './body-cap.ts';
@@ -27,7 +27,8 @@ import { screenPairRoutes, screenStartRoutes } from './screen-routes.ts';
 import { ScreenRegistry } from './screens.ts';
 import { isAppPage, staticHeaders } from './static.ts';
 import { PokeCoalescer, SerialQueue } from '@gp/sync/server';
-import { durableSqliteStore } from './worker-store.ts';
+import { d1Sql, durableSqliteStore } from './worker-store.ts';
+import { guestEntryRoutes, guestFromHeaders, guestSocketHolds, withGuestGate } from './guest-routes.ts';
 import { WorkerViewers } from './worker-viewers.ts';
 import { VIEWER_SOCKET } from './viewer-socket.ts';
 import { appCors } from './cors.ts';
@@ -133,12 +134,12 @@ export class OrgDurableObject extends DurableObject<Env> {
     this.org = { store, queue, poke, live: this.live };
     this.viewers = new WorkerViewers(ctx, this.live, queue, () => this.arm()); // before any request: the list as it was
     // The Worker has authenticated the caller against D1 and passes the result in headers.
-    const resolveCaller = async (c: Context) => {
+    const resolveCaller = withGuestGate(async (c: Context) => {
       const userId = c.req.header('x-user')!;
       const role = c.req.header('x-role') as Role;
       // Sync needs neither when the session signed in nor how: those matter only to the auth routes.
       return { caller: { orgId: c.req.header('x-org')!, sessionId: c.req.header('x-session') ?? '', ctx: { userId, role }, signedInAt: 0, paired: true }, org: this.org };
-    };
+    });
     this.app = syncRoutes(resolveCaller, {
       debug: env.SPIKE_DEBUG === '1',
       media: env.MEDIA ? r2Storage(env.MEDIA as unknown as R2Like) : null,
@@ -178,6 +179,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     this.accounts = accountsOf(env);
     this.liveSessionCheckMs = env.LIVE_SESSION_CHECK_MS ? Number(env.LIVE_SESSION_CHECK_MS) : LIVE_SESSION_CHECK_MS;
     this.app.route('/', screenPairRoutes(resolveCaller, { screens, accounts: this.accounts, clientAddress: cloudflareAddress }));
+    this.app.route('/', guestEntryRoutes(guestFromHeaders(this.org, this.live))); // a guest at a kiosk: the Worker found it
     // The Worker checked the MCP key in D1 and names its maker as it names a session's user.
     // A Worker reaches no private network, so its fetch needs no look-up of a host's addresses (picture-fetch.ts).
     const fetchPicture = webFetchPicture({ allowLoopback: TEST_ISSUER_BUILD && env.PICTURE_TEST_LOOPBACK === '1' });
@@ -205,8 +207,8 @@ export class OrgDurableObject extends DurableObject<Env> {
       const url = new URL(request.url);
       // An output's socket: the Worker found its code (`x-code`), and the output's route opens it (worker-viewers.ts).
       if (request.headers.get('x-code') && VIEWER_SOCKET.test(url.pathname)) return this.app.fetch(request);
-      // Only a caller the Worker signed in (`x-user`), and only the two sockets: anything else is refused unopened.
-      if (!request.headers.get('x-user') || !SOCKET_PATHS.includes(url.pathname)) return Response.json({ error: 'not-found' }, { status: 404 });
+      // Only a caller the Worker signed in (`x-user`; a guest with a token its kiosk holds), and only the two sockets.
+      if (!request.headers.get('x-user') || !SOCKET_PATHS.includes(url.pathname) || !(await guestSocketHolds(this.org, request.headers.get('x-user')!, credentials(request).token ?? null))) return Response.json({ error: 'not-found' }, { status: 404 });
       const pair = new WebSocketPair();
       if (url.pathname === '/api/live/socket') {
         this.ctx.acceptWebSocket(pair[1], ['live']);
@@ -285,14 +287,6 @@ export class OrgDurableObject extends DurableObject<Env> {
 /** Whether `request` asks for a websocket (the header's value is case-insensitive). */
 const isUpgrade = (request: Request) => request.headers.get('upgrade')?.toLowerCase() === 'websocket';
 
-function d1Sql(db: D1Database): GlobalSql {
-  return {
-    all: async (sql, params = []) => (await db.prepare(sql).bind(...params).all<Row>()).results,
-    run: async (sql, params = []) => (await db.prepare(sql).bind(...params).run()).meta.changes,
-    batch: async (statements) => (await db.batch(statements.map(([sql, params]) => db.prepare(sql).bind(...params)))).map((r) => r.meta.changes),
-  };
-}
-
 /** The server's events as JSON lines, kept in Workers Logs (docs/cloudflare.md, "Logs"). */
 const log = (e: Record<string, unknown>) => console.warn(JSON.stringify(e));
 
@@ -337,7 +331,7 @@ function globals(env: Env) {
 }
 
 /** The headers the Worker tells an organisation's object who and what with: a request's own are never passed on. */
-const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-display', 'x-org-name', 'x-code', 'x-feed'];
+const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-display', 'x-org-name', 'x-code', 'x-feed', 'x-guest', 'x-address'];
 
 /**
  * The request to organisation `orgId`'s object, with every trusted header the client sent removed and `trusted` set.
@@ -408,6 +402,13 @@ worker.get('/api/play/:token/:hash', async (c) => {
   const orgId = await new PlayTokens(d1Sql(c.env.DB)).orgOf(c.req.param('token'), c.req.param('hash'));
   if (!orgId) return c.json({ error: 'not-found' }, 404);
   return toOrg(c, orgId, { 'x-play-org': orgId });
+});
+// A guest at a kiosk (spec 04 §13): anonymous; the kiosk, in D1, names its organisation, and the address is counted there.
+worker.on(['GET', 'POST'], ['/api/guest/:kioskId', '/api/guest/:kioskId/:what'], async (c) => {
+  const t = await (await globals(c.env)).accounts.kiosks.guestTarget(c.req.param('kioskId'));
+  if (!t) return c.json({ error: 'not-found' }, 404);
+  if (await overLimit(c, `guest:${t.kiosk.id}`)) return limited(c);
+  return toOrg(c, t.orgId, { 'x-guest': encodeURIComponent(JSON.stringify(t.kiosk)), 'x-address': cloudflareAddress(c) });
 });
 // Made once per isolate, like the auth routes: every TV showing a code asks every 3 s.
 let screenStart: Hono | undefined;

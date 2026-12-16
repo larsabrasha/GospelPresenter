@@ -1,5 +1,5 @@
 // Who is calling: the credentials a request carries and the session they name.
-import { KIOSK_TOKEN_PREFIX, type AuthError, type MutatorCtx } from '@gp/core';
+import { GUEST_TOKEN, GUEST_TOKEN_PREFIX, KIOSK_TOKEN_PREFIX, type AuthError, type MutatorCtx } from '@gp/core';
 import type { Accounts } from '../global/index.ts';
 import type { KioskCaller } from '../global/kiosks.ts';
 
@@ -13,6 +13,11 @@ export interface Caller {
   paired: boolean;
   /** A kiosk's token, not a person's session (PERM-R11): `ctx.userId` is then the kiosk's id. */
   kiosk?: KioskCaller;
+  /**
+   * A guest's token at a kiosk (AUTH-R23): `ctx.userId` is then `guest:{kioskId}`. Whether it still holds is the
+   * organisation's to say (live-guest.ts); `presentationId` is set once it did (guest-routes.ts `withGuestGate`).
+   */
+  guest?: { kioskId: string; presentationId?: string };
 }
 
 /** The WebSocket subprotocol a poke socket is answered with; the others carry credentials. */
@@ -51,6 +56,18 @@ async function kioskCaller(token: string, accounts: Accounts, allowed: boolean):
 }
 
 /**
+ * A guest's token (AUTH-R23): its kiosk, still there, names the organisation, where the role `guest` has no permission
+ * and its token is checked against the kiosk's session; anywhere else, a person's API, it is refused.
+ */
+async function guestCaller(token: string, accounts: Accounts, allowed: boolean): Promise<Caller | Response> {
+  const kioskId = GUEST_TOKEN.exec(token)?.[1];
+  const t = kioskId ? await accounts.kiosks.guestTarget(kioskId) : null;
+  if (!t) return refuse(401, 'unauthenticated');
+  if (!allowed) return refuse(403, 'forbidden');
+  return { orgId: t.orgId, sessionId: t.kiosk.id, ctx: { userId: `guest:${t.kiosk.id}`, role: 'guest' }, signedInAt: 0, paired: false, guest: { kioskId: t.kiosk.id } };
+}
+
+/**
  * Who is calling: a session that exists, is not revoked or idle too long,
  * and whose user is still a member of its organisation, with the role read
  * now (D22). The organisation is the session's, never the client's (SYNC-R1).
@@ -58,6 +75,7 @@ async function kioskCaller(token: string, accounts: Accounts, allowed: boolean):
 export async function authenticate(req: Request, accounts: Accounts, opts: { kiosk?: boolean } = {}): Promise<Caller | Response> {
   const { token } = credentials(req);
   if (token?.startsWith(KIOSK_TOKEN_PREFIX)) return kioskCaller(token, accounts, !!opts.kiosk);
+  if (token?.startsWith(GUEST_TOKEN_PREFIX)) return guestCaller(token, accounts, !!opts.kiosk);
   const s = token ? await accounts.members.session(token) : null;
   if (!s) return refuse(401, 'unauthenticated');
   if (!s.role) return refuse(403, 'not-a-member');

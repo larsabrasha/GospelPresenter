@@ -24,6 +24,7 @@ import {
 } from '@gp/core';
 import { currentSeq, dump, handlePull, handlePush, type OrgStore, type PokeCoalescer, type SerialQueue } from '@gp/sync/server';
 import type { Caller } from './auth/index.ts';
+import { guestMayFetch, guestPull } from './guest-routes.ts';
 import { legacyRoutes } from './legacy-routes.ts';
 import { viewerSocket, type ViewerAccept, type ViewerInfo } from './viewer-socket.ts';
 import { pptxRoutes, type PptxPages } from './pptx-routes.ts';
@@ -138,7 +139,8 @@ export function syncRoutes(resolve: (c: Context) => Promise<{ caller: Caller; or
     const r = await resolve(c);
     if (r instanceof Response) return r;
     const body = await c.req.json<PullRequest>();
-    const result = await r.org.queue.run(() => handlePull(r.org.store, r.caller.ctx, body));
+    const guest = r.caller.guest?.presentationId; // a guest's pull: its presentation's rows alone (PERM-R12)
+    const result = guest ? await guestPull(r.org, guest, body) : await r.org.queue.run(() => handlePull(r.org.store, r.caller.ctx, body));
     return c.json(result.body, result.status);
   });
 
@@ -223,9 +225,10 @@ export function syncRoutes(resolve: (c: Context) => Promise<{ caller: Caller; or
   app.get('/api/media/:hash', async (c) => {
     const r = await resolve(c);
     if (r instanceof Response) return r;
-    if (!can(r.caller.ctx.role, 'ViewImages')) return c.json({ error: 'forbidden' }, 403);
-    if (!media) return c.json({ error: 'media-disabled' }, 503);
     const hash = c.req.param('hash');
+    const guest = r.caller.guest?.presentationId; // a guest: only what its presentation's rows name (PERM-R12)
+    if (guest ? !(await guestMayFetch(r.org, guest, hash)) : !can(r.caller.ctx.role, 'ViewImages')) return c.json({ error: 'forbidden' }, 403);
+    if (!media) return c.json({ error: 'media-disabled' }, 503);
     // Only this organisation's blobs are known to its store, and its key starts with its id (MEDIA-R11).
     const known = MEDIA_HASH.test(hash) ? await r.org.queue.run(async () => r.org.store.query('SELECT content_type, size FROM media_blobs WHERE hash = ?', [hash])) : [];
     // A video streams, a range at a time; it is never read whole.

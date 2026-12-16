@@ -253,6 +253,11 @@ export const liveOwnStateSchema = z.object({
    * QR code tells at once whether its code is too old, and no one learns a code from the list. Kept only from a kiosk.
    */
   codes: z.array(z.string().regex(KIOSK_CODE_HASH)).max(8).default([]),
+  /**
+   * A free kiosk's six digits still good (LIVE-R61), for a guest who types them from the printed QR code (LIVE-R66):
+   * the server keeps them to itself and never sends them on, as a member could try all million of their hashes.
+   */
+  digits: z.array(z.string().regex(KIOSK_DIGITS)).max(8).default([]),
 });
 export type LiveOwnState = z.infer<typeof liveOwnStateSchema>;
 
@@ -348,8 +353,13 @@ export type LiveServerMessage =
   | { type: 'released'; sessionId: string; outputs: string[] }
   /** To the owner only: saved screens that came back within SCREEN_REJOIN_MS and are this session's again (LIVE-R24); switch them on. */
   | { type: 'rejoined'; sessionId: string; outputs: string[] }
-  /** To a kiosk only: a controller's `open` (LIVE-R55); the kiosk checks the code while free, and opens it on black. */
+  /**
+   * To a kiosk only: a controller's `open` (LIVE-R55); the kiosk checks the code while free, and opens it on black. A
+   * guest's comes from the server, which checked the code first (LIVE-R65, R66), so a guest's wrong try never reaches it.
+   */
   | { type: 'open-command'; sessionId: string; presentationId: string; code: string; at?: KioskOpenAt }
+  /** To a kiosk only: the six digits to show in a corner for a guest to take over (LIVE-R66), or null to hide them. */
+  | { type: 'take-digits'; sessionId: string; digits: string | null }
   /** To a kiosk only: a controller's `end` (LIVE-R56), or its slide unchanged for SCREEN_IDLE_MS (LIVE-R58): go free. */
   | { type: 'free'; sessionId: string }
   /** To a kiosk only, from the server: an Admin's Starta om (LIVE-R59). */

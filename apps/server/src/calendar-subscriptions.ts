@@ -79,3 +79,31 @@ export function calendarSubscriptionRoutes(resolve: (c: Context) => Promise<{ ca
   });
   return app;
 }
+
+/**
+ * The Node server's timer for the subscribed calendars due of every organisation (`orgIds`): a minute after the start,
+ * then every `everyMs` (none at 0), and `refreshAll` at once. One run at a time: a timer that fires while one is still fetching joins it. One
+ * organisation that fails, to open or to fetch, is logged and the next goes on; nothing it throws leaves the timer.
+ */
+export function refreshEveryHour(orgIds: () => Promise<string[]>, openOrg: (id: string) => Org, get: WebFetch, log: Log, everyMs: number) {
+  let refreshing: Promise<void> | null = null;
+  const once = async () => {
+    let ids: string[];
+    try {
+      ids = await orgIds();
+    } catch (e) {
+      return log({ event: 'subscriptions-failed', error: String(e) });
+    }
+    for (const id of ids)
+      try {
+        await refreshSubscriptions(openOrg(id), get, Date.now(), log);
+      } catch (e) {
+        log({ event: 'subscriptions-failed', orgId: id, error: String(e) });
+      }
+  };
+  const refreshAll = () => (refreshing ??= once().finally(() => (refreshing = null)));
+  const run = () => void refreshAll().catch(() => undefined);
+  const timers = everyMs > 0 ? [setTimeout(run, 60_000), setInterval(run, everyMs)] : [];
+  for (const t of timers) t.unref();
+  return { timers, refreshAll };
+}

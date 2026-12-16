@@ -2,7 +2,7 @@
 // pages/live): the slide shown and what goes with it, the item's overlays, a controller's command checked, the video and
 // audio to play, a song to count for CCLI, the outputs and the remote control policy, as the web's reads gave them.
 import { type CustomPage, parseCustomPage } from '../custom-slides.ts';
-import { CCLI_COLLECTION_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from '../mutation.ts';
+import { CCLI_COLLECTION_SETTING, GUEST_CONTROL_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from '../mutation.ts';
 import type { RunSql } from './sql.ts';
 import { argsOf, asStr, idOf, optId } from './serde.ts';
 import { type Args, columns, ITEM, itemKind, itemRow, jsString, langOf, select, SONG, sortRows } from './lists-rows.ts';
@@ -159,4 +159,11 @@ export async function remoteControlView(args: unknown, sql: RunSql) {
   argsOf(args);
   const [r] = await sql('SELECT value FROM org_settings WHERE id = ?', [REMOTE_CONTROL_SETTING]);
   return remoteControlPolicy(asStr(r?.[0]));
+}
+
+/** `guestControlView`: whether Styrning utan konto is on (spec 04 LIVE-R63); no row is off. */
+export async function guestControlView(args: unknown, sql: RunSql) {
+  argsOf(args);
+  const [r] = await sql('SELECT value FROM org_settings WHERE id = ?', [GUEST_CONTROL_SETTING]);
+  return asStr(r?.[0]) === 'on';
 }

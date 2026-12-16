@@ -4,7 +4,7 @@ import { schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 19;
+export const GLOBAL_SCHEMA_VERSION = 20;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -270,6 +270,9 @@ const kiosksDdl = [
  */
 const screenSaveDdl = [`ALTER TABLE screens ADD COLUMN save_code TEXT`, `ALTER TABLE screens ADD COLUMN save_org TEXT`];
 
+/** Version 20: a kiosk's room (spec 04 LIVE-R64), one of the organisation's `rooms` by id; null: for members only. */
+const kioskRoomDdl = [`ALTER TABLE kiosks ADD COLUMN room_id TEXT`];
+
 const globalDdl = [
   membershipsDdl,
   ...accountDdl,
@@ -286,6 +289,7 @@ const globalDdl = [
   ...sessionSignInDdl,
   ...kiosksDdl,
   ...screenSaveDdl,
+  ...kioskRoomDdl,
 ];
 
 const globalMigrations: Record<number, string[]> = {
@@ -357,6 +361,8 @@ const globalMigrations: Record<number, string[]> = {
   18: kiosksDdl,
   // A screen saved by its code.
   19: screenSaveDdl,
+  // A kiosk's room, for the guest mode.
+  20: kioskRoomDdl,
 };
 
 /**

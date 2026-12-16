@@ -132,6 +132,37 @@ describe.each(adapters)('%s adapter: kiosks', (adapterName) => {
     expect((await api<KioskMe>(h, 'GET', '/api/kiosk/me', { token: k.token })).body.name).toBe('Stora salen');
   });
 
+  it('LIVE-R64: a kiosk starts with no room, for members only', async () => {
+    await added();
+
+    const r = await api<KioskRow[]>(h, 'GET', '/api/kiosks', { user: 'anna', org });
+
+    expect(r.body.map((k) => k.roomId)).toEqual([null]);
+  });
+
+  it('LIVE-R64: an Admin sets the kiosk\'s room under Lokal, and takes it away again', async () => {
+    const k = await added();
+
+    const set = await api(h, 'PUT', `/api/kiosks/${k.id}/room`, { user: 'anna', org, body: { roomId: 'R1' } });
+    const listed = (await api<KioskRow[]>(h, 'GET', '/api/kiosks', { user: 'anna', org })).body.map((x) => x.roomId);
+    await api(h, 'PUT', `/api/kiosks/${k.id}/room`, { user: 'anna', org, body: { roomId: null } });
+    const after = (await api<KioskRow[]>(h, 'GET', '/api/kiosks', { user: 'anna', org })).body.map((x) => x.roomId);
+
+    expect([set.status, listed, after]).toEqual([200, ['R1'], [null]]);
+  });
+
+  it("LIVE-R64: a User, or another organisation's Admin, cannot set the kiosk's room", async () => {
+    const k = await added();
+    const other = `org-${crypto.randomUUID()}`;
+    await setRole(h, 'eve', other, 'admin');
+
+    const byUser = await api(h, 'PUT', `/api/kiosks/${k.id}/room`, { user: 'bo', org, body: { roomId: 'R1' } });
+    const byOther = await api(h, 'PUT', `/api/kiosks/${k.id}/room`, { user: 'eve', org: other, body: { roomId: 'R1' } });
+
+    expect([byUser.status, byOther.status]).toEqual([403, 404]);
+    expect((await api<KioskRow[]>(h, 'GET', '/api/kiosks', { user: 'anna', org })).body.map((x) => x.roomId)).toEqual([null]);
+  });
+
   it('AUTH-A21: Koppla från ends the token at once: the kiosk is gone from the list and its next request gets 401', async () => {
     const k = await added();
 

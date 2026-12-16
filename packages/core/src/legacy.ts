@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { emailSchema } from './accounts.ts';
 import { CUSTOM_LIMITS } from './custom-slides.ts';
-import { CCLI_COLLECTION_SETTING, DEFAULT_THEME_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from './mutation.ts';
+import { CCLI_COLLECTION_SETTING, DEFAULT_THEME_SETTING, GUEST_CONTROL_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from './mutation.ts';
 import { isBuiltInTheme } from './themes.ts';
 import { isTimeZone, TIME_ZONE_SETTING } from './time-zone.ts';
 
@@ -74,6 +74,7 @@ const SETTINGS: Record<string, (value: string, ownTheme: (id: string) => boolean
   [DEFAULT_THEME_SETTING]: (v, ownTheme) => isBuiltInTheme(v) || ownTheme(v),
   [CCLI_COLLECTION_SETTING]: (v) => v === 'true' || v === 'false',
   [REMOTE_CONTROL_SETTING]: (v) => remoteControlPolicy(v) === v,
+  [GUEST_CONTROL_SETTING]: (v) => v === 'on' || v === 'off',
   [TIME_ZONE_SETTING]: (v) => isTimeZone(v),
 };
 

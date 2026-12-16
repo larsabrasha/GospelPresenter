@@ -19,6 +19,8 @@ import { Player } from './live/player.ts';
 import { LiveLink, windowSessionId } from './live/remote.ts';
 import { Display } from './pages/Display.tsx';
 import { startKiosk } from './pages/kiosk/KioskBoot.tsx';
+import { startGuest } from './pages/kiosk/GuestBoot.tsx';
+import { guestHere } from './auth/guest.ts';
 import { Watch } from './pages/Watch.tsx';
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx';
 import { OAuthAllow } from './pages/OAuthAllow.tsx';
@@ -114,6 +116,9 @@ else if (route.page === 'watch') {
       </StrictMode>,
     );
   } else root.render(<div className="fixed inset-0 bg-black cursor-none" data-testid="output" />);
+} else if (stored && route.page === 'kiosk' && guestHere(route.id)) {
+  // A member of another organisation at a kiosk that takes guests (KioskControl.tsx): a guest; Logga in is their own app.
+  startGuest(root, route.id, route.code, () => location.assign('/'));
 } else if (stored && route.page !== 'invite' && route.page !== 'signedIn' && !sessionStorage.getItem(REPAIR_KEY)) {
   // Signed in: straight into the local database, with or without a network. A start that fails, or waits on the
   // database for long, says so with a way out rather than staying blank: a reload can wait some seconds for the
@@ -160,10 +165,15 @@ else if (route.page === 'watch') {
   }
 } else {
   // An assistant's question, or a kiosk's QR code, to someone signed out: they sign in, and Boot comes back to it.
-  if (route.page === 'oauthAllow' || route.page === 'kiosk' || route.page === 'kioskAdd') sessionStorage.setItem(SIGN_IN_RETURN, location.pathname + location.search);
-  root.render(
-    <StrictMode>
-      <Boot boot={route.page === 'invite' ? { invite: route.token } : route.page === 'signedIn' ? { signedIn: true } : { error: route.page === 'signIn' ? route.error : null }} />
-    </StrictMode>,
-  );
+  const signIn = () => {
+    if (route.page === 'oauthAllow' || route.page === 'kiosk' || route.page === 'kioskAdd') sessionStorage.setItem(SIGN_IN_RETURN, location.pathname + location.search);
+    root.render(
+      <StrictMode>
+        <Boot boot={route.page === 'invite' ? { invite: route.token } : route.page === 'signedIn' ? { signedIn: true } : { error: route.page === 'signIn' ? route.error : null }} />
+      </StrictMode>,
+    );
+  };
+  // A kiosk's QR code to a phone with no account: what is planned there now, or the sign-in (spec 04 §13).
+  if (route.page === 'kiosk' && !sessionStorage.getItem(REPAIR_KEY)) startGuest(root, route.id, route.code, signIn);
+  else signIn();
 }

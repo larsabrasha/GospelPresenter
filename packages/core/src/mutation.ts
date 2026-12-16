@@ -60,6 +60,9 @@ export const DEFAULT_THEME_SETTING = 'defaultThemeId';
 
 export const REMOTE_CONTROL_SETTING = 'remoteControl';
 
+/** Styrning utan konto (spec 04 LIVE-R63): `on` while a guest may present what is planned in a kiosk's room now. */
+export const GUEST_CONTROL_SETTING = 'guestControl';
+
 /** Uthyrning, an experiment a Superadmin turns on for one church (docs/planning.md, "Rentals"): `on` while it is. */
 export const RENTALS_SETTING = 'rentals';
 
@@ -81,8 +84,8 @@ export function remoteControlAllowed(policy: RemoteControlPolicy, toggle: boolea
   return policy === 'always' || (policy === 'presenter' && toggle);
 }
 
-/** The pushes after which the live hub tells everyone again whether each session may be driven. */
-export const REMOTE_CONTROL_MUTATORS: readonly string[] = ['setRemoteControl'];
+/** The pushes after which the live hub tells everyone again whether each session may be driven, and lets guests go (LIVE-R63). */
+export const REMOTE_CONTROL_MUTATORS: readonly string[] = ['setRemoteControl', 'setGuestControl'];
 
 /** The pushes after which the server looks its outputs up again. */
 export const DISPLAY_MUTATORS: readonly string[] = ['createDisplay', 'newDisplayCode', 'renameDisplay', 'deleteDisplay'];

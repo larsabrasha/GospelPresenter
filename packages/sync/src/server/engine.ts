@@ -1,5 +1,6 @@
 import { runMutation, type Core, type Rows } from '@gp/core/core';
 import {
+  guestRows,
   isMutatorName,
   MUTATOR_VERSIONS,
   SerialQueue,
@@ -274,4 +275,19 @@ export class PokeCoalescer {
     this.send(exclude, this.seq);
     this.timer = setTimeout(() => this.flush(), this.windowMs);
   }
+}
+
+/**
+ * A guest's pull (spec 01 PERM-R12): the rows its presentation needs, never the change log, whole each time the
+ * organisation's seq moved, the client's copy cleared; an empty patch while it has not. The cookie names the
+ * presentation, so a guest who took over another starts again from empty. A guest pushes nothing, so has no results.
+ */
+export function handleGuestPull(store: OrgStore, presentationId: string, req: PullRequest): SyncResult<PullResponse> {
+  const bad = checkVersion(req.protocol, req.schemaVersion);
+  if (bad) return bad;
+  const seq = currentSeq(store);
+  const cookie = `${seq}:s${SCHEMA_VERSION}.g.${presentationId}`;
+  const same = req.cookie === cookie;
+  const patch: PatchOp[] = same ? [] : guestRows((sql, params) => store.query(sql, params), presentationId).rows.flatMap(([tbl, rows]) => rows.map((row): PatchOp => ({ op: 'put', tbl, row })));
+  return { status: 200, body: { cookie, lastMutationId: 0, clear: !same, patch, more: false, results: [] } };
 }

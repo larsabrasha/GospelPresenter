@@ -3,12 +3,13 @@
 
 /**
  * The role a caller acts with: their membership's (`MemberRole`), or `superAdmin` while a Superadmin has
- * superadminläge on (docs/accounts-and-roles.md), or `kiosk` for a kiosk's token, which is no member (PERM-R11).
+ * superadminläge on (docs/accounts-and-roles.md), or `kiosk` for a kiosk's token, which is no member (PERM-R11), or
+ * `guest` for a guest's token at a kiosk (PERM-R12), which has no permission at all.
  */
-export type Role = 'user' | 'admin' | 'superAdmin' | 'kiosk';
+export type Role = 'user' | 'admin' | 'superAdmin' | 'kiosk' | 'guest';
 
 /** The roles a membership can have. */
-export type MemberRole = Exclude<Role, 'superAdmin' | 'kiosk'>;
+export type MemberRole = Exclude<Role, 'superAdmin' | 'kiosk' | 'guest'>;
 
 export type Permission =
   | 'ViewPresentations'
@@ -68,6 +69,8 @@ const grants: Record<Role, ReadonlySet<Permission>> = {
   superAdmin: new Set([...admin, 'ManageOrganizations']),
   // What presenting reads, and presenting itself; nothing it could change (PERM-R11).
   kiosk: new Set(['ViewPresentations', 'ViewSongs', 'ViewBibles', 'ViewThemes', 'ViewImages', 'ViewAudios', 'ViewVideos', 'ViewOverlays', 'ViewEvents', 'Present']),
+  // Nothing: what a guest reads is its own pull's rows, and what it sends the live hub checks itself (PERM-R12).
+  guest: new Set(),
 };
 
 /** The one mutator a kiosk may run (PERM-R11): the window that presents records a song shown (SONG-R51). */
@@ -75,10 +78,10 @@ const KIOSK_MUTATORS: ReadonlySet<string> = new Set(['recordCcliUse']);
 
 /**
  * Whether `role` may run the mutator `name` at all, before the mutator checks its own permission: a kiosk only the
- * one it needs to present, so no mutator that forgets a check lets it change anything (PERM-R11).
+ * one it needs to present, so no mutator that forgets a check lets it change anything (PERM-R11); a guest none (PERM-R12).
  */
 export function mayRun(role: Role, name: string): boolean {
-  return role !== 'kiosk' || KIOSK_MUTATORS.has(name);
+  return role === 'kiosk' ? KIOSK_MUTATORS.has(name) : role !== 'guest';
 }
 
 /**

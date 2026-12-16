@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { REMOTE_CONTROL_SETTING } from '../mutation.ts';
+import { GUEST_CONTROL_SETTING, REMOTE_CONTROL_SETTING } from '../mutation.ts';
 import { orgSettings } from '../schema.ts';
 import { isTimeZone, TIME_ZONE_MAX, TIME_ZONE_SETTING } from '../time-zone.ts';
 import { MutationError, requirePermission, type MutatorCtx, type Tx } from './base.ts';
@@ -16,6 +16,14 @@ export async function setRemoteControl(tx: Tx, a: z.output<typeof setRemoteContr
     .insert(orgSettings)
     .values({ id: REMOTE_CONTROL_SETTING, value: a.policy })
     .onConflictDoUpdate({ target: orgSettings.id, set: { value: a.policy } });
+}
+
+export const setGuestControlArgs = z.object({ on: z.boolean() });
+/** Styrning utan konto (spec 04 LIVE-R63): turned off, the live hub lets every guest go at once. */
+export async function setGuestControl(tx: Tx, a: z.output<typeof setGuestControlArgs>, ctx: MutatorCtx) {
+  requirePermission(ctx, 'ManageOrganizationSettings');
+  const value = a.on ? 'on' : 'off';
+  await tx.insert(orgSettings).values({ id: GUEST_CONTROL_SETTING, value }).onConflictDoUpdate({ target: orgSettings.id, set: { value } });
 }
 
 // ------------------------------------------------------------------ time zone
