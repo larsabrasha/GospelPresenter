@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react';
 import type { Presentation } from '@gp/core';
 import { t } from '../../i18n.ts';
 import { CheckCircleIcon } from '../../ui/icons.tsx';
 import { CloudArrowDownIcon, ProgressRing, useKeepOffline } from '../../ui/KeepOffline.tsx';
 import { ToggleRow } from '../../ui/Toggle.tsx';
 import { PanelGroup } from '../live/PanelGroup.tsx';
+import { MenuGroup } from '../live/phone/MenuRows.tsx';
 
 type Kept = Pick<Presentation, 'id' | 'name' | 'eventDate' | 'isTemplate' | 'deletedAt'>;
 
@@ -18,11 +20,13 @@ function StateIcon({ state, share }: { state: 'none' | 'fetching' | 'kept'; shar
  * Spara offline in a presentation's info sheet (PresentationInfo; Lars, 2026-11-29: not a line of its own at the
  * column's foot): the switch for this presentation, its icon showing whether it is kept, being fetched (a ring that
  * fills) or not, and under its name what keeping does or how far it has come. The coming days are kept under Lagring.
- * Nothing where keeping does not apply (a template, the host's own window).
+ * Under the presentation's own settings, `children` (Lars, 2026-12-16); only those where keeping does not apply
+ * (`offline` false: a template, the host's own window).
  */
-export function OfflineGroup({ presentation }: { presentation: Kept }) {
+export function OfflineGroup({ presentation, offline, children }: { presentation: Kept; offline: boolean; children?: ReactNode }) {
   const keep = useKeepOffline(presentation);
-  if (keep.hidden) return null;
+  // The presentation's own settings (`children`) above the switch, in one group; alone where keeping does not apply.
+  if (keep.hidden || !offline) return <MenuGroup>{children}</MenuGroup>;
   const disabled = keep.unavailable || !keep.ready || (keep.bySetting && keep.state !== 'none');
   const line = keep.unavailable
     ? t('offline.unavailable')
@@ -36,6 +40,7 @@ export function OfflineGroup({ presentation }: { presentation: Kept }) {
   return (
     <div data-testid="offline-status" data-state={keep.state}>
       <PanelGroup sheet>
+        {children}
         <ToggleRow cell label={t('offline.switch')} checked={keep.kept} disabled={disabled} icon={<StateIcon state={keep.state} share={keep.share} />} sub={line} onChange={keep.set} />
       </PanelGroup>
     </div>

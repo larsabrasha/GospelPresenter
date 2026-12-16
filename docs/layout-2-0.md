@@ -65,9 +65,10 @@ tapped shows nothing, and ▶ starts it.
   quiet; it was a menu, with the event and the description atop the left column and status lines at the columns' feet):
   the name and time in the bar open a sheet named for the presentation, the same on a computer and a phone. What it
   shows and edits is in practice the event (Lars, 2026-11-29: a presentation mostly has one): its when and where and
-  who does what as text (one with no one in it a grey dash), or Lägg i kalendern; the description; Noter och länkar and Spara
-  som mall; Spara offline as a switch; while this window presents it Fjärrstyrning (its switch, Kopiera länk and the
-  QR code) and Anslut tillfällig utgång; and to the trash when not presented
+  who does what as text (one with no one in it a grey dash), or Lägg i kalendern; the description; then grouped as iOS's
+  sheets are (Lars, 2026-12-16): Noter och länkar on its own, as it is used on the day; the theme with Spara offline as a
+  switch; while this window presents it Fjärrstyrning (its switch, Kopiera länk and the QR code) and Anslut tillfällig
+  utgång; Skriv ut and Spara som mall; Historik; and to the trash when not presented
   (`apps/web/src/pages/presentation-editor/PresentationInfo.tsx`). The event's box, with its ›, opens the event's page,
   the one place an event is changed (Lars, 2026-12-12: the sheet's own form of the event, from 2026-11-29, read as a
   second thing beside the page), whose ‹ comes back to the presentation; the presentation's theme is a row of the

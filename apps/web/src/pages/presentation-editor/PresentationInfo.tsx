@@ -17,9 +17,9 @@ import { OfflineGroup } from './OfflineStatus.tsx';
 /**
  * A presentation's info, from its name and time in the bar, a sheet as its other sheets (Lars, 2026-11-29: one text
  * for more about the event and the presentation, the rest of the page quiet). In it, as text: the event it belongs to,
- * when and where and who does what (or Lägg i kalendern), and its description; then what the menu behind the name had
- * (Redigera detaljer for a template, Noter och länkar, Spara som mall), Spara offline, and while this window
- * presents it Fjärrstyrning and Anslut tillfällig utgång; to the trash last. Which of them it has is the page's: it
+ * when and where and who does what (or Lägg i kalendern), and its description; then Noter och länkar; Redigera detaljer
+ * for a template, the theme and Spara offline; while this window presents it Fjärrstyrning and Anslut tillfällig utgång;
+ * Skriv ut and Spara som mall; Historik; to the trash last. Which of them it has is the page's: it
  * gives a handler only for those. The event is changed on its own page only, which its box opens (Lars, 2026-12-12: two
  * forms for one event read as two things); the presentation's theme is then a row of the sheet. One without an event has
  * the pen at the top right, ✕ then at the left as iOS's sheets (Lars, 2026-11-29), which turns its name, date, theme
@@ -87,9 +87,17 @@ export function PresentationInfo({
             {p.description}
           </p>
         )}
-        {/* By what a row is about (Lars, 2026-12-12): what the presentation has, what is made of it, this device, and
+        {/* Grouped as iOS's sheets are (Lars, 2026-12-16): Noter och länkar on its own under the event, as it is used on
+            the day; then the presentation's settings with this device's; live's; what is made of it; Historik; and
             Radera last. */}
         <MenuGroup>
+          {onMaterials && (
+            <MenuRow icon={<MusicalNoteIcon className="size-5" />} onClick={onMaterials}>
+              {t('material.title')}
+            </MenuRow>
+          )}
+        </MenuGroup>
+        <OfflineGroup presentation={p} offline={offline}>
           {/* A template has no pen: its details are its own dialog's. */}
           {onDetails && (
             <MenuRow icon={<PencilIcon className="size-5" />} onClick={onDetails}>
@@ -97,18 +105,15 @@ export function PresentationInfo({
             </MenuRow>
           )}
           {manage && !!event && <ThemeRow presentation={p} />}
-          {onMaterials && (
-            <MenuRow icon={<MusicalNoteIcon className="size-5" />} onClick={onMaterials}>
-              {t('material.title')}
+        </OfflineGroup>
+        {remote && <RemotePanel id={p.id} sessionId={remote.sessionId} always={remote.always} />}
+        {onPairScreen && (
+          <MenuGroup>
+            <MenuRow icon={<PlusIcon className="size-5" />} onClick={onPairScreen}>
+              {t('pairScreen.title')}
             </MenuRow>
-          )}
-          {/* A template keeps no history (docs/planning.md, "History"). */}
-          {!p.isTemplate && (
-            <MenuRow icon={<ClockIcon className="size-5" />} onClick={() => navigate({ page: 'presentationHistory', id: p.id })}>
-              {t('history.title')}
-            </MenuRow>
-          )}
-        </MenuGroup>
+          </MenuGroup>
+        )}
         <MenuGroup>
           <MenuRow icon={<PrinterIcon className="size-5" />} onClick={onPrint}>
             {t('print.action')}
@@ -119,12 +124,11 @@ export function PresentationInfo({
             </MenuRow>
           )}
         </MenuGroup>
-        {offline && <OfflineGroup presentation={p} />}
-        {remote && <RemotePanel id={p.id} sessionId={remote.sessionId} always={remote.always} />}
-        {onPairScreen && (
+        {/* A template keeps no history (docs/planning.md, "History"). */}
+        {!p.isTemplate && (
           <MenuGroup>
-            <MenuRow icon={<PlusIcon className="size-5" />} onClick={onPairScreen}>
-              {t('pairScreen.title')}
+            <MenuRow icon={<ClockIcon className="size-5" />} onClick={() => navigate({ page: 'presentationHistory', id: p.id })}>
+              {t('history.title')}
             </MenuRow>
           </MenuGroup>
         )}
