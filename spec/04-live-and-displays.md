@@ -383,16 +383,22 @@ Otherwise, by the kiosk's state:
 - **No code** (a member from the printed QR code, §13), while free: "Ange koden som visas på skärmen",
   and the six digits under the QR code (LIVE-R61) stand in for the link's code. The kiosk checks them as the choice
   opens; refused, the page says "Fel kod. Ange koden som visas på skärmen." with the boxes empty again.
-- **A guest** (LIVE-R65), not signed in where Styrning utan konto is on: what is planned in the kiosk's
-  room now as one large button, its name and time on it, without Visa fler; with nothing planned, "Inget planerat
-  här just nu" and the sign-in for members. Tapping it opens it, and the phone lands on the controller's live page
-  (§2) without editing.
+- **A guest** (LIVE-R65), not signed in where Styrning utan konto is on: a sheet as iOS's for pairing a device
+  (Lars, 2026-12-16): the kiosk's icon, its name and a label, "Pågår nu" ("Börjar snart" before the event's start);
+  the event planned in the kiosk's room now in a card, its name and time (with the end when it has one); "Visar
+  presentationen i {name}. Du styr den härifrån."; and at the foot one large button, "Styr presentationen", without
+  Visa fler. Logga in sits in the top right corner, out of a stranger's way. Tapping the button opens it, and the
+  phone lands on the controller's live page (§2) without editing. With nothing planned, the label "Inget just nu",
+  "Inget planerat här just nu", and Logga in as the foot's button with "Med konto kan du visa andra
+  presentationer." under it. Offline: the label "Inte ansluten". For members only (LIVE-R63): "Den här kiosken
+  styrs bara med konto." and Logga in at the foot.
 
 ### 13. The printed QR code — `/kiosk/{kioskId}` (anonymous) (new in 2.0)
 The page a printed QR code at the desk opens (LIVE-R66), to take over the presentation planned here now, or to open
-it on a free kiosk. It says "Ange koden som visas på skärmen" and offers a box per digit: the six under a free
-kiosk's QR code, or the six a presenting kiosk shows in pairs when asked (LIVE-R66), with "Visa en ny kod på
-skärmen" under them; the right digits land on the
+it on a free kiosk. It is §12's guest sheet, with the label "Visas nu" on a presenting kiosk, and it says "Skriv in
+siffrorna som syns i {name} för att styra den." over a box per digit: the six under a free kiosk's QR code, or the six
+a presenting kiosk shows in pairs when asked (LIVE-R66), with "Ser du inga siffror? Visa dem igen" at the foot; the
+right digits land on the
 controller's live page (§2) without editing. Wrong: "Fel kod. Ange koden som visas på skärmen." Too many failures
 (LIVE-R67): "För många försök. Försök igen om en stund." Nothing a guest may have (LIVE-R66): "Inget planerat här
 just nu". A phone signed in as a member, or any phone while Styrning utan konto is off (after the sign-in): the

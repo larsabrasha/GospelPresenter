@@ -31,6 +31,12 @@ describe('what is planned here now (LIVE-R64)', () => {
     expect(planned?.presentationId).toBe('P-Gudstjänst');
   });
 
+  it('tells its end time and when it starts, for the guest page to say it starts soon', () => {
+    const planned = plannedHere([service], ZONE, at('2026-12-20', '09:00'));
+
+    expect([planned?.endTime, planned?.startsAt]).toEqual(['12:00', at('2026-12-20', '11:00')]);
+  });
+
   it('is nothing earlier than 2 hours before the start', () => {
     const planned = plannedHere([service], ZONE, at('2026-12-20', '08:30'));
 
@@ -225,6 +231,8 @@ describe('PLANNED_HERE_SQL', () => {
       title: 'Gudstjänst',
       date: '2026-12-20',
       time: '11:00',
+      endTime: null,
+      startsAt: at('2026-12-20', '11:00'),
       presentationId: 'P',
       presentationName: 'Gudstjänst', // linking names the presentation after its event
     });

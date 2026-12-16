@@ -430,6 +430,7 @@ test("without an account: a phone opens what is planned in the kiosk's room now,
   // Act 1: a phone with no account scans the free kiosk's QR code and taps the one large button (LIVE-R65).
   const first = await phone();
   await first.goto(link);
+  await expect(first.getByTestId('guest-pill')).toHaveText('Pågår nu'); // it was planned for this minute
   await first.getByTestId('guest-open').click();
   await expect(screen.getByTestId('kiosk-slide')).toBeVisible();
   await showOnPhone(first, 'Sång A 2');
@@ -440,6 +441,7 @@ test("without an account: a phone opens what is planned in the kiosk's room now,
   // Act 2: another phone opens the printed QR code's link, and types the digits the kiosk now shows (LIVE-R66).
   const second = await phone();
   await second.goto(`${url}/kiosk/${new URL(link).pathname.split('/').pop()}`);
+  await expect(second.getByTestId('guest-pill')).toHaveText('Visas nu');
   const shown = screen.getByTestId('kiosk-take-digits');
   await expect(shown).toHaveText(/^\d{6}$/); // three pairs, spaced by the layout (CodePairs)
   await second.getByLabel('Siffra 1').click();

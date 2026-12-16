@@ -79,7 +79,7 @@ export class GuestDesk {
     if (!this.on() || !k.roomId) return { state: 'off' };
     const row = this.session(k.id);
     if (!row) return { state: 'offline', name: k.name };
-    const show = (p: PlannedHere | null): GuestPlanned | null => (p ? { presentationId: p.presentationId, presentationName: p.presentationName, title: p.title, date: p.date, time: p.time } : null);
+    const show = (p: PlannedHere | null): GuestPlanned | null => (p ? { presentationId: p.presentationId, presentationName: p.presentationName, title: p.title, date: p.date, time: p.time, endTime: p.endTime, startsAt: p.startsAt } : null);
     if (row.presentation_id === null) return { state: 'free', name: k.name, planned: show(this.planned(k.roomId, this.now())) };
     return { state: 'presenting', name: k.name, planned: this.mayTake(k, row) ? show(this.planned(k.roomId, row.opened_at)) : null };
   }

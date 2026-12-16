@@ -28,6 +28,10 @@ export interface PlannedHere {
   title: string;
   date: string;
   time: string | null;
+  /** Its end time, if it has one; the guest's page shows it after the start (Lars, 2026-12-16). */
+  endTime: string | null;
+  /** When it starts, in ms since 1970: before it, the guest's page says it starts soon, not that it is on. */
+  startsAt: number;
   presentationId: string;
   presentationName: string;
 }
@@ -77,12 +81,12 @@ function windowOf(r: Row, zone: string): { start: number; from: number; to: numb
 
 /** What of `rows` (PLANNED_HERE_SQL) is planned here at `at` (LIVE-R64): of two at once, the one whose start is nearest. */
 export function plannedHere(rows: readonly Row[], zone: string, at: number): PlannedHere | null {
-  let best: { r: Row; distance: number } | null = null;
+  let best: { r: Row; distance: number; start: number } | null = null;
   for (const r of rows) {
     const w = windowOf(r, zone);
     if (!w || at < w.from || at >= w.to) continue;
     const distance = Math.abs(w.start - at);
-    if (!best || distance < best.distance) best = { r, distance };
+    if (!best || distance < best.distance) best = { r, distance, start: w.start };
   }
   if (!best) return null;
   const r = best.r;
@@ -91,6 +95,8 @@ export function plannedHere(rows: readonly Row[], zone: string, at: number): Pla
     title: String(r.title ?? ''),
     date: String(r.date),
     time: str(r.time),
+    endTime: str(r.end_time),
+    startsAt: best.start,
     presentationId: String(r.presentation_id),
     presentationName: String(r.presentation_name ?? ''),
   };
@@ -191,7 +197,7 @@ export const GUEST_LIMITS = {
 } as const;
 
 /** What is planned here now, as a guest's page shows it: its one large button (spec 04 §12). */
-export type GuestPlanned = Pick<PlannedHere, 'presentationId' | 'presentationName' | 'title' | 'date' | 'time'>;
+export type GuestPlanned = Pick<PlannedHere, 'presentationId' | 'presentationName' | 'title' | 'date' | 'time' | 'endTime' | 'startsAt'>;
 
 /**
  * `GET /api/guest/{kioskId}`: what a guest's page shows (spec 04 §12, §13). `off`: Styrning utan konto is off, the

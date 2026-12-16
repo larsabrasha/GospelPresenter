@@ -234,13 +234,15 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   just nu" and offers the sign-in for members. The times are the church's wall clock, in its time zone (the setting
   `timeZone`, [planning.md](planning.md)). The window holds for opening only: once the presentation is open on the
   kiosk, a guest may take it over until the kiosk goes free, so a service that runs late loses no helper.
-- **From the QR code on the screen.** A phone not signed in that scans the free kiosk's QR code gets one large
-  button, the event's name and time; it opens the presentation on black, and the phone becomes its controller. No
+- **From the QR code on the screen.** A phone not signed in that scans the free kiosk's QR code gets a sheet as
+  iOS's for pairing a device (Lars, 2026-12-16): the kiosk's name and Pågår nu (Börjar snart before the start), the
+  event's name and time in a card, one sentence, and one large button, Styr presentationen, at the foot; Logga in
+  waits in the top corner. The button opens the presentation on black, and the phone becomes its controller. No
   digits to type: the QR code on the screen is seen only in the room, and its code lives 10 minutes as above.
 - **A printed QR code to take over.** The QR code shows only while the kiosk is free, so a helper whose phone dies
   mid-service, or the next helper, would have no way in. An Admin chooses Skriv ut QR-kod in the kiosk's dialog: an
-  A5 page, as the app's other printouts look, with the kiosk's name, a large QR code and one line, Skanna för att ta
-  över bilderna, kept at the desk. It links to `/kiosk/{kioskId}` with no code and no secret, so it can hang there for
+  A5 page, as the app's other printouts look, with the kiosk's name, a large QR code and one line, Skanna för att
+  styra presentationen, kept at the desk. It links to `/kiosk/{kioskId}` with no code and no secret, so it can hang there for
   years and a new print changes nothing. Scanned at a free kiosk, the page takes the six digits under its QR code,
   so the screen never shows two codes. Scanned at a presenting kiosk, the kiosk shows six digits in pairs (12 34 56)
   small in a corner, over the slide too; typed on the phone, the phone takes over the presentation, if it was planned here when it was
@@ -253,8 +255,8 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   hashed codes. The audience and a livestream see them for a few seconds; a stranger at home still needs the printed
   code too. A guest's wrong digits count by address: five in a minute stop that address for a minute,
   and never count toward the kiosk-wide limit of LIVE-R61, which anyone with the page's address could otherwise keep
-  shut (review of 2026-12-16). Six in pairs, as every code in the app (Lars, 2026-12-16). The page has Visa en ny kod på
-  skärmen for when they are gone; a phone that lost its key comes back to the page without asking for new ones.
+  shut (review of 2026-12-16). Six in pairs, as every code in the app (Lars, 2026-12-16). The page has Ser du inga
+  siffror? Visa dem igen for when they are gone; a phone that lost its key comes back to the page without asking for new ones.
 - **A limit per address and presentation** (Lars, 2026-12-16: the same address is not to try too often during one
   presentation). An address (IPv6 by its /64) that has asked for digits it never used, or typed wrong ones, 10 times
   (Claude's number, not tried) during one presentation gets no digits for 5 minutes (Lars, 2026-12-16: a pause, not

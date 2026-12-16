@@ -54,7 +54,7 @@ export function CodeBoxes({ label, onDigits, onComplete }: { label: string; onDi
       ref={(el) => {
         boxes.current[i] = el;
       }}
-      className="flex-1 min-w-0 max-w-14 h-14 text-center text-2xl font-bold font-mono rounded-xl border border-transparent bg-stone-900/[0.06] dark:bg-white/[0.08] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20"
+      className="flex-1 min-w-0 max-w-14 h-13 text-center text-2xl font-bold font-mono rounded-xl border border-transparent bg-stone-900/[0.06] dark:bg-white/[0.08] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20"
       inputMode="numeric"
       autoComplete="one-time-code"
       aria-label={t('pairScreen.digit', { n: i + 1 })}
@@ -92,9 +92,10 @@ export function CodeBoxes({ label, onDigits, onComplete }: { label: string; onDi
     />
   );
   return (
-    <div className="w-full flex justify-center gap-4" role="group" aria-label={label}>
+    // Narrower than the column, room at the sides on a phone (Lars, 2026-12-16).
+    <div className="w-full max-w-[20rem] mx-auto flex justify-center gap-3" role="group" aria-label={label}>
       {[0, 2, 4].map((at) => (
-        <div key={at} className="flex-1 max-w-[7.5rem] flex justify-center gap-1.5">
+        <div key={at} className="flex-1 min-w-0 max-w-[7.5rem] flex justify-center gap-1.5">
           {box(digits[at]!, at)}
           {box(digits[at + 1]!, at + 1)}
         </div>
