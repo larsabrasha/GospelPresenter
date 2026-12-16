@@ -63,7 +63,7 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
   it('a TV gets a four-digit code, the same one again for its id; the operator types it and the TV follows the session (LIVE-A17)', async () => {
     const first = await tv();
     expect(first.status).toBe(200);
-    expect(first.body.pin).toMatch(/^\d{4}$/);
+    expect(first.body.pin).toMatch(/^\d{6}$/);
     expect(Number(first.body.pin)).toBeGreaterThanOrEqual(1000);
     expect(first.body.id).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect((await tv({ id: first.body.id })).body).toEqual(first.body);
@@ -73,7 +73,7 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
     const owner = track(await Window.open(h, org, 'anna'));
     owner.send({ type: 'own', state: ownState('S1') });
     await owner.sessions((s) => s.length === 1);
-    expect(await claim(first.body.pin === '1000' ? '1001' : '1000')).toMatchObject({ status: 400, body: { error: 'pin-invalid' } });
+    expect(await claim(first.body.pin === '100000' ? '100001' : '100000')).toMatchObject({ status: 400, body: { error: 'pin-invalid' } });
     const paired = await claim(first.body.pin!);
     expect(paired).toEqual({ status: 200, body: { screen: { id: first.body.id, n: 1 } } });
     expect((await claim(first.body.pin!)).body).toEqual({ error: 'pin-invalid' }); // single use
@@ -94,7 +94,7 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
     await screen.waitEnded();
     await latest(owner, (m) => m.screens.length === 0);
     const again = await tv({ id: first.body.id });
-    expect(again.body.pin).toMatch(/^\d{4}$/);
+    expect(again.body.pin).toMatch(/^\d{6}$/);
     expect(again.body.id).not.toBe(first.body.id);
     expect((await Viewer.open(h, first.body.id, undefined, 'screen')).status).toBe(404);
   });
@@ -106,7 +106,7 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
     await setRole(h, guesser, org, 'user');
     await setRole(h, other, org, 'user');
     const guess = (n: number, user = guesser) =>
-      api<{ error?: string }>(h, 'POST', '/api/live/screens/claim', { user, org, body: { pin: String(9000 + n), sessionId: 'S1' }, headers: { 'cf-connecting-ip': `2001:db8::${n}` } });
+      api<{ error?: string }>(h, 'POST', '/api/live/screens/claim', { user, org, body: { pin: String(900000 + n), sessionId: 'S1' }, headers: { 'cf-connecting-ip': `2001:db8::${n}` } });
     for (let n = 0; n < 20; n++) expect((await guess(n)).body).toEqual({ error: 'pin-invalid' });
 
     const [user, colleague] = [await guess(20), await guess(21, other)];

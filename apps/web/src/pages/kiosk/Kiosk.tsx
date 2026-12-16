@@ -3,6 +3,7 @@ import type { KioskMe, Me } from '@gp/core';
 import { api } from '../../auth/api.ts';
 import { forgetSession, updateMe } from '../../auth/session.ts';
 import { useDb, useDbStatus } from '../../db/react.tsx';
+import { CodePairs } from '../../ui/CodeBoxes.tsx';
 import { t } from '../../i18n.ts';
 import { useKioskCodes, useKioskCommands, useTakeDigits } from '../../live/kiosk.ts';
 import { useKioskUpdate } from '../../live/kioskUpdate.ts';
@@ -28,9 +29,6 @@ function kioskUrl(kioskId: string, code: string): string {
   return `${location.origin}/kiosk/${encodeURIComponent(kioskId)}?${new URLSearchParams({ code })}`;
 }
 
-/** Six digits in three pairs, as every code is shown (12 34 56). */
-const inPairs = (digits: string) => digits.replace(/(\d\d)(?=\d)/g, '$1 ');
-
 /**
  * The slide, black included; never the QR code over it (LIVE-R54). Over it, small in a corner, the digits a guest
  * asked for to take over (LIVE-R66), black or not.
@@ -42,8 +40,8 @@ function KioskSlide({ live, player, takeDigits }: { live: LiveChannel; player: P
       <SlideView slide={shown?.slide ?? null} theme={shown?.theme} label={false} overlay={overlay} black={pointer.black} video={<PlayingVideo player={player} />} />
       <PlayerTap player={player} />
       {takeDigits && (
-        <div className="fixed bottom-[2vw] right-[2vw] rounded-lg bg-black/75 px-[1.2vw] py-[0.6vw] text-white text-[2.2vw] leading-none font-bold font-mono tracking-wider" data-testid="kiosk-take-digits">
-          {inPairs(takeDigits)}
+        <div className="fixed bottom-[2vw] right-[2vw] rounded-lg bg-black/75 px-[1.2vw] py-[0.6vw] text-white">
+          <CodePairs code={takeDigits} className="text-[2.2vw]" testId="kiosk-take-digits" />
         </div>
       )}
     </div>
@@ -66,9 +64,7 @@ function KioskFree({ me, code, digits, remoteOff }: { me: Me; code: string | nul
             {/* The six digits for a hand-over typed under Visning (LIVE-R61, R62), smaller than the add screen's. */}
             {digits && (
               <div className="flex flex-col items-center gap-[0.5vw]">
-                <div className="text-[4vw] leading-none font-bold tracking-[0.3em] font-mono" data-testid="kiosk-digits">
-                  {digits}
-                </div>
+                <CodePairs code={digits} className="text-[4vw]" testId="kiosk-digits" />
                 <div className="text-stone-500 text-[1.6vw]">{t('kiosk.digits')}</div>
               </div>
             )}

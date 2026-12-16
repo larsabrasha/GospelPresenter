@@ -274,8 +274,9 @@ async function handOver(admin: Page, digits: string) {
   const row = admin.getByTestId('live-panel').getByRole('listitem').filter({ hasText: 'Kyrksal' });
   await row.getByRole('button', { name: 'Visa på kiosken' }).click();
   const dialog = admin.getByRole('dialog', { name: 'Visa på Kyrksal' });
-  await dialog.getByLabel('Kod').fill(digits);
-  await dialog.getByRole('button', { name: 'Visa på kiosken' }).click();
+  // The sixth digit sends them.
+  await dialog.getByLabel('Siffra 1').click();
+  await admin.keyboard.type(digits);
   return dialog;
 }
 
@@ -435,9 +436,9 @@ test("without an account: a phone opens what is planned in the kiosk's room now,
   const second = await phone();
   await second.goto(`${url}/kiosk/${new URL(link).pathname.split('/').pop()}`);
   const shown = screen.getByTestId('kiosk-take-digits');
-  await expect(shown).toHaveText(/^\d\d \d\d \d\d$/);
+  await expect(shown).toHaveText(/^\d{6}$/); // three pairs, spaced by the layout (CodePairs)
   await second.getByLabel('Siffra 1').click();
-  await second.keyboard.type((await shown.textContent())!.replaceAll(' ', ''));
+  await second.keyboard.type((await shown.textContent())!);
   await showOnPhone(second, 'Sång A 1');
 
   // Assert 2: the second phone drives the kiosk, the digits are gone, and the first phone is back on the guest page.

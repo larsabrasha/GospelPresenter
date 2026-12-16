@@ -112,9 +112,8 @@ The rest:
   the newer one may have migrated; not handled or tested.
 - Public outputs: a viewer whose network is slow gets every event in turn rather than only the newest (the stream
   is not a one-slot queue); the 500-viewer cap is not tested. A `/display` page of an older build, still open when
-  the server is updated, does not know the `canvas` event and waits until it is reloaded. A four-digit code is
-  unique across every organisation on the server: 8 999 at a time, plenty on a desktop host, few on a shared
-  cloud. Not tested on a real TV browser.
+  the server is updated, does not know the `canvas` event and waits until it is reloaded. A six-digit code is
+  unique across every organisation on the server: a million at a time (8 999 with four digits, until 2026-12-16). Not tested on a real TV browser.
 - Remote control: the 4-hour limits (LIVE-R42, R43) are tested only in `live-hub.test.ts` on a clock the test
   moves; on a Durable Object the screen timer is lost if the object is evicted, and the next event checks
   instead. A session id is per window (kept for the tab's life), also in the desktop app, rather than derived from

@@ -55,12 +55,15 @@ what a device is follows the device. Spec 04 has it as §7b, LIVE-R69 to LIVE-R7
   row and a + in the bar. Only a kiosk's row names its kind, "Kiosk · Ledig"; a screen's row says what it shows, as
   most devices are screens and the word would say nothing. The public outputs stay apart, under Följ med.
 - **Adding by the device's code.** Lägg till enhet asks for the code the device shows: a kiosk's six digits (or its
-  QR code), as today, or the four digits `/display` shows for a temporary screen. Those four now also add a saved
+  QR code), as today, or the six digits `/display` shows for a temporary screen (four until 2026-12-16). Those now also add a saved
   screen: the page learns its code and keeps it, so the link to open on the TV goes away (old links keep working).
   Then Ansluten and a name. Nothing to choose: most churches have one kiosk at most, and a choice at every device
-  would say the two are as common. The boxes are four, and grow to six as a fifth digit is typed; six add at once,
-  four with Lägg till or Enter.
-- **How a TV becomes a saved screen.** The Admin's client makes the output's code and sends it with the four digits
+  would say the two are as common. Every device's code is six digits, shown and typed in three pairs ("81 63 88",
+  Lars, 2026-12-16): four boxes that grew to six confused a kiosk's six. The server never shows one code on a TV
+  and a waiting kiosk at once, so Lägg till enhet asks for a TV first and then a kiosk; a wrong code counts with
+  each, so an address has about ten wrong codes before it waits. The sixth digit sends it. The hand-over's digits
+  under Visning are typed in the same boxes.
+- **How a TV becomes a saved screen.** The Admin's client makes the output's code and sends it with the six digits
   (`POST /api/live/screens/save`, ManageRemoteDisplays; a wrong code counts as a temporary screen's does). The
   server marks the TV's row in `screens` (`save_code`, `save_org`, global schema 19), and the TV, asking every 3 s,
   is told to wait. The client makes the `displays` row once the device is named (Klar), so the TV shows its name from the start; once the server's index holds that code for that
@@ -69,7 +72,7 @@ what a device is follows the device. Spec 04 has it as §7b, LIVE-R69 to LIVE-R7
   minutes, the TV gets a new code. A kiosk's six digits are checked first (`POST /api/kiosks/check`: the code is good, the organisation
   has room, a fresh sign-in; nothing claimed), then the kiosk is claimed by Klar, under its name, as it reads its name once. Esc, ✕ or Avbryt cancel
   where one stands (Lars, 2026-12-16): before Klar nothing is added, and a TV held for the dialog is let go
-  (`POST /api/live/screens/save/cancel`) to show a new code, also when the dialog closed while its four digits were on
+  (`POST /api/live/screens/save/cancel`) to show a new code, also when the dialog closed while its digits were on
   their way; Klar already on its way adds the device all the same, and a refusal then is a toast. An operator's QR link opened on a saved device pairs it for that session,
   as on any TV, and once the session lets it go it is the saved screen again. A saved screen renamed is told its new
   name at once; a free kiosk reads its name again every minute. A saved TV forgets its code only when its output
@@ -250,8 +253,7 @@ time. Everything else (another presentation, Visa fler, Byt presentation) stays 
   hashed codes. The audience and a livestream see them for a few seconds; a stranger at home still needs the printed
   code too. A guest's wrong digits count by address: five in a minute stop that address for a minute,
   and never count toward the kiosk-wide limit of LIVE-R61, which anyone with the page's address could otherwise keep
-  shut (review of 2026-12-16). Six in pairs, as everywhere else the app asks for digits (Lars, 2026-12-16); four
-  would have done, as they live a minute and one address gets five tries in it. The page has Visa en ny kod på
+  shut (review of 2026-12-16). Six in pairs, as every code in the app (Lars, 2026-12-16). The page has Visa en ny kod på
   skärmen for when they are gone; a phone that lost its key comes back to the page without asking for new ones.
 - **A limit per address and presentation** (Lars, 2026-12-16: the same address is not to try too often during one
   presentation). An address (IPv6 by its /64) that has asked for digits it never used, or typed wrong ones, 10 times

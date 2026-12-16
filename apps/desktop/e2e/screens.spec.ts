@@ -101,7 +101,7 @@ test("a saved screen's page has Namn and Ta bort enhet, and no Kiosk row; remove
 
   await expect(page.getByRole('list', { name: 'Enheter' })).toHaveCount(0);
   // The TV asks three times, 5 s apart, before it forgets its code (stillGone in Display.tsx): 15 s and more.
-  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{4}$/, { timeout: 30_000 });
+  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{6}$/, { timeout: 30_000 });
 });
 
 test('a wrong code under Lägg till enhet says so and empties the boxes (LIVE-A68)', async () => {
@@ -112,15 +112,15 @@ test('a wrong code under Lägg till enhet says so and empties the boxes (LIVE-A6
   await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
 
-  for (const [i, d] of [...(code === '1000' ? '1001' : '1000')].entries()) await dialog.getByLabel(`Siffra ${i + 1}`).fill(d);
-  await dialog.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  // The sixth digit sends it.
+  for (const [i, d] of [...(code === '100000' ? '100001' : '100000')].entries()) await dialog.getByLabel(`Siffra ${i + 1}`).fill(d);
 
   await expect(dialog.getByRole('alert')).toHaveText('Ogiltig eller utgången kod');
   await expect(dialog.getByLabel('Siffra 1')).toHaveValue('');
-  await expect(dialog.getByLabel('Siffra 4')).toHaveValue('');
+  await expect(dialog.getByLabel('Siffra 6')).toHaveValue('');
 });
 
-test('the code boxes grow to six past four, and shrink back with Backspace keeping the focus (LIVE-R69)', async () => {
+test('Backspace in an empty box empties the one before it and keeps the focus (LIVE-R69)', async () => {
   const page = await presenting();
   await openAdmin(page, 'Utgångar');
   await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
@@ -132,26 +132,24 @@ test('the code boxes grow to six past four, and shrink back with Backspace keepi
   await page.keyboard.press('Backspace');
   await page.keyboard.type('9');
 
-  await expect(dialog.getByLabel('Siffra 6')).toHaveCount(0);
   await expect(dialog.getByLabel('Siffra 4')).toHaveValue('9');
+  await expect(dialog.getByLabel('Siffra 5')).toHaveValue('');
 });
 
-test('a digit typed into a clicked full box replaces it, and the code is sent only when every box is filled (LIVE-R69)', async () => {
+test('a digit typed into a clicked full box replaces it, and Lägg till waits for every box (LIVE-R69)', async () => {
   const page = await presenting();
   await openAdmin(page, 'Utgångar');
   await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
-  const add = dialog.getByRole('button', { name: 'Lägg till', exact: true });
   await dialog.getByLabel('Siffra 1').click();
-  await page.keyboard.type('4812');
+  await page.keyboard.type('48127');
 
   await dialog.getByLabel('Siffra 4').click();
-  await page.keyboard.type('7');
-  await expect(dialog.getByLabel('Siffra 5')).toHaveCount(0);
-  await expect(dialog.getByLabel('Siffra 4')).toHaveValue('7');
-  await dialog.getByLabel('Siffra 2').fill('');
+  await page.keyboard.type('9');
 
-  await expect(add).toBeDisabled();
+  await expect(dialog.getByLabel('Siffra 4')).toHaveValue('9');
+  await expect(dialog.getByLabel('Siffra 5')).toHaveValue('7');
+  await expect(dialog.getByRole('button', { name: 'Lägg till', exact: true })).toBeDisabled();
 });
 
 test("a device saved as a screen pairs for a session all the same when an operator's QR link is opened on it (LIVE-A18)", async () => {
@@ -182,7 +180,6 @@ test('Esc before Klar adds no screen, and the TV shows a new code at once (LIVE-
   const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
   await dialog.getByLabel('Siffra 1').click();
   await page.keyboard.type(code);
-  await page.keyboard.press('Enter');
   await expect(dialog.getByLabel('Namn')).toBeVisible();
   // Held for the dialog, the TV shows no code (the next ask, at most 3 s).
   await expect(screen.getByTestId('display-pin')).toHaveCount(0, { timeout: 10_000 });
@@ -190,22 +187,8 @@ test('Esc before Klar adds no screen, and the TV shows a new code at once (LIVE-
   await page.keyboard.press('Escape');
 
   await expect(dialog).toHaveCount(0);
-  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{4}$/, { timeout: 10_000 });
+  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{6}$/, { timeout: 10_000 });
   await expect(page.getByRole('list', { name: 'Enheter' })).toHaveCount(0);
-});
-
-test('a four-digit code with an emptied fifth box after it can be added (LIVE-R69)', async () => {
-  const page = await presenting();
-  await openAdmin(page, 'Utgångar');
-  await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
-  await dialog.getByLabel('Siffra 1').click();
-  await page.keyboard.type('12345');
-
-  await dialog.getByLabel('Siffra 5').click();
-  await page.keyboard.press('Delete');
-
-  await expect(dialog.getByRole('button', { name: 'Lägg till', exact: true })).toBeEnabled();
 });
 
 test('a saved screen whose session ended draws black, and its name again once its page is opened anew (Display.razor)', async () => {
@@ -231,7 +214,7 @@ test('a TV shows a code; typed in "Anslut tillfällig utgång" it shows the sess
   const origin = new URL(page.url()).origin;
   const screen = await tv(`${origin}/display`);
   const pin = screen.getByTestId('display-pin');
-  await expect(pin).toHaveText(/^\d{4}$/);
+  await expect(pin).toHaveText(/^\d{6}$/);
   const code = (await pin.textContent())!;
   await expect(screen.getByText('Ange denna kod i Gospel Presenter för att ansluta denna skärm')).toBeVisible();
 
@@ -239,7 +222,7 @@ test('a TV shows a code; typed in "Anslut tillfällig utgång" it shows the sess
   const dialog = page.getByRole('dialog', { name: 'Anslut tillfällig utgång' });
   await expect(dialog.getByLabel('Adress för skärmen')).toHaveText(`${origin}/display`);
   // A wrong code: the message, and empty boxes.
-  await typeCode(page, code === '1000' ? '1001' : '1000');
+  await typeCode(page, code === '100000' ? '100001' : '100000');
   await expect(dialog.getByText('Ogiltig eller utgången kod')).toBeVisible();
   await expect(dialog.getByLabel('Siffra 1')).toHaveValue('');
   await typeCode(page, code);
@@ -252,7 +235,7 @@ test('a TV shows a code; typed in "Anslut tillfällig utgång" it shows the sess
 
   // ✕: the screen is let go and shows a new code.
   await outputs.getByRole('button', { name: 'Koppla bort tillfällig utgång (1)' }).click();
-  await expect(pin).toHaveText(/^\d{4}$/, { timeout: 10_000 });
+  await expect(pin).toHaveText(/^\d{6}$/, { timeout: 10_000 });
   await expect(outputs.getByText('Tillfällig utgång (1)')).toHaveCount(0);
 });
 
@@ -264,7 +247,7 @@ test('a temporary screen opened with ?name= shows its name above the code (Displ
   const screen = await tv(`${origin}/display?name=Foajé`);
 
   const pairing = screen.getByTestId('display-pairing');
-  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{4}$/);
+  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{6}$/);
   await expect(pairing.getByText('Foajé')).toBeVisible();
   const nameBox = (await pairing.getByText('Foajé').boundingBox())!;
   const pinBox = (await screen.getByTestId('display-pin').boundingBox())!;
@@ -286,7 +269,7 @@ test('a TV that opens the QR link pairs at once, and its address becomes /displa
 
   // The same link again pairs nothing: a second TV gets a code.
   const second = await tv(link);
-  await expect(second.getByTestId('display-pin')).toHaveText(/^\d{4}$/, { timeout: 10_000 });
+  await expect(second.getByTestId('display-pin')).toHaveText(/^\d{6}$/, { timeout: 10_000 });
 });
 
 test("a paired screen draws the projector's canvas, as the output window: the 1920×1080 stage with the theme, and a picture item's picture (spec 04 §5)", async () => {

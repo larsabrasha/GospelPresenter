@@ -4,8 +4,8 @@ import { t } from '../../i18n.ts';
 import { useKioskHandOver } from '../../live/kioskHandOver.ts';
 import type { LiveControl, LiveLink } from '../../live/remote.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
+import { CodeBoxes } from '../../ui/CodeBoxes.tsx';
 import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
-import { FloatingInput } from '../../ui/Floating.tsx';
 import { SMALL_ACTION } from '../../ui/Group.tsx';
 import { DesktopIcon } from '../../ui/icons.tsx';
 
@@ -62,7 +62,8 @@ function DigitsDialog({ kiosk, working, failed, onSubmit, onClose }: { kiosk: Li
         }}
       >
         <p className="text-sm text-stone-500 dark:text-stone-400 leading-relaxed">{t('kiosk.handOver.text')}</p>
-        <FloatingInput label={t('kiosk.admin.code')} inputMode="numeric" autoComplete="one-time-code" maxChars={6} autoFocus value={digits} onChange={(e) => setDigits(e.target.value.replace(/\D/g, ''))} />
+        {/* In pairs, as the kiosk shows them (Lars, 2026-12-16); the sixth digit sends them. */}
+        <CodeBoxes label={t('kiosk.admin.code')} onDigits={setDigits} onComplete={(d) => !working && onSubmit(d)} />
         {failed && (
           <p className="text-sm text-red-500" role="alert">
             {t('kiosk.handOver.wrong')}

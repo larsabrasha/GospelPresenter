@@ -72,7 +72,7 @@ export function screenPairRoutes(resolve: (c: Context) => Promise<{ caller: Call
 
   /**
    * A typed code, tried by `attempt` unless the caller is locked out. Twenty wrong guesses lock the address (shared with
-   * setup tokens and device pairing codes), and the user and the organisation too: a code is four digits and any
+   * setup tokens and device pairing codes), and the user and the organisation too: a code is six digits and any
    * organisation's, so one with many addresses is held back as well. A Response when locked or wrong.
    */
   const guessed = async <T>(c: Context, caller: Caller, attempt: () => Promise<T | null>): Promise<T | Response> => {
@@ -102,7 +102,7 @@ export function screenPairRoutes(resolve: (c: Context) => Promise<{ caller: Call
     return c.json({ screen } satisfies { screen: LiveScreen });
   });
 
-  // Lägg till enhet with the four digits a TV at /display shows (spec 04 LIVE-R70): the TV becomes the saved screen
+  // Lägg till enhet with the six digits a TV at /display shows (spec 04 LIVE-R70): the TV becomes the saved screen
   // `code`, whose `displays` row the Admin's client makes next. No live session needed, as a saved screen is the
   // organisation's; a wrong code counts as a temporary screen's does.
   app.post('/api/live/screens/save', async (c) => {

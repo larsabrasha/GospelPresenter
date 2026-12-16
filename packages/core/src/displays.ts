@@ -27,7 +27,7 @@ export function displayCode(random: (n: number) => Uint8Array): string {
 export const SCREEN_ID = /^[A-Za-z0-9_-]{43}$/;
 /** A QR pairing token (LIVE-R28): 32 random bytes, base64url. */
 export const SCREEN_TOKEN = /^[A-Za-z0-9_-]{43}$/;
-/** A pairing code (LIVE-R28): four digits in [1000, 9998]. */
-export const SCREEN_PIN = /^\d{4}$/;
+/** A pairing code (LIVE-R28): six digits, as a kiosk's (spec 01 AUTH-R20), so every device's code looks the same. */
+export const SCREEN_PIN = /^\d{6}$/;
 /** How long a pairing code or a QR token is good for (LIVE-R28). */
 export const SCREEN_PAIRING_MS = 10 * 60_000;

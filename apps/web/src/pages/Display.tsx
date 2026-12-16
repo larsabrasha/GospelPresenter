@@ -4,6 +4,7 @@ import { canPlayVideo } from '../media/video.ts';
 import { FollowingVideo } from '../ui/FollowingVideo.tsx';
 import { followStream } from '../live/watchStream.ts';
 import { socketUrl } from '../server.ts';
+import { CodePairs } from '../ui/CodeBoxes.tsx';
 import { t } from '../i18n.ts';
 import { LogoIcon } from '../ui/icons.tsx';
 import { SlideView } from '../ui/SlideView.tsx';
@@ -266,9 +267,8 @@ function TemporaryScreen({ token, name, onSaved, onLetGo }: { token: string | nu
       {state.kind === 'code' && (
         <>
           <div className="text-stone-400 text-[2.5vw] tracking-widest uppercase">{t('display.code')}</div>
-          <div className="text-[14vw] leading-none font-bold tracking-[0.3em] font-mono" data-testid="display-pin">
-            {state.pin}
-          </div>
+          {/* Six digits in pairs, as a kiosk's: one look for every device's code (Lars, 2026-12-16). */}
+          <CodePairs code={state.pin} className="text-[11vw]" testId="display-pin" />
           <div className="text-stone-500 text-[2.5vw] text-center max-w-3xl leading-snug">{t('display.codeText')}</div>
         </>
       )}

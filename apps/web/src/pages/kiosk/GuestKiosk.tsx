@@ -114,7 +114,7 @@ export function GuestKiosk({ id, code, ask, onEnter, onSignIn }: { id: string; c
     found.name,
     <>
       {line(t('guest.typeCode'))}
-      <CodeBoxes key={wrong} lengths={[6]} label={t('guest.code')} onComplete={(digits) => void enter('claim', { digits }, true)} />
+      <CodeBoxes key={wrong} label={t('guest.code')} onComplete={(digits) => void enter('claim', { digits }, true)} />
       {shownError}
       {found.state === 'presenting' && (
         <AppButton variant="secondary" className="w-full" onClick={askDigits}>

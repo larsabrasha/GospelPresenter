@@ -83,12 +83,12 @@ export async function closeAdmin(page: Page) {
  */
 export async function addScreen(page: Page, tv: Page, name: string) {
   const pin = tv.getByTestId('display-pin');
-  await expect(pin).toHaveText(/^\d{4}$/);
+  await expect(pin).toHaveText(/^\d{6}$/);
   const code = (await pin.textContent())!;
   await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
+  // The sixth digit sends it.
   for (const [i, d] of [...code].entries()) await dialog.getByLabel(`Siffra ${i + 1}`).fill(d);
-  await dialog.getByRole('button', { name: 'Lägg till', exact: true }).click();
   await expect(dialog.getByText('Ansluten', { exact: true })).toBeVisible();
   await dialog.getByLabel('Namn').fill(name);
   await dialog.getByRole('button', { name: 'Klar', exact: true }).click();
