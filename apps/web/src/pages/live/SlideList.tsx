@@ -12,7 +12,7 @@ import { SlideGrid } from '../presentation-editor/SlideGrid.tsx';
 import { OverlayChip } from './OverlayChip.tsx';
 import { ItemContextMenu, type ItemMenuSource, type OpenItemMenu } from './ItemContextMenu.tsx';
 import { useFollowShown } from './followShown.ts';
-import { FoldAllButton, ItemRow, ToShownButton, useItemOverview, useKeepInPlace } from './phone/ItemOverview.tsx';
+import { FoldAllButton, ItemRow, useItemOverview, useKeepInPlace } from './phone/ItemOverview.tsx';
 
 /** A slide picked before presenting: outlined in blue, shown nowhere. */
 export type SlidePick = { itemId: string; partIndex: number };
@@ -269,7 +269,6 @@ export function SlideList({
             </section>
           );
         })}
-        <ToShownButton key={shownKey} box={box} active={fold.hold && !!onShow} />
         {footer && <div className="mt-auto flex flex-col items-center gap-1 pt-4 empty:hidden">{footer}</div>}
         {menu && menuSource && <ItemContextMenu menu={menu} source={menuSource} onClose={() => setMenu(null)} />}
       </div>

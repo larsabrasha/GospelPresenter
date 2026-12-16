@@ -1,6 +1,6 @@
 // A phone's overview of the running order (docs/layout-2-0.md, Lars 2026-11-26): each item one row until it is opened,
 // so the whole service fits a screen, for whoever runs it and for someone given a link to control it remotely.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Overlay, PresentationItem } from '@gp/core';
 import { t } from '../../../i18n.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
@@ -98,34 +98,6 @@ export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: str
     el?.addEventListener('scroll', record, { passive: true });
     return () => el?.removeEventListener('scroll', record);
   });
-}
-
-/**
- * "Till det som visas": while the user looks at another item and the shown part is out of view, a pill at the foot
- * of the list that glides to it, drawn anew (keyed) for each part shown. Whether the part is away is the observer's
- * last word, read only while `active`.
- */
-export function ToShownButton({ box, active }: { box: RefObject<HTMLElement | null>; active: boolean }) {
-  const [away, setAway] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    const part = active ? el?.querySelector<HTMLElement>('[data-current="true"], [data-rested="true"]') : null;
-    if (!el || !part) return;
-    const watch = new IntersectionObserver(([e]) => setAway(!e!.isIntersecting), { root: el });
-    watch.observe(part);
-    return () => watch.disconnect();
-  }, [box, active]);
-  if (!active || !away) return null;
-  return (
-    <AppButton
-      variant="plain"
-      onClick={() => box.current?.querySelector('[data-current="true"], [data-rested="true"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
-      className="sticky bottom-24 z-[3] self-center mt-3 h-10 px-4 rounded-full flex items-center gap-2 text-sm font-semibold shadow-lg bg-red-600 text-white cursor-pointer"
-    >
-      <span className="size-2 rounded-full bg-white" aria-hidden />
-      {t('live.toShown')}
-    </AppButton>
-  );
 }
 
 /**

@@ -136,8 +136,8 @@ tapped shows nothing, and ▶ starts it.
   next item shown. A round button at the bottom left, the + at the right its pair, says Fäll ihop alla while any item
   is open, closing every one, the shown one too, and Fäll ut alla while none is, opening every one.
   While the user has
-  another item open the list neither follows the shown part nor moves what they look at, and when the shown part is
-  out of view a red "Till det som visas" at the foot glides to it. A part's number and VISAS are on its tile, as a
+  another item open the list neither follows the shown part nor moves what they look at; there is no button back to
+  the shown part (a red "Till det som visas" was taken away, Lars, 2026-12-16). A part's number and VISAS are on its tile, as a
   computer's; a tap on a tile shows it. Each item is a
   section whose heading (name, LIVE dot, kind, …) sticks at the top until the next pushes it away. The shown part
   has a red ring and VISAS; the ones before look as the rest (not dimmed), as one goes back to them. No NÄSTA on the
