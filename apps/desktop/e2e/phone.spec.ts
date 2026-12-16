@@ -196,6 +196,9 @@ test('on a phone the presentation is one column before and while presenting; Lä
   const lying = (await picture.boundingBox())!;
   expect(lying.x).toBeGreaterThanOrEqual(order.x + order.width - 1);
   expect(lying.y).toBeLessThan(order.y + order.height / 2);
+  // Lägg till floats left of the picture's column, over the running order.
+  const add = (await live.getByRole('button', { name: 'Lägg till', exact: true }).boundingBox())!;
+  expect(add.x + add.width).toBeLessThanOrEqual(lying.x);
   await page.setViewportSize(PHONE);
 
   // A sheet is pulled down by its bar to close it, as on iOS: Visning's (outputs and overlays), from its button under Släck.
@@ -409,4 +412,49 @@ test("on a phone lying down an opened item's row sticks flush with the list's to
   const top = (await liveOrder.boundingBox())!.y;
   const heading = (await liveOrder.locator('[data-heading]').first().boundingBox())!;
   expect(heading.y).toBeLessThanOrEqual(top);
+});
+
+test('on a phone lying down, before presenting, Lägg till floats at the bottom right, not where the picture will be', async () => {
+  // Arrange: a presentation on a phone lying down, not presented, so there is no picture column at the right.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett']]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A']);
+  const viewport = { width: 932, height: 430 };
+  await page.setViewportSize(viewport);
+
+  // Act
+  await page.reload();
+
+  // Assert: the + is in the right quarter of the screen.
+  const add = (await page.getByTestId('phone-live').getByRole('button', { name: 'Lägg till', exact: true }).boundingBox())!;
+  expect(add.x).toBeGreaterThan(viewport.width * 0.75);
+});
+
+test("on a phone lying down while presenting, an opened item's slides are two to a row across the running order", async () => {
+  // Arrange: a song of two parts, presented on a phone lying down, so the picture takes the right of the screen.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett'], ['Verse 2', 'A två']]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A']);
+  await page.setViewportSize({ width: 932, height: 430 });
+  await page.reload();
+  const live = page.getByTestId('phone-live');
+  await live.getByRole('button', { name: 'Starta presentation' }).click();
+  const liveOrder = page.getByTestId('live-order');
+
+  // Act
+  await liveOrder.getByRole('button', { name: 'Sång A', exact: true }).click();
+  await liveOrder.getByRole('button', { name: 'Sång A 2', exact: true }).waitFor();
+
+  // Assert: two tiles side by side fill the running order's width, less its padding, margins and gap.
+  const order = (await liveOrder.boundingBox())!;
+  const first = (await liveOrder.getByRole('button', { name: 'Sång A 1', exact: true }).boundingBox())!;
+  const second = (await liveOrder.getByRole('button', { name: 'Sång A 2', exact: true }).boundingBox())!;
+  expect(second.y).toBe(first.y);
+  expect(first.width + second.width).toBeGreaterThan(order.width - 80);
 });

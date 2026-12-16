@@ -159,7 +159,7 @@ export function SlideList({
     );
 
   /**
-   * An item's parts: its pictures edited in place, or its slides as tiles, a phone's too, one to a row, so a phone and
+   * An item's parts: its pictures edited in place, or its slides as tiles, a phone's too, one to a row upright, so a phone and
    * a computer look alike (Lars, 2026-12-15: known again between them is worth the room; rows of whole text before).
    */
   const partsOf = (item: PresentationItem, set: ItemSlides | undefined, editing: boolean) =>

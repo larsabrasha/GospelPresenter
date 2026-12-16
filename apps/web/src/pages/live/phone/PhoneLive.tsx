@@ -169,9 +169,10 @@ export function PhoneLive({
           Notes and Reminders put "new", far enough from the edges that its shadow is not cut. Moving is reached from an
           item's … (Ändra ordning); Klar takes the +'s place. */}
       <div className="h-3 shrink-0 landscape:hidden" />
-      {/* In select mode its own Klar and removal take the foot (RunningOrder). */}
+      {/* In select mode its own Klar and removal take the foot (RunningOrder). Lying down while presenting, left of the
+          picture's column; before, there is no such column, so at the right edge (Lars, 2026-12-15). */}
       {!editing && (
-        <AppButton variant="plain" aria-label={t('live.add')} title={t('live.add')} onClick={() => setAdding({ chosenId: null })} className={`absolute z-10 right-7 landscape:right-[calc(45%+0.75rem)] bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer ${FLOATING_PRIMARY}`}>
+        <AppButton variant="plain" aria-label={t('live.add')} title={t('live.add')} onClick={() => setAdding({ chosenId: null })} className={`absolute z-10 right-7 ${presenting ? 'landscape:right-[calc(45%+0.75rem)]' : ''} bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer ${FLOATING_PRIMARY}`}>
           <PlusIcon className="size-6" strokeWidth={2.25} />
         </AppButton>
       )}

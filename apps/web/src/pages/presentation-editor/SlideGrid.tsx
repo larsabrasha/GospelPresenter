@@ -40,12 +40,19 @@ export function ArrangementPills({ arrangements, chosen, onChoose, className }: 
  * row: three to it on an iPad lying down with both columns folded (Lars, 2026-11-03), two or four in a window of that
  * width. Elsewhere they stay 384 px.
  */
+/**
+ * Below `lg` (a phone, upright or lying down; an iPad upright), by the list's own width, not the screen's: one to a row,
+ * two from 460 px and three from 700 px, so lying down beside the live picture they are two and not three a third of a
+ * narrow column wide (Lars, 2026-12-15: too small).
+ */
+const NARROW = 'max-lg:@min-[460px]:w-[calc((100%-1.75rem)/2)] max-lg:@min-[700px]:w-[calc((100%-3rem)/3)]';
+
 const FIT = 'lg:@min-[708px]:@max-[796px]:w-[calc((100%-1.75rem)/2)] lg:@min-[1068px]:@max-[1200px]:w-[calc((100%-3rem)/3)] lg:@min-[1428px]:@max-[1604px]:w-[calc((100%-4.25rem)/4)]';
 
 /**
  * The slides of an item, or a song in the add dialog; with the overlay the item
  * carries drawn above each, and no credits (SlideGrid.razor gives its tiles none).
- * A wrapping grid of tiles: one to a row on a phone, three to `lg`, then 384 px
+ * A wrapping grid of tiles: below `lg` one to three to a row by the list's width (`NARROW`), from `lg` 384 px
  * each (SlideGrid.razor's scale), shrinking to no less than 340 px where that fits one more to a row (`FIT`); or with
  * `column` one under the other at full
  * width, as the add dialog's preview, which marks its search's words with `highlight`.
@@ -85,7 +92,7 @@ export function SlideGrid({
   typing?: boolean;
 }) {
   const overlay = useShownOverlay(overlayId);
-  const size = column ? '' : `w-full md:w-[calc(33.333%-0.75rem)] lg:w-96 m-1 ${FIT}`;
+  const size = column ? '' : `w-full ${NARROW} lg:w-96 m-1 ${FIT}`;
   if (shown || picked) {
     return (
       <ol className="@container flex flex-wrap gap-3" aria-label={label}>

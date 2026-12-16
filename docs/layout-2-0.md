@@ -120,7 +120,7 @@ tapped shows nothing, and ▶ starts it.
   "new" (no Redigera, as iOS 27's lists have none; Klar takes the +'s place while moving). + first asks which
   kind, a menu with Sång first, Bildspel last and under a line Programpunkt (spec 03 2f), then opens that kind's dialog alone,
   without a row of tabs (Lars, 2026-11-04: six tabs do not fit a phone); on a computer the running order's Lägg till is
-  the same menu (Lars, 2026-11-05: as ProPresenter's and Planning Center's +, a computer as a phone). An item's parts are its slides as tiles, one to a row, as a computer draws them, so a phone and a computer are known
+  the same menu (Lars, 2026-11-05: as ProPresenter's and Planning Center's +, a computer as a phone). An item's parts are its slides as tiles, one to a row upright, two lying down beside the live picture and three lying down before presenting (by the list's width; Lars, 2026-12-15: a third of the narrow column was too small), as a computer draws them, so a phone and a computer are known
   again between them (Lars, 2026-12-15: worth the room; before, one group of rows with each part's whole text), and the foot of the list
   has more room than the + takes, so the last item's … scrolls clear of it (Lars, 2026-11-04). An overview
   (Lars, 2026-11-26, for anyone given a link to control it too, who must find their way at once): each item is one
