@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { LiveScreen } from '@gp/core';
 import { api } from '../auth/api.ts';
 import { t } from '../i18n.ts';
 import { setOutput } from '../live/owner.ts';
 import { AppButton } from '../ui/AppButton.tsx';
+import { CodeBoxes } from '../ui/CodeBoxes.tsx';
 import { CheckIcon, CopyIcon, DesktopIcon, LinkIcon, TickIcon } from '../ui/icons.tsx';
 import { SKY_TINT } from '../ui/glass.ts';
 import { QrCode } from '../ui/QrCode.tsx';
@@ -21,68 +22,6 @@ import { useCopied } from '../ui/copyText.ts';
 /** A new QR token every 8 minutes while open, of the 10 it is good for (LIVE-R28). */
 const TOKEN_RENEW_MS = 8 * 60_000;
 const POLL_MS = 2000;
-
-/** Four one-digit boxes (spec 04 §8): typing moves on, a paste spreads, Backspace goes back, ← and → move, Enter or the fourth digit submits. */
-function CodeBoxes({ onComplete }: { onComplete: (code: string) => void }) {
-  const [digits, setDigits] = useState(['', '', '', '']);
-  const boxes = useRef<(HTMLInputElement | null)[]>([]);
-  const put = (from: number, text: string) => {
-    const next = [...digits];
-    let at = from;
-    for (const ch of text.replace(/\D/g, '')) {
-      if (at > 3) break;
-      next[at++] = ch;
-    }
-    setDigits(next);
-    boxes.current[Math.min(at, 3)]?.focus();
-    if (next.every((d) => d)) onComplete(next.join(''));
-  };
-  return (
-    <div className="w-full flex justify-center gap-3" role="group" aria-label={t('pairScreen.code')}>
-      {digits.map((d, i) => (
-        <input
-          key={i}
-          ref={(el) => {
-            boxes.current[i] = el;
-          }}
-          className="flex-1 min-w-0 max-w-16 h-14 text-center text-2xl font-bold font-mono rounded-xl border border-transparent bg-stone-900/[0.06] dark:bg-white/[0.08] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          aria-label={t('pairScreen.digit', { n: i + 1 })}
-          // Not by touch, where the keyboard would come up over the QR code, the usual way in (Lars, 2026-11-03).
-          autoFocus={i === 0 && !matchMedia('(pointer: coarse)').matches}
-          value={d}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (!v) {
-              // Backspace or Delete in a box with a digit: it is emptied, and the focus stays.
-              const next = [...digits];
-              next[i] = '';
-              return setDigits(next);
-            }
-            // Typed into a full box: the new digit, whichever side of the old one the caret was.
-            put(i, d && v.startsWith(d) ? v.slice(d.length) : v.slice(0, 1));
-          }}
-          onPaste={(e) => {
-            e.preventDefault();
-            put(i, e.clipboardData.getData('text'));
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Backspace' && !d && i > 0) {
-              e.preventDefault();
-              const next = [...digits];
-              next[i - 1] = '';
-              setDigits(next);
-              boxes.current[i - 1]?.focus();
-            } else if (e.key === 'ArrowLeft') boxes.current[i - 1]?.focus();
-            else if (e.key === 'ArrowRight') boxes.current[i + 1]?.focus();
-            else if (e.key === 'Enter' && digits.every((x) => x)) onComplete(digits.join(''));
-          }}
-        />
-      ))}
-    </div>
-  );
-}
 
 /**
  * The address a TV opens, as a row: what to do, the address under it to read off, and at its end a round copy button,
@@ -205,7 +144,7 @@ export function PairScreenDialog({ sessionId, onClose }: { sessionId: string; on
                 {t('pairScreen.step2')}
               </span>
               {/* A wrong code empties the boxes (LIVE-A19): new boxes, focused again. */}
-              <CodeBoxes onComplete={(pin) => void submit(pin)} key={wrong} />
+              <CodeBoxes lengths={[4]} label={t('pairScreen.code')} onComplete={(pin) => void submit(pin)} key={wrong} />
             </div>
           </div>
           {wrong > 0 && <p className="px-4 -mt-2 text-sm text-red-500 dark:text-red-400">{t('pairScreen.wrong')}</p>}

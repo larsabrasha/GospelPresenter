@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, addToSlide, allowRemote, closeAdmin, createPresentation, createSong, createUser, nameNew, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { addScreen, addSongs, addToSlide, allowRemote, closeAdmin, createPresentation, createSong, createUser, nameNew, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 import { solidPng } from './png.ts';
 
 const out = process.env.GP_SOAK;
@@ -115,21 +115,14 @@ async function addFromTab(page: Page, tab: 'Bild' | 'Video' | 'Bildspel', name: 
   await picker.getByRole('button', { name: 'Stäng' }).click();
 }
 
-/** A saved screen made on Utgångar, opened in a browser as a TV would. */
+/** A saved screen added on Utgångar by the code its browser shows at /display, as a TV would be. */
 async function savedScreen(page: Page, name: string): Promise<Page> {
-  await openAdmin(page, 'Utgångar');
-  await page.getByRole('button', { name: 'Lägg till utgång', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Lägg till utgång' });
-  await dialog.getByLabel('Namn').fill(name);
-  await dialog.getByRole('button', { name: 'Lägg till' }).click();
-  const shown = page.getByRole('dialog', { name });
-  const url = await shown.getByLabel('Länk').inputValue();
-  await shown.getByRole('button', { name: 'Stäng' }).click();
-  await closeAdmin(page);
   browser = await chromium.launch({ args: MUTED });
   const tv = await browser.newPage({ locale: 'sv-SE' });
-  await tv.goto(url);
-  await expect(tv.getByTestId('display-idle')).toBeVisible();
+  await tv.goto(`${new URL(page.url()).origin}/display`);
+  await openAdmin(page, 'Utgångar');
+  await addScreen(page, tv, name);
+  await closeAdmin(page);
   return tv;
 }
 

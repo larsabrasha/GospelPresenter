@@ -85,7 +85,7 @@ export function remoteControlAllowed(policy: RemoteControlPolicy, toggle: boolea
 export const REMOTE_CONTROL_MUTATORS: readonly string[] = ['setRemoteControl'];
 
 /** The pushes after which the server looks its outputs up again. */
-export const DISPLAY_MUTATORS: readonly string[] = ['createDisplay', 'newDisplayCode', 'deleteDisplay'];
+export const DISPLAY_MUTATORS: readonly string[] = ['createDisplay', 'newDisplayCode', 'renameDisplay', 'deleteDisplay'];
 
 /** How a picture is edited: straightened, turned, flipped and cropped (a fraction of it). */
 export interface ImageEdit {

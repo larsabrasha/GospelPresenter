@@ -50,11 +50,7 @@ export interface LiveSocket {
 export class LiveHub {
   /** The streams that follow the outputs; a saved screen gone for good loses its binding. */
   private viewers: OutputViewers;
-  /**
-   * Sockets that have closed. A runtime may go on listing one for a while (a
-   * Durable Object during and after webSocketClose), so it is left out until
-   * the runtime stops listing it.
-   */
+  /** Sockets that have closed: a runtime may list one a while after (a Durable Object's webSocketClose), so it is left out until it stops. */
   private gone = new Set<string>();
   /** The pending check for idle screens (LIVE-R43), due at `at`; a timer whose entry was replaced does nothing. */
   private idleCheck: { at: number; timer: unknown } | null = null;
@@ -398,11 +394,13 @@ export class LiveHub {
   }
 
   /**
-   * After an organisation's outputs changed: a deleted output, or one with a
-   * new code, disconnects its viewers at once and loses its binding (spec 04 §7).
+   * After an organisation's outputs changed: a deleted output, or one with a new code, disconnects its viewers at once
+   * and loses its binding (spec 04 §7). With `orgName`, after a rename, every viewer is told its output's name again.
    */
-  displaysChanged() {
-    const codes = new Map((this.store.query('SELECT id, code FROM displays') as { id: string; code: string }[]).map((d) => [d.id, d.code]));
+  displaysChanged(orgName?: string) {
+    const rows = this.store.query('SELECT id, code, name FROM displays') as { id: string; code: string; name: string }[];
+    const codes = new Map(rows.map((d) => [d.id, d.code]));
+    if (orgName !== undefined) for (const d of rows) for (const w of this.viewers.of(d.id)) w.viewer.send({ type: 'meta', orgName, outputName: d.name });
     this.store.query(`DELETE FROM live_bindings WHERE display_id NOT IN (SELECT id FROM displays UNION SELECT id FROM live_screens)`);
     forgetStaleAway(this.store);
     // A temporary screen is no row in displays; one paired by QR may not be in live_screens yet either.

@@ -5,7 +5,7 @@ import { chromium, expect, test, type Browser, type Page } from '@playwright/tes
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { makeZip, prepareSong, PROTOCOL_VERSION, rankSongs, SCHEMA_VERSION, utf8Encode } from '@gp/core';
 import { searchMarks } from '@gp/core/core';
-import { addSongs, allowRemote, createPresentation, createSong, endPresentation, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { addScreen, addSongs, allowRemote, createPresentation, createSong, endPresentation, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 import { toneWav } from './wav.ts';
 
 let host: Desktop | undefined;
@@ -688,17 +688,12 @@ test('a slide step reaches the output window and a paired screen at once, measur
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A']);
 
-  // A paired screen, switched on under Utgångar.
-  await openAdmin(page, 'Utgångar');
-  await page.getByRole('button', { name: 'Lägg till utgång', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Lägg till utgång' }).getByLabel('Namn').fill('Kyrksal');
-  await page.getByRole('dialog', { name: 'Lägg till utgång' }).getByRole('button', { name: 'Lägg till' }).click();
-  const url = await page.getByRole('dialog', { name: 'Kyrksal' }).getByLabel('Länk').inputValue();
-  await page.getByRole('dialog', { name: 'Kyrksal' }).getByRole('button', { name: 'Stäng' }).click();
+  // A saved screen, switched on under Utgångar.
   browser = await chromium.launch({ args: MUTED });
   const screen = await browser.newPage();
-  await screen.goto(url);
-  await expect(screen.getByTestId('display-idle')).toBeVisible();
+  await screen.goto(`${new URL(page.url()).origin}/display`);
+  await openAdmin(page, 'Utgångar');
+  await addScreen(page, screen, 'Kyrksal');
 
   await openPresentations(page);
   await (await startRow(page, /Söndag/)).click();

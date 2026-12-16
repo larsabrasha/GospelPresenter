@@ -138,9 +138,10 @@ internet. A screen draws the projector's canvas, as the output window does (`Sli
 rendering as `/live`"), and like every output never shows an error or reconnection screen (LIVE-R33). Two kinds:
 
 - **A saved screen** is a row in `displays` of kind `screen` (organisation schema 9, no new column; an older
-  app must update first, since it would list it as a public output). An admin adds it under Fasta utgångar
-  ("Lägg till"), and the TV opens its link, `/display?id={code}&name={name}`, as a QR code or text (planned: added by
-  the code the TV shows, under Lägg till enhet, [kiosk.md](kiosk.md), "Fasta utgångar: one list of devices"). Its code
+  app must update first, since it would list it as a public output). An admin adds it under Utgångar, Lägg till
+  enhet, by the four digits the TV shows at `/display`; the TV is told the output's code, keeps it, and opens it from
+  then on ([kiosk.md](kiosk.md), "Fasta utgångar: one list of devices"). A TV added before by its link,
+  `/display?id={code}&name={name}`, keeps it (LIVE-R71). Its code
   is in the global index with the public outputs' (`watch_codes`), but each answers at its own path only. It is
   online while its page has a socket open (`/api/display/{code}/socket`, LIVE-R35); the live hub sends every socket which
   outputs are online, so Fasta utgångar shows Online or Offline and Utgångar can switch it on only then (LIVE-A21). A

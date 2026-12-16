@@ -19,13 +19,13 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Change the running order while live on a computer: drag a row, its menu, Lägg till efter, Delete | `live-order.spec.ts`: "presenting on a computer" |
 | Make the running order the whole service with points that show nothing, and leave a comment for those running it; presenting, the arrows land on a point and nothing shows it | `programme-points.spec.ts`: "a programme point from +", "an item's comment" |
 | Present from an iPad lying down, by touch | `live-order.spec.ts`: "on an iPad lying down" |
-| A TV in the hall as a saved screen | `screens.spec.ts`: "a saved screen is online" |
+| A TV in the hall as a saved screen: added under Lägg till enhet by the code it shows at /display, then named | `screens.spec.ts`: "a saved screen added by its code" |
 | A borrowed TV as a temporary screen, by code or QR | `screens.spec.ts`: "a TV shows a code", `screens.spec.ts`: "a TV that opens the QR link" |
 | Phones follow on a public output | `watch.spec.ts`: "a public output follows" |
 | Overlays (the collection, a welcome), placed over a song and in a corner | `overlays.spec.ts`: "an item carries its overlay", `overlays.spec.ts`: "the overlay is edited over a song", `overlays.spec.ts`: "a point of Placering på sliden" |
 | Audio and video during the service | `audio.spec.ts`: "live: an audio slide plays alone", `video.spec.ts`: "live: the output window plays the video" |
-| A kiosk at the projector: added by an Admin from its QR code, a presentation chosen on a member's phone, taken control of, ended from the controller's page, disconnected under Fasta utgångar | `kiosk.spec.ts`: "a kiosk added from its QR code" |
-| A Sunday at a kiosk: added with its six digits, today's presentation opened from a phone with one tap, its slides driven from the phone, ended from the kiosk's page | `kiosk.spec.ts`: "a Sunday at a kiosk" |
+| A kiosk at the projector: added by an Admin from its QR code, a presentation chosen on a member's phone, taken control of, ended from the controller's page, disconnected from its page under Utgångar | `kiosk.spec.ts`: "a kiosk added from its QR code" |
+| A Sunday at a kiosk: added with its six digits under Lägg till enhet, today's presentation opened from a phone with one tap, its slides driven from the phone, ended from the kiosk's page | `kiosk.spec.ts`: "a Sunday at a kiosk" |
 | A presentation handed over to the kiosk from Visning: the six digits the kiosk shows, typed on the computer that presents; the kiosk goes on at the same slide and the computer becomes its remote control | `kiosk.spec.ts`: "a presentation handed over to a free kiosk from Visning" |
 | Someone else drives from a second computer or a phone | `remote.spec.ts`: "a second computer takes control", `remote.spec.ts`: "a phone on the LAN", `remote.spec.ts`: "a phone controlling remotely sees each item as a row" |
 | A clicker: next, previous and black from its keys | `milestone6.spec.ts`: "a clicker's keys" |

@@ -53,6 +53,12 @@ export class WatchRegistry {
     return (await this.sql.all('SELECT 1 FROM retired_watch_codes WHERE code = ? AND retired_at >= ?', [code, this.now() - RETIRED_CODE_KEPT_MS])).length > 0;
   }
 
+  /** An organisation's name, which its outputs' pages show as their title. */
+  async orgName(orgId: string): Promise<string> {
+    const [r] = (await this.sql.all('SELECT name FROM orgs WHERE id = ?', [orgId])) as { name: string }[];
+    return r?.name ?? '';
+  }
+
   async lookup(code: string): Promise<WatchTarget | null> {
     const [r] = (await this.sql.all('SELECT w.org_id, w.display_id, o.name FROM watch_codes w LEFT JOIN orgs o ON o.id = w.org_id WHERE w.code = ?', [
       code,

@@ -3,7 +3,7 @@
 // it each through a link of their own (network.ts) that the test can cut.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED, testPort } from './apps.ts';
-import { addSongs, closeAdmin, createPresentation, createSong, createUser, endPresentation, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { addScreen, addSongs, closeAdmin, createPresentation, createSong, createUser, endPresentation, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 import { link, type Link } from './network.ts';
 
 let host: Desktop | undefined;
@@ -39,29 +39,24 @@ test('a Sunday where the host restarts, the network drops, a screen reloads and 
     ['Verse 4', 'When we have been there'],
   ]);
   for (const name of ['Psalm 1', 'Psalm 2', 'Psalm 3']) await createSong(host.page, name, [['Verse 1', `${name} ett`]]);
-  // The TV in the hall: a saved screen, its link opened through the TV's own network.
+  // The TV in the hall, through its own network: a saved screen, added by the code it shows at /display.
+  const tvNet = await link(host.base);
+  links.push(tvNet);
+  browser = await chromium.launch({ args: MUTED });
+  const tv = await browser.newPage({ locale: 'sv-SE' });
+  await tv.goto(`${tvNet.base}/display`);
   await openAdmin(host.page, 'Utgångar');
-  await host.page.getByRole('button', { name: 'Lägg till utgång', exact: true }).click();
-  const add = host.page.getByRole('dialog', { name: 'Lägg till utgång' });
-  await add.getByLabel('Namn').fill('Kyrksal');
-  await add.getByRole('button', { name: 'Lägg till' }).click();
-  const tvPath = new URL(await host.page.getByRole('dialog', { name: 'Kyrksal' }).getByLabel('Länk').inputValue());
-  await host.page.getByRole('dialog', { name: 'Kyrksal' }).getByRole('button', { name: 'Stäng' }).click();
+  await addScreen(host.page, tv, 'Kyrksal');
   await closeAdmin(host.page);
   await createPresentation(host.page, 'Gudstjänst');
   await addSongs(host.page, ['Amazing Grace', 'Psalm 1', 'Psalm 2']);
 
   const laptopNet = await link(host.base);
-  const tvNet = await link(host.base);
-  links.push(laptopNet, tvNet);
+  links.push(laptopNet);
   laptop = await launch({ server: laptopNet.base });
   await pair(host.page, laptop.page, 'Bos dator', 'Bo');
   let page = laptop.page;
   await expect(page.getByTestId('status')).toHaveText(/^Synkad$/, { timeout: 10_000 });
-  browser = await chromium.launch({ args: MUTED });
-  const tv = await browser.newPage({ locale: 'sv-SE' });
-  await tv.goto(`${tvNet.base}${tvPath.pathname}${tvPath.search}`);
-  await expect(tv.getByTestId('display-idle')).toContainText('Kyrksal');
 
   // The service starts on the laptop: its projector, and the TV.
   await openPresentations(page);

@@ -1,7 +1,7 @@
 // The kiosk (docs/kiosk.md; spec 01 AUTH-R20 to R22, spec 04 §11 and §12): the desktop app in kiosk mode, a client
 // of a server alone (the cloud's part, `serve` here: a desktop host is not a kiosk's server in step 1). An Admin adds
 // it from its QR code, a member's phone opens a presentation on it from the kiosk's QR code and ends it from the
-// controller's page, and Koppla från under Fasta utgångar sends it back to its code.
+// controller's page, and Koppla från on its page under Utgångar sends it back to its code.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { launch, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
@@ -79,8 +79,8 @@ test("a kiosk added from its QR code presents what a member's phone chooses, goe
   await admin.getByTestId('kiosk-claim').getByLabel('Namn').fill('Kyrksal');
   await admin.getByRole('button', { name: 'Lägg till' }).click();
 
-  // Added: Fasta utgångar lists it Online (AUTH-A19), and the kiosk shows its name and its own QR code (LIVE-R54).
-  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText('Online');
+  // Added: Enheter lists it online and free (AUTH-A19, LIVE-R69), and the kiosk shows its name and its own QR code (LIVE-R54).
+  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText('Kiosk · Ledig');
   await expect(screen.getByTestId('kiosk-name')).toHaveText('Kyrksal');
   // Closing Inställningar lands on the start page, not on the form whose code is spent.
   await closeAdmin(admin);
@@ -117,9 +117,13 @@ test("a kiosk added from its QR code presents what a member's phone chooses, goe
   await scan(admin, `${new URL(link).origin}${new URL(link).pathname}?code=${'B'.repeat(22)}`);
   await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Skanna QR-koden igen');
 
-  // Koppla från under Fasta utgångar, asked first: the kiosk shows a code to be added again (AUTH-A21).
+  // Its page under Utgångar has Kiosk and Koppla från, and nothing of a saved screen's (LIVE-A67). Koppla från, asked
+  // first: the kiosk shows a code to be added again (AUTH-A21).
   await openAdmin(admin, 'Utgångar');
   await admin.getByRole('button', { name: 'Visa Kyrksal' }).click();
+  const device = admin.getByRole('dialog', { name: 'Kyrksal' });
+  await expect(device.getByText('Spelar upp presentationen med ljud och video, och styrs från andra enheter.')).toBeVisible();
+  await expect(device.getByRole('button', { name: 'Ta bort enhet' })).toHaveCount(0);
   await admin.getByRole('button', { name: 'Koppla från' }).click();
   await admin.getByRole('dialog', { name: 'Koppla från' }).getByRole('button', { name: 'Koppla från' }).click();
   await expect(screen.getByTestId('kiosk-code')).toHaveText(/^\d{6}$/, { timeout: 30_000 });
@@ -130,17 +134,24 @@ test("a kiosk added from its QR code presents what a member's phone chooses, goe
   await expect(admin.getByTestId('kiosk-page-state')).toHaveText('Den här kiosken finns inte längre. Skanna QR-koden på skärmen igen.');
 });
 
-/** Adds the kiosk under Fasta utgångar with the six digits it shows, as an Admin at a computer does (AUTH-R20). */
+/**
+ * Adds the kiosk under Lägg till enhet with the six digits it shows, as an Admin at a computer does (AUTH-R20, LIVE-R70):
+ * typed in the boxes, which grow from four to six, it is added at once, then named.
+ */
 async function addByDigits(admin: Page, screen: Page): Promise<string> {
   const digits = screen.getByTestId('kiosk-code');
   await expect(digits).toHaveText(/^\d{6}$/);
   await openAdmin(admin, 'Utgångar');
-  await admin.getByRole('button', { name: 'Lägg till kiosk' }).click();
-  const add = admin.getByRole('dialog', { name: 'Lägg till kiosk' });
-  await add.getByLabel('Kod').fill((await digits.textContent())!);
+  await admin.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const add = admin.getByRole('dialog', { name: 'Lägg till enhet' });
+  await add.getByLabel('Siffra 1').click();
+  await admin.keyboard.type((await digits.textContent())!);
+  // Six digits are a kiosk's: named before it is claimed, so it shows that name from the start (AUTH-R20).
+  await expect(add.getByText('Kiosk', { exact: true })).toBeVisible();
   await add.getByLabel('Namn').fill('Kyrksal');
-  await add.getByRole('button', { name: 'Lägg till' }).click();
-  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText('Online');
+  await add.getByRole('button', { name: 'Klar', exact: true }).click();
+  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText(/^Kyrksal\s*Kiosk · Ledig/);
+  await expect(screen.getByTestId('kiosk-name')).toHaveText('Kyrksal');
   const link = (await screen.getByTestId('kiosk-free').getByRole('img', { name: 'Skanna för att presentera' }).getAttribute('data-value'))!;
   await closeAdmin(admin);
   return link;

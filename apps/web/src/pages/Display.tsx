@@ -15,37 +15,46 @@ import { viewerId } from './Watch.tsx';
 // temporary one opens `/display`, shows a code until an operator pairs it,
 // and starts again with a new code when it is let go. Like every output it
 // shows no error or reconnection screen (LIVE-R33): what was there stays.
+// A temporary screen whose code an Admin typed under Lägg till enhet becomes
+// a saved screen (LIVE-R70): it keeps the output's code on the device, and
+// `/display` opens that saved screen from then on.
 // Bound to a session it draws the projector's canvas, as the output window
 // does (Display.razor renders LiveDisplay), from the canvas the server sends.
 
 /** `offset`: the server's clock less this page's, from the moment the canvas came, for a video's `at`. */
 type Shown = { kind: 'idle' } | { kind: 'canvas'; canvas: Canvas | null; offset: number };
 
-const SCREEN_KEY = 'ad-hoc-display-id';
 const POLL_MS = 3000;
 
-/** The id also kept in memory: a TV browser without storage would otherwise make a new screen, and show a new code, on every poll. */
-let screenInMemory: string | null = null;
-
-function keptScreen(): string | null {
-  try {
-    return sessionStorage.getItem(SCREEN_KEY) ?? screenInMemory;
-  } catch {
-    return screenInMemory;
-  }
+/** A value kept in `storage` under `key`, and in memory too: a TV browser without storage would otherwise lose it on every poll. */
+function keeper(storage: () => Storage, key: string) {
+  let inMemory: string | null = null;
+  return {
+    get(): string | null {
+      try {
+        return storage().getItem(key) ?? inMemory;
+      } catch {
+        return inMemory;
+      }
+    },
+    set(value: string | null) {
+      inMemory = value;
+      try {
+        if (value) storage().setItem(key, value);
+        else storage().removeItem(key);
+      } catch {
+        // no storage: a reload starts again
+      }
+    },
+  };
 }
 
-function keepScreen(id: string | null) {
-  screenInMemory = id;
-  try {
-    if (id) sessionStorage.setItem(SCREEN_KEY, id);
-    else sessionStorage.removeItem(SCREEN_KEY);
-  } catch {
-    // no storage: a reload pairs again
-  }
-}
+/** A temporary screen's id, for this tab: else a new screen, and a new code, on every poll. */
+const screenKept = keeper(() => sessionStorage, 'ad-hoc-display-id');
+/** The saved screen this device became (LIVE-R70), its output's code, kept for good. */
+const savedKept = keeper(() => localStorage, 'saved-display-code');
 
-type StartReply = { ok: boolean; body: { id?: string; pin?: string; paired?: boolean } };
+type StartReply = { ok: boolean; body: { id?: string; pin?: string; paired?: boolean; saving?: boolean; saved?: string } };
 
 async function askScreen(body: { id: string | null } | { token: string }): Promise<StartReply> {
   const res = await fetch('/api/screen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -139,13 +148,16 @@ export function Waiting({ testId, children }: { testId: string; children: ReactN
   );
 }
 
-/** A saved screen: online while open; its name while nothing is sent to it. */
-function SavedScreen({ code, name }: { code: string; name: string | null }) {
+/**
+ * A saved screen: online while open; its name while nothing is sent to it. `onGone`, for one kept on the device, in
+ * place of the words that it is gone: an output removed under Fasta utgångar shows a code again.
+ */
+function SavedScreen({ code, name, onGone }: { code: string; name: string | null; onGone?: () => void }) {
   const base = `/api/display/${encodeURIComponent(code)}`;
   const [shown, setShown] = useState<Shown>({ kind: 'idle' });
   const [title, setTitle] = useState(name);
   const [gone, setGone] = useState(false);
-  useEffect(() => follow(base, { shown: setShown, name: (n) => setTitle(n || name), gone: () => setGone(true) }), [base, name]);
+  useEffect(() => follow(base, { shown: setShown, name: (n) => setTitle(n || name), gone: () => (onGone ? onGone() : setGone(true)) }), [base, name, onGone]);
   if (shown.kind === 'canvas' && !gone) return <Slide base={base} shown={shown} />;
   return (
     <Waiting testId="display-idle">
@@ -158,7 +170,7 @@ function SavedScreen({ code, name }: { code: string; name: string | null }) {
 type Temporary = { kind: 'starting' } | { kind: 'code'; id: string; pin: string } | { kind: 'paired'; id: string };
 
 /** A temporary screen (LIVE-R28): a code to type, or the operator's QR token; then the session, until it lets the screen go. */
-function TemporaryScreen({ token, name }: { token: string | null; name: string | null }) {
+function TemporaryScreen({ token, name, onSaved }: { token: string | null; name: string | null; onSaved: (code: string) => void }) {
   const [state, setState] = useState<Temporary>({ kind: 'starting' });
   const [shown, setShown] = useState<Shown>({ kind: 'idle' });
   const [round, setRound] = useState(0);
@@ -172,14 +184,19 @@ function TemporaryScreen({ token, name }: { token: string | null; name: string |
     if (qr) history.replaceState(null, '', name ? `/display?${new URLSearchParams({ name })}` : '/display');
     const ask = async () => {
       try {
-        const res = await (qr ? askWithToken(qr) : askScreen({ id: keptScreen() }));
+        const res = await (qr ? askWithToken(qr) : askScreen({ id: screenKept.get() }));
         const body = res.body;
         qr = null; // a used or wrong token: a code instead
         if (stopped) return;
+        if (res.ok && body.saved) {
+          screenKept.set(null);
+          return onSaved(body.saved);
+        }
         if (res.ok && body.id) {
-          keepScreen(body.id);
+          screenKept.set(body.id);
           if (body.paired) return setState({ kind: 'paired', id: body.id });
-          setState({ kind: 'code', id: body.id, pin: body.pin! });
+          // Typed under Lägg till enhet: no code to show while its output is on its way.
+          setState(body.pin ? { kind: 'code', id: body.id, pin: body.pin } : { kind: 'starting' });
         }
       } catch {
         // the server cannot be reached: what is shown stays, and it asks again
@@ -191,7 +208,7 @@ function TemporaryScreen({ token, name }: { token: string | null; name: string |
       stopped = true;
       clearTimeout(timer);
     };
-  }, [token, name, round]);
+  }, [token, name, round, onSaved]);
 
   const pairedId = state.kind === 'paired' ? state.id : null;
   useEffect(() => {
@@ -199,7 +216,7 @@ function TemporaryScreen({ token, name }: { token: string | null; name: string |
     return follow(`/api/screen/${pairedId}`, {
       shown: setShown,
       gone: () => {
-        keepScreen(null);
+        screenKept.set(null);
         setShown({ kind: 'idle' });
         setState({ kind: 'starting' });
         setRound((r) => r + 1);
@@ -224,7 +241,21 @@ function TemporaryScreen({ token, name }: { token: string | null; name: string |
   );
 }
 
-/** `/display` (spec 04 §5): a click asks for full screen. */
+/** `/display` (spec 04 §5): a click asks for full screen. Without `id` or a QR token, the saved screen this device became, if any. */
 export function Display({ id, name, token }: { id: string | null; name: string | null; token: string | null }) {
-  return <div onClick={askFullScreen}>{id ? <SavedScreen code={id} name={name} /> : <TemporaryScreen token={token} name={name} />}</div>;
+  const [saved, setSaved] = useState(savedKept.get);
+  const onSaved = useCallback((code: string) => {
+    savedKept.set(code);
+    setSaved(code);
+  }, []);
+  const onGone = useCallback(() => {
+    savedKept.set(null);
+    setSaved(null);
+  }, []);
+  let shown: ReactNode;
+  if (id) shown = <SavedScreen code={id} name={name} />;
+  // An operator's QR token pairs this device for a session even if it was saved: it was scanned on purpose (LIVE-R28).
+  else if (saved && !token) shown = <SavedScreen key={saved} code={saved} name={null} onGone={onGone} />;
+  else shown = <TemporaryScreen token={token} name={name} onSaved={onSaved} />;
+  return <div onClick={askFullScreen}>{shown}</div>;
 }

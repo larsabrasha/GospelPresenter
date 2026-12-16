@@ -9,7 +9,7 @@ Steps 2, 3 and 4 are built (Order of work, below). The behaviour is in the spec:
 AUTH-R20 to AUTH-R22, AUTH-A19 to AUTH-A21, PERM-A3), spec 04 the kiosk as an owner (its concept, §11 and §12,
 LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54). The guest mode, planned and not built, is PERM-R12, AUTH-R23, PERM-A4
 and AUTH-A22 in spec 01, and §13, LIVE-R63 to LIVE-R68 and LIVE-A57 to LIVE-A64 in spec 04. One list of devices
-under Fasta utgångar, also planned, is §7b, LIVE-R69 to LIVE-R73 and LIVE-A65 to LIVE-A68 in spec 04.
+under Fasta utgångar, built, is §7b, LIVE-R69 to LIVE-R73 and LIVE-A65 to LIVE-A68 in spec 04.
 
 ## The way chosen: the kiosk presents, the phone controls
 
@@ -44,7 +44,7 @@ from a computer; a kiosk is the main projector where no computer is to stand at 
 slides from a phone. The two go together: a kiosk's session drives saved screens as any session does, switched on
 under Utgångar from the phone.
 
-## Fasta utgångar: one list of devices (planned, not built)
+## Fasta utgångar: one list of devices
 
 Today Fasta utgångar has the saved screens and the kiosks side by side with nothing to tell them apart, and Lägg till
 proposes "Projektor i kyrksalen", which is a kiosk's case. Lars weighed sketches on 2026-12-16 (the design canvas
@@ -58,21 +58,32 @@ what a device is follows the device. Spec 04 has it as §7b, LIVE-R69 to LIVE-R7
   QR code), as today, or the four digits `/display` shows for a temporary screen. Those four now also add a saved
   screen: the page learns its code and keeps it, so the link to open on the TV goes away (old links keep working).
   Then Ansluten and a name. Nothing to choose: most churches have one kiosk at most, and a choice at every device
-  would say the two are as common.
+  would say the two are as common. The boxes are four, and grow to six as a fifth digit is typed; six add at once,
+  four with Lägg till or Enter.
+- **How a TV becomes a saved screen.** The Admin's client makes the output's code and sends it with the four digits
+  (`POST /api/live/screens/save`, ManageRemoteDisplays; a wrong code counts as a temporary screen's does). The
+  server marks the TV's row in `screens` (`save_code`, `save_org`, global schema 19), and the TV, asking every 3 s,
+  is told to wait. The client makes the `displays` row once the device is named (Klar, or the dialog closed, under
+  "Ny enhet"), so the TV shows its name from the start; once the server's index holds that code for that
+  organisation, the TV is told it on every ask (an answer lost on the way is asked for again), keeps it in local
+  storage and opens it as a saved screen; its row in `screens` goes with the day-old ones. Not named within 10
+  minutes, the TV gets a new code. A kiosk is claimed by Klar, under its name, as it reads its name once; the
+  dialog closed before Klar claims nothing, and its six digits stay good. An operator's QR link opened on a saved
+  device pairs it for that session, as on any TV. A saved screen renamed is told its new name at once.
 - **No switch.** A sketch had Kioskläge as a switch on the device's page, as the Apple TV's conference room mode is.
   It cannot be: a kiosk is the desktop app in kiosk mode on a computer of its own, set up from its image, and a
   browser at `/display` cannot become one (Lars, 2026-12-16, chose the kind to follow the device). A screen's page
   says instead that a device that plays the presentation itself has to be a kiosk.
 - **A device's page.** A kiosk's: its name, Kiosk with one line on what it does ("Spelar upp presentationen med ljud
-  och video, och styrs från andra enheter."), Lokal, Skriv ut QR-kod and Koppla från. A screen's: its name and Ta
-  bort enhet.
+  och video, och styrs från andra enheter."), Lokal, Skriv ut QR-kod and Koppla från; Lokal and Skriv ut QR-kod wait
+  for the guest mode. A screen's: its name and Ta bort enhet. A removed screen's TV shows a code again; one opened
+  by an old link says it is gone, as before.
 - **Words.** Enheter and Lägg till enhet, not skärm, projektor or kyrka: a device may be a TV, a projector or
   anything else (Lars, 2026-12-16). Not "värd" either: it is the inner workings, and it gives the kiosk a second
-  name. The page keeps its name, Fasta utgångar.
+  name. The page keeps its name, Utgångar; its group Fasta utgångar is now Enheter.
 
-Open: how a `/display` page that was added keeps its code (local storage on the TV, which a cleared browser loses;
-then it shows a new code and is added again); whether the old Lägg till with a link stays for a TV that cannot type
-or show a code; the texts in English.
+Open: a TV browser that clears its storage loses its code, shows a new one and must be added again; whether a way
+to add by a link comes back for a TV that cannot show a code.
 
 ## The machine
 

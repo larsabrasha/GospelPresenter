@@ -4,7 +4,7 @@ import { schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 18;
+export const GLOBAL_SCHEMA_VERSION = 19;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -263,6 +263,13 @@ const kiosksDdl = [
      expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, kiosk_id TEXT)`,
 ];
 
+/**
+ * Version 19: a TV at `/display` made a saved screen by its four digits (spec 04 LIVE-R70). `save_code` is the
+ * output code the Admin's client gave it, `save_org` the organisation whose `displays` row must hold that code
+ * before the TV is told it; `pin_expires` is then how long the row is waited for.
+ */
+const screenSaveDdl = [`ALTER TABLE screens ADD COLUMN save_code TEXT`, `ALTER TABLE screens ADD COLUMN save_org TEXT`];
+
 const globalDdl = [
   membershipsDdl,
   ...accountDdl,
@@ -278,6 +285,7 @@ const globalDdl = [
   ...feedCalendarsDdl,
   ...sessionSignInDdl,
   ...kiosksDdl,
+  ...screenSaveDdl,
 ];
 
 const globalMigrations: Record<number, string[]> = {
@@ -347,6 +355,8 @@ const globalMigrations: Record<number, string[]> = {
   17: sessionSignInDdl,
   // Kiosks.
   18: kiosksDdl,
+  // A screen saved by its code.
+  19: screenSaveDdl,
 };
 
 /**

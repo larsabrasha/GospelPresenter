@@ -125,7 +125,8 @@ export function syncRoutes(resolve: (c: Context) => Promise<{ caller: Caller; or
       // the client sends the same push again, which changes nothing but must register the codes.
       if (watch && body.mutations.some((m) => DISPLAY_MUTATORS.includes(m.name))) {
         await watch.sync(caller.orgId, org.store.query('SELECT id, code FROM displays') as { id: string; code: string }[]);
-        org.live?.displaysChanged(); // a deleted output, or a new code, disconnects its viewers at once
+        // A deleted output, or a new code, disconnects its viewers at once; a new name reaches them (a TV shows it).
+        org.live?.displaysChanged(body.mutations.some((m) => m.name === 'renameDisplay') ? await watch.orgName(caller.orgId) : undefined);
       }
       if (after > before && body.mutations.some((m) => REMOTE_CONTROL_MUTATORS.includes(m.name))) org.live?.remoteControlChanged();
       return res;

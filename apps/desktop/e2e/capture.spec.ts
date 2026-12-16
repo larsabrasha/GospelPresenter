@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, endPresentation, fromInfo, newSong, openAdmin, openArrangement, openEventOf, openInfo, remoteSwitch, setUpHost, signOut, openStartSearch } from './flows.ts';
+import { addScreen, addSongs, backToSong, closeInfo, createOverlay, createPresentation, createSong, editInfo, endPresentation, fromInfo, newSong, openAdmin, openArrangement, openEventOf, openInfo, remoteSwitch, setUpHost, signOut, openStartSearch } from './flows.ts';
 import { solidPng } from './png.ts';
 import { toneWav } from './wav.ts';
 
@@ -195,21 +195,23 @@ test('capture every page', async () => {
         if ((y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
       }
     });
-  // One screen and one public output, made once, as capture-old-app.mjs makes them in the current app; each on its own
-  // page (Fasta utgångar, Följ med), the fixed outputs' left open.
+  // One public output and one saved screen, made once, as capture-old-app.mjs makes them in the current app; the screen
+  // added by the code a TV's page shows (LIVE-R70), whose link is the code that page keeps. Utgångar left open.
+  let screenCode: string | undefined;
   const makeOutputs = async (p: Page) => {
-    for (const [path, add, name] of [
-      ['/admin/public-outputs', 'Skapa länk', 'Mobiler'],
-      ['/admin/displays', 'Lägg till utgång', 'Kyrksalen'],
-    ] as const) {
-      await p.goto(`${host!.base}${path}`);
-      await closeAdminMenu(p);
-      if (await p.getByRole('listitem', { name }).count()) continue;
-      await p.getByRole('button', { name: add, exact: true }).first().click();
-      await p.getByRole('dialog').last().getByLabel('Namn').fill(name);
-      await p.getByRole('dialog').last().getByRole('button', { name: add === 'Lägg till utgång' ? 'Lägg till' : 'Skapa' }).click();
-      await p.getByRole('dialog', { name }).getByRole('button', { name: 'Stäng' }).click();
+    await p.goto(`${host!.base}/admin/displays`);
+    await closeAdminMenu(p);
+    if (!(await p.getByRole('listitem', { name: 'Mobiler' }).count())) {
+      await p.getByRole('button', { name: 'Skapa länk', exact: true }).click();
+      await p.getByRole('dialog', { name: 'Skapa länk' }).getByLabel('Namn').fill('Mobiler');
+      await p.getByRole('dialog', { name: 'Skapa länk' }).getByRole('button', { name: 'Skapa' }).click();
+      await p.getByRole('dialog', { name: 'Mobiler' }).getByRole('button', { name: 'Stäng' }).click();
     }
+    if (screenCode) return;
+    const tv = await beside(`${host!.base}/display`, 'light', 1280, 720);
+    await addScreen(p, tv, 'Kyrksalen');
+    screenCode = (await tv.evaluate(() => localStorage.getItem('saved-display-code')))!;
+    await tv.close();
   };
   const pages: [string, string, ((p: Page) => Promise<unknown>)?, ((p: Page) => Promise<unknown>)?][] = [
     // The start page's views and Datum, a filter with its dropdown open; Lista chosen, and the dropdown closed after.
@@ -438,12 +440,7 @@ test('capture every page', async () => {
     await page.getByRole('listitem', { name: 'Mobiler' }).getByRole('button', { name: 'Visa QR-kod' }).click();
     const watch = await page.getByRole('dialog').last().getByLabel('Länk').inputValue();
     await page.getByRole('dialog').last().getByRole('button', { name: 'Stäng' }).click();
-    await page.goto(`${host!.base}/admin/displays`);
-    await closeAdminMenu(page);
-    await page.getByRole('button', { name: 'Visa länk' }).first().click();
-    const screen = await page.getByRole('dialog').last().getByLabel('Länk').inputValue();
-    await page.getByRole('dialog').last().getByRole('button', { name: 'Stäng' }).click();
-    return (links = { screen, watch });
+    return (links = { screen: `${host!.base}/display?id=${screenCode}`, watch });
   };
   const local = (url: string) => {
     const u = new URL(url);

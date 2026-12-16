@@ -3,7 +3,7 @@
 // Played by Playwright's Chromium beside the desktop app.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addSongs, createPresentation, createSong, endPresentation, fromInfo, openAdmin, pickItem, setUpHost } from './flows.ts';
+import { addScreen, addSongs, createPresentation, createSong, endPresentation, fromInfo, openAdmin, pickItem, setUpHost } from './flows.ts';
 import { solidPng } from './png.ts';
 
 let host: Desktop | undefined;
@@ -43,35 +43,29 @@ async function typeCode(page: Page, code: string) {
   for (const [i, d] of [...code].entries()) await dialog.getByLabel(`Siffra ${i + 1}`).fill(d);
 }
 
-test('a saved screen is online while its page is open, shows the slide when switched on, and goes off when the page closes (LIVE-A20, A21)', async () => {
+test('a saved screen added by its code is online while its page is open, shows the slide when switched on, and goes off when the page closes (LIVE-A20, A21, A65)', async () => {
   const page = await presenting();
   const origin = new URL(page.url()).origin;
   await openAdmin(page, 'Utgångar');
-  // An empty group is its row that adds one, alone, as iOS's Settings has it; the intro card says what fixed outputs are.
-  await expect(page.getByRole('list', { name: 'Fasta utgångar' }).getByRole('listitem')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Lägg till utgång' })).toBeVisible();
-  // Alone in its card, the row has no hairline above it: the empty list is left out, not drawn as a first child.
-  await expect(page.getByRole('button', { name: 'Lägg till utgång', exact: true })).toHaveCSS('border-top-width', '0px');
-  await expect(page.getByText(/^Projektorer, TV-apparater och datorer som kyrkan har satt upp/)).toBeVisible();
-  await page.getByRole('button', { name: 'Lägg till utgång', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Lägg till utgång' }).getByLabel('Namn').fill('Kyrksal');
-  await page.getByRole('dialog', { name: 'Lägg till utgång' }).getByRole('button', { name: 'Lägg till' }).click();
-  const shown = page.getByRole('dialog', { name: 'Kyrksal' });
-  const url = await shown.getByLabel('Länk').inputValue();
-  expect(url).toMatch(new RegExp(`^${origin}/display\\?id=[a-z2-9]{7}&name=Kyrksal$`));
-  await expect(shown.getByRole('img', { name: 'QR-kod' })).toHaveAttribute('data-value', url);
-  await shown.getByRole('button', { name: 'Stäng' }).click();
-  const row = page.getByRole('list', { name: 'Fasta utgångar' }).getByRole('listitem', { name: 'Kyrksal' });
-  await expect(row).toContainText('Offline');
-  await expect(page.getByText(/^En skärm är en extern enhet/)).toHaveCount(0);
-
-  // The TV opens its link: its name, no code; the admin page shows it online.
-  const screen = await tv(url);
-  await expect(screen.getByTestId('display-idle')).toContainText('Kyrksal');
+  // Empty, Enheter says so above its row that adds one; + in the bar adds one too.
+  const devices = page.getByRole('region', { name: 'Enheter' });
+  await expect(devices.getByText('Inga enheter än')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lägg till enhet', exact: true })).toHaveCount(2);
+  const screen = await tv(`${origin}/display`);
+  await addScreen(page, screen, 'Kyrksal');
+  const row = page.getByRole('list', { name: 'Enheter' }).getByRole('listitem', { name: 'Kyrksal' });
+  // Online and showing nothing: no word under its name, nor a kind (LIVE-R69).
+  await expect(row.getByRole('button')).toHaveAccessibleName('Visa Kyrksal');
+  await expect(row).not.toContainText('Offline');
+  await expect(row).not.toContainText('Kiosk');
   await expect(screen.getByTestId('display-pin')).toHaveCount(0);
-  await expect(row).toContainText('Online', { timeout: 5_000 });
 
-  // Switched on under Utgångar, it shows what the host shows. Back past Fasta utgångar and the admin menu's first page, Sånger.
+  // A reload opens it as Kyrksal, from the code it keeps, at /display with no id.
+  await screen.reload();
+  await expect(screen.getByTestId('display-idle')).toContainText('Kyrksal');
+  await expect(screen).toHaveURL(`${origin}/display`);
+
+  // Switched on under Utgångar, it shows what the host shows. Back past Utgångar and the admin menu's first page, Sånger.
   await page.goBack();
   await page.goBack();
   const outputs = page.getByRole('list', { name: 'Utgångar' });
@@ -90,16 +84,95 @@ test('a saved screen is online while its page is open, shows the slide when swit
   await expect(outputs.getByLabel('Kyrksal')).toBeDisabled();
 });
 
+test("a saved screen's page has Namn and Ta bort enhet, and no Kiosk row; removed, its TV shows a code again (LIVE-A67)", async () => {
+  const page = await presenting();
+  await openAdmin(page, 'Utgångar');
+  const screen = await tv(`${new URL(page.url()).origin}/display`);
+  await addScreen(page, screen, 'Foajén');
+  await page.getByRole('button', { name: 'Visa Foajén' }).click();
+  const device = page.getByRole('dialog', { name: 'Foajén' });
+
+  await expect(device.getByTestId('device-status')).toHaveText('Online');
+  await expect(device.getByLabel('Namn')).toHaveValue('Foajén');
+  await expect(device.getByText('Den behöver vara en kiosk.', { exact: false })).toBeVisible();
+  await expect(device.getByText('Kiosk', { exact: true })).toHaveCount(0);
+  await device.getByRole('button', { name: 'Ta bort enhet' }).click();
+  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+
+  await expect(page.getByRole('list', { name: 'Enheter' })).toHaveCount(0);
+  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{4}$/, { timeout: 10_000 });
+});
+
+test('a wrong code under Lägg till enhet says so and empties the boxes (LIVE-A68)', async () => {
+  const page = await presenting();
+  await openAdmin(page, 'Utgångar');
+  const screen = await tv(`${new URL(page.url()).origin}/display`);
+  const code = (await screen.getByTestId('display-pin').textContent())!;
+  await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
+
+  for (const [i, d] of [...(code === '1000' ? '1001' : '1000')].entries()) await dialog.getByLabel(`Siffra ${i + 1}`).fill(d);
+  await dialog.getByRole('button', { name: 'Lägg till', exact: true }).click();
+
+  await expect(dialog.getByRole('alert')).toHaveText('Ogiltig eller utgången kod');
+  await expect(dialog.getByLabel('Siffra 1')).toHaveValue('');
+  await expect(dialog.getByLabel('Siffra 4')).toHaveValue('');
+});
+
+test('the code boxes grow to six past four, and shrink back with Backspace keeping the focus (LIVE-R69)', async () => {
+  const page = await presenting();
+  await openAdmin(page, 'Utgångar');
+  await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
+  await dialog.getByLabel('Siffra 1').click();
+
+  await page.keyboard.type('12345');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('9');
+
+  await expect(dialog.getByLabel('Siffra 6')).toHaveCount(0);
+  await expect(dialog.getByLabel('Siffra 4')).toHaveValue('9');
+});
+
+test('a digit typed into a clicked full box replaces it, and the code is sent only when every box is filled (LIVE-R69)', async () => {
+  const page = await presenting();
+  await openAdmin(page, 'Utgångar');
+  await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
+  const add = dialog.getByRole('button', { name: 'Lägg till', exact: true });
+  await dialog.getByLabel('Siffra 1').click();
+  await page.keyboard.type('4812');
+
+  await dialog.getByLabel('Siffra 4').click();
+  await page.keyboard.type('7');
+  await expect(dialog.getByLabel('Siffra 5')).toHaveCount(0);
+  await expect(dialog.getByLabel('Siffra 4')).toHaveValue('7');
+  await dialog.getByLabel('Siffra 2').fill('');
+
+  await expect(add).toBeDisabled();
+});
+
+test("a device saved as a screen pairs for a session all the same when an operator's QR link is opened on it (LIVE-A18)", async () => {
+  const page = await presenting();
+  await openAdmin(page, 'Utgångar');
+  const screen = await tv(`${new URL(page.url()).origin}/display`);
+  await addScreen(page, screen, 'Kyrksal');
+  await page.goBack();
+  await page.goBack();
+  await fromInfo(page, 'Anslut tillfällig utgång');
+  const qr = page.getByRole('dialog', { name: 'Anslut tillfällig utgång' }).getByRole('img', { name: 'QR-kod för att ansluta en skärm' });
+
+  await screen.goto((await qr.getAttribute('data-value'))!);
+
+  await expect(screen.getByTestId('output').getByTestId('slide-text')).toHaveText('A ett', { timeout: 10_000 });
+});
+
 test('a saved screen whose session ended draws black, and its name again once its page is opened anew (Display.razor)', async () => {
   const page = await presenting();
   await openAdmin(page, 'Utgångar');
-  await page.getByRole('button', { name: 'Lägg till utgång', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Lägg till utgång' }).getByLabel('Namn').fill('Kyrksal');
-  await page.getByRole('dialog', { name: 'Lägg till utgång' }).getByRole('button', { name: 'Lägg till' }).click();
-  const url = await page.getByRole('dialog', { name: 'Kyrksal' }).getByLabel('Länk').inputValue();
-  await page.getByRole('dialog', { name: 'Kyrksal' }).getByRole('button', { name: 'Stäng' }).click();
-  const screen = await tv(url);
-  await expect(page.getByRole('list', { name: 'Fasta utgångar' }).getByRole('listitem', { name: 'Kyrksal' })).toContainText('Online', { timeout: 5_000 });
+  const screen = await tv(`${new URL(page.url()).origin}/display`);
+  await addScreen(page, screen, 'Kyrksal');
   await page.goBack();
   await page.goBack();
   await page.getByRole('list', { name: 'Utgångar' }).getByLabel('Kyrksal').check();

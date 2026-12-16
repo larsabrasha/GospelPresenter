@@ -3,7 +3,7 @@
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { type Desktop, launch, MUTED, testPort } from './apps.ts';
-import { addSongs, closeAdmin, createPresentation, createSong, createUser, endPresentation, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { addScreen, addSongs, closeAdmin, createPresentation, createSong, createUser, endPresentation, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 import { solidPng } from './png.ts';
 
 let host: Desktop | undefined;
@@ -24,12 +24,11 @@ async function viewer(url: string): Promise<Page> {
   return page;
 }
 
-/** Makes a saved screen or a public output, on Utgångar, and returns its link. */
-async function newOutput(page: Page, kind: 'screen' | 'public', name: string): Promise<string> {
-  const title = kind === 'screen' ? 'Lägg till utgång' : 'Skapa länk';
-  await page.getByRole('button', { name: title, exact: true }).click();
-  await page.getByRole('dialog', { name: title }).getByLabel('Namn').fill(name);
-  await page.getByRole('dialog', { name: title }).getByRole('button', { name: kind === 'screen' ? 'Lägg till' : 'Skapa' }).click();
+/** Makes a public output, on Utgångar, and returns its link. */
+async function newOutput(page: Page, name: string): Promise<string> {
+  await page.getByRole('button', { name: 'Skapa länk', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Skapa länk' }).getByLabel('Namn').fill(name);
+  await page.getByRole('dialog', { name: 'Skapa länk' }).getByRole('button', { name: 'Skapa' }).click();
   const shown = page.getByRole('dialog', { name });
   const url = await shown.getByLabel('Länk').inputValue();
   await shown.getByRole('button', { name: 'Stäng' }).click();
@@ -77,9 +76,9 @@ test('a Sunday: a song, a reading and a picture are presented on the projector, 
 
   // The church's outputs: a TV in the hall, and a public output for the phones.
   await openAdmin(page, 'Utgångar');
-  const tvUrl = await newOutput(page, 'screen', 'Kyrksal');
-  await openAdmin(page, 'Utgångar');
-  const watchUrl = await newOutput(page, 'public', 'Mobilerna');
+  const tv = await viewer(`${new URL(page.url()).origin}/display`);
+  await addScreen(page, tv, 'Kyrksal');
+  const watchUrl = await newOutput(page, 'Mobilerna');
   await closeAdmin(page);
 
   // The running order.
@@ -89,8 +88,6 @@ test('a Sunday: a song, a reading and a picture are presented on the projector, 
   await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveText([/Amazing Grace/, /Johannes 3:16/, /Välkommen\.png/]);
 
   // The service: the TV and a phone are on before it starts; the projector opens with it.
-  const tv = await viewer(tvUrl);
-  await expect(tv.getByTestId('display-idle')).toContainText('Kyrksal');
   const phone = await viewer(watchUrl);
   await expect(phone.getByTestId('watch-waiting')).toBeVisible();
   await page.getByRole('button', { name: 'Starta presentation' }).click();

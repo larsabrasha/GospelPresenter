@@ -229,6 +229,8 @@ import {
   createDisplay,
   newDisplayCodeArgs,
   newDisplayCode,
+  renameDisplayArgs,
+  renameDisplay,
   deleteDisplayArgs,
   deleteDisplay,
 } from './displays.ts';
@@ -356,6 +358,7 @@ export const mutators = {
   deleteOverlay: m(deleteOverlayArgs, deleteOverlay),
   createDisplay: m(createDisplayArgs, createDisplay),
   newDisplayCode: m(newDisplayCodeArgs, newDisplayCode),
+  renameDisplay: m(renameDisplayArgs, renameDisplay),
   deleteDisplay: m(deleteDisplayArgs, deleteDisplay),
   createEvent: m(createEventArgs, createEvent),
   updateEvent: m(updateEventArgs, updateEvent),

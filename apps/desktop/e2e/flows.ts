@@ -77,6 +77,25 @@ export async function closeAdmin(page: Page) {
   await expect(dialog).toHaveCount(0);
 }
 
+/**
+ * A saved screen added under Lägg till enhet on Utgångar, which is open (spec 04 §7b, LIVE-R70): `tv` shows its code at
+ * /display, typed here and named `name`; the TV then opens as that screen, its name on it.
+ */
+export async function addScreen(page: Page, tv: Page, name: string) {
+  const pin = tv.getByTestId('display-pin');
+  await expect(pin).toHaveText(/^\d{4}$/);
+  const code = (await pin.textContent())!;
+  await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
+  for (const [i, d] of [...code].entries()) await dialog.getByLabel(`Siffra ${i + 1}`).fill(d);
+  await dialog.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await expect(dialog.getByText('Ansluten', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Namn').fill(name);
+  await dialog.getByRole('button', { name: 'Klar', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(tv.getByTestId('display-idle')).toContainText(name, { timeout: 10_000 });
+}
+
 /** The start page, the presentations: the logo in the bar, or in a presentation the way back; under Inställningar when that is open. */
 export async function openPresentations(page: Page) {
   await closeAdmin(page);

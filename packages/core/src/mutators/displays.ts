@@ -34,6 +34,13 @@ export async function newDisplayCode(tx: Tx, a: z.output<typeof newDisplayCodeAr
   await tx.update(displays).set({ code: a.code }).where(eq(displays.id, a.id));
 }
 
+export const renameDisplayArgs = z.object({ id, name });
+/** A device's Namn under Fasta utgångar (spec 04 §7b, LIVE-R73), or a public output's. A no-op if it is gone. */
+export async function renameDisplay(tx: Tx, a: z.output<typeof renameDisplayArgs>, ctx: MutatorCtx) {
+  requirePermission(ctx, 'ManageRemoteDisplays');
+  await tx.update(displays).set({ name: a.name }).where(eq(displays.id, a.id));
+}
+
 export const deleteDisplayArgs = z.object({ id });
 /** No trash (spec 04 §7). A no-op if it is gone. */
 export async function deleteDisplay(tx: Tx, a: z.output<typeof deleteDisplayArgs>, ctx: MutatorCtx) {

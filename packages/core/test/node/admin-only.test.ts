@@ -31,6 +31,7 @@ describe('admin-only changes', () => {
   it.each([
     ['createDisplay', { id: 'd2', name: 'Kör', code: 'hjkmnpq', kind: 'public' }],
     ['newDisplayCode', { id: 'd1', code: 'hjkmnpq' }],
+    ['renameDisplay', { id: 'd1', name: 'Foajén' }],
     ['deleteDisplay', { id: 'd1' }],
     ['createRoom', { id: 'r2', name: 'Lillsalen', at: 2 }],
     ['renameRoom', { id: 'r1', name: 'Salen', at: 2 }],
@@ -51,6 +52,7 @@ describe('admin-only changes', () => {
 
   it.each([
     ['newDisplayCode', { id: 'd1', code: 'hjkmnpq' }, [], "SELECT code FROM displays WHERE id = 'd1'", [['hjkmnpq']]],
+    ['renameDisplay', { id: 'd1', name: 'Foajén' }, [], "SELECT name FROM displays WHERE id = 'd1'", [['Foajén']]],
     ['deleteDisplay', { id: 'd1' }, [], 'SELECT count(*) FROM displays', [[0]]],
     ['renameRoom', { id: 'r1', name: 'Salen', at: 2 }, [], "SELECT name FROM rooms WHERE id = 'r1'", [['Salen']]],
     ['updateCalendar', { id: 'c2', name: 'Samlingar', at: 2 }, [], "SELECT name FROM calendars WHERE id = 'c2'", [['Samlingar']]],

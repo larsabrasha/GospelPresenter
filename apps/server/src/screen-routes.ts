@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono';
-import { can, SCREEN_ID, SCREEN_PIN, SCREEN_TOKEN, type LiveScreen } from '@gp/core';
+import { can, DISPLAY_CODE, SCREEN_ID, SCREEN_PIN, SCREEN_TOKEN, type LiveScreen } from '@gp/core';
 import type { Org } from './app.ts';
 import type { Caller } from './auth/index.ts';
 import { addressPrefix, THROTTLE, tooManyAttempts, type Accounts } from './global/index.ts';
@@ -7,7 +7,8 @@ import type { ScreenRegistry } from './screens.ts';
 
 // Pairing a temporary screen (spec 04 §5, §8; LIVE-R28). The TV asks for its
 // code anonymously; an operator who may present pairs it, by that code or by
-// a QR token the TV opens, for one live session.
+// a QR token the TV opens, for one live session. An Admin may instead save it,
+// by the same code, as one of the organisation's devices (§7b, LIVE-R70).
 
 interface Deps {
   screens: ScreenRegistry;
@@ -69,28 +70,50 @@ export function screenPairRoutes(resolve: (c: Context) => Promise<{ caller: Call
   const drop = (org: LiveOrg, id: string) => org.queue.run(async () => org.live.dropScreen(id));
   const sessionOf = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 100 ? v : null);
 
+  /**
+   * A typed code, tried by `attempt` unless the caller is locked out. Twenty wrong guesses lock the address (shared with
+   * setup tokens and device pairing codes), and the user and the organisation too: a code is four digits and any
+   * organisation's, so one with many addresses is held back as well. A Response when locked or wrong.
+   */
+  const guessed = async <T>(c: Context, caller: Caller, attempt: () => Promise<T | null>): Promise<T | Response> => {
+    const keys = [`address:${deps.clientAddress(c)}`, `screen-pin-user:${caller.ctx.userId}`, `screen-pin-org:${caller.orgId}`];
+    const locked = await deps.accounts.throttle.lockedUntil(keys);
+    if (locked) return tooManyAttempts(locked, deps.accounts.now());
+    const got = await attempt();
+    if (got !== null) return got;
+    await deps.accounts.throttle.fail(keys, THROTTLE.address);
+    return c.json({ error: 'pin-invalid' }, 400);
+  };
+
   app.post('/api/live/screens/claim', async (c) => {
     const r = await withOrg(c);
     if (r instanceof Response) return r;
     const a = ((await c.req.json().catch(() => null)) ?? {}) as { pin?: unknown; sessionId?: unknown };
     const sessionId = sessionOf(a.sessionId);
     if (typeof a.pin !== 'string' || !SCREEN_PIN.test(a.pin) || !sessionId) return c.json({ error: 'invalid-request' }, 400);
-    // Twenty wrong guesses lock the address (shared with setup tokens and device pairing codes), and the user and the
-    // organisation too: a code is four digits and any organisation's, so one with many addresses is held back as well.
-    const keys = [`address:${deps.clientAddress(c)}`, `screen-pin-user:${r.caller.ctx.userId}`, `screen-pin-org:${r.caller.orgId}`];
-    const locked = await deps.accounts.throttle.lockedUntil(keys);
-    if (locked) return tooManyAttempts(locked, deps.accounts.now());
-    const id = await deps.screens.claimPin(a.pin, r.caller.orgId);
-    if (!id) {
-      await deps.accounts.throttle.fail(keys, THROTTLE.address);
-      return c.json({ error: 'pin-invalid' }, 400);
-    }
+    const pin = a.pin;
+    const id = await guessed(c, r.caller, () => deps.screens.claimPin(pin, r.caller.orgId));
+    if (id instanceof Response) return id;
     const screen = await add(r, id, sessionId);
     if (!screen) {
       await drop(r.org, id);
       return c.json({ error: 'not-live' }, 409);
     }
     return c.json({ screen } satisfies { screen: LiveScreen });
+  });
+
+  // Lägg till enhet with the four digits a TV at /display shows (spec 04 LIVE-R70): the TV becomes the saved screen
+  // `code`, whose `displays` row the Admin's client makes next. No live session needed, as a saved screen is the
+  // organisation's; a wrong code counts as a temporary screen's does.
+  app.post('/api/live/screens/save', async (c) => {
+    const r = await resolve(c);
+    if (r instanceof Response) return r;
+    if (!can(r.caller.ctx.role, 'ManageRemoteDisplays')) return c.json({ error: 'forbidden' }, 403);
+    const a = ((await c.req.json().catch(() => null)) ?? {}) as { pin?: unknown; code?: unknown };
+    const { pin, code } = a;
+    if (typeof pin !== 'string' || !SCREEN_PIN.test(pin) || typeof code !== 'string' || !DISPLAY_CODE.test(code)) return c.json({ error: 'invalid-request' }, 400);
+    const saved = await guessed(c, r.caller, async () => ((await deps.screens.savePin(pin, r.caller.orgId, code)) ? true : null));
+    return saved instanceof Response ? saved : c.json({ ok: true });
   });
 
   app.post('/api/live/screens/token', async (c) => {
