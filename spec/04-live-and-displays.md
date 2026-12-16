@@ -314,6 +314,22 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
   regenerate immediately disconnect viewers and unbind the old code.
 - URLs are built against the *server* address even on a device host.
 
+### 7b. Fasta utgångar: Enheter (new in 2.0; planned, not built)
+Lars, 2026-12-16 (docs/kiosk.md, "Fasta utgångar: one list of devices"): the saved screens and the kiosks are one
+list, and what a device is follows the device, never a choice (LIVE-R69 to LIVE-R73).
+- Group **Enheter**: one row per saved screen and kiosk, an icon of a screen and the name; under the name a kiosk
+  says "Kiosk · Ledig", "Kiosk · Visar {presentation}" or "Kiosk · Offline", a saved screen what it shows
+  ("{presentation}") or "Offline", with no word for its kind. Last row and a + in the bar: **Lägg till enhet**.
+  Empty: "Inga enheter än", "Lägg till det som ska visa presentationen.", **Lägg till enhet**.
+- **Lägg till enhet**: "Skriv koden från enheten", one box per digit (four or six), and "Öppna {server}/display på enheten som ska visa
+  presentationen. Där syns en kod." A kiosk's six digits, or a scan of its QR code, add a kiosk; the four digits
+  `/display` shows add a saved screen. Then **Ansluten**, a picture of the screen, "Enheten visar samma bild som den
+  som presenterar." for a screen, and **Namn**; a screen's page also says "Ska enheten spela upp presentationen
+  själv? Den behöver vara en kiosk." Wrong or expired: "Ogiltig eller utgången kod", boxes cleared.
+- **A device's page** (tapping its row): a picture, Online or Offline, **Namn**. A kiosk adds the row **Kiosk** with
+  "Spelar upp presentationen med ljud och video, och styrs från andra enheter.", **Lokal** (planned, LIVE-R64),
+  **Skriv ut QR-kod** (LIVE-R66) and **Koppla från** (spec 01, AUTH-R22). A saved screen: **Ta bort enhet**.
+
 ### 8. Pairing dialog — "Anslut tillfällig skärm" (web only)
 `GospelPresenter/GospelPresenter.Shared/Components/Presentations/PairingCodeDialog.razor`
 - **Skanna QR-koden**: QR of `{server}/display?token={token}`; token single-use, valid 10 min,
@@ -692,6 +708,26 @@ phone helps on a Sunday, with no account; simple before clever, and people trust
   LIVE-R56), to its kiosk's session and its presentation only. The hub refuses it `open` of any other
   presentation and every command after the kiosk has gone free. Its data come from its own pull (spec 01, PERM-R12).
 
+**Fasta utgångar: one list of devices** (planned, not built; §7b; Lars, 2026-12-16: what a device is follows the
+device, as a HomePod is a HomePod; most churches have one kiosk at most, so adding asks nothing)
+- **LIVE-R69** Fasta utgångar lists the saved screens and the kiosks together under Enheter, in the order they were
+  added. Only a kiosk's row names its kind ("Kiosk · …"); a saved screen's says what it shows or Offline. The
+  public outputs are not in it (Följ med).
+- **LIVE-R70** Lägg till enhet (ManageRemoteDisplays) takes the code a device shows. Six digits, or the kiosk's QR
+  code, claim a kiosk as AUTH-R20 does (spec 01). Four digits from `/display` without `id` add a saved screen: the
+  server makes the `displays` row of kind `screen` and tells that page its code, and the page keeps it on the device
+  and opens as `/display?id={code}` from then on. A wrong or expired code counts as a temporary screen's does
+  (LIVE-R28). There is no choice of kind and no switch between kinds: a kiosk is the desktop app in kiosk mode on a
+  computer of its own (§11), which a browser cannot become.
+- **LIVE-R71** A saved screen's link (`/display?id={code}&name={name}`) keeps working for the screens added with
+  it; Fasta utgångar no longer hands out new links.
+- **LIVE-R72** Adding a saved screen asks only for its name; it shows the session it is switched on for under
+  Utgångar (§1), as a saved screen does today. A screen's page says, under the name, that a device presenting by itself has to
+  be a kiosk; it offers no way to make it one.
+- **LIVE-R73** A device's page holds what that kind has: a kiosk its name, Lokal (LIVE-R64), Skriv ut QR-kod
+  (LIVE-R66) and Koppla från (AUTH-R22), a saved screen its name and Ta bort enhet (§7, asked first). The word
+  "värd" is not used for either (Lars, 2026-12-16).
+
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
   every surface showing that session without polling: projector windows, paired screens, LivePanels,
@@ -915,6 +951,15 @@ P's event in that room at 11:00 to 12:00 today.
   that address gets no digits for a minute, and phone B on another address still comes in with the right digits.
 - **LIVE-A64** Given Q presenting on Kyrksal, opened by a member and not planned in the room, When someone not
   signed in opens the printed QR code, Then the page says "Inget planerat här just nu" and Kyrksal shows no digits.
+- **LIVE-A65** (planned) Given a TV at `/display` showing 4821, When an Admin types 4821 under Lägg till enhet and
+  names it Foajén, Then Foajén is listed under Enheter without a kind, and after a reload the TV opens as Foajén.
+- **LIVE-A66** (planned) Given a free kiosk showing 482715, When an Admin types 482715 under Lägg till enhet and names
+  it Kyrksal, Then the kiosk gets its token and Kyrksal is listed as "Kiosk · Ledig".
+- **LIVE-A67** (planned) Given Foajén and Kyrksal under Enheter, When the Admin opens Foajén, Then the page has Namn
+  and Ta bort enhet and no Kiosk row; When the Admin opens Kyrksal, Then it has Kiosk, Lokal, Skriv ut QR-kod and
+  Koppla från.
+- **LIVE-A68** (planned) Given a code that expired, When it is typed under Lägg till enhet, Then "Ogiltig eller
+  utgången kod" shows and the boxes are cleared.
 
 ## Implementation artefacts
 

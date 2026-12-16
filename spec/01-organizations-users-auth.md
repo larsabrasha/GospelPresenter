@@ -709,7 +709,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 - **AUTH-R20** Adding a kiosk. A kiosk with no token asks the server for a code, unauthenticated: six digits and a
   QR token of 32 random bytes (base64url; the QR code links to `/kiosks/add?qr={qr}`), both single use and valid 10 minutes, renewed while shown, and it asks
   every 2 s whether it was added. Handing out codes counts against the address as a temporary screen's do
-  (spec 04, LIVE-R28). An Admin (ManageRemoteDisplays) claims it by scanning the QR code or typing the digits,
+  (spec 04, LIVE-R28). An Admin (ManageRemoteDisplays) claims it by scanning the QR code or typing the digits
+  (planned: under Lägg till enhet, with a saved screen's code, spec 04 LIVE-R70),
   signed in, and names it; the kiosk's next ask gets its token, once. Claiming needs a sign-in of the Admin's own
   from the last 10 minutes, as making an Admin does (`reauth-required` otherwise; Lars, 2026-12-15): a kiosk's token
   outlives every session, so a stolen session must not be able to leave one behind that survives Logga ut överallt. A wrong code counts against the address,

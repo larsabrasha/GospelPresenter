@@ -8,7 +8,8 @@ threshold low enough that anyone who helps on a Sunday can do it with the phone 
 Steps 2, 3 and 4 are built (Order of work, below). The behaviour is in the spec: spec 01 has the kiosk as a device (its concept, PERM-R11,
 AUTH-R20 to AUTH-R22, AUTH-A19 to AUTH-A21, PERM-A3), spec 04 the kiosk as an owner (its concept, §11 and §12,
 LIVE-R53 to LIVE-R60, LIVE-A47 to LIVE-A54). The guest mode, planned and not built, is PERM-R12, AUTH-R23, PERM-A4
-and AUTH-A22 in spec 01, and §13, LIVE-R63 to LIVE-R68 and LIVE-A57 to LIVE-A64 in spec 04.
+and AUTH-A22 in spec 01, and §13, LIVE-R63 to LIVE-R68 and LIVE-A57 to LIVE-A64 in spec 04. One list of devices
+under Fasta utgångar, also planned, is §7b, LIVE-R69 to LIVE-R73 and LIVE-A65 to LIVE-A68 in spec 04.
 
 ## The way chosen: the kiosk presents, the phone controls
 
@@ -22,6 +23,56 @@ Two ways were weighed (Lars, 2026-12-15, chose the second):
   its real certificate, never to a LAN address. Remote control already does most of what the phone needs (the
   controller's live page: parts, black, audio and video). New: the kiosk's identity, the kiosk mode, a command that
   opens a presentation, and ending from the phone.
+
+## A kiosk and the other outputs
+
+What tells them apart is who owns the session (Lars asked, 2026-12-16).
+
+- **The other outputs follow a session someone else owns:** an output window on a second screen, a saved screen
+  (`/display`, a TV in the foyer, [live.md](live.md)) and a public viewer (`/watch/{code}`). The computer or phone
+  that presents is the session; the output shows what it is sent. A locked phone, a call or a flat battery there
+  freezes the picture everywhere. A saved screen plays no sound and shows a video muted, so it cannot be the main
+  output of a service with music or a clip. Any browser becomes one with a code.
+- **A kiosk owns its session itself:** the computer at the projector is the session, and phones are remote
+  controls. It is the primary output, so it plays audio and video with their sound, and the picture stays whatever
+  happens to a phone: the next person takes over. It has an identity of its own (its token, the role `kiosk`),
+  keeps the organisation's data on the device, starts when the power comes on and shows its QR code while free.
+  It is a computer of its own, set up for it (The machine, below).
+
+In practice: a saved screen is the extra screen (the foyer, a stage monitor, another room) while someone presents
+from a computer; a kiosk is the main projector where no computer is to stand at the desk and anyone may run the
+slides from a phone. The two go together: a kiosk's session drives saved screens as any session does, switched on
+under Utgångar from the phone.
+
+## Fasta utgångar: one list of devices (planned, not built)
+
+Today Fasta utgångar has the saved screens and the kiosks side by side with nothing to tell them apart, and Lägg till
+proposes "Projektor i kyrksalen", which is a kiosk's case. Lars weighed sketches on 2026-12-16 (the design canvas
+"Utgångar: kiosk och skärm", boards G1 and G2) and chose the way Apple sets up an Apple TV: adding asks nothing, and
+what a device is follows the device. Spec 04 has it as §7b, LIVE-R69 to LIVE-R73 and LIVE-A65 to LIVE-A68.
+
+- **One list, Enheter.** The saved screens and the kiosks are one group, Enheter, with Lägg till enhet as its last
+  row and a + in the bar. Only a kiosk's row names its kind, "Kiosk · Ledig"; a screen's row says what it shows, as
+  most devices are screens and the word would say nothing. The public outputs stay apart, under Följ med.
+- **Adding by the device's code.** Lägg till enhet asks for the code the device shows: a kiosk's six digits (or its
+  QR code), as today, or the four digits `/display` shows for a temporary screen. Those four now also add a saved
+  screen: the page learns its code and keeps it, so the link to open on the TV goes away (old links keep working).
+  Then Ansluten and a name. Nothing to choose: most churches have one kiosk at most, and a choice at every device
+  would say the two are as common.
+- **No switch.** A sketch had Kioskläge as a switch on the device's page, as the Apple TV's conference room mode is.
+  It cannot be: a kiosk is the desktop app in kiosk mode on a computer of its own, set up from its image, and a
+  browser at `/display` cannot become one (Lars, 2026-12-16, chose the kind to follow the device). A screen's page
+  says instead that a device that plays the presentation itself has to be a kiosk.
+- **A device's page.** A kiosk's: its name, Kiosk with one line on what it does ("Spelar upp presentationen med ljud
+  och video, och styrs från andra enheter."), Lokal, Skriv ut QR-kod and Koppla från. A screen's: its name and Ta
+  bort enhet.
+- **Words.** Enheter and Lägg till enhet, not skärm, projektor or kyrka: a device may be a TV, a projector or
+  anything else (Lars, 2026-12-16). Not "värd" either: it is the inner workings, and it gives the kiosk a second
+  name. The page keeps its name, Fasta utgångar.
+
+Open: how a `/display` page that was added keeps its code (local storage on the TV, which a cleared browser loses;
+then it shows a new code and is added again); whether the old Lägg till with a link stays for a TV that cannot type
+or show a code; the texts in English.
 
 ## The machine
 
