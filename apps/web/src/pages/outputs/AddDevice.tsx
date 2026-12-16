@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { KioskRow } from '@gp/core';
-import { api } from '../../auth/api.ts';
+import { api, type ApiResult } from '../../auth/api.ts';
 import { errorText } from '../../auth/errors.ts';
 import { useDb } from '../../db/react.tsx';
 import { newId } from '../../ids.ts';
@@ -16,7 +16,7 @@ import { DevicePicture, nameMax, type Device } from './DeviceDialog.tsx';
 import { randomDisplayCode } from './displayCodes.ts';
 
 // Lägg till enhet (spec 04 §7b, LIVE-R70): the code the device shows, then its name. What it becomes follows the code,
-// never a choice: six digits are a kiosk's (spec 01 AUTH-R20), four a TV's at /display, which becomes a saved screen.
+// never a choice: six digits a kiosk shows (spec 01 AUTH-R20), or a TV at /display, which becomes a saved screen.
 // Each is made once it is named (Klar), so the device shows that name from the start: a kiosk reads its name once,
 // as it collects its token, and a TV as it opens. A kiosk's digits are checked first, so a wrong code is said at once.
 // Esc or ✕ cancel where one stands (Lars, 2026-12-16): before Klar nothing is added, and a TV held for the dialog is
@@ -50,25 +50,35 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
     setCode('');
   };
 
+  /**
+   * The six digits: a TV's at /display first, held for the output this dialog makes and then told its code; else a
+   * kiosk's, checked and claimed once named (LIVE-R70). The server never hands out a code both show at once, so the
+   * order only says which is asked first; a wrong code is said by both, and counts with each.
+   */
+  const ask = async (typed: string, output: string): Promise<{ kind: 'screen' | 'kiosk'; res: ApiResult<unknown> } | null> => {
+    const screen = await api('POST', '/api/live/screens/save', { pin: typed, code: output }).catch(() => null);
+    if (!screen) return null;
+    if (screen.error !== 'pin-invalid') return { kind: 'screen', res: screen };
+    const kiosk = await api('POST', '/api/kiosks/check', { code: typed }).catch(() => null);
+    return kiosk && { kind: 'kiosk', res: kiosk };
+  };
+
   const submit = async (typed: string) => {
     if (busy) return;
     setError(null);
     setBusy(true);
-    // Six digits: a kiosk's, checked by the server and claimed once named. Four: the TV waits for the output this
-    // dialog makes, and is then told its code (LIVE-R70).
-    const kiosk = typed.length === 6;
     const output = randomDisplayCode();
-    const r = await (kiosk ? api('POST', '/api/kiosks/check', { code: typed }) : api('POST', '/api/live/screens/save', { pin: typed, code: output })).catch(() => null);
+    const r = await ask(typed, output);
     setBusy(false);
-    // Closed while the four digits were on their way: the TV held for nothing is let go.
+    // Closed while the digits were on their way: a TV held for nothing is let go.
     if (closed.current) {
-      if (!kiosk && r && !r.error) release(output);
+      if (r?.kind === 'screen' && !r.res.error) release(output);
       return;
     }
     if (!r) setError(t('auth.offline'));
-    else if (r.error === 'pin-invalid' || r.error === 'pair-code-invalid') wrongCode();
-    else if (r.error) setError(errorText(r));
-    else setAdded(kiosk ? { kind: 'kiosk', digits: typed } : { kind: 'screen', output });
+    else if (r.res.error === 'pin-invalid' || r.res.error === 'pair-code-invalid') wrongCode();
+    else if (r.res.error) setError(errorText(r.res));
+    else setAdded(r.kind === 'kiosk' ? { kind: 'kiosk', digits: typed } : { kind: 'screen', output });
   };
 
   /** The kiosk claimed under its name (AUTH-R20); null when it was refused, which is shown, in the dialog while it is open. */
@@ -142,11 +152,11 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if ([4, 6].includes(code.length)) void submit(code);
+            if (code) void submit(code);
           }}
         >
           <p className="text-center font-semibold">{t('outputs.code')}</p>
-          <CodeBoxes key={wrong} lengths={[4, 6]} label={t('outputs.code')} onDigits={setCode} onComplete={(c) => void submit(c)} />
+          <CodeBoxes key={wrong} label={t('outputs.code')} onDigits={setCode} onComplete={(c) => void submit(c)} />
           {(wrong > 0 || error) && (
             <p className="text-sm text-center text-red-500 dark:text-red-400" role="alert">
               {error ?? t('pairScreen.wrong')}
@@ -157,7 +167,7 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
             <AppButton variant="cancel" onClick={cancel}>
               {t('common.cancel')}
             </AppButton>
-            <AppButton type="submit" disabled={![4, 6].includes(code.length)} loading={busy}>
+            <AppButton type="submit" disabled={!code} loading={busy}>
               {t('screens.add')}
             </AppButton>
           </DialogButtons>

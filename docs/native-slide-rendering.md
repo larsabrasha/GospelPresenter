@@ -30,7 +30,7 @@ anything else without a browser later.
 
 A Pi behind a TV in the entrance or by the stage, showing the songs' texts: a screen, not a host. It is a paired
 screen as any TV is today (docs/live.md, LIVE-R28): it opens `/display` of the desktop host or the cloud, shows a
-four-digit code, an operator pairs it, and it follows what is presented. A paired screen never plays sound.
+six-digit code, an operator pairs it, and it follows what is presented. A paired screen never plays sound.
 
 - **Today, with no code**: an image of Raspberry Pi OS Lite with a minimal compositor (cage) and Chromium in kiosk
   mode on `/display`; the network and the host's address set in Raspberry Pi Imager before the card is written. A Pi 4

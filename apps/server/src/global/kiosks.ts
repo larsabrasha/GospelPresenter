@@ -55,6 +55,8 @@ export class KioskService {
     const expiresAt = now + KIOSK_LIMITS.codeMs;
     for (let attempt = 0; attempt < 20; attempt++) {
       const code = newDigits(6);
+      // Nor one a TV at /display shows: Lägg till enhet takes either by its six digits (spec 04 LIVE-R70).
+      if ((await this.sql.all('SELECT 1 FROM screens WHERE pin = ? AND pin_expires > ?', [code, now])).length) continue;
       const qr = newSecret('');
       // An expired code still in a row gives way; a code another kiosk took meanwhile makes the batch fail on the
       // unique code, and another is tried.

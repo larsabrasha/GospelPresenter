@@ -1,5 +1,5 @@
 import { DISPLAY_CODE, SCREEN_ID, SCREEN_PAIRING_MS, SCREEN_PIN, SCREEN_TOKEN } from '@gp/core';
-import { b64url } from './crypto.ts';
+import { b64url, newDigits } from './crypto.ts';
 import type { GlobalSql } from './global/index.ts';
 
 // Temporary screens (spec 04 §5, LIVE-R28). A TV that opens `/display` gets
@@ -55,8 +55,12 @@ export class ScreenRegistry {
     const screenId = known?.id ?? secret();
     const expiresAt = now + SCREEN_PAIRING_MS;
     for (let attempt = 0; attempt < 20; attempt++) {
-      const pin = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 8999)); // [1000, 9998]
-      const [taken] = (await this.sql.all('SELECT id FROM screens WHERE pin = ? AND pin_expires > ?', [pin, now])) as { id: string }[];
+      const pin = newDigits(6);
+      // Nor one a kiosk waiting to be added shows: Lägg till enhet takes either by its six digits (LIVE-R70).
+      const [taken] = (await this.sql.all(
+        'SELECT 1 FROM screens WHERE pin = ? AND pin_expires > ? UNION ALL SELECT 1 FROM kiosk_codes WHERE code = ? AND expires_at > ? AND kiosk_id IS NULL',
+        [pin, now, pin, now],
+      )) as unknown[];
       if (taken) continue;
       // An expired code that is still in a row gives way; then this screen takes it. A code another
       // screen took since the check stays its own: the unique pin makes this batch fail, and another is tried.
@@ -117,7 +121,7 @@ export class ScreenRegistry {
   }
 
   /**
-   * Lägg till enhet with the four digits a TV shows (LIVE-R70): the screen showing them will open as the saved screen
+   * Lägg till enhet with the six digits a TV shows (LIVE-R70): the screen showing them will open as the saved screen
    * `code`, the output the Admin's client makes. False for a wrong or expired code, or a code the client cannot have made.
    */
   async savePin(pin: string, orgId: string, code: string): Promise<boolean> {

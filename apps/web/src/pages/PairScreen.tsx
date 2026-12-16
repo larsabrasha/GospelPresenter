@@ -144,7 +144,7 @@ export function PairScreenDialog({ sessionId, onClose }: { sessionId: string; on
                 {t('pairScreen.step2')}
               </span>
               {/* A wrong code empties the boxes (LIVE-A19): new boxes, focused again. */}
-              <CodeBoxes lengths={[4]} label={t('pairScreen.code')} onComplete={(pin) => void submit(pin)} key={wrong} />
+              <CodeBoxes label={t('pairScreen.code')} onComplete={(pin) => void submit(pin)} key={wrong} />
             </div>
           </div>
           {wrong > 0 && <p className="px-4 -mt-2 text-sm text-red-500 dark:text-red-400">{t('pairScreen.wrong')}</p>}

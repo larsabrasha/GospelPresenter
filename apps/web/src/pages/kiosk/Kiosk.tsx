@@ -3,6 +3,7 @@ import type { KioskMe, Me } from '@gp/core';
 import { api } from '../../auth/api.ts';
 import { forgetSession, updateMe } from '../../auth/session.ts';
 import { useDb, useDbStatus } from '../../db/react.tsx';
+import { CodePairs } from '../../ui/CodeBoxes.tsx';
 import { t } from '../../i18n.ts';
 import { useKioskCodes, useKioskCommands } from '../../live/kiosk.ts';
 import { useKioskUpdate } from '../../live/kioskUpdate.ts';
@@ -55,9 +56,7 @@ function KioskFree({ me, code, digits, remoteOff }: { me: Me; code: string | nul
             {/* The six digits for a hand-over typed under Visning (LIVE-R61, R62), smaller than the add screen's. */}
             {digits && (
               <div className="flex flex-col items-center gap-[0.5vw]">
-                <div className="text-[4vw] leading-none font-bold tracking-[0.3em] font-mono" data-testid="kiosk-digits">
-                  {digits}
-                </div>
+                <CodePairs code={digits} className="text-[4vw]" testId="kiosk-digits" />
                 <div className="text-stone-500 text-[1.6vw]">{t('kiosk.digits')}</div>
               </div>
             )}

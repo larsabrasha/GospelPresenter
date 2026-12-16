@@ -68,7 +68,7 @@ describe.each(adapters)('%s adapter: a screen saved by its code', (adapterName) 
     const after = await tv({ id: first.body.id });
 
     expect(cancelled.status).toBe(200);
-    expect(after.body.pin).toMatch(/^\d{4}$/);
+    expect(after.body.pin).toMatch(/^\d{6}$/);
   });
 
   it('keeps the TV held when the output was made before the cancel came', async () => {
@@ -116,7 +116,7 @@ describe.each(adapters)('%s adapter: a screen saved by its code', (adapterName) 
     const first = await tv();
     await save(first.body.pin!, 'fyajenq');
 
-    const wrong = await save(first.body.pin === '1000' ? '1001' : '1000', 'fyajenr');
+    const wrong = await save(first.body.pin === '100000' ? '100001' : '100000', 'fyajenr');
     const used = await save(first.body.pin!, 'fyajens');
 
     expect([wrong, used]).toEqual([
@@ -149,6 +149,6 @@ describe('a saved screen whose output never comes', () => {
 
     const next = await screens.start(first.screen.id, '192.0.2');
 
-    expect(typeof next !== 'string' && next.screen).toMatchObject({ id: first.screen.id, pin: expect.stringMatching(/^\d{4}$/) });
+    expect(typeof next !== 'string' && next.screen).toMatchObject({ id: first.screen.id, pin: expect.stringMatching(/^\d{6}$/) });
   });
 });

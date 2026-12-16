@@ -3,6 +3,7 @@ import type { KioskMe, KioskStart, Me } from '@gp/core';
 import { api } from '../../auth/api.ts';
 import { saveSession } from '../../auth/session.ts';
 import { useKioskUpdate } from '../../live/kioskUpdate.ts';
+import { CodePairs } from '../../ui/CodeBoxes.tsx';
 import { t } from '../../i18n.ts';
 import { QrCode } from '../../ui/QrCode.tsx';
 import { Waiting } from '../Display.tsx';
@@ -78,9 +79,7 @@ export function KioskAdd() {
       {shown && (
         <>
           <QrCode value={kioskAddUrl(shown.qr)} label={t('kiosk.connect')} size={Math.round(Math.min(innerWidth, innerHeight) * 0.35)} />
-          <div className="text-[7vw] leading-none font-bold tracking-[0.3em] font-mono" data-testid="kiosk-code">
-            {shown.code}
-          </div>
+          <CodePairs code={shown.code} className="text-[7vw]" testId="kiosk-code" />
           <div className="text-stone-500 text-[2vw] text-center max-w-4xl leading-snug">{t('kiosk.connectText')}</div>
         </>
       )}

@@ -139,7 +139,7 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
 
 - **A saved screen** is a row in `displays` of kind `screen` (organisation schema 9, no new column; an older
   app must update first, since it would list it as a public output). An admin adds it under Utgångar, Lägg till
-  enhet, by the four digits the TV shows at `/display`; the TV is told the output's code, keeps it, and opens it from
+  enhet, by the six digits the TV shows at `/display`; the TV is told the output's code, keeps it, and opens it from
   then on ([kiosk.md](kiosk.md), "Fasta utgångar: one list of devices"). A TV added before by its link,
   `/display?id={code}&name={name}`, keeps it (LIVE-R71). Its code
   is in the global index with the public outputs' (`watch_codes`), but each answers at its own path only. It is
@@ -154,8 +154,9 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   refused as `full`: it does not count toward the 500, and one address (its /64 for IPv6) holds at most 10 streams on
   a screen's output (`SCREEN_STREAMS_PER_ADDRESS`), a newer one taking the oldest's place. A page told `full` asks
   again after 20 s, then 40 s, 80 s, 160 s and every 5 minutes, rather than stopping as `/watch` does.
-- **A temporary screen** is paired for one session. `/display` asks `POST /api/screen` for a code: four digits
-  in [1000, 9998], unique among live codes, good for 10 minutes and single use (LIVE-R28), and asks again every
+- **A temporary screen** is paired for one session. `/display` asks `POST /api/screen` for a code: six digits,
+  shown in three pairs as a kiosk's (four until 2026-12-16), unique among live codes and the codes kiosks waiting to
+  be added show, good for 10 minutes and single use (LIVE-R28), and asks again every
   3 s until paired, getting a new code once the old one has run out. Its id is 32 random bytes, kept in the
   tab (`sessionStorage`), and is its only credential (ADR 0007 decision 5). Since an unpaired screen belongs to
   no organisation, it lives in the global tables (`screens`, `screen_tokens`, global schema 6), and a stream is
@@ -169,7 +170,7 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   a day. Handing out a code counts against the address (30 in 15 minutes), a new code for a screen whose code ran
   out too, so one machine can neither fill the table nor hold codes by polling; and one network (an IPv4 /24, an
   IPv6 /64) holds at most 20 codes at once (`PINS_PER_NETWORK`; the network kept in `screens.network`, global
-  schema 15), the 21st asking getting 429 until one runs out. Four digits stay, as the TV shows them.
+  schema 15), the 21st asking getting 429 until one runs out. Six digits, as the TV shows them.
 
 The other QR codes: a public output's (Visa QR-kod, with "Ladda ner som bild": `qr-{code}.png`, 24 pixels per
 module, error correction M), remote control's on the live page, and device pairing's under Enheter (on the

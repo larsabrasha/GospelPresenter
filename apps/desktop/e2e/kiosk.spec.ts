@@ -271,8 +271,9 @@ async function handOver(admin: Page, digits: string) {
   const row = admin.getByTestId('live-panel').getByRole('listitem').filter({ hasText: 'Kyrksal' });
   await row.getByRole('button', { name: 'Visa på kiosken' }).click();
   const dialog = admin.getByRole('dialog', { name: 'Visa på Kyrksal' });
-  await dialog.getByLabel('Kod').fill(digits);
-  await dialog.getByRole('button', { name: 'Visa på kiosken' }).click();
+  // The sixth digit sends them.
+  await dialog.getByLabel('Siffra 1').click();
+  await admin.keyboard.type(digits);
   return dialog;
 }
 

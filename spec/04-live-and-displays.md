@@ -322,10 +322,11 @@ list, and what a device is follows the device, never a choice (LIVE-R69 to LIVE-
   ("{presentation}") or "Offline", with no word for its kind. Last row and a + in the bar: **Lägg till enhet**.
   Empty: "Inga enheter än", "Lägg till det som ska visa presentationen.", **Lägg till enhet**. The group is on Utgångar,
   above Följ med; it was the group Fasta utgångar.
-- **Lägg till enhet**: "Skriv koden från enheten", one box per digit (four, growing to six as a fifth is typed; six
-  add at once, four with **Lägg till** or Enter), and "Öppna {server}/display på enheten som ska visa
-  presentationen. Där syns en kod." A kiosk's six digits, or a scan of its QR code, add a kiosk; the four digits
-  `/display` shows add a saved screen. Then **Ansluten**, a picture of the screen, "Enheten visar samma bild som den
+- **Lägg till enhet**: "Skriv koden från enheten", six boxes, one per digit, in three pairs as every device shows
+  its code ("81 63 88", Lars, 2026-12-16; the sixth digit sends it), and "Öppna {server}/display på enheten som ska
+  visa presentationen. Där syns en kod." A kiosk's six digits, or a scan of its QR code, add a kiosk; the six digits
+  `/display` shows add a saved screen. The server never shows one code on a TV and a waiting kiosk at once, so the
+  digits alone say which it is. Then **Ansluten**, a picture of the screen, "Enheten visar samma bild som den
   som presenterar." for a screen, and **Namn**; a screen's page also says "Ska enheten spela upp presentationen
   själv? Den behöver vara en kiosk." Wrong or expired: "Ogiltig eller utgången kod", boxes cleared.
 - **A device's page** (tapping its row): a picture, Online or Offline, **Namn**. A kiosk adds the row **Kiosk** with
@@ -514,7 +515,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
 - **LIVE-R27** Saved configuration is rewritten on every output change (toggle, window open/close,
   projector on/off); a window closing because the presentation stopped does not rewrite it.
   `LiveOutputsState.cs:455-469`; `LiveOutputsStateTests.cs:266`
-- **LIVE-R28** Paired screens: pairing code = 4 digits in [1000, 9998], unique among live codes, one code
+- **LIVE-R28** Paired screens: pairing code = 6 digits, shown in three pairs (Lars, 2026-12-16; 4 digits in [1000,
+  9998] until then), unique among live codes and the codes of kiosks waiting to be added, one code
   per display (new code replaces old), valid 10 min, single use. Pairing token: 32 random bytes,
   base64url, valid 10 min, single use. `RemoteDisplayState.cs:14`, `:39-96`
 - **LIVE-R29** Saved-screen online status is per open `/display?id=` page; closing that page unbinds it.
@@ -720,7 +722,7 @@ device, as a HomePod is a HomePod; most churches have one kiosk at most, so addi
   code, claim a kiosk as AUTH-R20 does (spec 01): six digits are checked first (`POST /api/kiosks/check`, which claims
 nothing and counts a wrong code as the claim does), so a wrong or expired code is said before the name is asked for;
 then the kiosk is claimed under the name typed (Klar). Esc, ✕ or Avbryt before Klar add nothing (a TV held for the
-dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). Four digits from
+dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). Six digits from
   `/display` without `id` add a saved screen: the Admin's client makes its output code, the server holds the TV to
   it, the client makes the `displays` row of kind `screen` once the device is named (Klar), and once the server's index holds that code the TV is told it, keeps it on the device and opens that saved
   screen from then on, at `/display`. Not named within 10 minutes, the TV shows a new code. Removed (Ta bort enhet),
