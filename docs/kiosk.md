@@ -121,8 +121,8 @@ levels:
   let someone open presentations from home next week.
 - **Not signed in:** the sign-in, then back to the kiosk's page. Signed in but not a member: a line to ask an Admin
   for an invitation. Only a member controls a kiosk; the QR code alone gives a guest nothing (Lars, 2026-12-15).
-  Planned: a guest without an account may present what is planned in the kiosk's room now (below, Without an
-  account).
+  Planned: a guest without an account may present what is planned in the kiosk's room now, where the organisation
+  has turned it on (below, Without an account).
 - **The choice.** The presentation of today's event nearest in time, as one large button with its name and time;
   Visa fler under it opens the presentations, upcoming first. A presentation with a date is always an event's
   ([planning.md](planning.md)). The kiosk opens it on black (Lars, 2026-12-15), and the phone lands on the controller's live page that
@@ -152,6 +152,10 @@ way; "man måste kunna lite på varandra", someone can always find a way to make
 keep people from using it. So no account is needed to present the presentation planned in the kiosk's room at this
 time. Everything else (another presentation, Visa fler, Byt presentation) stays a member's, as above.
 
+- **Off until an Admin turns it on** (Lars, 2026-12-16). The organisation's settings get a switch of their own under
+  Fjärrstyrning av presentationer, Styrning utan konto, off by default (an `org_settings` row `guestControl`, as
+  `remoteControl` is, [live.md](live.md)). While it is off, everything below is not there: the QR code on the screen
+  asks for the sign-in as above, and the printed QR code shows no digits. Under Aldrig it does nothing either way.
 - **The kiosk's room.** An Admin picks one of the church's rooms ([planning.md](planning.md), "Rooms") for the kiosk
   in its dialog under Fasta utgångar, beside Byt namn. A kiosk without a room is for members only, as today.
 - **What is planned here now.** An event that takes the kiosk's room, has a presentation, and runs now: from 2 hours
