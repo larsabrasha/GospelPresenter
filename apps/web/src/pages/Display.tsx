@@ -148,6 +148,20 @@ export function Waiting({ testId, children }: { testId: string; children: ReactN
   );
 }
 
+/** How many more times, and how far apart, a kept saved screen asks whether its output is gone before it forgets it. */
+const GONE_CHECKS = 3;
+const GONE_CHECK_MS = 5000;
+
+/** True when the output answers 404 every time it is asked, GONE_CHECKS times GONE_CHECK_MS apart. */
+async function stillGone(base: string): Promise<boolean> {
+  for (let i = 0; i < GONE_CHECKS; i++) {
+    await new Promise((r) => setTimeout(r, GONE_CHECK_MS));
+    const status = await fetch(`${base}/exists`).then((r) => r.status, () => null);
+    if (status !== 404) return false;
+  }
+  return true;
+}
+
 /**
  * A saved screen: online while open; its name while nothing is sent to it. `onGone`, for one kept on the device, in
  * place of the words that it is gone: an output removed under Fasta utgångar shows a code again.
@@ -157,7 +171,27 @@ function SavedScreen({ code, name, onGone }: { code: string; name: string | null
   const [shown, setShown] = useState<Shown>({ kind: 'idle' });
   const [title, setTitle] = useState(name);
   const [gone, setGone] = useState(false);
-  useEffect(() => follow(base, { shown: setShown, name: (n) => setTitle(n || name), gone: () => (onGone ? onGone() : setGone(true)) }), [base, name, onGone]);
+  useEffect(() => {
+    let stopped = false;
+    let unfollow = () => {};
+    const start = () => {
+      unfollow = follow(base, {
+        shown: setShown,
+        name: (n) => setTitle(n || name),
+        gone: () => {
+          if (!onGone) return setGone(true);
+          // The code kept on the device is forgotten only once the output stays gone: one 404 (a server starting) is
+          // not enough. Back, it is followed anew.
+          void stillGone(base).then((g) => !stopped && (g ? onGone() : start()));
+        },
+      });
+    };
+    start();
+    return () => {
+      stopped = true;
+      unfollow();
+    };
+  }, [base, name, onGone]);
   if (shown.kind === 'canvas' && !gone) return <Slide base={base} shown={shown} />;
   return (
     <Waiting testId="display-idle">
@@ -170,7 +204,7 @@ function SavedScreen({ code, name, onGone }: { code: string; name: string | null
 type Temporary = { kind: 'starting' } | { kind: 'code'; id: string; pin: string } | { kind: 'paired'; id: string };
 
 /** A temporary screen (LIVE-R28): a code to type, or the operator's QR token; then the session, until it lets the screen go. */
-function TemporaryScreen({ token, name, onSaved }: { token: string | null; name: string | null; onSaved: (code: string) => void }) {
+function TemporaryScreen({ token, name, onSaved, onLetGo }: { token: string | null; name: string | null; onSaved: (code: string) => void; onLetGo: () => void }) {
   const [state, setState] = useState<Temporary>({ kind: 'starting' });
   const [shown, setShown] = useState<Shown>({ kind: 'idle' });
   const [round, setRound] = useState(0);
@@ -220,9 +254,10 @@ function TemporaryScreen({ token, name, onSaved }: { token: string | null; name:
         setShown({ kind: 'idle' });
         setState({ kind: 'starting' });
         setRound((r) => r + 1);
+        onLetGo();
       },
     });
-  }, [pairedId]);
+  }, [pairedId, onLetGo]);
 
   if (pairedId) return <Slide base={`/api/screen/${pairedId}`} shown={shown} />;
   return (
@@ -242,8 +277,12 @@ function TemporaryScreen({ token, name, onSaved }: { token: string | null; name:
 }
 
 /** `/display` (spec 04 §5): a click asks for full screen. Without `id` or a QR token, the saved screen this device became, if any. */
-export function Display({ id, name, token }: { id: string | null; name: string | null; token: string | null }) {
+export function Display({ id, name, token: opened }: { id: string | null; name: string | null; token: string | null }) {
   const [saved, setSaved] = useState(savedKept.get);
+  // The QR token the page was opened with, until the session it paired lets the device go: a saved device is then its
+  // saved screen again, as its address is /display by then.
+  const [token, setToken] = useState(opened);
+  const onLetGo = useCallback(() => setToken(null), []);
   const onSaved = useCallback((code: string) => {
     savedKept.set(code);
     setSaved(code);
@@ -256,6 +295,6 @@ export function Display({ id, name, token }: { id: string | null; name: string |
   if (id) shown = <SavedScreen code={id} name={name} />;
   // An operator's QR token pairs this device for a session even if it was saved: it was scanned on purpose (LIVE-R28).
   else if (saved && !token) shown = <SavedScreen key={saved} code={saved} name={null} onGone={onGone} />;
-  else shown = <TemporaryScreen token={token} name={name} onSaved={onSaved} />;
+  else shown = <TemporaryScreen token={token} name={name} onSaved={onSaved} onLetGo={onLetGo} />;
   return <div onClick={askFullScreen}>{shown}</div>;
 }

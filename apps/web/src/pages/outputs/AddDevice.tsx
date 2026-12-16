@@ -11,14 +11,16 @@ import { CodeBoxes } from '../../ui/CodeBoxes.tsx';
 import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
 import { FloatingInput } from '../../ui/Floating.tsx';
 import { useServerBase } from '../../ui/serverBase.ts';
+import { useToast } from '../../ui/Toast.tsx';
 import { DevicePicture, nameMax, type Device } from './DeviceDialog.tsx';
 import { randomDisplayCode } from './displayCodes.ts';
 
 // Lägg till enhet (spec 04 §7b, LIVE-R70): the code the device shows, then its name. What it becomes follows the code,
 // never a choice: six digits are a kiosk's (spec 01 AUTH-R20), four a TV's at /display, which becomes a saved screen.
 // Each is made once it is named (Klar), so the device shows that name from the start: a kiosk reads its name once,
-// as it collects its token, and a TV as it opens. A kiosk's digits are checked first, so a wrong code is said at once. A TV is held for it from the four digits on, and made under "Ny
-// enhet" if the dialog is closed before; a kiosk is claimed only by Klar, so closing before adds nothing.
+// as it collects its token, and a TV as it opens. A kiosk's digits are checked first, so a wrong code is said at once.
+// Closed once a code is in, the dialog goes at once and the device is made all the same, under the name typed or "Ny
+// enhet": a TV is held for it from the four digits on, and a kiosk's code was checked.
 
 /** The code typed: a kiosk's digits, claimed by Klar, or the output code a TV was told to wait for. */
 type Added = { kind: 'kiosk'; digits: string } | { kind: 'screen'; output: string };
@@ -37,6 +39,9 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
   const [name, setName] = useState(NEW_NAME);
   // One finish at a time: Klar twice, or Klar then Esc, would make the output twice.
   const finishing = useRef(false);
+  // Closed: what goes wrong after is a toast, as the dialog is gone.
+  const closed = useRef(false);
+  const toast = useToast();
 
   /** Wrong or expired: the boxes emptied (LIVE-A68), new boxes, focused again. */
   const wrongCode = () => {
@@ -61,12 +66,14 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
     else setAdded(kiosk ? { kind: 'kiosk', digits: typed } : { kind: 'screen', output });
   };
 
-  /** The kiosk claimed under its name (AUTH-R20); null when it was refused, which is shown. */
+  /** The kiosk claimed under its name (AUTH-R20); null when it was refused, which is shown, in the dialog while it is open. */
   const claimKiosk = async (digits: string, named: string): Promise<Device | null> => {
     const r = await api<{ kiosk: KioskRow }>('POST', '/api/kiosks/claim', { code: digits, name: named }).catch(() => null);
     if (r && !r.error) return { kind: 'kiosk', kiosk: r.body.kiosk };
-    if (r?.error === 'pair-code-invalid') wrongCode();
-    else setError(r ? errorText(r) : t('auth.offline'));
+    const said = r ? errorText(r) : t('auth.offline');
+    if (closed.current) toast(said, 'warning');
+    else if (r?.error === 'pair-code-invalid') wrongCode();
+    else setError(said);
     return null;
   };
 
@@ -78,16 +85,21 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
 
   /**
    * Klar (`closing` false): the device made under `named`, and the dialog closes once it is; a refusal keeps it open,
-   * to try again. Closed once a code is in (`closing`): a TV's output made all the same, a kiosk not claimed; the
-   * dialog closes whatever comes of it, so a refusal never holds it open.
+   * to try again. Closed once a code is in (`closing`): the dialog goes at once, even while Klar's request is on its
+   * way, and the device is made all the same; `onClose` hears it once it is.
    */
   const finish = async (a: Added, named: string, closing: boolean) => {
+    if (closing) {
+      closed.current = true;
+      onClose(null);
+    }
+    // Klar's finish on its way hands the device over itself.
     if (finishing.current) return;
     finishing.current = true;
     setError(null);
-    const made = a.kind === 'kiosk' ? (closing ? null : await claimKiosk(a.digits, named)) : await makeScreen(a.output, named);
+    const made = a.kind === 'kiosk' ? await claimKiosk(a.digits, named) : await makeScreen(a.output, named);
     finishing.current = false;
-    if (made || closing) onClose(made);
+    if (made) onClose(made);
   };
 
   return (

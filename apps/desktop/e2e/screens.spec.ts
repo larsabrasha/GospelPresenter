@@ -100,7 +100,8 @@ test("a saved screen's page has Namn and Ta bort enhet, and no Kiosk row; remove
   await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
 
   await expect(page.getByRole('list', { name: 'Enheter' })).toHaveCount(0);
-  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{4}$/, { timeout: 10_000 });
+  // The TV asks three times, 5 s apart, before it forgets its code (stillGone in Display.tsx): 15 s and more.
+  await expect(screen.getByTestId('display-pin')).toHaveText(/^\d{4}$/, { timeout: 30_000 });
 });
 
 test('a wrong code under Lägg till enhet says so and empties the boxes (LIVE-A68)', async () => {
@@ -166,6 +167,24 @@ test("a device saved as a screen pairs for a session all the same when an operat
   await screen.goto((await qr.getAttribute('data-value'))!);
 
   await expect(screen.getByTestId('output').getByTestId('slide-text')).toHaveText('A ett', { timeout: 10_000 });
+  // Let go as the session ends, it is its saved screen again.
+  await page.getByRole('dialog', { name: 'Anslut tillfällig utgång' }).getByRole('button', { name: 'Stäng' }).click();
+  await endPresentation(page);
+  await expect(screen.getByTestId('display-idle')).toContainText('Kyrksal', { timeout: 10_000 });
+});
+
+test('a four-digit code with an emptied fifth box after it can be added (LIVE-R69)', async () => {
+  const page = await presenting();
+  await openAdmin(page, 'Utgångar');
+  await page.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Lägg till enhet' });
+  await dialog.getByLabel('Siffra 1').click();
+  await page.keyboard.type('12345');
+
+  await dialog.getByLabel('Siffra 5').click();
+  await page.keyboard.press('Delete');
+
+  await expect(dialog.getByRole('button', { name: 'Lägg till', exact: true })).toBeEnabled();
 });
 
 test('a saved screen whose session ended draws black, and its name again once its page is opened anew (Display.razor)', async () => {

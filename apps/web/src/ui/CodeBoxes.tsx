@@ -19,11 +19,17 @@ export function CodeBoxes({ lengths, label, onDigits, onComplete }: { lengths: n
     boxes.current[focusAt.current]?.focus();
     focusAt.current = null;
   });
+  /** The code the boxes hold: filled from the first, to a length the code may have, the rest empty; else ''. */
+  const codeOf = (ds: string[]) => {
+    const filled = ds.findIndex((d) => !d);
+    const n = filled < 0 ? ds.length : filled;
+    // Boxes emptied in the middle would join into other digits: only empty ones after the code.
+    return lengths.includes(n) && ds.slice(n).every((d) => !d) ? ds.slice(0, n).join('') : '';
+  };
   const change = (next: string[], focus: number) => {
     setDigits(next);
     focusAt.current = focus;
-    // Only a code with every box filled: boxes emptied in the middle would join into other digits.
-    onDigits?.(next.every((d) => d) ? next.join('') : '');
+    onDigits?.(codeOf(next));
   };
   const put = (from: number, text: string) => {
     let next = [...digits];
@@ -36,7 +42,7 @@ export function CodeBoxes({ lengths, label, onDigits, onComplete }: { lengths: n
     change(next, Math.min(at, next.length - 1));
     if (next.length === longest && next.every((d) => d)) onComplete(next.join(''));
   };
-  const complete = digits.every((d) => d) && lengths.includes(digits.length);
+  const complete = codeOf(digits);
   return (
     <div className="w-full flex justify-center gap-2.5" role="group" aria-label={label}>
       {digits.map((d, i) => (
@@ -83,7 +89,7 @@ export function CodeBoxes({ lengths, label, onDigits, onComplete }: { lengths: n
               change(next, i - 1);
             } else if (e.key === 'ArrowLeft') boxes.current[i - 1]?.focus();
             else if (e.key === 'ArrowRight') boxes.current[i + 1]?.focus();
-            else if (e.key === 'Enter' && complete) onComplete(digits.join(''));
+            else if (e.key === 'Enter' && complete) onComplete(complete);
           }}
         />
       ))}

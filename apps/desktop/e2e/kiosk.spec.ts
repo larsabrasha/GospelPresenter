@@ -304,6 +304,24 @@ test('six digits no kiosk shows are refused under Lägg till enhet before a name
   await expect(add.getByLabel('Siffra 1')).toHaveValue('');
 });
 
+test('a kiosk whose digits were checked is added as "Ny enhet" when Lägg till enhet is closed before Klar (LIVE-R70)', async () => {
+  const admin = await setUpAdmin(await serve());
+  kiosk = await launch({ server: new URL(admin.url()).origin, env: { GP_KIOSK: '1' } });
+  const shown = (await kiosk.page.getByTestId('kiosk-code').textContent())!;
+  await openAdmin(admin, 'Utgångar');
+  await admin.getByRole('button', { name: 'Lägg till enhet', exact: true }).first().click();
+  const add = admin.getByRole('dialog', { name: 'Lägg till enhet' });
+  await add.getByLabel('Siffra 1').click();
+  await admin.keyboard.type(shown);
+  await expect(add.getByLabel('Namn')).toBeVisible();
+
+  await admin.keyboard.press('Escape');
+
+  await expect(add).toHaveCount(0);
+  await expect(admin.getByRole('listitem', { name: 'Ny enhet' })).toContainText('Kiosk · Ledig');
+  await expect(kiosk.page.getByTestId('kiosk-name')).toHaveText('Ny enhet');
+});
+
 test('wrong digits for a kiosk say so, and the computer goes on presenting while the kiosk stays free', async () => {
   const { admin, screen } = await presentingBeside();
   const shown = (await screen.getByTestId('kiosk-digits').textContent())!;

@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
-import type { Me } from '@gp/core';
-import { forgetSession } from '../../auth/session.ts';
+import { useEffect, useState } from 'react';
+import type { KioskMe, Me } from '@gp/core';
+import { api } from '../../auth/api.ts';
+import { forgetSession, updateMe } from '../../auth/session.ts';
 import { useDb, useDbStatus } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { useKioskCodes, useKioskCommands } from '../../live/kiosk.ts';
@@ -80,6 +81,29 @@ function useDisconnected() {
   }, [status?.authError]);
 }
 
+/** How often a free kiosk reads its name again, as an Admin may have renamed it under Enheter (spec 04 LIVE-R73). */
+const NAME_CHECK_MS = 60_000;
+
+/**
+ * The kiosk's name: read once as it was added, and again every NAME_CHECK_MS while free, so a rename shows on its
+ * screen and in the sessions it reports; kept in the stored session for the next start. A failed read changes nothing.
+ */
+function useKioskName(me: Me, free: boolean): string {
+  const [name, setName] = useState(me.name);
+  useEffect(() => {
+    if (!free) return;
+    const read = async () => {
+      const r = await api<KioskMe>('GET', '/api/kiosk/me').catch(() => null);
+      if (!r || r.error || r.body.name === name) return;
+      updateMe({ ...me, name: r.body.name });
+      setName(r.body.name);
+    };
+    const timer = setInterval(() => void read(), NAME_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [me, free, name]);
+  return name;
+}
+
 /** Starta om (LIVE-R59): the desktop app starts again; anywhere else the page loads again. */
 function restartApp() {
   if (window.gpDesktop?.restartKiosk) window.gpDesktop.restartKiosk();
@@ -91,7 +115,8 @@ export function Kiosk({ me, live, link, sessionId, playback, player }: { me: Me;
   const free = useLivePointer(live).presentationId === null;
   const { code, digits, shown, hashes } = useKioskCodes(free);
   useKioskUpdate(free);
-  useLiveOwner(live, link, db, sessionId, playback, me.name, hashes);
+  const name = useKioskName(me, free);
+  useLiveOwner(live, link, db, sessionId, playback, name, hashes);
   // The presentation opened from a phone fetched whole here, as Starta presentation does: else its pictures stay thumbnails.
   usePresentedFiles(live, db);
   useKioskCommands(live, link, sessionId, shown, restartApp);
@@ -99,5 +124,5 @@ export function Kiosk({ me, live, link, sessionId, playback, player }: { me: Me;
   useWakeLock();
   // The kiosk's own session as the server sees it: remote off only under the policy Aldrig (LIVE-R57).
   const remoteOff = useLiveSessions(link).sessions.find((s) => s.id === sessionId)?.remote === false;
-  return <div className="cursor-none">{free ? <KioskFree me={me} code={code} digits={digits} remoteOff={remoteOff} /> : <KioskSlide live={live} player={player} />}</div>;
+  return <div className="cursor-none">{free ? <KioskFree me={{ ...me, name }} code={code} digits={digits} remoteOff={remoteOff} /> : <KioskSlide live={live} player={player} />}</div>;
 }
