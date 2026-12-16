@@ -121,6 +121,8 @@ levels:
   let someone open presentations from home next week.
 - **Not signed in:** the sign-in, then back to the kiosk's page. Signed in but not a member: a line to ask an Admin
   for an invitation. Only a member controls a kiosk; the QR code alone gives a guest nothing (Lars, 2026-12-15).
+  Planned: a guest without an account may present what is planned in the kiosk's room now (below, Without an
+  account).
 - **The choice.** The presentation of today's event nearest in time, as one large button with its name and time;
   Visa fler under it opens the presentations, upcoming first. A presentation with a date is always an event's
   ([planning.md](planning.md)). The kiosk opens it on black (Lars, 2026-12-15), and the phone lands on the controller's live page that
@@ -142,6 +144,43 @@ levels:
   presentation from the kiosk's own page; a button there to hand over what this person presents elsewhere is not
   built: it would have to stop a session in another window, which no command does (a controller cannot end a
   person's session, LIVE-R56).
+
+## Without an account: what is planned here now (planned, not built)
+
+Lars, 2026-12-16: anyone with a phone should be able to help with the slides on a Sunday, and an account is in the
+way; "man måste kunna lite på varandra", someone can always find a way to make mischief, and a clever scheme would
+keep people from using it. So no account is needed to present the presentation planned in the kiosk's room at this
+time. Everything else (another presentation, Visa fler, Byt presentation) stays a member's, as above.
+
+- **The kiosk's room.** An Admin picks one of the church's rooms ([planning.md](planning.md), "Rooms") for the kiosk
+  in its dialog under Fasta utgångar, beside Byt namn. A kiosk without a room is for members only, as today.
+- **What is planned here now.** An event that takes the kiosk's room, has a presentation, and runs now: from 2 hours
+  before its start, to cover the rehearsal and getting ready (Lars, 2026-12-16), to its end, or to 3 hours after
+  its start when it has no end time (Claude's proposal, not tried). Two such events at once: the one nearest in time. None: the page says "Inget planerat här
+  just nu" and offers the sign-in for members.
+- **From the QR code on the screen.** A phone not signed in that scans the free kiosk's QR code gets one large
+  button, the event's name and time; it opens the presentation on black, and the phone becomes its controller. No
+  digits to type: the QR code on the screen is seen only in the room, and its code lives 10 minutes as above.
+- **A printed QR code to take over.** The QR code shows only while the kiosk is free, so a helper whose phone dies
+  mid-service, or the next helper, would have no way in. An Admin chooses Skriv ut QR-kod in the kiosk's dialog: an
+  A5 page, as the app's other printouts look, with the kiosk's name, a large QR code and one line, Skanna för att ta
+  över bilderna, kept at the desk. It links to `/kiosk/{kioskId}` with no code and no secret, so it can hang there for
+  years and a new print changes nothing. Scanned, the kiosk shows four digits small in a corner, over the slide too;
+  typed on the phone, the phone takes over the presentation planned here now, or opens it on a free kiosk. The phone
+  that came in last controls.
+- **The digits.** One set at a time, at most one new set every 10 seconds (a photo of the printed code could
+  otherwise fill the screen with digits from home), gone once used or after a minute. Four are enough: they live a
+  minute and the kiosk's limit of five wrong tries a minute holds. Never in the session's list of hashed codes. The
+  audience and a livestream see them for a few seconds; a stranger at home still needs the printed code too.
+- **What a guest may do.** Next, previous, a slide, black and Avsluta (asked first, LIVE-R56), on that presentation
+  only; nothing else is read or changed. The phone keeps its key in the browser, so it comes back after a reload or
+  a lock, until the kiosk goes free. The policy Aldrig (LIVE-R57) refuses guests too.
+
+Open: what the guest's page draws and from where. The controller's live page reads the presentation from the phone's
+own database, which a phone without an account does not have: either the server hands a guest that one presentation
+and its files, or the kiosk sends what the page shows through the session (a second remote to keep in step). Not
+checked: whether a song's text on a phone with no account is within the CCLI licence; how long the web app takes to
+start on a phone that has never opened it (its start is about 1 MB compressed, measured 2026-12-16, plus sync).
 
 ## The live protocol
 
@@ -243,6 +282,8 @@ local side (in the link's fragment, which never reaches a server). Guessed at a 
 
 - **Without the internet.** The phone reaches the kiosk through our cloud, so with no internet there is no control.
   The phone straight to the kiosk over WebRTC is sketched above, not built.
+- **Without an account**, planned (above): the presentation planned in the kiosk's room now, from the QR code on
+  the screen or the printed one with digits on the screen.
 - **A presenter clicker**, set aside for now (Lars, 2026-12-15): one with a USB receiver, for next, previous and black
   with no network at all. The kiosk swallows every key today; it would let through only the keys such clickers send
   (Page Up and Page Down, often B or a period for black). It cannot choose a presentation.
