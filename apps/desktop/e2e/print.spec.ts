@@ -2,11 +2,12 @@
 // list as a sheet from ⋯, each through the system's print dialog, where Spara som PDF is. The dialog itself is the
 // operating system's: here window.print keeps what would be printed instead, and GP_SHOTS saves it as a PDF too.
 import { writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
 import { addSongs, backToPresentation, createPresentation, createSong, openAdmin, openEventOf, openInfo, openPresentations, setUpHost } from './flows.ts';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { solidPng } from './png.ts';
+import { catchPrint, printFrame } from './printing.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -14,21 +15,18 @@ test.afterEach(async () => {
   host = undefined;
 });
 
-/** window.print, in place of the dialog: what `.print-root` holds is kept, and a PDF of the page saved when asked. */
-async function catchPrint(page: Page) {
-  await page.evaluate(() => {
-    window.print = () => {
-      (window as unknown as { printed: string }).printed = document.querySelector('.print-root')?.textContent ?? '';
-    };
-  });
-}
-
 /** What the last Skriv ut… would have printed; with GP_SHOTS, saved as `name`.pdf as Electron prints the window. */
 async function printed(desktop: Desktop, name: string): Promise<string> {
   const page = desktop.page;
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? '')).not.toBe('');
   if (process.env.GP_SHOTS) {
+    // Electron prints the window, not the printout's own frame: a copy of the printout in the page for the PDF.
+    await page.evaluate(() => {
+      const frame = document.querySelector<HTMLIFrameElement>('[data-testid="print-frame"]')!;
+      document.body.append(frame.contentDocument!.querySelector('.print-root')!.cloneNode(true));
+    });
     const pdf = await desktop.app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.printToPDF({ preferCSSPageSize: true })).toString('base64'));
+    await page.evaluate(() => document.querySelector('body > .print-root')?.remove());
     writeFileSync(`${process.env.GP_SHOTS}/${name}.pdf`, Buffer.from(pdf, 'base64'));
   }
   return page.evaluate(() => (window as unknown as { printed: string }).printed);
@@ -199,11 +197,11 @@ test('A programblad prints a Bible reading’s verse numbers raised, not as plai
 
   // Assert
   await printed(host, 'print-programme-verses');
-  await expect(page.getByTestId('print-root').locator('sup.verse-number')).toHaveText(['16', '17']);
-  await expect(page.getByTestId('print-root')).toContainText('For God so loved the world');
+  await expect(printFrame(page).getByTestId('print-root').locator('sup.verse-number')).toHaveText(['16', '17']);
+  await expect(printFrame(page).getByTestId('print-root')).toContainText('For God so loved the world');
   // Its reference once, as its title, the translation beside it.
-  await expect(page.getByTestId('print-root').getByText('Johannes 3:16-17')).toHaveCount(1);
-  await expect(page.getByTestId('print-root').locator('h2')).toHaveText(/^Johannes 3:16-17\s*WEB$/); // out of sight on the screen
+  await expect(printFrame(page).getByTestId('print-root').getByText('Johannes 3:16-17')).toHaveCount(1);
+  await expect(printFrame(page).getByTestId('print-root').locator('h2')).toHaveText(/^Johannes 3:16-17\s*WEB$/); // out of sight on the screen
 });
 
 test('The print dialog opens with the kind and paper chosen last time', async () => {

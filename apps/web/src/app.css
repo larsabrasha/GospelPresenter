@@ -365,8 +365,8 @@ input.native-picker-hidden::-webkit-calendar-picker-indicator {
   }
 }
 
-/* A printout (ui/print.tsx; Lars, 2026-11-29): only what is put in `.print-root` is printed, black on white whatever
-   the theme, the page as tall as it is; on the screen it is never seen. */
+/* A printout (ui/print.tsx; Lars, 2026-11-29), in a frame of its own with these styles: only what is put in
+   `.print-root` is printed, black on white whatever the theme, the page as tall as it is; on the screen it is never seen. */
 .print-root { display: none; }
 @media print {
   html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }

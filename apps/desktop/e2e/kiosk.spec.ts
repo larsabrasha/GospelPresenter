@@ -7,6 +7,7 @@ import { chromium, expect, test, type Browser, type Page } from '@playwright/tes
 import { launch, MUTED, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
 import { addSongs, backToPresentation, closeAdmin, createPresentation, createSong, openAdmin, openEventOf, pickItem } from './flows.ts';
 import { solidPng } from './png.ts';
+import { catchPrint, printFrame, prints } from './printing.ts';
 import { testDir } from './temp.ts';
 
 let server: ChildProcess | undefined;
@@ -417,7 +418,11 @@ test("without an account: a phone opens what is planned in the kiosk's room now,
   await admin.getByRole('button', { name: 'Visa Kyrksal' }).click();
   const device = admin.getByRole('dialog', { name: 'Kyrksal' });
   await device.getByLabel('Lokal').selectOption({ label: 'Kyrksalen' });
-  await expect(device.getByRole('button', { name: 'Skriv ut QR-kod' })).toBeVisible();
+  // Skriv ut QR-kod draws the A5 page and opens the print dialog in the same click (LIVE-R66); the dialog stubbed.
+  await catchPrint(admin);
+  await device.getByRole('button', { name: 'Skriv ut QR-kod' }).click();
+  await expect(printFrame(admin).getByTestId('kiosk-print')).toContainText('Kyrksal');
+  expect(await prints(admin)).toBe(1);
   await admin.keyboard.press('Escape'); // the device's dialog first, as Esc goes one step at a time
   await expect(device).toHaveCount(0);
   await closeAdmin(admin);
