@@ -135,11 +135,11 @@ checked on Lars's machine):
 
 ## Setting up a kiosk, step by step
 
-For someone who has never used Linux (Lars, 2026-12-17: no knowledge of Linux or sudo should be needed). About an
+For someone who has never used Linux (Lars, 2026-12-17: no knowledge of Linux or sudo should be needed). About half an
 hour, most of it waiting. Every disk in the computer is erased.
 
-1. **What it takes:** the computer (Intel graphics, as above), a USB stick of at least 1 GB, a network cable or the
-   Wi-Fi's name and password, a screen and a keyboard while setting it up, and another computer to make the stick.
+1. **What it takes:** the computer (Intel graphics, as above), a USB stick of at least 1 GB, a network cable, a
+   screen and a keyboard while setting it up, and another computer to make the stick.
 2. **The stick:** download Debian 13's small installer, `debian-13.…-amd64-netinst.iso`, from
    https://www.debian.org/download, and write it to the stick with balenaEtcher (https://etcher.balena.io). What is on
    the stick is erased.
@@ -147,28 +147,29 @@ hour, most of it waiting. Every disk in the computer is erased.
    computer when power comes back (After Power Loss, AC Recovery, Restore on AC Power Loss) and set it to on.
 4. **Start from the stick:** the stick, the cable, the screen and the keyboard in, then power on and press the key for
    the boot menu at once (F9 on an HP, F12 on a Dell or a Lenovo), and choose the USB stick.
-5. **Debian's installer:** choose Install. The arrow keys move, Space ticks a box, Enter goes on. The answers:
-   - Language, place and keyboard: Swedish, or as wanted.
-   - Network: the cable is found by itself; without one, choose the Wi-Fi and type its password.
-   - Hostname: a name for the kiosk, such as `kiosk-kyrksalen`. Domain: empty.
-   - **Root password: leave it empty** and go on (twice). Then the user made next may use `sudo`, which step 7 needs.
-   - Full name, user name and password: anyone's; write the password down. It is needed in step 7 and for
-     maintenance later, never on a Sunday.
-   - Partitioning: Guided – use entire disk, the computer's disk, All files in one partition, then Yes to write it.
-   - Software selection: untick Debian desktop environment and GNOME; tick SSH server and standard system utilities.
-   - GRUB: Yes, on the computer's disk.
-   - At Installation complete: take the stick out and go on. The computer starts again, to black with `login:`.
-6. **Log in** with the user name and password from step 5. The password shows nothing as it is typed.
-7. **One command,** typed exactly as here, then Enter; `sudo` asks for the same password:
+5. **Automated install:** in Debian's menu choose Advanced options, then Automated install (the arrow keys and
+   Enter). When it asks for the location of the preconfiguration file, type
+   `https://app.gospelpresenter.com/kiosk-preseed.cfg` and Enter, with the `https://`: without it the installer asks
+   over http, and anyone between the computer and the server could answer with a file of their own, which runs as
+   root. Over https the installer checks the server's certificate (GNU wget; it stops on a bad one and goes on as an
+   ordinary install, tried 2026-12-17).
+6. **A few answers:** the language, the country and the keyboard (the kiosk shows the app in Swedish where the
+   language is Swedish, else in English); a password for the maintenance user `gpadmin`, twice (write it down:
+   needed only for maintenance, never on a Sunday); the disk, if the computer has more than one; and Yes to erase it.
+   The rest goes by itself (`apps/web/public/kiosk-preseed.cfg`: no desktop, SSH, then kiosk.sh), and the computer
+   starts again into the kiosk. If it starts the installer again, take the stick out and restart.
+7. **Add it:** the logo, then six digits and a QR code. In Gospel Presenter, under Utgångar, press Lägg till enhet
+   and scan the code or type the digits. The keyboard can go.
 
-   ```sh
-   wget -O kiosk.sh https://app.gospelpresenter.com/kiosk.sh && sudo sh kiosk.sh
-   ```
+Without a cable, or for a church's own server: in step 5 choose Install instead and answer the installer's questions
+(no root password, so the user made may use `sudo`; no desktop; SSH server and standard system utilities). Log in at
+`login:` after it starts again, and run, with `--server https://…` after `kiosk.sh` for an own server:
 
-   It takes a few minutes and ends with "Done. Restart (reboot) to start the kiosk". For a church's own server:
-   `sudo sh kiosk.sh --server https://…` after the download.
-8. **Start the kiosk:** type `sudo reboot`. The logo, then six digits and a QR code. In Gospel Presenter, under
-   Utgångar, press Lägg till enhet and scan the code or type the digits. The keyboard can go.
+```sh
+wget -O kiosk.sh https://app.gospelpresenter.com/kiosk.sh && sudo sh kiosk.sh
+```
+
+Then `sudo reboot`, and step 7.
 
 ## The kiosk's identity
 
