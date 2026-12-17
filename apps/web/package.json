@@ -12,21 +12,21 @@
     "@capacitor/core": "8.6.0",
     "@gp/core": "workspace:*",
     "@gp/sync": "workspace:*",
-    "@journeyapps/wa-sqlite": "2.0.8",
+    "@journeyapps/wa-sqlite": "2.0.11",
     "@jsquash/webp": "1.5.0",
-    "mediabunny": "1.62.1",
-    "pdfjs-dist": "6.4.299",
+    "mediabunny": "1.66.8",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-moveable": "0.56.0",
-    "uqr": "0.1.2"
+    "uqr": "0.1.3"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.3.3",
-    "@types/react": "19.3.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.1.2",
-    "tailwindcss": "4.3.3",
-    "vite": "8.3.5"
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.4"
   }
 }

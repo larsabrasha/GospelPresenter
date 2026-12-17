@@ -19,12 +19,12 @@
     "screenshots": "GP_WEBSITE=\"$PWD/website/src/screenshots\" pnpm --filter @gp/desktop exec playwright test website"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.0",
     "@types/node": "^22.10.0",
-    "knip": "6.42.1",
-    "oxlint": "1.89.0",
-    "turbo": "2.11.10",
+    "knip": "6.56.0",
+    "oxlint": "1.98.0",
+    "turbo": "2.11.15",
     "typescript": "7.0.2",
-    "vitest": "5.0.5"
+    "vitest": "5.1.2"
   }
 }

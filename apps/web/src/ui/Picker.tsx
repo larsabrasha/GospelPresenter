@@ -122,6 +122,7 @@ export function AddFooter({ name, label, onAdd, again }: { name?: string; label?
   // "Tillagd" while the last add is under DONE_MS old, so a tab started over by its add (a new song's) shows it too;
   // drawn again as that time runs out.
   const [, redraw] = useState(0);
+  // eslint-disable-next-line react/purity -- the clock on purpose: the timer below draws it again as the time runs out
   const left = DONE_MS - (Date.now() - added.at);
   const done = left > 0;
   useEffect(() => {

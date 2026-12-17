@@ -77,10 +77,13 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
   const pages = h?.present ?? null;
 
   // The stored slide, at first and whenever another device saved a newer one and nothing here waits to be saved.
+  // Taken over in render, as the read arrives; the refs only keep a render from taking the same version twice.
+  /* eslint-disable react/refs -- read and written in render on purpose, never shown */
   if (slide && !dirty.current && slide.updatedAt > known.current) {
     known.current = slide.updatedAt;
     if (JSON.stringify(slide.pages) !== JSON.stringify(pages)) setH(history.startHistory(slide.pages));
   }
+  /* eslint-enable react/refs */
   const save = async (next: CustomPage[]) => {
     dirty.current = false;
     const when = Math.max(Date.now(), known.current + 1);

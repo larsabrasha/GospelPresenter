@@ -66,10 +66,13 @@ export function ThemeEditor({ id }: { id: string }) {
   const definition = h?.present ?? null;
 
   // The stored theme, at first and whenever another device saved a newer one and nothing here waits to be saved.
+  // Taken over in render, as the read arrives; the refs only keep a render from taking the same version twice.
+  /* eslint-disable react/refs -- read and written in render on purpose, never shown */
   if (row && !dirty.current && row.updatedAt > known.current) {
     known.current = row.updatedAt;
     if (JSON.stringify(row.theme.definition) !== JSON.stringify(definition)) setH(history.startHistory(row.theme.definition));
   }
+  /* eslint-enable react/refs */
   const save = async (next: ThemeDefinition) => {
     dirty.current = false;
     const at = Math.max(Date.now(), known.current + 1);

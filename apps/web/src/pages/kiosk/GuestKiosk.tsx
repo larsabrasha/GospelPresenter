@@ -15,15 +15,16 @@ import { loadingText } from '../../ui/playful.ts';
 /** What the page shows: the kiosk as the server answered, or why there is no answer. */
 type Found = GuestKioskState | 'gone' | 'failed';
 
-function useGuestKiosk(id: string): Found | null {
-  const [found, setFound] = useState<Found | null>(null);
+/** The kiosk as read once, and when: what is planned "starts soon" against that time, not a clock read in render. */
+function useGuestKiosk(id: string): { found: Found | null; at: number } {
+  const [read, setRead] = useState<{ found: Found | null; at: number }>({ found: null, at: 0 });
   useEffect(() => {
     void api<GuestKioskState>('GET', `/api/guest/${encodeURIComponent(id)}`).then(
-      (r) => setFound(r.status === 404 ? 'gone' : r.error ? 'failed' : r.body),
-      () => setFound('failed'),
+      (r) => setRead({ found: r.status === 404 ? 'gone' : r.error ? 'failed' : r.body, at: Date.now() }),
+      () => setRead({ found: 'failed', at: Date.now() }),
     );
   }, [id]);
-  return found;
+  return read;
 }
 
 /** The line a refusal shows: too many tries (LIVE-R67), a wrong code (LIVE-R66), or scan again. */
@@ -39,23 +40,26 @@ function refusal(r: ApiResult<unknown>, digits: boolean): string {
  * came back here having lost its key, when Visa en ny kod does.
  */
 export function GuestKiosk({ id, code, ask, onEnter, onSignIn }: { id: string; code: string | null; ask: boolean; onEnter: (entry: GuestEntry) => void; onSignIn: () => void }) {
-  const found = useGuestKiosk(id);
+  const { found, at } = useGuestKiosk(id);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(0); // a new key empties the boxes after a wrong code
   const presenting = typeof found === 'object' && found?.state === 'presenting' && !!found.planned;
 
   // At a presenting kiosk the printed QR code's page asks it for digits (LIVE-R66): the kiosk shows them for a minute.
-  const askDigits = () => {
-    setError(null);
+  const requestDigits = () =>
     void api('POST', `/api/guest/${encodeURIComponent(id)}/digits`).then(
       (r) => r.error && setError(refusal(r, true)),
       () => setError(t('kiosk.page.failed')),
     );
+  // Ser du inga siffror? clears the last refusal first; the first ask has none to clear.
+  const askDigits = () => {
+    setError(null);
+    requestDigits();
   };
   useEffect(() => {
-    if (presenting && ask) askDigits();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the kiosk is known to present; `askDigits` is drawn anew each time
+    if (presenting && ask) requestDigits();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the kiosk is known to present; `requestDigits` is drawn anew each time
   }, [presenting, ask]);
 
   const enter = async (path: string, body: unknown, digits: boolean) => {
@@ -84,7 +88,7 @@ export function GuestKiosk({ id, code, ask, onEnter, onSignIn }: { id: string; c
   if (!found.planned) return <GuestSheet name={found.name} pill={{ text: t('guest.idle'), tone: 'idle' }} say={t('guest.nothing')} foot={<SignInFoot onClick={onSignIn} more />} />;
   const planned = found.planned;
   const pill: Pill =
-    found.state === 'presenting' ? { text: t('guest.shown'), tone: 'shown' } : planned.startsAt > Date.now() ? { text: t('guest.soon'), tone: 'shown' } : { text: t('guest.on'), tone: 'on' };
+    found.state === 'presenting' ? { text: t('guest.shown'), tone: 'shown' } : planned.startsAt > at ? { text: t('guest.soon'), tone: 'shown' } : { text: t('guest.on'), tone: 'on' };
   // The free kiosk's QR code: one large button at the foot, the event above it (LIVE-R65).
   if (found.state === 'free' && code) {
     return (
