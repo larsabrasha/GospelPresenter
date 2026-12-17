@@ -1,10 +1,11 @@
 #!/bin/sh
 # Makes a fresh Debian 13 (trixie, minimal, amd64) a Gospel Presenter kiosk (docs/kiosk.md, "The machine"): an
 # unprivileged user logged in on tty1 runs cage, which runs the desktop app's AppImage in kiosk mode, full screen,
-# started again whenever it quits. Run as root, once, after installing Debian with SSH and without a desktop:
+# started again whenever it quits. Served by the web app as /kiosk.sh, so one command fetches and runs it, once,
+# after installing Debian with SSH and without a desktop (docs/kiosk.md, "Setting up a kiosk, step by step"):
 #
-#   sudo sh setup-debian.sh                       # the kiosk talks to our cloud
-#   sudo sh setup-debian.sh --server https://...  # or to a server of the church's own
+#   wget -O kiosk.sh https://app.gospelpresenter.com/kiosk.sh && sudo sh kiosk.sh   # the kiosk talks to our cloud
+#   sudo sh kiosk.sh --server https://...                                         # or to a server of the church's own
 #
 # Also runs in a chroot that is to become an image: what needs a running systemd is then left to the first boot.
 # The BIOS is set by hand, docs/kiosk.md lists the steps. Running it again updates the settings and keeps the app.
@@ -18,8 +19,8 @@ usage() {
   cat <<'EOF'
 Makes a fresh Debian 13 (amd64) a Gospel Presenter kiosk. Run as root:
 
-  sudo sh setup-debian.sh                       the kiosk talks to Gospel Presenter's cloud
-  sudo sh setup-debian.sh --server https://...  or to a server of the church's own
+  sudo sh kiosk.sh                       the kiosk talks to Gospel Presenter's cloud
+  sudo sh kiosk.sh --server https://...  or to a server of the church's own
   --user NAME                                   the kiosk's user (default kiosk), made by this script
 
 The BIOS is set by hand: docs/kiosk.md lists the steps.
@@ -35,7 +36,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ "$(id -u)" = 0 ] || { echo 'Run as root (sudo sh setup-debian.sh).' >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo 'Run as root (sudo sh kiosk.sh).' >&2; exit 1; }
 # Root by `su -c` keeps the account's PATH, without the sbin folders where useradd, usermod and groupadd are (found on
 # the ProDesk 2026-12-15: "usermod: not found").
 PATH=/usr/local/sbin:/usr/sbin:/sbin:$PATH
@@ -62,6 +63,7 @@ apt-get install -y -q --no-install-recommends \
   unattended-upgrades systemd-timesyncd openssh-server
 
 # The first line of the profile this script writes: how a run again knows the user is the kiosk's, made here.
+# The script's old name stays in the mark: a kiosk set up before it moved (2026-12-17) is still known as its own.
 MARK="# Written by setup-debian.sh (Gospel Presenter's kiosk); a run again writes it anew."
 
 echo "== The user $KIOSK_USER"
@@ -136,7 +138,7 @@ fi
 LOOP=/usr/local/lib/gospel-presenter-kiosk
 cat > "$LOOP" <<EOF
 #!/bin/sh
-# Written by setup-debian.sh: the kiosk's app, started again whenever it quits.
+# Written by kiosk.sh: the kiosk's app, started again whenever it quits.
 trap '' INT QUIT TSTP
 export GP_KIOSK_SUPERVISED=1
 $SERVER_LINE
@@ -172,7 +174,7 @@ if [ -f /etc/default/grub ]; then
   if [ -f /etc/grub.d/10_linux ]; then
     cat > /etc/grub.d/05_kiosk_linux <<'GRUB'
 #!/bin/sh
-# Written by setup-debian.sh: Debian's 10_linux with quiet_boot set, so GRUB prints nothing as it loads the kernel.
+# Written by kiosk.sh: Debian's 10_linux with quiet_boot set, so GRUB prints nothing as it loads the kernel.
 sed 's/^quiet_boot="0"$/quiet_boot="1"/' /etc/grub.d/10_linux | sh -s -- "$@"
 GRUB
     chmod 755 /etc/grub.d/05_kiosk_linux

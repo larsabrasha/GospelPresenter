@@ -37,7 +37,7 @@ export function makeKiosk(win: BrowserWindow, url: () => string, log: (entry: ob
 
 /**
  * Starta om (LIVE-R59): the app quits and starts again, with the same arguments. Under GP_KIOSK_SUPERVISED (the
- * Linux image, scripts/kiosk/setup-debian.sh) it only quits: cage ends with its app, so a relaunched copy would have
+ * Linux image, apps/web/public/kiosk.sh) it only quits: cage ends with its app, so a relaunched copy would have
  * no screen, and the image's loop starts it again.
  */
 export function restartKiosk(log: (entry: object) => void) {
