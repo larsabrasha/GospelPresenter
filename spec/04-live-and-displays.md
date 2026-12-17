@@ -358,7 +358,9 @@ Live-updates on start/stop/presence. (Connected-users page belongs to the *Admin
 
 ### 11. Kiosk — the desktop app in kiosk mode (new in 2.0)
 One window, full screen on the only display, no menu, no bar, the cursor hidden. Esc and every other key do
-nothing, and there is no way out in the app (docs/kiosk.md, "No way out in the app"). It is in one of three states:
+nothing, and there is no way out in the app (docs/kiosk.md, "No way out in the app"). So the installed app; run in
+development (`GP_KIOSK=1`) it is an ordinary window with the keys and the menu (Lars, 2026-12-17: a Mac's app
+switcher was gone while it ran). It is in one of three states:
 - **Not added:** "Anslut till Gospel Presenter" (Lars, 2026-12-15: neither "församling" nor "sånger" on the kiosk), a QR code and the six digits (spec 01, AUTH-R20), and under them "En admin
   skannar QR-koden eller anger koden i Gospel Presenter, under Fasta utgångar".
 - **Free:** a QR code, "Skanna för att presentera", under it six digits (LIVE-R61) with "Eller ange koden under

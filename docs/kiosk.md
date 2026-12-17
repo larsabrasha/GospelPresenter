@@ -436,7 +436,8 @@ local side (in the link's fragment, which never reaches a server). Guessed at a 
    `ManagePresentations` for owning a session and the CCLI record, the routes `/api/kiosk/start`, `/api/kiosk/me` and
    `/api/kiosks`). A Superadmin's session lists do not show kiosks yet.
 3. The desktop app's kiosk mode and its four states. Built 2026-12-15: `--kiosk` (`GP_KIOSK=1` in development and
-   the e2e tests; `apps/desktop/src/kiosk.ts`) gives one window, full screen, no menu, every key swallowed, a client
+   the e2e tests; `apps/desktop/src/kiosk.ts`) gives one window, full screen, no menu, every key swallowed (the installed app only: in development an ordinary
+   window, as Electron's kiosk mode on a Mac takes the app switcher from the whole computer; Lars, 2026-12-17), a client
    of our cloud unless a server is saved or `GP_SERVER` names one, and a page that failed to load loads again by
    itself. The page (`apps/web/src/pages/kiosk/`) is the web app's: not added, it asks `/api/kiosk/start` every 2 s
    and shows the code with a QR code to `/kiosks/add?qr=…`; the token, kept the moment it comes, becomes the app's
