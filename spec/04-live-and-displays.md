@@ -378,7 +378,7 @@ Otherwise, by the kiosk's state:
   "Visa fler" under it, which opens the organization's presentations, upcoming first. With no event today, the list
   at once. Choosing one opens it on the kiosk (LIVE-R55), and the phone lands on the controller's live page (§2).
 - **Presenting:** what it shows, with "Ta kontroll" (§2), "Byt presentation" (the choice above) and "Avsluta".
-- **Offline:** "{name} är inte ansluten just nu".
+- **Offline:** "{name} är inte ansluten. Prova igen när den är på." (the guest page too, §12).
 - **The code too old** (LIVE-R54), while free: "Skanna QR-koden igen".
 - **No code** (a member from the printed QR code, §13), while free: "Ange koden som visas på skärmen",
   and the six digits under the QR code (LIVE-R61) stand in for the link's code. The kiosk checks them as the choice
