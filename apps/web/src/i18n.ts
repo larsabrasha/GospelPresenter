@@ -1768,12 +1768,12 @@ const sv = {
   'demo.band': 'Demo. Allt sparas bara i den här webbläsaren.',
   'demo.startAgain': 'Börja om',
   'demo.startAgainTitle': 'Börja om?',
-  'demo.startAgainText': 'Allt du har ändrat i demon tas bort, och demon börjar om från början.',
+  'demo.startAgainText': 'Allt du har ändrat tas bort, och du börjar om från början.',
   'demo.toWebsite': 'Till webbplatsen',
   'demo.bibleFetching': 'Hämtar bibeln…',
-  'demo.bibleBooks': 'Demon har sju böcker: 1 Mosebok, Psaltaren, Jesaja, Matteus, Lukas, Johannes och Romarbrevet.',
+  'demo.bibleBooks': 'Här finns sju böcker: 1 Mosebok, Psaltaren, Jesaja, Matteus, Lukas, Johannes och Romarbrevet.',
   'demo.bibleCredit': 'Svenska 1917: text från Språkbanken (CC BY 4.0), efter Projekt Runebergs utgåva.',
-  'demo.notHere': 'Finns inte i demon: det kräver ett konto.',
+  'demo.notHere': 'Ingår inte i demo: det kräver ett konto.',
 } as const;
 
 export type TextKey = keyof typeof sv;

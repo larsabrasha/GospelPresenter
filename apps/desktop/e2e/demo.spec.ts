@@ -135,7 +135,7 @@ test('the Bible picker fetches the demo’s Bibles the first time and opens on S
   const dialog = page.getByRole('dialog', { name: 'Lägg till' });
   await expect(dialog.locator('select')).toHaveValue('bible:sv1917', { timeout: 30_000 });
   await expect(dialog.locator('select')).toContainText('World English Bible Classic');
-  await expect(dialog).toContainText('Demon har sju böcker');
+  await expect(dialog).toContainText('Här finns sju böcker');
   await expect(dialog).toContainText('Svenska 1917: text från Språkbanken (CC BY 4.0)');
 });
 
@@ -185,7 +185,7 @@ test('each page that needs the server says in one line that it is not in the dem
 
     // Assert
     await expect(page.getByTestId('not-in-demo'), path).toHaveCount(lines);
-    await expect(page.getByTestId('not-in-demo').first(), path).toHaveText('Finns inte i demon: det kräver ett konto.');
+    await expect(page.getByTestId('not-in-demo').first(), path).toHaveText('Ingår inte i demo: det kräver ett konto.');
   }
 });
 

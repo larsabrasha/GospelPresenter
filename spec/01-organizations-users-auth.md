@@ -330,14 +330,14 @@ Server-side checks on actions in this area:
   and today's Familjegudstjänst.
 - Its Bibles are seven books (1 Mosebok, Psaltaren, Jesaja, Matteus, Lukas, Johannes, Romarbrevet) of Svenska 1917 and
   the World English Bible, fetched the first time the Bible picker is opened. The picker opens on the page's
-  language's, with a line under it: "Demon har sju böcker: …", and for Svenska 1917 "Svenska 1917: text från
+  language's, with a line under it: "Här finns sju böcker: …", and for Svenska 1917 "Svenska 1917: text från
   Språkbanken (CC BY 4.0), efter Projekt Runebergs utgåva."
 - A band at the top of every page says it is a demo: "Demo. Allt sparas bara i den här webbläsaren.", with
   **Börja om** (asks first, then deletes everything and starts the demo again) and **Till webbplatsen** (opens
   gospelpresenter.com in the same tab). No account can be made from the demo (Lars, 2026-12-19: an account comes by
   invitation, so the band offers none).
 - What needs the server (the account, users, devices, outputs, kiosks, reports, videos) says in its place
-  "Finns inte i demon: det kräver ett konto."; there is no Logga ut and no Rapportera fel.
+  "Ingår inte i demo: det kräver ett konto."; there is no Logga ut and no Rapportera fel.
 
 ### Desktop / mobile device sign-in
 1. The app shows a single "Logga in" button

@@ -71,7 +71,7 @@ mended. The Swedish reading's verses in `demoTexts.ts` are this text's John 1:1�
 
 ## What needs the server
 
-Each says so in one line, "Finns inte i demon: det kräver ett konto." (`demo/NotInDemo.tsx`), in place of the page or
+Each says so in one line, "Ingår inte i demo: det kräver ett konto." (`demo/NotInDemo.tsx`), in place of the page or
 the part. Whole pages: Konto, Kalenderlänkar, AI-nycklar, Inloggningar, Mina felrapporter, Användare, Enheter,
 Organisationer, Felrapporter, Fasta utgångar, Videor (a video is only ever on the server) and a kiosk's pages. Parts:
 the public calendar, the export and the import of an export under Organisation, calendar subscriptions, reading a
