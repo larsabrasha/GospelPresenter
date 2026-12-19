@@ -190,7 +190,7 @@ const CONTENT: Record<
 };
 
 // The 66 books, so the Bible tab lists them all; each holds one verse (the three above where they belong).
-/** The song of today's service that has an arrangement, a comment and an overlay: its third, with a chorus. */
+/** The song of today's service that is live, with an arrangement and a comment: its third, with a chorus. */
 const ARRANGED = 2;
 /** The sermon's slideshow: after the three songs and the reading. */
 const SERMON = 4;
@@ -341,16 +341,23 @@ for (const lang of ['sv', 'en'] as const) {
       const event = new URL(page.url()).pathname;
       await backToPresentation(page);
       const arranged = content.songs[ARRANGED]!.title;
-      // The live slide's first line, the arranged song's first verse.
-      const liveLine = content.songs[ARRANGED]!.parts[0]![1].split('\n')[0]!;
-      await pickItem(page, arranged);
-      const itemMenu = page.getByTestId('live-slides').getByRole('button', { name: `Fler val för ${arranged}` });
-      await itemMenu.click();
-      await page.getByRole('menuitem', { name: /^Arrangemang/ }).click();
-      await page.getByRole('menuitemradio', { name: 'Arrangemang 1' }).click();
-      await itemMenu.click();
+      // The first line of each of the live song's first three slides (its arrangement's Verse 1, Chorus and Verse 2):
+      // the hero's three frames.
+      const lines = content.songs[ARRANGED]!.parts.slice(0, 3).map(([, text]) => text.split('\n')[0]!);
+      const liveLine = lines[0]!;
+      const itemMenu = (title: string) => page.getByTestId('live-slides').getByRole('button', { name: `Fler val för ${title}` });
+      // The collection's overlay on the first song, not on the one live: its line on each of the live song's tiles was
+      // noise in the hero's small screens (Lars, 2026-12-19).
+      const first = content.songs[0]!.title;
+      await pickItem(page, first);
+      await itemMenu(first).click();
       await page.getByRole('menuitem', { name: /^Överlägg/ }).click();
       await page.getByRole('menuitemradio', { name: content.overlay[0] }).click();
+      // Then the live song chosen, its arrangement set and its comment written, its slides shown while it is.
+      await pickItem(page, arranged);
+      await itemMenu(arranged).click();
+      await page.getByRole('menuitem', { name: /^Arrangemang/ }).click();
+      await page.getByRole('menuitemradio', { name: 'Arrangemang 1' }).click();
       await page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem').nth(ARRANGED).click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Kommentar' }).click();
       await page.getByRole('dialog', { name: 'Kommentar' }).getByLabel('Kommentar').fill(content.comment);
@@ -368,7 +375,7 @@ for (const lang of ['sv', 'en'] as const) {
         if (await row.count()) await row.click();
       };
       const openFirst = (p: Page) => openRow(p, content.songs[0]!.title);
-      // The song with the arrangement, the comment and the overlay, so the picture shows them.
+      // The song with the arrangement and the comment, so the picture shows them.
       const showArranged = async (p: Page) => {
         // By its place: its name now holds its comment and overlay too.
         if (!phone) await p.getByRole('list', { name: t('presentation.items') }).getByRole('listitem').nth(ARRANGED).getByRole('button').first().click();
@@ -405,14 +412,12 @@ for (const lang of ['sv', 'en'] as const) {
           if (await fold.count()) await fold.click();
         }
         await showArranged(p);
-        await p.getByRole('button', { name: `${arranged} 1`, exact: true }).click();
-        // The words alone on the screens, the song's collection overlay off: in the hero its line read as the headline
-        // (Lars, 2026-12-19). On a phone the overlays are in Visning's sheet.
-        if (phone) await p.getByRole('button', { name: t('live.display'), exact: true }).click();
-        const overlay = p.getByRole('list', { name: t('overlays.title') }).getByLabel(content.overlay[0], { exact: true });
-        if (await overlay.isChecked()) await overlay.uncheck();
-        if (phone) await p.getByRole('dialog', { name: t('live.display') }).getByRole('button', { name: t('common.close') }).click();
-        await livePictureSettled(p, liveLine);
+        await showSlide(p, 1);
+      };
+      /** The live song's nth slide shown, from this page (the computer, or the phone that controls it). */
+      const showSlide = async (p: Page, n: number) => {
+        await p.getByRole('button', { name: `${arranged} ${n}`, exact: true }).click();
+        await livePictureSettled(p, lines[n - 1]!);
       };
       // The live picture beside the slides (on a phone, over them) fades in out of a blur after its column slides in
       // (liveMotion.ts): taken only once it shows the slide, its fonts and pictures loaded, at rest and sharp.
@@ -526,12 +531,22 @@ for (const lang of ['sv', 'en'] as const) {
             await act(page);
             await shoot(page, name);
           }
-          // The sanctuary's TV, showing what live shows: the big screen of the website's hero. Once, as it has no theme.
-          if (theme === THEMES[0] && !phone) {
-            await tv.setViewportSize({ width: 1600, height: 900 });
-            await expect(tv.getByText(liveLine)).toBeVisible();
-            await tv.waitForTimeout(500); // a cut, then the fonts and the background picture settle
-            writeFileSync(`${out}/screen_${lang}.webp`, await webp(await tv.screenshot()));
+          // The hero's three frames, the song's first three slides (Lars, 2026-12-19: the verse moves on on all three
+          // devices at once): the computer's live (the first is presentation-live above) and the sanctuary's TV, which
+          // shows what live shows, once, as it has no theme; `-2` and `-3` after the view's name.
+          if (!phone) {
+            for (const n of [1, 2, 3]) {
+              if (n > 1) {
+                await showSlide(page, n);
+                await shoot(page, `presentation-live-${n}`);
+              }
+              if (theme !== THEMES[0]) continue;
+              await tv.setViewportSize({ width: 1600, height: 900 });
+              await expect(tv.getByText(lines[n - 1]!)).toBeVisible();
+              await tv.waitForTimeout(500); // a cut, then the fonts and the background picture settle
+              writeFileSync(`${out}/${n === 1 ? 'screen' : `screen-${n}`}_${lang}.webp`, await webp(await tv.screenshot()));
+            }
+            await showSlide(page, 1); // the phone's pictures start from the first
           }
           const controlLink = await allowRemote(page);
           // The phone that scanned the QR code, controlling what the computer presents.
@@ -542,6 +557,13 @@ for (const lang of ['sv', 'en'] as const) {
           await remotePage.goto(`${host.base}${link.pathname}${link.search}`);
           await livePictureSettled(remotePage, liveLine);
           await shoot(remotePage, 'control');
+          // The phone's frames, each slide tapped on the phone itself, as it moves the verse on in the hero.
+          if (phone) {
+            for (const n of [2, 3]) {
+              await showSlide(remotePage, n);
+              await shoot(remotePage, `control-${n}`);
+            }
+          }
           await stopLive(page);
         }
       }

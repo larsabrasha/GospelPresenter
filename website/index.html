@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="bg-white dark:bg-neutral-900 dark:text-white scroll-smooth">
+<html lang="en" class="bg-white dark:bg-black dark:text-white scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -56,31 +56,53 @@
 
         <!-- The hero (src/hero.js): the slide on the big screen at the back, the computer that presents it in front and the
              phone that controls it leaning on the computer's right corner, one group centred under the screen (the
-             computer's base from 19.5%, the phone to 80.4%; the phone a little over a quarter of the computer's width,
-             as a real one held a little nearer: Lars, 2026-12-19), the computer clear of the song's author at the screen's corner (Lars, 2026-12-19:
-             the two far apart looked unrelated); the devices drawn here,
-             the pictures the app's own. -->
+             computer's base from 24.5%, the phone to 75.4%), the computer clear of the song's author at the screen's corner
+             in both languages (the longer, Horatio G. Spafford, to 23.9%) and of its words above; the phone a little over a
+             quarter of the computer's width, as a real one held a little nearer (Lars, 2026-12-19). The devices drawn here,
+             a MacBook Pro and an iPhone, the pictures the app's own: three frames each, the verse moving on as the phone
+             taps, cut and not faded as the app cuts (src/hero.js). -->
         <div role="img" aria-label="{{hero_alt}}" class="relative w-full max-w-5xl mx-auto aspect-[16/12] mt-4 mb-10 sm:mb-24">
           <!-- The floor's shadow under the three -->
-          <div class="absolute inset-x-[12%] -bottom-[2%] h-[7%] rounded-[50%] bg-black/25 dark:bg-black/60 blur-2xl"></div>
+          <div class="absolute inset-x-[14%] -bottom-[2%] h-[7%] rounded-[50%] bg-black/25 dark:bg-black blur-2xl"></div>
           <!-- The big screen -->
-          <div class="absolute left-[8%] top-0 w-[84%] rounded-[1.1%/2%] bg-neutral-900 p-[0.6%] shadow-2xl ring-1 ring-black/10 dark:ring-white/10">
-            <img data-hero="screen" alt="" class="block w-full aspect-video rounded-[0.4%/0.7%] bg-black" />
-          </div>
-          <!-- The computer -->
-          <div class="absolute left-[22.9%] bottom-[3%] w-[48%]">
-            <div class="rounded-t-[2.5%_4%] bg-neutral-800 p-[1.6%] pb-[2.4%] shadow-2xl ring-1 ring-black/10 dark:ring-white/10">
-              <!-- The picture's corners round, as the newest MacBook Pro's screen (Lars, 2026-12-19) -->
-              <img data-hero="laptop" alt="" class="block w-full aspect-[16/10] rounded-[1.4%/2.2%] bg-neutral-100 dark:bg-neutral-900" />
+          <div class="absolute left-[4%] top-0 w-[92%] rounded-[1%/1.8%] bg-neutral-900 p-[0.5%] shadow-2xl ring-1 ring-black/10 dark:ring-white/15">
+            <div class="relative overflow-hidden rounded-[0.4%/0.7%] bg-black">
+              <img data-hero="screen" data-frame="1" alt="" class="block w-full aspect-video" />
+              <img data-hero="screen" data-frame="2" alt="" class="absolute inset-0 size-full aspect-video invisible" />
+              <img data-hero="screen" data-frame="3" alt="" class="absolute inset-0 size-full aspect-video invisible" />
             </div>
-            <div class="-mx-[7%] h-2 sm:h-3.5 rounded-b-[40%_100%] bg-gradient-to-b from-neutral-300 to-neutral-400 dark:from-neutral-600 dark:to-neutral-700 shadow-xl"></div>
           </div>
-          <!-- The phone -->
-          <div class="absolute left-[66.9%] bottom-0 w-[13.5%] rounded-[16%/7.5%] bg-neutral-900 p-[0.45%] shadow-2xl ring-1 ring-black/10 dark:ring-white/10">
-            <!-- The status bar above the app, as on a phone (Lars, 2026-12-19: the app does not reach the top); its colour
-                 the picture's top, neutral-100 light and stone-950 dark. Sizes in the screen's own width (cqw). The screen
-                 is a phone's 390×844 in all: the bar's 47 over the app's top 797, its foot cut. -->
-            <div class="@container overflow-hidden rounded-[14%/6.5%] bg-neutral-100 dark:bg-stone-950">
+          <!-- The computer: a MacBook Pro, its black glass to the aluminium edge, the display's top corners round and the
+               notch's band black, as a full-screen app has it; under it the flat base with the opening's scoop. -->
+          <div class="absolute left-[25%] bottom-[2.5%] w-[41.9%]">
+            <div class="rounded-t-[3.2%_5%] bg-black p-[1.4%] pb-[1.8%] shadow-2xl ring-[1.5px] ring-neutral-400 dark:ring-neutral-600">
+              <div class="relative overflow-hidden rounded-t-[1.8%_2.8%] bg-black aspect-[1440/930]">
+                <span class="absolute left-1/2 top-[1.1%] size-[0.9%] -translate-x-1/2 rounded-full bg-neutral-800"></span>
+                <div class="absolute inset-x-0 bottom-0">
+              <img data-hero="laptop" data-frame="1" alt="" class="block w-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900" />
+              <img data-hero="laptop" data-frame="2" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
+              <img data-hero="laptop" data-frame="3" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
+                </div>
+                <!-- The glass's reflection -->
+                <div class="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent via-40% to-transparent pointer-events-none"></div>
+              </div>
+            </div>
+            <div class="relative -mx-[1.2%] aspect-[100/2.6] rounded-b-[2%_60%] bg-gradient-to-b from-neutral-300 via-neutral-200 to-neutral-400 dark:from-neutral-600 dark:via-neutral-700 dark:to-neutral-800 shadow-xl">
+              <span class="absolute left-1/2 top-0 h-[45%] w-[14%] -translate-x-1/2 rounded-b-[50%_100%] bg-neutral-400/80 dark:bg-neutral-900/70"></span>
+            </div>
+          </div>
+          <!-- The phone: an iPhone, its titanium edge, the action button and the volume at the left, the side button at the
+               right. -->
+          <div class="absolute left-[63.9%] bottom-0 w-[11.5%]">
+            <span class="absolute -left-[2.2%] top-[17%] h-[4%] w-[2.2%] rounded-l-sm bg-neutral-500"></span>
+            <span class="absolute -left-[2.2%] top-[25%] h-[7%] w-[2.2%] rounded-l-sm bg-neutral-500"></span>
+            <span class="absolute -left-[2.2%] top-[34%] h-[7%] w-[2.2%] rounded-l-sm bg-neutral-500"></span>
+            <span class="absolute -right-[2.2%] top-[27%] h-[11%] w-[2.2%] rounded-r-sm bg-neutral-500"></span>
+            <div class="relative rounded-[16%/7.5%] bg-black p-[0.4%] shadow-2xl ring-[1.5px] ring-neutral-500 dark:ring-neutral-500">
+              <!-- The status bar above the app, as on a phone (Lars, 2026-12-19: the app does not reach the top); its
+                   colour the picture's top, neutral-100 light and stone-950 dark. Sizes in the screen's own width (cqw).
+                   The screen is a phone's 390×844 in all: the bar's 47 over the app's top 797, its foot cut. -->
+              <div class="@container relative overflow-hidden rounded-[14%/6.5%] bg-neutral-100 dark:bg-stone-950">
               <div class="relative flex items-center justify-between aspect-[390/47] px-[10%] pt-[2%] text-neutral-900 dark:text-white">
                 <span class="text-[4.2cqw] font-semibold leading-none">9:41</span>
                 <span class="absolute left-1/2 top-[24%] h-[52%] w-[31%] -translate-x-1/2 rounded-full bg-black"></span>
@@ -92,7 +114,13 @@
                   <rect x="48" y="3" width="12" height="7" rx="1.6"/><rect x="62.4" y="5" width="1.3" height="3.2" rx="0.6" opacity="0.4"/>
                 </svg>
               </div>
-              <img data-hero="phone" alt="" class="block w-full aspect-[390/797] object-cover object-top" />
+                <div class="relative aspect-[390/797]">
+              <img data-hero="phone" data-frame="1" alt="" class="absolute inset-0 size-full object-cover object-top" />
+              <img data-hero="phone" data-frame="2" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
+              <img data-hero="phone" data-frame="3" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
+                </div>
+                <div class="absolute inset-0 bg-gradient-to-br from-white/15 via-transparent via-35% to-transparent pointer-events-none"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -215,7 +243,7 @@
       </div>
     </div>
 
-    <div class="bg-slate-50 dark:bg-[#252729] px-5 py-3 sm:px-3 border-t border-slate-100 dark:border-[#333]">
+    <div class="bg-slate-50 dark:bg-[#161617] px-5 py-3 sm:px-3 border-t border-slate-100 dark:border-white/10">
       <!-- FAQ -->
       <div id="faq" class="max-w-3xl mx-auto py-24">
         <h2 class="text-3xl font-bold pb-4 text-sky-500 text-center">{{faqTitle}}</h2>
