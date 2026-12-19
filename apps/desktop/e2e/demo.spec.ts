@@ -1,0 +1,204 @@
+// The demo (docs/demo.md): the web app built with VITE_GP_DEMO=1, served as GitHub Pages serves it (static files under
+// /demo/, the demo's page as the 404 for any other address) by a plain file server here: no Gospel Presenter server.
+import { execFileSync } from 'node:child_process';
+import { readFile, stat } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
+import { MUTED, testPort } from './apps.ts';
+import { pickItem } from './flows.ts';
+
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const DIST = join(ROOT, 'apps', 'web', 'dist-demo');
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.zip': 'application/zip' };
+
+let server: Server | undefined;
+let browser: Browser | undefined;
+let base = '';
+
+/** GitHub Pages in small: a file under /demo/, a folder's index.html, else the demo's page with 404. */
+function pages(): Server {
+  return createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url!, 'http://x').pathname);
+    const file = path.startsWith('/demo/') ? join(DIST, path.slice('/demo/'.length)) : null;
+    void (async () => {
+      const found = file ? await stat(file).catch(() => null) : null;
+      const at = file && found ? (found.isDirectory() ? join(file, 'index.html') : file) : null;
+      const body = at && (await readFile(at).catch(() => null));
+      if (body) res.writeHead(200, { 'content-type': TYPES[extname(at)] ?? 'application/octet-stream' }).end(body);
+      else res.writeHead(404, { 'content-type': 'text/html' }).end(await readFile(join(DIST, 'index.html')));
+    })();
+  });
+}
+
+test.beforeAll(async () => {
+  // The demo is not part of turbo's build: built here, a second or two (its Bible is fetched once, then kept).
+  execFileSync('pnpm', ['--filter', '@gp/web', 'build:demo'], { cwd: ROOT, stdio: 'ignore' });
+  const port = testPort();
+  server = pages();
+  await new Promise<void>((resolve) => server!.listen(port, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${port}`;
+  browser = await chromium.launch({ args: MUTED });
+});
+
+test.afterAll(async () => {
+  await browser?.close();
+  await new Promise((resolve) => server?.close(resolve));
+});
+
+/** A new visitor (a browser profile of its own, so an empty OPFS) in Swedish, and every address the page asks for. */
+async function visitor(): Promise<{ page: Page; asked: string[] }> {
+  const context = await browser!.newContext({ locale: 'sv-SE' });
+  const asked: string[] = [];
+  context.on('request', (r) => void asked.push(r.url()));
+  return { page: await context.newPage(), asked };
+}
+
+/** The demo's start page, once its content is in: today's Familjegudstjänst. */
+async function openDemo(page: Page, path = '/demo/') {
+  await page.goto(base + path);
+  await expect(page.getByTestId('demo-band')).toContainText('Demo. Allt sparas bara i den här webbläsaren.');
+}
+
+const today = (page: Page) => page.getByRole('link', { name: /Familjegudstjänst Idag · 11:00/ });
+
+test('the demo opens with no server and no sign-in: the band, and today’s service with its people', async () => {
+  // Arrange
+  const { page, asked } = await visitor();
+
+  // Act
+  await openDemo(page);
+
+  // Assert
+  await expect(today(page)).toContainText('Mötesledare: Anna · Predikan: Per Andersson');
+  expect(asked.filter((url) => !url.startsWith(`${base}/demo/`) && !url.startsWith('blob:') && !url.startsWith('data:'))).toEqual([]);
+});
+
+test('a song of today’s service is presented live to an output window', async () => {
+  // Arrange
+  const { page } = await visitor();
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('button', { name: 'Starta presentation' }).click();
+  const [output] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  await output.getByTestId('output').waitFor();
+
+  // Act
+  await pickItem(page, 'Härlig är jorden');
+  await page.getByRole('button', { name: 'Härlig är jorden 1' }).click();
+
+  // Assert
+  expect(new URL(output.url()).pathname).toBe('/demo/output');
+  await expect(output.getByTestId('slide-text')).toContainText('Härlig är jorden');
+});
+
+test('the Bible picker fetches the demo’s Bible the first time and lists it', async () => {
+  // Arrange
+  const { page, asked } = await visitor();
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  expect(asked.some((url) => url.includes('/bibles/'))).toBe(false);
+
+  // Act
+  await page.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Bibeltext', exact: true }).click();
+
+  // Assert
+  await expect(page.getByRole('dialog', { name: 'Lägg till' }).locator('select')).toContainText('World English Bible Classic', { timeout: 30_000 });
+});
+
+/** The demo's pages that need the server, and how many "not in the demo" lines each has. */
+const SERVER_PAGES: [string, number][] = [
+  ['/demo/account', 1],
+  ['/demo/calendar-links', 1],
+  ['/demo/mcp-keys', 1],
+  ['/demo/logins', 1],
+  ['/demo/my-reports', 1],
+  ['/demo/admin/users', 1],
+  ['/demo/admin/devices', 1],
+  ['/demo/admin/displays', 1],
+  ['/demo/admin/videos', 1],
+  ['/demo/admin/organizations', 1],
+  ['/demo/admin/reports', 1],
+  ['/demo/admin/settings', 3],
+  ['/demo/admin/calendars', 1],
+];
+
+test('each page that needs the server says in one line that it is not in the demo', async () => {
+  // Arrange
+  const { page } = await visitor();
+  await openDemo(page);
+
+  for (const [path, lines] of SERVER_PAGES) {
+    // Act
+    await page.goto(base + path);
+
+    // Assert
+    await expect(page.getByTestId('not-in-demo'), path).toHaveCount(lines);
+    await expect(page.getByTestId('not-in-demo').first(), path).toHaveText('Finns inte i demon: det kräver ett konto.');
+  }
+});
+
+test('while presenting, remote control and a temporary output say they are not in the demo', async () => {
+  // Arrange
+  const { page } = await visitor();
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('button', { name: 'Starta presentation' }).click();
+
+  // Act
+  await page.locator('[data-testid="presentation-info"]:visible').first().click();
+
+  // Assert
+  await expect(page.getByTestId('not-in-demo')).toHaveCount(2);
+});
+
+test('Börja om asks first, then starts a new demo and deletes the old one', async () => {
+  // Arrange
+  const { page } = await visitor();
+  await openDemo(page);
+  await expect(today(page)).toBeVisible();
+
+  // Act
+  await page.getByTestId('demo-band').getByRole('button', { name: 'Börja om' }).click();
+  // The question's own button, its default: the band, above every dialog, is in the dialog's layer too (ui/TopLine.tsx).
+  await page.getByRole('dialog', { name: 'Börja om?' }).getByRole('button', { name: 'Börja om' }).and(page.locator('[data-default="true"]')).click();
+
+  // Assert
+  await expect(today(page)).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('gp.demoGeneration'))).toBe('1');
+  const files = await page.evaluate(async () => {
+    const names: string[] = [];
+    for await (const name of (await navigator.storage.getDirectory()).keys()) names.push(name);
+    return names;
+  });
+  expect(files.filter((name) => name.startsWith('gp-demo-user-demo-0'))).toEqual([]);
+  expect(files).toContain('gp-demo-user-demo-1.db');
+});
+
+test('a browser that keeps the database in memory gets the demo’s content at every start', async () => {
+  // Arrange: in memory, as where OPFS is missing (Safari's private browsing)
+  const { page } = await visitor();
+  await openDemo(page, '/demo/?storage=memory');
+  await expect(today(page)).toBeVisible();
+
+  // Act: a new start in memory, then one on OPFS (the address keeps no ?storage once the app has opened)
+  await openDemo(page, '/demo/?storage=memory');
+  await expect(today(page)).toBeVisible();
+  await openDemo(page);
+
+  // Assert: the database on OPFS got its content too, as the ones in memory marked none as added
+  await expect(today(page)).toBeVisible();
+});
+
+test('an address the site does not have opens the demo’s start page', async () => {
+  // Arrange
+  const { page } = await visitor();
+
+  // Act
+  await openDemo(page, '/no-such-page');
+
+  // Assert
+  await expect(page).toHaveURL(`${base}/demo/`);
+});

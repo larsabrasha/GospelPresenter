@@ -321,6 +321,19 @@ Server-side checks on actions in this area:
   - It redirects any unauthenticated request to `/mock-login`, except public paths and requests
     with an `Authorization` header.
 
+### The demo (new in 2.0)
+- The web app built as a demo (docs/demo.md) is served as static files at gospelpresenter.com/demo/ and needs no
+  server. It has **no sign-in**: it opens at once as a fixed local person, Demo, an **Admin** of a demo organisation
+  (Demoförsamlingen / Demo church) of its own, in the language chosen on the device, else the browser's. A sign-in, an
+  invitation, a public output or a kiosk's address opens the start page instead.
+- Everything stays in the visitor's browser; nothing is synced. Its first start fills it with a demo's songs, services
+  and today's Familjegudstjänst.
+- A band at the top of every page says it is a demo: "Demo. Allt sparas bara i den här webbläsaren. Synk,
+  mobilstyrning och kiosker kräver ett konto.", with **Börja om** (asks first, then deletes everything and starts the
+  demo again) and **Skaffa ett konto** (opens app.gospelpresenter.com).
+- What needs the server (the account, users, devices, outputs, kiosks, reports, videos) says in its place
+  "Finns inte i demon: det kräver ett konto."; there is no Logga ut and no Rapportera fel.
+
 ### Desktop / mobile device sign-in
 1. The app shows a single "Logga in" button
    (`GospelPresenter/GospelPresenter.Shared/Components/SignIn.razor:61-74`).

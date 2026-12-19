@@ -137,7 +137,11 @@ else if (route.page === 'watch') {
   try {
     if (DEMO) await dropOldDemos();
     await db.open(session);
-    if (DEMO && demoNeedsContent()) await (await import('./demo/demoContent.ts')).addDemoContent(db);
+    if (DEMO) {
+      // A database in memory (no OPFS, as in Safari's private browsing) starts empty each time: its content again too.
+      const kept = (await db.status()).storage === 'opfs';
+      if (!kept || demoNeedsContent()) await (await import('./demo/demoContent.ts')).addDemoContent(db, kept);
+    }
     // One live channel per window, for the window's lifetime.
     const live = new LiveChannel(session.orgId, 'operator');
     // The session's audio and video, wherever they play, for the window's lifetime (playback.ts).
