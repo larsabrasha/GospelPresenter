@@ -93,7 +93,7 @@ no headers could be set). Cloudflare's asset serving gives the files the headers
 included, as the real app's, and an address with no file gets `index.html`, so a deep link into the demo (a reload,
 the output window) opens. `pnpm deploy:demo` builds and deploys it from a clean working tree, by hand as the other
 deploys (docs/cloudflare.md); no workflow does, so the demo is as new as its last deploy. The website's Kom igång links
-to it (Prova demon).
+to it (Prova demo).
 
 ## Tests
 
