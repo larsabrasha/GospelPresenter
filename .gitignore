@@ -2,8 +2,9 @@ node_modules/
 dist/
 # The demo's build (apps/web `build:demo`, docs/demo.md)
 dist-demo/
-# The demo's Bibles, fetched from eBible.org before its build (apps/web/scripts/demo-bibles.mjs)
+# The demo's Bibles and their sources, fetched before its build (apps/web/scripts/demo-bibles.mjs)
 apps/web/demo/bibles/
+apps/web/demo/sources/
 dist-electron/
 # The desktop app's packages (apps/desktop/release.mjs)
 apps/desktop/release/

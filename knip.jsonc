@@ -40,5 +40,6 @@
   },
   // The tests and the desktop host make their self-signed certificates with the system's openssl; a Mac release joins
   // the PowerPoint drawing's two architectures with macOS's lipo, after rustup adds the Intel target (apps/desktop/build.mjs).
-  "ignoreBinaries": ["openssl", "lipo", "rustup"]
+  // The demo's build unpacks Svenska 1917's source with the system's bzip2 (apps/web/scripts/demo-bibles.mjs).
+  "ignoreBinaries": ["openssl", "lipo", "rustup", "bzip2"]
 }

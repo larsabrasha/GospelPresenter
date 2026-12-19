@@ -93,4 +93,4 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 
 | Scenario | Tests |
 | --- | --- |
-| Try the demo on the website with no account: today's service, a song on an output window, a Bible, Börja om (docs/demo.md) | `demo.spec.ts`: "the demo opens with no server", `demo.spec.ts`: "a song of today’s service is presented live", `demo.spec.ts`: "the Bible picker fetches", `demo.spec.ts`: "each page that needs the server", `demo.spec.ts`: "Börja om asks first" |
+| Try the demo on the website with no account: today's service, a song on an output window, a Bible, Börja om (docs/demo.md) | `demo.spec.ts`: "the demo opens with no server", `demo.spec.ts`: "a song of today’s service is presented live", `demo.spec.ts`: "the Bible picker fetches", `demo.spec.ts`: "the demo’s Svenska 1917 reads John 1", `demo.spec.ts`: "each page that needs the server", `demo.spec.ts`: "Börja om asks first" |

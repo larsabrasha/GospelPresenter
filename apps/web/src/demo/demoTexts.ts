@@ -84,8 +84,8 @@ export const DEMO_TEXTS: Record<Language, DemoTexts> = {
       abbreviation: 'SV1917',
       verses: [
         'I begynnelsen var Ordet, och Ordet var hos Gud, och Ordet var Gud.',
-        'Det var i begynnelsen hos Gud.',
-        'Genom det hava alla ting blivit till, och utan det har intet blivit till, som är till.',
+        'Detta var i begynnelsen hos Gud.',
+        'Genom det har allt blivit till, och utan det har intet blivit till, som är till.',
         'I det var liv, och livet var människornas ljus.',
         'Och ljuset lyser i mörkret, och mörkret har icke fått makt därmed.',
       ],

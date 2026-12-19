@@ -1771,6 +1771,8 @@ const sv = {
   'demo.startAgainText': 'Allt du har ändrat i demon tas bort, och demon börjar om från början.',
   'demo.getAccount': 'Skaffa ett konto',
   'demo.bibleFetching': 'Hämtar bibeln…',
+  'demo.bibleBooks': 'Demon har sju böcker: 1 Mosebok, Psaltaren, Jesaja, Matteus, Lukas, Johannes och Romarbrevet.',
+  'demo.bibleCredit': 'Svenska 1917: text från Språkbanken (CC BY 4.0), efter Projekt Runebergs utgåva.',
   'demo.notHere': 'Finns inte i demon: det kräver ett konto.',
 } as const;
 
@@ -3544,6 +3546,8 @@ const en: Record<TextKey, string> = {
   'demo.startAgainText': 'Everything you changed in the demo is deleted, and the demo starts again from the beginning.',
   'demo.getAccount': 'Get an account',
   'demo.bibleFetching': 'Fetching the Bible…',
+  'demo.bibleBooks': 'The demo has seven books: Genesis, Psalms, Isaiah, Matthew, Luke, John and Romans.',
+  'demo.bibleCredit': "Svenska 1917: text from Språkbanken (CC BY 4.0), after Projekt Runeberg's edition.",
   'demo.notHere': 'Not in the demo: it needs an account.',
 };
 
