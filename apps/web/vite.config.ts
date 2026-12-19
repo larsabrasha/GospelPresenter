@@ -44,23 +44,12 @@ function serviceWorker(): Plugin {
   };
 }
 
-/**
- * The demo's own parts, in its build only (docs/demo.md): its Bibles (scripts/demo-bibles.mjs) as `bibles/<file>`, and
- * public/_headers' CSP as a meta tag, since GitHub Pages sends no headers of a site's. A meta CSP cannot hold
- * frame-ancestors (dropped), and the other headers there have no meta form but the referrer's.
- */
-function demo(): Plugin {
+/** The demo's Bibles (scripts/demo-bibles.mjs, docs/demo.md) as `bibles/<file>`, in the demo's build only. */
+function demoBibles(): Plugin {
   const dir = `${import.meta.dirname}/demo/bibles`;
-  const csp = /Content-Security-Policy: (.*)/
-    .exec(readFileSync(`${import.meta.dirname}/public/_headers`, 'utf8'))![1]!
-    .split('; ')
-    .filter((d) => !d.startsWith('frame-ancestors'))
-    .join('; ');
   return {
-    name: 'gp-demo',
+    name: 'gp-demo-bibles',
     apply: () => process.env.VITE_GP_DEMO === '1',
-    transformIndexHtml: (html) =>
-      html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />\n    <meta name="referrer" content="no-referrer" />`),
     generateBundle() {
       for (const name of existsSync(dir) ? readdirSync(dir) : []) this.emitFile({ type: 'asset', fileName: `bibles/${name}`, source: readFileSync(`${dir}/${name}`) });
     },
@@ -83,7 +72,7 @@ function commit(command: 'build' | 'serve'): string | null {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), serviceWorker(), demo()],
+  plugins: [react(), tailwindcss(), serviceWorker(), demoBibles()],
   // GP_APP_SERVER: the phone app's default server, given when it is built (apps/web/src/server.ts); none for the browser.
   // GP_DEMO: the demo's build (`build:demo`, docs/demo.md), a constant so the real app's build drops its code.
   define: { GP_COMMIT: JSON.stringify(commit(command)), GP_APP_SERVER: JSON.stringify(process.env.GP_APP_SERVER ?? ''), GP_DEMO: JSON.stringify(process.env.VITE_GP_DEMO === '1') },

@@ -322,7 +322,7 @@ Server-side checks on actions in this area:
     with an `Authorization` header.
 
 ### The demo (new in 2.0)
-- The web app built as a demo (docs/demo.md) is served as static files at gospelpresenter.com/demo/ and needs no
+- The web app built as a demo (docs/demo.md) is served as static files at demo.gospelpresenter.com and needs no
   server. It has **no sign-in**: it opens at once as a fixed local person, Demo, an **Admin** of a demo organisation
   (Demoförsamlingen / Demo church) of its own, in the language chosen on the device, else the browser's. A sign-in, an
   invitation, a public output or a kiosk's address opens the start page instead.

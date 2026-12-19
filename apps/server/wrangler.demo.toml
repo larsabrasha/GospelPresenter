@@ -1,0 +1,16 @@
+# The demo at demo.gospelpresenter.com (docs/demo.md, docs/cloudflare.md): `pnpm deploy:demo`. The web app built to
+# run with no server (`pnpm --filter @gp/web build:demo`), as files only: no Worker code, no D1, no R2. Cloudflare's
+# asset serving gives them the headers of web/public/_headers, and an address with no file gets index.html, so a deep
+# link into the demo (a reload, the output window) opens.
+name = "gp-demo"
+compatibility_date = "2026-08-01"
+workers_dev = false
+preview_urls = false
+
+# The address: a Workers custom domain, which makes its own DNS record and certificate.
+routes = [{ pattern = "demo.gospelpresenter.com", custom_domain = true }]
+
+[assets]
+directory = "../web/dist-demo"
+html_handling = "none"
+not_found_handling = "single-page-application"

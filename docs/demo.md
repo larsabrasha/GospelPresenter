@@ -1,22 +1,23 @@
 # The demo
 
-The web app with no server, at gospelpresenter.com/demo/ (Lars, 2026-12-19: the website's best advertisement). It runs
+The web app with no server, at demo.gospelpresenter.com (Lars, 2026-12-19: the website's best advertisement). It runs
 wholly in the visitor's browser: no sign-in, no account, no sync. Spec 01, "The demo", says what it does for the
 visitor; this file says how it is built.
 
 ## Build
 
-`pnpm --filter @gp/web build:demo` builds `apps/web` with `VITE_GP_DEMO=1`, base `/demo/`, into `apps/web/dist-demo`.
+`pnpm --filter @gp/web build:demo` builds `apps/web` with `VITE_GP_DEMO=1` into `apps/web/dist-demo`.
 `DEMO` (`demo/demo.ts`) is a define, `GP_DEMO`, so the real build drops every branch on it; a few of `demo.ts`'s
 helpers stay in its bundle, unused. Before the build, `apps/web/scripts/demo-bibles.mjs` fetches the demo's Bibles from
 eBible.org into `apps/web/demo/bibles/` (not in git, fetched once), and a plugin in `vite.config.ts` serves them as
-`bibles/<file>`. The same plugin puts `public/_headers`' CSP in a meta tag (below). Neither runs in the real build.
+`bibles/<file>`; it does not run in the real build. The router and the output window follow the build's base
+(`import.meta.env.BASE_URL`), so the demo could also be built under a path; at `/`, as it is, nothing changes.
 
 ## Boot
 
 `main.tsx` opens the app as a fixed local session (`demo/demo.ts`): user `demo-user`, named Demo, an Admin of the
 organisation `demo-<generation>`, no token. The language is the one chosen on the device, else the browser's. An
-address outside the app (sign-in, a public output, a kiosk) and one outside `/demo/` open the start page.
+address outside the app (sign-in, a public output, a kiosk) opens the start page.
 
 The database is the usual one, on OPFS, the file `gp-demo-user-demo-<generation>.db`. In the worker a demo session
 never syncs (no poke socket, no `requestSync`, a transport that only fails), fetches or uploads nothing, never drops a
@@ -65,19 +66,19 @@ start deletes the old files from OPFS. Skaffa ett konto opens app.gospelpresente
 
 ## Hosting
 
-`.github/workflows/static.yml` builds the website, then the demo into `website/dist/demo/`, and runs when `website/`,
-`apps/web/`, `packages/`, the lockfile or itself change. GitHub Pages answers an address it does not have with the
-site's one `404.html` (status 404): that is the demo's page, so a deep link into the demo opens; one outside `/demo/`
-opens the demo's start page. Pages sends no headers of a site's: the CSP is a meta tag, without `frame-ancestors` (a
-meta tag cannot set it, so the demo can be framed), and the referrer policy too; `nosniff` and the cache headers are
-not set. The website's Kom igång links to it (Prova demon).
+demo.gospelpresenter.com is a Worker of files only on Cloudflare, `gp-demo` (`apps/server/wrangler.demo.toml`; Lars,
+2026-12-19: not under the website on GitHub Pages, where the site's one 404 page would have had to be the demo's, and
+no headers could be set). Cloudflare's asset serving gives the files the headers of `apps/web/public/_headers`, CSP
+included, as the real app's, and an address with no file gets `index.html`, so a deep link into the demo (a reload,
+the output window) opens. `pnpm deploy:demo` builds and deploys it from a clean working tree, by hand as the other
+deploys (docs/cloudflare.md); no workflow does, so the demo is as new as its last deploy. The website's Kom igång links
+to it (Prova demon).
 
 ## Tests
 
-`apps/desktop/e2e/demo.spec.ts` builds the demo and serves it as Pages does, from a plain file server: the band and
-today's service with no request off the site, a song live in an output window, the Bible fetched on first use, each
-server page's line, the info sheet's two, Börja om, a database in memory, and an address outside the demo.
+`apps/desktop/e2e/demo.spec.ts` builds the demo and serves it as Cloudflare does, from a plain file server: the band
+and today's service with no request off the site, a song live in an output window, the Bible fetched on first use,
+each server page's line, the info sheet's two, Börja om, a database in memory, and a sign-in's address.
 
-Not done: the web app's manifest still starts at `/`, so an installed demo opens the site, not the demo; the demo's
-build carries `kiosk.sh` and `kiosk-preseed.cfg` from `public/`, unused; Spara offline in a presentation's info sheet
-is shown though it means nothing there.
+Not done: the demo's build carries `kiosk.sh` and `kiosk-preseed.cfg` from `public/`, unused; Spara offline in a
+presentation's info sheet is shown though it means nothing there.
