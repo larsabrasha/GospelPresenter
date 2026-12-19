@@ -45,6 +45,8 @@
   "gettingStarted4": "The app works in the browser, on any computer, phone or tablet. It is open source and completely free.",
   "viewOnGitHub": "View on GitHub",
   "launch": "Open the web app",
+  "tryDemo": "Try the demo",
+  "tryDemoText": "No account, right in the browser",
   "carousel_desktop": "Desktop",
   "carousel_tablet": "Tablet",
   "carousel_mobile": "Mobile",
