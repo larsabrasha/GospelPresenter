@@ -215,10 +215,18 @@ provider Amazon S3, those two keys, endpoint URL `https://<account-id>.r2.cloudf
 `npx wrangler whoami`), region `auto`. Then Data Protection → Cloud Sync Tasks → Add: direction PULL, transfer mode
 COPY, that credential, bucket `gp-app-backups`, folder `/`, a dataset of its own as the destination, once a day. COPY,
 never SYNC: SYNC deletes on the NAS what is gone from the bucket, so an emptied bucket would empty the copy too (the
-old app's mirror had that fault, 5075c667), and a night thinned away in R2 stays on the NAS. That costs little: a
-night is a few MB and each file is kept once by its hash. R2 charges nothing for the traffic out; the reads are Class
-B operations, within the free 10 million a month. To restore from the NAS, the folder goes back into a bucket (rclone
-copy, or a new bucket bound as `BACKUPS` for `pnpm backup:zip`), which reads only from R2. Not tried against a TrueNAS.
+old app's mirror had that fault, 5075c667). R2 charges nothing for the traffic out; the reads are Class B operations,
+within the free 10 million a month. To restore from the NAS, the folder goes back into a bucket (rclone copy, or a new
+bucket bound as `BACKUPS` for `pnpm backup:zip`), which reads only from R2.
+
+**Thinning the copy (2026-12-19).** COPY keeps every night it ever pulled, about 1.4 MB a day today. So
+`apps/server/backup-thin-nas.py` thins it as Time Machine does (Lars, 2026-12-19): within a year what
+`backup-retention.ts` keeps, so the next COPY brings nothing back, and after that the newest night of each month for
+ever. A night is whole and a file is kept once by its hash, so no night builds on another: a file or a Bible goes once
+no kept night names it. A night it cannot read stops it for that organisation, with nothing removed and exit 1.
+Python, as the NAS has no Node; `test/backup-thin-nas.test.ts` holds it to `keptBackups`. On the NAS it is
+`/mnt/Data/scripts/backup-thin-nas.py`, run by a cron job (`cronjob.create`, as root) each day at 07:00, after the pull;
+`--dry-run` says what would go.
 
 **Floods (2026-12-06).** A valid public link fetched again and again would run in the church's object each time, on
 the one thread its sync and live share. So the Worker answers an output's `/exists` and a calendar feed with 429
