@@ -201,7 +201,7 @@ export function SlideList({
           <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12 select-none">
             <EmptySlidesPicture className="w-48 h-auto mb-6 text-stone-300 dark:text-stone-600" />
             <h2 className="text-lg/7 font-semibold text-stone-500 dark:text-stone-400 mb-2">{t(template ? 'templates.emptyTemplate' : 'presentation.empty')}</h2>
-            <p className="text-sm text-stone-400 dark:text-stone-500 max-w-xs leading-relaxed">{withBold(t('presentation.emptyText'), '{add}', t('presentation.add'))}</p>
+            <p className="text-sm text-stone-400 dark:text-stone-500 max-w-xs leading-relaxed">{t('presentation.emptyText')}</p>
           </div>
         )}
         {listed.map((item) => {
@@ -293,14 +293,3 @@ function ItemNote({ item }: { item: PresentationItem }) {
   );
 }
 
-/** `text` with `marker` replaced by `bold` in bold. */
-function withBold(text: string, marker: string, bold: string): ReactNode {
-  const [before, after] = text.split(marker);
-  return (
-    <>
-      {before}
-      <strong>{bold}</strong>
-      {after}
-    </>
-  );
-}
