@@ -13,6 +13,8 @@ import { CalendarDot, useCalendars } from './CalendarPill.tsx';
 import { orgTimeZone, type Calendar } from './data.ts';
 import { icsAddresses } from './icsAddresses.ts';
 import { freeColor } from './tones.ts';
+import { DEMO } from '../../demo/demo.ts';
+import { NotInDemoLine } from '../../demo/NotInDemo.tsx';
 
 // Importera från kalender (docs/planning.md, "Import from a calendar"): an address (a Google Calendar link naming
 // several calendars is each of them) fetched by the server, or a file chosen; each calendar read shown with how many
@@ -107,7 +109,8 @@ export function IcsImportDialog({ today, admin, onClose }: { today: string; admi
   return (
     <Dialog title={t('icsImport.title')} onClose={onClose}>
       <p className="text-sm text-stone-600 dark:text-stone-300">{t('icsImport.hint')}</p>
-      <form
+      {/* The server reads an address for the app (no CORS): a file only, in the demo (docs/demo.md). */}
+      {DEMO ? <NotInDemoLine className="text-sm" /> : <form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -118,7 +121,7 @@ export function IcsImportDialog({ today, admin, onClose }: { today: string; admi
         <AppButton type="submit" variant="secondary" disabled={!address.trim() || busy || !zone}>
           {busy && !sources.length ? t('icsImport.reading') : t('icsImport.read')}
         </AppButton>
-      </form>
+      </form>}
       <AppButton asLabel variant="secondary" disabled={!zone || busy}>
         {t('icsImport.pick')}
         <input type="file" data-testid="ics-file" multiple accept=".ics,text/calendar" className="sr-only" disabled={!zone || busy} onChange={(e) => void readFiles(e.target.files)} />

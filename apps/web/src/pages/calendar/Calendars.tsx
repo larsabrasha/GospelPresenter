@@ -18,6 +18,8 @@ import type { Calendar } from './data.ts';
 import { CalendarSubscriptions } from './CalendarSubscriptions.tsx';
 import { ColorSwatches } from './ColorSwatches.tsx';
 import { freeColor } from './tones.ts';
+import { DEMO } from '../../demo/demo.ts';
+import { NotInDemoLine } from '../../demo/NotInDemo.tsx';
 
 /**
  * Kalendrar under Inställningar (docs/calendars.md; Lars, 2026-12-07), for an Admin, as Lokaler: the church's
@@ -77,7 +79,15 @@ export function Calendars() {
           ))}
         </ul>
       )}
-      <CalendarSubscriptions taken={list ?? []} />
+      {DEMO ? (
+        // The server fetches a subscription: the demo has none (docs/demo.md).
+        <section className="space-y-2 mt-8" aria-label={t('subscriptions.title')}>
+          <h2 className="text-sm/5 font-semibold text-stone-500 dark:text-stone-400 px-5">{t('subscriptions.title')}</h2>
+          <NotInDemoLine className="px-5" />
+        </section>
+      ) : (
+        <CalendarSubscriptions taken={list ?? []} />
+      )}
       {editing !== undefined && list && (
         <CalendarDialog
           calendar={editing}

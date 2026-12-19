@@ -68,6 +68,7 @@ import { TopBar } from './TopBar.tsx';
 import { SuperModeLine } from './SuperModeLine.tsx';
 import { DEMO } from './demo/demo.ts';
 import { DemoBand } from './demo/DemoBand.tsx';
+import { needsServer, NotInDemo } from './demo/NotInDemo.tsx';
 import { SettingsLayout } from './pages/settings/SettingsLayout.tsx';
 import { Account, AiKeys, CalendarLinks } from './pages/settings/AccountPages.tsx';
 import { settingsGroups } from './pages/settings/settingsLinks.ts';
@@ -140,7 +141,10 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
     updateMe(m);
     setMe(m);
   };
-  const admin = (
+  // The demo has no server: its pages say so instead (docs/demo.md).
+  const admin = DEMO && needsServer(route) ? (
+    <NotInDemo />
+  ) : (
     <>
       {(route.page === 'songs' || route.page === 'admin') && <Songs />}
       {route.page === 'settings' && <Settings me={me} />}
@@ -200,7 +204,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       <CommandPalette me={me} host={host} />
       <UnexpectedError />
       <RejectedChanges />
-      <BugReportHost me={me} live={live} />
+      {!DEMO && <BugReportHost me={me} live={live} />}
       <ResumeOffer role={me.role} live={live} link={link} sessionId={sessionId} />
       <SuperModeLine me={me} />
       {DEMO && <DemoBand />}
@@ -215,7 +219,9 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
         <RentalRight.Provider value={can(me.role, 'ManageRentals')}>
         {/* Each page's scroll kept under its own path (keepScroll.ts), the page under Inställningar apart from it. */}
         <ScrollPage value={pagePath(under)}>
-        {under.page === 'presentations' ? (
+        {DEMO && needsServer(under) ? (
+          <NotInDemo />
+        ) : under.page === 'presentations' ? (
           <Presentations link={link} ownSessionId={sessionId} manageTemplates={can(me.role, 'ManageTemplates')} orgName={me.orgName} userId={me.userId} />
         ) : under.page === 'presentation' ? (
           <Live key={`${under.id}:${under.remote ? (under.session ?? 'remote') : 'own'}`} id={under.id} role={me.role} live={live} link={link} audio={playback.audio} video={playback.video} sessionId={sessionId} remote={under.remote} session={under.session} />

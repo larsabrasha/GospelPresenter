@@ -13,6 +13,8 @@ import { RemotePanel } from '../live/RemotePanel.tsx';
 import { MenuGroup, MenuRow } from '../live/phone/MenuRows.tsx';
 import { InfoEdit, ThemeRow } from './InfoEdit.tsx';
 import { OfflineGroup } from './OfflineStatus.tsx';
+import { DEMO } from '../../demo/demo.ts';
+import { NotInDemoRow } from '../../demo/NotInDemo.tsx';
 
 /**
  * A presentation's info, from its name and time in the bar, a sheet as its other sheets (Lars, 2026-11-29: one text
@@ -106,8 +108,15 @@ export function PresentationInfo({
           )}
           {manage && !!event && <ThemeRow presentation={p} />}
         </OfflineGroup>
-        {remote && <RemotePanel id={p.id} sessionId={remote.sessionId} always={remote.always} />}
-        {onPairScreen && (
+        {/* A phone's control and another screen go through the server: the demo names them, and says so (docs/demo.md). */}
+        {DEMO && (remote || onPairScreen) && (
+          <MenuGroup>
+            {remote && <NotInDemoRow label={t('remote.allow')} />}
+            {onPairScreen && <NotInDemoRow label={t('pairScreen.title')} />}
+          </MenuGroup>
+        )}
+        {!DEMO && remote && <RemotePanel id={p.id} sessionId={remote.sessionId} always={remote.always} />}
+        {!DEMO && onPairScreen && (
           <MenuGroup>
             <MenuRow icon={<PlusIcon className="size-5" />} onClick={onPairScreen}>
               {t('pairScreen.title')}

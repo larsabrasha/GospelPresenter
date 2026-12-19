@@ -2,6 +2,7 @@ import { fitWithin, IMAGE_VARIANTS, MAX_SLIDE_PAGES, MAX_SLIDES_SOURCE_BYTES, ME
 import { authHeaders } from '../auth/api.ts';
 import type { SlidesImport, SlidesTarget } from '../db/protocol.ts';
 import { serverUrl } from '../server.ts';
+import { DEMO } from '../demo/demo.ts';
 
 // The slide deck import (D29, PRES-R11): a PDF, or a PowerPoint deck (.pptx) where the desktop host can draw it
 // (docs/powerpoint-deckcraft.md, step 1, Lars 2026-11-20). A PDF's pages are rendered once, here, by pdf.js; a
@@ -61,8 +62,9 @@ async function drawPptx(file: File, target: SlidesTarget): Promise<{ slides: Sli
     if (local === 'invalid' || local === 'pages' || !local.pages.length) throw new SlidesRefused(local === 'pages' ? 'pages' : 'invalid');
     return { slides: { ...target, fileName: file.name, contentType: 'image/jpeg', pages: local.pages }, charts: local.charts };
   }
-  // Asked first, so a deck of up to 50 MB is not sent to a server that cannot draw it (the cloud, over a phone's data).
-  if ((await fetch(serverUrl('/api/slides/pptx'), { headers: authHeaders() })).status === 404) throw new SlidesRefused('powerpoint');
+  // Asked first, so a deck of up to 50 MB is not sent to a server that cannot draw it (the cloud, over a phone's data);
+  // the demo has no server to ask (docs/demo.md).
+  if (DEMO || (await fetch(serverUrl('/api/slides/pptx'), { headers: authHeaders() })).status === 404) throw new SlidesRefused('powerpoint');
   const res = await fetch(serverUrl('/api/slides/pptx'), { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...authHeaders() }, body: file });
   const body = (await res.json().catch(() => null)) as (DrawnDeck & { error?: string }) | null;
   if (res.status === 404) throw new SlidesRefused('powerpoint');
