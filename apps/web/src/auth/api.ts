@@ -1,5 +1,6 @@
 import { deviceToken, storedSession } from './session.ts';
 import { serverUrl } from '../server.ts';
+import { DEMO } from '../demo/demo.ts';
 
 /** An answer from the server's auth API. A network failure throws instead. */
 export interface ApiResult<T> {
@@ -26,6 +27,8 @@ const TIMEOUT_MS = 30_000;
  * the paired-device token. `timeoutMs` in place of the 30 s; null for none, for a call that sends much or works long.
  */
 export async function api<T = unknown>(method: string, path: string, body?: unknown, opts: { token?: string; timeoutMs?: number | null } = {}): Promise<ApiResult<T>> {
+  // The demo has no server (docs/demo.md): every call fails as it does offline, and asks nothing of the network.
+  if (DEMO) throw new TypeError('the demo has no server');
   const res = await fetch(serverUrl(path), {
     method,
     headers: {

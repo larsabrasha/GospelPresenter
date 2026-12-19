@@ -20,7 +20,7 @@ export function Stopped({ why }: { why: Why }) {
       <p className={AUTH_TEXT}>{text}</p>
       {why.kind !== 'slow' && <p className="text-xs text-stone-400 text-center break-words select-text">{why.error}</p>}
       <div className="flex justify-center gap-3">
-        {crashed ? <AppButton onClick={() => location.assign('/')}>{t('start.home')}</AppButton> : <AppButton onClick={() => location.reload()}>{t('auth.retry')}</AppButton>}
+        {crashed ? <AppButton onClick={() => location.assign(import.meta.env.BASE_URL)}>{t('start.home')}</AppButton> : <AppButton onClick={() => location.reload()}>{t('auth.retry')}</AppButton>}
         <AppButton onClick={() => void signOut()}>{t('auth.signOut')}</AppButton>
       </div>
     </AuthCard>

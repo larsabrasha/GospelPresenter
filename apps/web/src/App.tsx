@@ -66,6 +66,8 @@ import { MyBugReportPage, MyBugReports } from './pages/MyBugReports.tsx';
 import { PageDialog } from './ui/Dialog.tsx';
 import { TopBar } from './TopBar.tsx';
 import { SuperModeLine } from './SuperModeLine.tsx';
+import { DEMO } from './demo/demo.ts';
+import { DemoBand } from './demo/DemoBand.tsx';
 import { SettingsLayout } from './pages/settings/SettingsLayout.tsx';
 import { Account, AiKeys, CalendarLinks } from './pages/settings/AccountPages.tsx';
 import { settingsGroups } from './pages/settings/settingsLinks.ts';
@@ -201,6 +203,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       <BugReportHost me={me} live={live} />
       <ResumeOffer role={me.role} live={live} link={link} sessionId={sessionId} />
       <SuperModeLine me={me} />
+      {DEMO && <DemoBand />}
       {/* Out of reach under the dialog, for the keyboard and screen readers too. */}
       <div className="contents" inert={adminOpen} aria-hidden={adminOpen || undefined}>
         {/* A presentation has its own bar (PresentationBar, PhoneLive); the warnings stay under it. */}

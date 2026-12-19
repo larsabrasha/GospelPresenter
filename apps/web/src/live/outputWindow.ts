@@ -287,7 +287,7 @@ export function outputWindow(): OutputWindow {
       ? desktopHost(window.gpDesktop)
       : serverChangeable
         ? phoneHost(import('@capacitor/core').then(({ registerPlugin }) => ({ screens: registerPlugin<OutputScreens>('OutputScreens') })))
-        : browserHost((name, features) => window.open(`/output${location.search}`, name, features), windowScreens()),
+        : browserHost((name, features) => window.open(`${import.meta.env.BASE_URL}output${location.search}`, name, features), windowScreens()),
   );
   return shared;
 }

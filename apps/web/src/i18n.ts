@@ -1764,6 +1764,12 @@ const sv = {
   'trash.kind.EventTemplate': 'Händelsemallar',
   'trash.one.EventTemplate': 'Händelsemall',
   'trash.purgeConfirm.EventTemplate': 'Vill du ta bort {name} permanent? Händelser som redan skapats från den påverkas inte.',
+  'demo.orgName': 'Demoförsamlingen',
+  'demo.band': 'Demo. Allt sparas bara i den här webbläsaren. Synk, mobilstyrning och kiosker kräver ett konto.',
+  'demo.startAgain': 'Börja om',
+  'demo.startAgainTitle': 'Börja om?',
+  'demo.startAgainText': 'Allt du har ändrat i demon tas bort, och demon börjar om från början.',
+  'demo.getAccount': 'Skaffa ett konto',
 } as const;
 
 export type TextKey = keyof typeof sv;
@@ -3529,6 +3535,12 @@ const en: Record<TextKey, string> = {
   'trash.kind.EventTemplate': 'Event templates',
   'trash.one.EventTemplate': 'Event template',
   'trash.purgeConfirm.EventTemplate': 'Do you want to permanently delete {name}? Events already made from it are not affected.',
+  'demo.orgName': 'Demo church',
+  'demo.band': 'Demo. Everything is saved only in this browser. Sync, phone control and kiosks need an account.',
+  'demo.startAgain': 'Start again',
+  'demo.startAgainTitle': 'Start again?',
+  'demo.startAgainText': 'Everything you changed in the demo is deleted, and the demo starts again from the beginning.',
+  'demo.getAccount': 'Get an account',
 };
 
 export type Language = 'sv' | 'en';
@@ -3547,6 +3559,16 @@ function storedLanguage(): Language {
 /** A public output's viewer or a screen cannot choose: their browser's first language, Swedish or else English. */
 export function browserLanguage(): Language {
   return (navigator.languages[0] ?? navigator.language ?? '').toLowerCase().startsWith('sv') ? 'sv' : 'en';
+}
+
+/** The language chosen on this device, else the browser's: the demo's (docs/demo.md), which nobody has set up. */
+export function deviceLanguage(): Language {
+  try {
+    if (localStorage.getItem(KEY)) return storedLanguage();
+  } catch {
+    // storage refused: the browser's
+  }
+  return browserLanguage();
 }
 
 let current: Language = storedLanguage();

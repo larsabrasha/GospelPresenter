@@ -127,12 +127,13 @@ export class LiveLink {
   private first: LiveSessionInfo[] | null = null;
   private firstListeners = new Set<(sessions: LiveSessionInfo[]) => void>();
 
-  constructor(private protocols: string[]) {
+  /** `protocols` null for the demo (docs/demo.md): no server, so no socket; this window's sessions stay its own. */
+  constructor(private protocols: string[] | null) {
     this.connect();
   }
 
   private connect() {
-    if (this.closed) return;
+    if (this.closed || !this.protocols) return;
     const ws = new WebSocket(socketUrl('/api/live/socket'), this.protocols);
     this.ws = ws;
     ws.addEventListener('open', () => {
