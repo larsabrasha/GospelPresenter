@@ -88,3 +88,9 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Keep a presentation offline, and present it with the host gone | `offline.spec.ts`: "a presentation kept offline" |
 | Keep the coming week offline | `offline.spec.ts`: "\"Spara kommande presentationer offline\"" |
 | A phone or tablet over https on the LAN | `https.spec.ts`: "a device that trusts the host's certificate" |
+
+## Trying the app
+
+| Scenario | Tests |
+| --- | --- |
+| Try the demo on the website with no account: today's service, a song on an output window, a Bible, Börja om (docs/demo.md) | `demo.spec.ts`: "the demo opens with no server", `demo.spec.ts`: "a song of today’s service is presented live", `demo.spec.ts`: "the Bible picker fetches", `demo.spec.ts`: "each page that needs the server", `demo.spec.ts`: "Börja om asks first" |

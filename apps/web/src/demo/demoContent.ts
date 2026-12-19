@@ -150,15 +150,18 @@ async function addSermon(db: Db, presentationId: string, afterItemId: string, s:
   await db.addSlides({ deckId: newId(), into: { presentationId, itemId: newId(), afterItemId }, fileName: s.file, contentType: 'image/jpeg', pages });
 }
 
-/** Fills a new demo database with the demo's content, in the page's language; failing, the next start takes a new one. */
-export async function addDemoContent(db: Db): Promise<void> {
+/**
+ * Fills a new demo database with the demo's content, in the page's language; failing, the next start takes a new one.
+ * One `kept` in OPFS is marked as filled; one in memory is filled again at every start, and marks nothing.
+ */
+export async function addDemoContent(db: Db, kept: boolean): Promise<void> {
   try {
     await addAll(db, DEMO_TEXTS[language()]);
   } catch (e) {
-    nextGeneration();
+    if (kept) nextGeneration();
     throw e;
   }
-  demoContentAdded();
+  if (kept) demoContentAdded();
 }
 
 async function addAll(db: Db, texts: DemoTexts) {
