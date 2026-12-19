@@ -90,7 +90,7 @@ test('a song of today’s service is presented live to an output window', async 
   await expect(output.getByTestId('slide-text')).toContainText('Härlig är jorden');
 });
 
-test('the Bible picker fetches the demo’s Bible the first time and lists it', async () => {
+test('the Bible picker fetches the demo’s Bibles the first time and opens on Svenska 1917, naming its source', async () => {
   // Arrange
   const { page, asked } = await visitor();
   await openDemo(page);
@@ -102,7 +102,29 @@ test('the Bible picker fetches the demo’s Bible the first time and lists it', 
   await page.getByRole('menuitem', { name: 'Bibeltext', exact: true }).click();
 
   // Assert
-  await expect(page.getByRole('dialog', { name: 'Lägg till' }).locator('select')).toContainText('World English Bible Classic', { timeout: 30_000 });
+  const dialog = page.getByRole('dialog', { name: 'Lägg till' });
+  await expect(dialog.locator('select')).toHaveValue('bible:sv1917', { timeout: 30_000 });
+  await expect(dialog.locator('select')).toContainText('World English Bible Classic');
+  await expect(dialog).toContainText('Demon har sju böcker');
+  await expect(dialog).toContainText('Svenska 1917: text från Språkbanken (CC BY 4.0)');
+});
+
+test('the demo’s Svenska 1917 reads John 1 as the reading of today’s service does', async () => {
+  // Arrange
+  const { page } = await visitor();
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Bibeltext', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Lägg till' });
+  await expect(dialog.locator('select')).toHaveValue('bible:sv1917', { timeout: 30_000 });
+
+  // Act
+  await dialog.getByLabel('Sök bok, kapitel och vers (t.ex. Joh 3:16 eller Psaltaren 23)').fill('Joh 1:2-3');
+
+  // Assert
+  await expect(dialog).toContainText('Detta var i begynnelsen hos Gud.');
+  await expect(dialog).toContainText('Genom det har allt blivit till, och utan det har intet blivit till, som är till.');
 });
 
 /** The demo's pages that need the server, and how many "not in the demo" lines each has. */

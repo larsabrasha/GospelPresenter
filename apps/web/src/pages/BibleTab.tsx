@@ -3,7 +3,9 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'reac
 import { bibleSlides, verseSearchPlan } from '@gp/core/core';
 import { useData, useDataReading, useDb } from '../db/react.tsx';
 import { listBibles } from '../db/queries.ts';
-import { useDemoBibles } from '../demo/demoBibles.ts';
+import { DEMO } from '../demo/demo.ts';
+import { DemoBibleNote } from '../demo/DemoBibleNote.tsx';
+import { demoBible, useDemoBibles } from '../demo/demoBibles.ts';
 import { language, t } from '../i18n.ts';
 import { newId } from '../ids.ts';
 import { AppButton } from '../ui/AppButton.tsx';
@@ -277,7 +279,7 @@ export function BibleTab({
   const bibles = useData(listBibles, []);
   // The demo's own Bibles, fetched the first time this is used with none (docs/demo.md).
   const demoFetching = useDemoBibles(bibles?.length === 0, active);
-  const [bibleId, setBibleId] = useState<string | null>(null);
+  const [bibleId, setBibleId] = useState<string | null>(DEMO ? demoBible() : null);
   const [query, setQuery] = useState('');
   const [browse, setBrowse] = useState<Browse | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -407,6 +409,7 @@ export function BibleTab({
           <ChevronDownIcon className="size-4 absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
         </div>
       </div>
+      {DEMO && <DemoBibleNote bible={bible.id} />}
       <div className="mt-3 flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
         <div className="w-full md:w-1/2 min-w-0 md:min-h-0 flex flex-col md:pr-3">
           {books === undefined && <p className="loading-line py-8 text-center text-sm text-stone-400">{t('bible.downloading')}</p>}

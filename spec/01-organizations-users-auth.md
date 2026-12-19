@@ -328,6 +328,10 @@ Server-side checks on actions in this area:
   invitation, a public output or a kiosk's address opens the start page instead.
 - Everything stays in the visitor's browser; nothing is synced. Its first start fills it with a demo's songs, services
   and today's Familjegudstjänst.
+- Its Bibles are seven books (1 Mosebok, Psaltaren, Jesaja, Matteus, Lukas, Johannes, Romarbrevet) of Svenska 1917 and
+  the World English Bible, fetched the first time the Bible picker is opened. The picker opens on the page's
+  language's, with a line under it: "Demon har sju böcker: …", and for Svenska 1917 "Svenska 1917: text från
+  Språkbanken (CC BY 4.0), efter Projekt Runebergs utgåva."
 - A band at the top of every page says it is a demo: "Demo. Allt sparas bara i den här webbläsaren. Synk,
   mobilstyrning och kiosker kräver ett konto.", with **Börja om** (asks first, then deletes everything and starts the
   demo again) and **Skaffa ett konto** (opens app.gospelpresenter.com).

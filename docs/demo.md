@@ -8,8 +8,8 @@ visitor; this file says how it is built.
 
 `pnpm --filter @gp/web build:demo` builds `apps/web` with `VITE_GP_DEMO=1` into `apps/web/dist-demo`.
 `DEMO` (`demo/demo.ts`) is a define, `GP_DEMO`, so the real build drops every branch on it; a few of `demo.ts`'s
-helpers stay in its bundle, unused. Before the build, `apps/web/scripts/demo-bibles.mjs` fetches the demo's Bibles from
-eBible.org into `apps/web/demo/bibles/` (not in git, fetched once), and a plugin in `vite.config.ts` serves them as
+helpers stay in its bundle, unused. Before the build, `apps/web/scripts/demo-bibles.mjs` makes the demo's Bibles (below) in
+`apps/web/demo/bibles/` (not in git), and a plugin in `vite.config.ts` serves them as
 `bibles/<file>`; it does not run in the real build. The router and the output window follow the build's base
 (`import.meta.env.BASE_URL`), so the demo could also be built under a path; at `/`, as it is, nothing changes.
 
@@ -41,14 +41,33 @@ taken not to have changed (an assumption). The names in who does what are made u
 
 ## Bibles
 
-The World English Bible, eBible.org's `eng-web_usfm.zip`, imported through the app's own Bible import the first time
-the Bible picker is opened with no Bible (`demo/demoBibles.ts`). Its `copr.htm`: "The World English Bible is in the
-Public Domain"; its name is eBible.org's trademark, used only for the unchanged text. The import names it World English
-Bible Classic, WEBC, so the English demo's reading is WEBC's.
+Two translations, seven books of each (Lars, 2026-12-19: the demo needs no whole Bible): 1 Mosebok, Psaltaren, Jesaja,
+Matteus, Lukas, Johannes and Romarbrevet. `apps/web/scripts/demo-bibles.mjs` makes a zip of each in
+`apps/web/demo/bibles/` before the build, from sources fetched once into `apps/web/demo/sources/` (neither in git),
+DEFLATEd: 720 kB and 371 kB. They are imported through the app's own Bible import the first time the Bible picker is
+opened with no Bible (`demo/demoBibles.ts`), the page's language's first; "Hämtar bibeln…" stays until both are in,
+about half a second here. The picker opens on the reading's Bible (Svenska 1917 in Swedish, WEBC in English), and a
+line under it names the seven books, and for Svenska 1917 its source (`demo/DemoBibleNote.tsx`).
 
-Svenska 1917 is not on eBible.org (it lists only Folkbibeln, Svenska Kärnbibeln and Standardbibeln for Swedish). Not
-added: which source, if any, waits for Lars. The Swedish reading's verses are in `demoTexts.ts`, with no Bible behind
-them.
+- The World English Bible from eBible.org's `eng-web_usfm.zip`, the seven books' USFM files and its `copr.htm`
+  unchanged. `copr.htm`: "The World English Bible is in the Public Domain"; its name is eBible.org's trademark, used
+  only for the unchanged text. The import names it by that page's title, World English Bible Classic, WEBC.
+- Svenska 1917 from Språkbanken's corpus bibel1917 (`bibel1917.xml.bz2`, 2015, DOI 10.23695/pjhm-e314), built on
+  Projekt Runeberg's text; Språkbanken gives it as CC BY 4.0, so the line under the picker names Språkbanken and the
+  licence. Not on eBible.org (only Folkbibeln, Svenska Kärnbibeln and Standardbibeln for Swedish). The corpus is one
+  word or mark to a line, tagged for language research, so `apps/web/scripts/sv1917.mjs` puts the words back together:
+  no space before punctuation, `»` (the same mark both opening and closing in 1917) and `'` opening or closing by
+  what stands beside them, `--` a dash, cross-references and footnotes left out. A `metadata.xml` names it Svenska
+  1917, SV1917, language swe. Unpacking it needs `bzip2`.
+
+The corpus has faults, mended there: three chapters have no title element (Jesaja 4 and 53, Johannes 8; their title is
+words in the text), so chapters are counted where the verses start again from 1; three verses have no number
+(1 Mosebok 26:20, Lukas 20:22 and 20:23), split from the verse before at their first words; and Jesaja 3:26 ends in a
+note, "4:1.". Against the World English Bible every other difference in verses per chapter is the translations': 1917
+leaves out Matteus 17:21, 18:11, 21:44 and 23:14, Lukas 17:36 and 23:17, and Johannes 5:4, numbers psalm titles as
+verses, and puts Romarbrevet's doxology at 16:25–27. Sample verses (Joh 1:1–5, 1 Mos 26:20, Ps 23:1, Luk 20:47) match
+Wikisource's Bibeln 1917, also Runeberg's, even its "Del skola få" for "De skola få" in Lukas 20:47; no misprint is
+mended. The Swedish reading's verses in `demoTexts.ts` are this text's John 1:1–5.
 
 ## What needs the server
 
@@ -77,8 +96,8 @@ to it (Prova demon).
 ## Tests
 
 `apps/desktop/e2e/demo.spec.ts` builds the demo and serves it as Cloudflare does, from a plain file server: the band
-and today's service with no request off the site, a song live in an output window, the Bible fetched on first use,
-each server page's line, the info sheet's two, Börja om, a database in memory, and a sign-in's address.
+and today's service with no request off the site, a song live in an output window, the Bibles fetched on first use
+(Svenska 1917 first, with its line), John 1:2–3 of Svenska 1917 as the reading has it, each server page's line, the info sheet's two, Börja om, a database in memory, and a sign-in's address.
 
 Not done: the demo's build carries `kiosk.sh` and `kiosk-preseed.cfg` from `public/`, unused; Spara offline in a
 presentation's info sheet is shown though it means nothing there.
