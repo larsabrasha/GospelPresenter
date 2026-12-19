@@ -72,13 +72,14 @@
               <img data-hero="screen" data-frame="3" alt="" class="absolute inset-0 size-full aspect-video invisible" />
             </div>
           </div>
-          <!-- The computer: a MacBook Pro, its black glass to the aluminium edge, the display's top corners round and the
-               notch's band black, as a full-screen app has it; under it the flat base with the opening's scoop. -->
+          <!-- The computer: a MacBook Pro, its black glass to the aluminium edge, the camera in the glass and the app to
+               the display's round top corners (Lars, 2026-12-19: the app follows the screen's rounding, no black band); under it the flat base (its opening's scoop left out: at
+               this size it read as a hole, Lars, 2026-12-19). -->
           <div class="absolute left-[25%] bottom-[2.5%] w-[41.9%]">
-            <div class="rounded-t-[3.2%_5%] bg-black p-[1.4%] pb-[1.8%] shadow-2xl ring-[1.5px] ring-neutral-400 dark:ring-neutral-600">
-              <div class="relative overflow-hidden rounded-t-[1.8%_2.8%] bg-black aspect-[1440/930]">
-                <span class="absolute left-1/2 top-[1.1%] size-[0.9%] -translate-x-1/2 rounded-full bg-neutral-800"></span>
-                <div class="absolute inset-x-0 bottom-0">
+            <div class="relative rounded-t-[3.2%_5%] bg-black p-[1%] pt-[1.5%] pb-[1.4%] shadow-2xl ring-[1.5px] ring-neutral-400 dark:ring-neutral-600">
+              <span class="absolute left-1/2 top-[0.75%] w-[0.6%] aspect-square -translate-x-1/2 rounded-full bg-neutral-800"></span>
+              <div class="relative overflow-hidden rounded-t-[1.8%_2.9%] bg-black">
+                <div class="relative">
               <img data-hero="laptop" data-frame="1" alt="" class="block w-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900" />
               <img data-hero="laptop" data-frame="2" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
               <img data-hero="laptop" data-frame="3" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
@@ -88,7 +89,6 @@
               </div>
             </div>
             <div class="relative -mx-[1.2%] aspect-[100/2.6] rounded-b-[2%_60%] bg-gradient-to-b from-neutral-300 via-neutral-200 to-neutral-400 dark:from-neutral-600 dark:via-neutral-700 dark:to-neutral-800 shadow-xl">
-              <span class="absolute left-1/2 top-0 h-[45%] w-[14%] -translate-x-1/2 rounded-b-[50%_100%] bg-neutral-400/80 dark:bg-neutral-900/70"></span>
             </div>
           </div>
           <!-- The phone: an iPhone, its titanium edge, the action button and the volume at the left, the side button at the
@@ -101,7 +101,8 @@
             <div class="relative rounded-[16%/7.5%] bg-black p-[0.4%] shadow-2xl ring-[1.5px] ring-neutral-500 dark:ring-neutral-500">
               <!-- The status bar above the app, as on a phone (Lars, 2026-12-19: the app does not reach the top); its
                    colour the picture's top, neutral-100 light and stone-950 dark. Sizes in the screen's own width (cqw).
-                   The screen is a phone's 390×844 in all: the bar's 47 over the app's top 797, its foot cut. -->
+                   The screen is a phone's 390×844 in all: the bar's 47, the app's 763 (its pictures taken at that height,
+                   apps/desktop/e2e/website.spec.ts) and the home indicator's 34. -->
               <div class="@container relative overflow-hidden rounded-[14%/6.5%] bg-neutral-100 dark:bg-stone-950">
               <div class="relative flex items-center justify-between aspect-[390/47] px-[10%] pt-[2%] text-neutral-900 dark:text-white">
                 <span class="text-[4.2cqw] font-semibold leading-none">9:41</span>
@@ -114,10 +115,14 @@
                   <rect x="48" y="3" width="12" height="7" rx="1.6"/><rect x="62.4" y="5" width="1.3" height="3.2" rx="0.6" opacity="0.4"/>
                 </svg>
               </div>
-                <div class="relative aspect-[390/797]">
+                <div class="relative aspect-[390/763]">
               <img data-hero="phone" data-frame="1" alt="" class="absolute inset-0 size-full object-cover object-top" />
               <img data-hero="phone" data-frame="2" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
               <img data-hero="phone" data-frame="3" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
+                </div>
+                <!-- The home indicator's strip, under the app as iOS keeps it (the app's buttons above it, not cut) -->
+                <div class="relative aspect-[390/34]">
+                  <span class="absolute left-1/2 top-[42%] h-[15%] w-[35%] -translate-x-1/2 rounded-full bg-neutral-900 dark:bg-white"></span>
                 </div>
                 <div class="absolute inset-0 bg-gradient-to-br from-white/15 via-transparent via-35% to-transparent pointer-events-none"></div>
               </div>
@@ -125,14 +130,51 @@
           </div>
         </div>
 
-        <!-- Four pictures, each once and each one thing, the service first (Lars, 2026-12-19: no carousel, no picture twice,
-             as Apple shows a product). Light or dark follows the visitor's. -->
+        <!-- A picture for each selling point, each one thing, the service first (Lars, 2026-12-19: no carousel, as Apple
+             shows a product). Light or dark follows the visitor's. -->
         <div class="grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
           <div>
             <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_presentation_title}}</h2>
             <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_presentation_desc}}</p>
           </div>
           <img data-shot="presentation" alt="{{shot_presentation_title}}" class="w-full rounded-2xl shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-white/10" />
+        </div>
+        <!-- Each selling point its picture (Lars, 2026-12-19). Sync: the same reading open on a computer and a phone. -->
+        <div class="grid lg:grid-cols-[1.6fr_1fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
+          <div class="lg:order-2">
+            <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{sync_title}}</h2>
+            <p class="text-lg text-slate-600 dark:text-slate-400">{{sync_desc}}</p>
+          </div>
+          <div role="img" aria-label="{{sync_title}}" class="relative lg:order-1 pb-[8%] pr-[6%]">
+            <img data-shot="reading" alt="" class="w-full rounded-2xl shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-white/10" />
+            <div class="absolute right-0 bottom-0 w-[22%]">
+              <div class="rounded-[14%/6.5%] bg-black p-[3%] shadow-2xl ring-[1.5px] ring-neutral-400 dark:ring-neutral-600">
+                <div class="relative overflow-hidden rounded-[11%/5%] bg-neutral-100 dark:bg-black">
+                  <div class="relative aspect-[390/47]"><span class="absolute left-1/2 top-[30%] h-[40%] w-[32%] -translate-x-1/2 rounded-full bg-black"></span></div>
+                  <img data-phone="reading" alt="" class="block w-full aspect-[390/763] object-cover object-top" />
+                  <div class="relative aspect-[390/34]"><span class="absolute left-1/2 top-[42%] h-[15%] w-[35%] -translate-x-1/2 rounded-full bg-neutral-900 dark:bg-white"></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Offline: the phone's info sheet, the presentation kept on it. -->
+        <div class="grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
+          <div>
+            <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{offline_title}}</h2>
+            <p class="text-lg text-slate-600 dark:text-slate-400">{{offline_desc}}</p>
+          </div>
+          <div role="img" aria-label="{{offline_title}}">
+            <div class="w-[38%] sm:w-[30%] mx-auto">
+              <div class="rounded-[14%/6.5%] bg-black p-[3%] shadow-2xl ring-[1.5px] ring-neutral-400 dark:ring-neutral-600">
+                <div class="relative overflow-hidden rounded-[11%/5%] bg-neutral-100 dark:bg-black">
+                  <div class="relative aspect-[390/47]"><span class="absolute left-1/2 top-[30%] h-[40%] w-[32%] -translate-x-1/2 rounded-full bg-black"></span></div>
+                  <img data-phone="offline" alt="" class="block w-full aspect-[390/763] object-cover object-top" />
+                  <div class="relative aspect-[390/34]"><span class="absolute left-1/2 top-[42%] h-[15%] w-[35%] -translate-x-1/2 rounded-full bg-neutral-900 dark:bg-white"></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="grid lg:grid-cols-[1.6fr_1fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
           <div class="lg:order-2">
@@ -263,7 +305,12 @@
               <span>{{faq_q2}}</span>
               <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
             </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a2}}</p>
+            <!-- In three short paragraphs, with air between (Lars, 2026-12-19: one block was too much). -->
+            <div class="pb-5 space-y-3 text-slate-600 dark:text-slate-400">
+              <p>{{faq_a2}}</p>
+              <p>{{faq_a2_small}}</p>
+              <p>{{faq_a2_big}}</p>
+            </div>
           </details>
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">

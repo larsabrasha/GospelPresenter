@@ -3,13 +3,14 @@
 // and the phone that controls (Lars, 2026-12-19: what the program does, seen in a second), in three frames, the song's
 // first three slides: the phone taps, and a moment later the computer and the big screen show the next. A cut, not a
 // fade, as the app cuts between slides; still where motion is reduced. Under it, a computer's pictures of four pages
-// (`data-shot`), each once.
+// (`data-shot`), and a phone's in a phone's frame (`data-phone`).
 const pictures = import.meta.glob(
   [
     './screenshots/screen*_*.webp',
     './screenshots/presentation-live*_desktop.webp',
     './screenshots/control*_mobile.webp',
-    './screenshots/{presentation,add-song,event,print}_*_desktop.webp',
+    './screenshots/{presentation,reading,add-song,event,print}_*_desktop.webp',
+    './screenshots/{reading,offline}_*_mobile.webp',
   ],
   { eager: true, query: '?url', import: 'default' },
 );
@@ -24,14 +25,15 @@ const framed = (view, frame) => (frame === 1 ? view : `${view}-${frame}`);
 /** Each picture in the visitor's light or dark; the big screen has none. */
 function show() {
   const theme = dark.matches ? 'dark' : 'light';
-  for (const img of document.querySelectorAll('[data-hero], [data-shot]')) {
+  for (const img of document.querySelectorAll('[data-hero], [data-shot], [data-phone]')) {
     const frame = Number(img.dataset.frame ?? 1);
     const name =
       {
         laptop: `${framed('presentation-live', frame)}_${lang}_${theme}_desktop`,
         phone: `${framed('control', frame)}_${lang}_${theme}_mobile`,
         screen: `${framed('screen', frame)}_${lang}`,
-      }[img.dataset.hero] ?? `${img.dataset.shot}_${lang}_${theme}_desktop`;
+      }[img.dataset.hero] ??
+      (img.dataset.phone ? `${img.dataset.phone}_${lang}_${theme}_mobile` : `${img.dataset.shot}_${lang}_${theme}_desktop`);
     const url = pictures[`./screenshots/${name}.webp`];
     if (url && img.getAttribute('src') !== url) img.src = url;
   }

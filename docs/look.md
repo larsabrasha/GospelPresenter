@@ -212,8 +212,11 @@ took 71 s, 4 s of it starting the current app after an earlier build.
 
 **The website's pictures** (gospelpresenter.com, `website/`): `pnpm screenshots` takes the views it shows: the hero's
 live on a computer, the phone that controls it and the sanctuary's TV, each at the live song's first three slides
-(`-2` and `-3` after the view's name; the hero cuts between them), then a presentation, Lägg till sång, an event and
-its körschema (Lars, 2026-12-19: no carousel, each picture once), in Swedish and English, light and dark, desktop (1440×900) and phone (390×844), at twice the pixels, as WebP
+(`-2` and `-3` after the view's name; the hero cuts between them), then one for each selling point, each its own item
+(Lars, 2026-12-19: no carousel, no two alike): the sermon's slides, the reading on a computer and a phone, the phone's
+info sheet with the presentation kept on it, Lägg till sång, an event and its körschema; in Swedish and English, light
+and dark, desktop (1440×900) and phone (390 wide; 763 high, an iPhone's app between its status bar and home indicator,
+which the site draws), at twice the pixels, as WebP
 over `website/src/screenshots` (`apps/desktop/e2e/website.spec.ts`; about a minute, both languages side by side). Each
 language gets a church of its own, with public-domain songs and a Bible of all 66 books, one verse each. Run it when
 the look changes, and commit the pictures with the change; GitHub Pages publishes `docs/` when it changes on `main`.

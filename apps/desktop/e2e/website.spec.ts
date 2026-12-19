@@ -192,7 +192,10 @@ const CONTENT: Record<
 // The 66 books, so the Bible tab lists them all; each holds one verse (the three above where they belong).
 /** The song of today's service that is live, with an arrangement and a comment: its third, with a chorus. */
 const ARRANGED = 2;
-/** The sermon's slideshow: after the three songs and the reading. */
+/** A phone's app on an iPhone, under the status bar and over the home indicator, in the hero's phone. */
+const PHONE_APP_HEIGHT = 763;
+/** The Bible reading, after the three songs; the sermon's slideshow after it. */
+const READING = 3;
 const SERMON = 4;
 
 const BOOKS = (
@@ -460,13 +463,25 @@ for (const lang of ['sv', 'en'] as const) {
             await expect(dialog.getByTestId('print-pages')).toBeVisible();
           },
         ],
-        // The sermon's slides, not the song live shows: a slideshow from PowerPoint beside the songs and the reading.
+        // Each picture its own item, not the song the hero shows (Lars, 2026-12-19: the pictures were too alike): the
+        // sermon's slides for Lätt att använda, the reading on a computer and a phone for I synk.
         [
           'presentation',
           presentation,
           async (p) => {
             if (!phone) await p.getByRole('list', { name: t('presentation.items') }).getByRole('listitem').nth(SERMON).getByRole('button').first().click();
             else await openRow(p, sermonFile(lang));
+          },
+        ],
+        [
+          'reading',
+          presentation,
+          async (p) => {
+            if (!phone) await p.getByRole('list', { name: t('presentation.items') }).getByRole('listitem').nth(READING).getByRole('button').first().click();
+            else {
+              const row = p.getByRole('region', { name: /3:16/ }).getByRole('button', { expanded: false }).first();
+              if (await row.count()) await row.click();
+            }
           },
         ],
         [
@@ -550,7 +565,9 @@ for (const lang of ['sv', 'en'] as const) {
           }
           const controlLink = await allowRemote(page);
           // The phone that scanned the QR code, controlling what the computer presents.
-          await remoteCdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: SCALE, mobile: false });
+          // A phone's app between iOS's status bar and home indicator (844 less 47 and 34): the hero draws those, and the
+          // app's buttons at its foot stay whole (Lars, 2026-12-19: cut at the screen's edge they looked wrong).
+          await remoteCdp.send('Emulation.setDeviceMetricsOverride', { width, height: phone ? PHONE_APP_HEIGHT : height, deviceScaleFactor: SCALE, mobile: false });
           await remoteCdp.send('Emulation.setScrollbarsHidden', { hidden: true });
           await remotePage.evaluate(([th, l]) => (localStorage.setItem('theme', th), localStorage.setItem('language', l)), [theme, lang] as const);
           const link = new URL(controlLink);
@@ -563,6 +580,14 @@ for (const lang of ['sv', 'en'] as const) {
               await showSlide(remotePage, n);
               await shoot(remotePage, `control-${n}`);
             }
+            // The phone keeps the presentation, its info sheet saying all is on it (Lars, 2026-12-19: each selling point
+            // its picture; this one Fungerar utan internet's). Kept on the first theme, still kept on the next.
+            await remotePage.locator('[data-testid="presentation-info"]:visible').first().click();
+            const kept = remotePage.getByTestId('offline-status');
+            const keep = kept.getByRole('checkbox', { name: t('offline.switch') });
+            if (!(await keep.isChecked())) await keep.check();
+            await expect(kept).toHaveAttribute('data-state', 'kept', { timeout: 15_000 });
+            await shoot(remotePage, 'offline');
           }
           await stopLive(page);
         }
