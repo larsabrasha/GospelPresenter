@@ -154,7 +154,8 @@ export function ItemRow({
     </>
   );
   return (
-    <div className={`relative flex items-center bg-surface rounded-2xl`}>
+    // Open, a faint blue, as the computer's chosen item is blue: the chevron alone was too small a sign (Lars, 2026-12-19).
+    <div className={`relative flex items-center rounded-2xl transition-colors ${open ? OPEN_TINT : 'bg-surface'}`}>
       {onToggle ? (
         <AppButton variant="plain" aria-expanded={open} onClick={onToggle} className={`${row} cursor-pointer`}>
           {content}
@@ -167,6 +168,10 @@ export function ItemRow({
     </div>
   );
 }
+
+/** An open item's row: the card's own colour with a little sky in it, opaque, as the row sticks over the slides. */
+const OPEN_TINT =
+  'bg-[color-mix(in_oklab,var(--color-surface)_88%,var(--color-sky-400))] dark:bg-[color-mix(in_oklab,var(--color-surface)_82%,var(--color-sky-400))]';
 
 /** The chevron of a phone's item, at the far right of its row. */
 const CHEVRON = 'size-4 shrink-0 text-stone-400 dark:text-stone-500';

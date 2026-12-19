@@ -128,7 +128,8 @@ tapped shows nothing, and ▶ starts it.
   row, its kind's icon, title, overlay and comment as the computer's running order has them, until a tap opens it, which shows nothing on the screens; a
   programme point is a row too, with its icon and nothing to open. An open item keeps the same row, its chevron › turned
   to ⌄ as Notes' sections, its parts under it and the row sticking at the top while they scroll (Lars, 2026-11-26),
-  its warnings and its tiles under the row; the
+  its warnings and its tiles under the row, the row itself a faint blue, as the computer's chosen item is blue
+  (Lars, 2026-12-19: the chevron alone was too small a sign); the
   chevron is at the far right, the … left of it, both at the same place in every row, and the shown item's row has the
   red dot at its left. Open are the item shown, following the shown part from item to item however it moves and closing
   again as it moves on, and those the user opened, as many as they like, each open until they close it (Lars,
