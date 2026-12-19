@@ -128,7 +128,7 @@ export type Route =
 
 /** Where the browser is now. */
 export function currentRoute(): Route {
-  return parseRoute(location.pathname, location.search, location.hash);
+  return parseRoute(appPath(location.pathname) ?? '/', location.search, location.hash);
 }
 
 /**
@@ -253,7 +253,21 @@ export function adminBack(): number | undefined {
   return (history.state as EntryState | null)?.adminBack;
 }
 
+/** Where the app is served: '' at the root, `/demo` for the demo (docs/demo.md). Addresses are read without it. */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+/** `path` as the router reads it: without the base; null for an address outside the app. */
+function appPath(path: string): string | null {
+  if (!BASE) return path;
+  return path === BASE || path.startsWith(`${BASE}/`) ? path.slice(BASE.length) || '/' : null;
+}
+
+/** The address of `r`, the base before it. */
 export function href(r: Route): string {
+  return BASE + routePath(r);
+}
+
+function routePath(r: Route): string {
   switch (r.page) {
     case 'presentations':
       return '/';
@@ -394,13 +408,14 @@ function push(url: string, isBack = false) {
   const to = new URL(url, location.href);
   wentBack = isBack;
   let state: EntryState | null = null;
-  if (isAdminPage(parseRoute(to.pathname, to.search, to.hash))) {
+  const path = appPath(to.pathname) ?? '/';
+  if (isAdminPage(parseRoute(path, to.search, to.hash))) {
     if (!isAdminPage(currentRoute())) state = { adminBack: 1 };
     else {
       const back = adminBack();
       if (back) state = { adminBack: back + 1 };
     }
-  } else if (parseRoute(to.pathname).page === 'template' && currentRoute().page === 'templates') state = { fromTemplates: true };
+  } else if (parseRoute(path).page === 'template' && currentRoute().page === 'templates') state = { fromTemplates: true };
   // A ‹ (`isBack`) records none: the page gone back to leads up from its ‹, not back to where the ‹ was pressed.
   history.pushState({ ...state, ...(isBack ? {} : { from }) }, '', url);
   dispatchEvent(new Event(NAVIGATED));
@@ -456,7 +471,9 @@ export function installLinkHandler(): void {
     const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
     if (!a || (a.getAttribute('target') && a.getAttribute('target') !== '_self') || a.hasAttribute('download')) return;
     const url = new URL((a as HTMLAnchorElement).href, location.href);
-    if (url.origin !== location.origin || SERVER_PATHS.test(url.pathname)) return;
+    // The same origin outside the app's base (the demo's website around it) is another site.
+    const path = appPath(url.pathname);
+    if (url.origin !== location.origin || path === null || SERVER_PATHS.test(path)) return;
     e.preventDefault();
     push(url.pathname + url.search + url.hash, a.hasAttribute('data-back'));
   });

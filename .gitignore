@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# The demo's build (apps/web `build:demo`, docs/demo.md)
+dist-demo/
 dist-electron/
 # The desktop app's packages (apps/desktop/release.mjs)
 apps/desktop/release/

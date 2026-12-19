@@ -18,6 +18,8 @@ export interface Session {
    * pictures and audio from the server rather than keeping copies.
    */
   hostWindow?: true;
+  /** The demo (docs/demo.md): the database stays in this browser, and nothing is synced, fetched or uploaded. */
+  demo?: true;
 }
 
 export interface DbStatus {

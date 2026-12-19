@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:demo": "VITE_GP_DEMO=1 vite build --base=/demo/ --outDir=dist-demo",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p sw",
     "test": "vitest run"
   },

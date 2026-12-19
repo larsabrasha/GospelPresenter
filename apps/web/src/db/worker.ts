@@ -93,7 +93,15 @@ async function view(name: string, args: unknown): Promise<unknown> {
   return rows && new Core().view('bibleView', args, rows);
 }
 
+/** The demo has no server (docs/demo.md): nothing is fetched from one or sent to one, as if offline. */
+const toServer: typeof fetch = (input, init) => (session?.demo ? Promise.reject(new TypeError('the demo has no server')) : fetch(input, init));
+
+/** Asks for a sync, coalesced with the one running; the demo never syncs, and its changes stay only here. */
+const requestSync = (): Promise<void> => (session?.demo ? Promise.resolve() : client!.requestSync());
+
 async function status(): Promise<DbStatus> {
+  // The demo is as a device with nothing left to sync: no cloud, no "offline", no changes waiting.
+  if (session?.demo) return { storage, connected: true, unreachable: false, syncing: false, pending: 0, updateRequired: false, authError: null, rejected: [] };
   return {
     storage,
     connected: client?.connected ?? false,
@@ -125,13 +133,13 @@ const credentials = () => authHeaders({ token: session!.token, device: session!.
 
 /** Uploads the text of each queued import before the import is pushed, so imports work offline. */
 const uploads = new BibleTextUploads(async (hash, json) => {
-  const res = await fetch(`${server}/api/bibles/${hash}`, { method: 'PUT', headers: { 'content-type': 'application/json', ...credentials() }, body: json });
+  const res = await toServer(`${server}/api/bibles/${hash}`, { method: 'PUT', headers: { 'content-type': 'application/json', ...credentials() }, body: json });
   return res.status;
 });
 
 /** Uploads the blobs of each queued `addImage` before it is pushed, so a picture can be added offline. */
 const mediaUploads = new MediaUploads(async (hash, bytes) => {
-  const res = await fetch(`${server}/api/media/${hash}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream', ...credentials() }, body: bytes as BodyInit });
+  const res = await toServer(`${server}/api/media/${hash}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream', ...credentials() }, body: bytes as BodyInit });
   return res.status;
 });
 
@@ -159,18 +167,19 @@ function mediaPolicy(): MediaPolicy {
 }
 
 async function downloadBlob(hash: string): Promise<Uint8Array | null> {
-  const res = await fetch(`${server}/api/media/${hash}`, { headers: credentials() });
+  const res = await toServer(`${server}/api/media/${hash}`, { headers: credentials() });
   return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
 }
 
 /** A video from `offset` on (HTTP Range), to keep it whole here. */
-const getVideo = (hash: string, offset: number) => fetch(`${server}/api/media/${hash}`, { headers: { ...credentials(), ...(offset ? { range: `bytes=${offset}-` } : {}) } });
+const getVideo = (hash: string, offset: number) => toServer(`${server}/api/media/${hash}`, { headers: { ...credentials(), ...(offset ? { range: `bytes=${offset}-` } : {}) } });
 
 /**
  * "Rensa cache": drops every file nothing wants now, blobs and videos, at once. Never a thumbnail, a file
  * waiting to be uploaded, or one the presentation shown now or one kept offline needs.
  */
 async function clearCache(): Promise<void> {
+  if (session?.demo) return; // the demo's files are its only copies
   await serialStore(async () => {
     const r = await syncMedia(client!, async () => null, Date.now(), { ...mediaPolicy(), budget: 0 });
     blobCache = r.cache;
@@ -193,7 +202,8 @@ const onlyText = (tables: ReadonlySet<string> | undefined) => !!tables && tables
 let mediaSyncQueued = false;
 /** Fetches the blobs of pictures this device lacks (thumbnails first) and drops unused ones; coalesced. Then the videos kept offline. */
 function syncMediaBlobs() {
-  if (mediaSyncQueued) return;
+  // The demo's files are only here: none may be dropped as cache, and none can be fetched.
+  if (mediaSyncQueued || session?.demo) return;
   mediaSyncQueued = true;
   void serialStore(async () => {
     mediaSyncQueued = false;
@@ -257,7 +267,7 @@ async function openMedia(hash: string): Promise<MediaBytes | null> {
   return { contentType: type, bytes };
 }
 
-const adds = mediaAdds({ client: () => client!, serialStore, added: () => void client!.requestSync().then(reportStatus) });
+const adds = mediaAdds({ client: () => client!, serialStore, added: () => void requestSync().then(reportStatus) });
 
 let bibleSyncQueued = false;
 /**
@@ -265,11 +275,11 @@ let bibleSyncQueued = false;
  * the texts of translations this device lacks and drops unused ones; coalesced.
  */
 function syncBibles() {
-  if (bibleSyncQueued) return;
+  if (bibleSyncQueued || session?.demo) return; // as syncMediaBlobs: the demo's texts are only here
   bibleSyncQueued = true;
   void serialStore(async () => {
     bibleSyncQueued = false;
-    if (await uploads.retryRefused(client!)) void client!.requestSync().then(reportStatus);
+    if (await uploads.retryRefused(client!)) void requestSync().then(reportStatus);
     const r = await syncBibleTexts(client!, downloadBibleText, 'chosen');
     if (r.downloaded.length || r.removed) notifyChanged(BIBLE_TABLES);
   }).catch(offlineOr); // offline: the next change or poll tries again
@@ -279,7 +289,7 @@ function syncBibles() {
 async function fetchMediaHere(hash: string): Promise<MediaBytes | null> {
   if (!session?.hostWindow) return null;
   try {
-    const res = await fetch(`${server}/api/media/${hash}`, { headers: credentials() });
+    const res = await toServer(`${server}/api/media/${hash}`, { headers: credentials() });
     return res.ok ? { contentType: res.headers.get('content-type') ?? 'application/octet-stream', bytes: new Uint8Array(await res.arrayBuffer()) } : null;
   } catch {
     return null;
@@ -287,7 +297,7 @@ async function fetchMediaHere(hash: string): Promise<MediaBytes | null> {
 }
 
 async function downloadBibleText(hash: string): Promise<string | null> {
-  const res = await fetch(`${server}/api/bibles/${hash}`, { headers: credentials() });
+  const res = await toServer(`${server}/api/bibles/${hash}`, { headers: credentials() });
   return res.ok ? res.text() : null;
 }
 
@@ -314,9 +324,9 @@ function importBible(data: Uint8Array): Promise<BibleImportResult> {
     // Imported here, so kept here: its text stays once the import has been uploaded.
     await setBibleKept(client!, id, true);
     await client!.mutate('importBible', { name: bible.name, abbreviation: bible.abbreviation, language: bible.language, contentHash: hash });
-    await client!.requestSync();
+    await requestSync();
     void reportStatus();
-    const queued = (await client!.pending()).some((m) => m.name === 'importBible' && JSON.parse(m.args).contentHash === hash);
+    const queued = !session!.demo && (await client!.pending()).some((m) => m.name === 'importBible' && JSON.parse(m.args).contentHash === hash);
     return { name: bible.name, abbreviation: bible.abbreviation, verses: verseCount(bible.books), replaced, queued };
   });
 }
@@ -327,9 +337,11 @@ async function handle(call: DbCall): Promise<unknown> {
       if (client) return client.id;
       server = call.server;
       const s = call.session;
+      session = s;
       const sqlite = await openDb(dbFileName(s), s);
       const c = await SyncClient.open(sqlite, {
-        transport: httpTransport({ baseUrl: server, token: s.token, device: s.device }),
+        // The demo's never posts, as it never syncs; should it, the answer is a network failure's.
+        transport: s.demo ? { post: () => Promise.reject(new TypeError('the demo has no server')) } : httpTransport({ baseUrl: server, token: s.token, device: s.device }),
         ctx: { userId: s.userId, role: s.role },
         core: new Core(),
         beforePush: chainBeforePush(uploads.beforePush, mediaUploads.beforePush),
@@ -340,7 +352,6 @@ async function handle(call: DbCall): Promise<unknown> {
         },
       });
       client = c;
-      session = s;
       const search = (songSearch = new SongSearch(c, call.locale));
       // Other windows of this machine read through this worker (the output), or
       // share the OPFS file (a second operator window): tell them about changes.
@@ -374,15 +385,15 @@ async function handle(call: DbCall): Promise<unknown> {
       // In memory, the database is empty until it is pulled: the window opens on the data, not on empty pages
       // (a song's page that finds no song goes back to the list). The server is on this machine.
       if (s.hostWindow) await c.requestSync();
-      // The poke socket, its reconnects and the backstop poll, as the core's sync driver says (SYNC-R43).
-      void c.start({ url: socketUrl('/api/sync/poke', server), protocols: socketProtocols({ token: s.token, device: s.device }) });
+      // The poke socket, its reconnects and the backstop poll, as the core's sync driver says (SYNC-R43); none in the demo.
+      if (!s.demo) void c.start({ url: socketUrl('/api/sync/poke', server), protocols: socketProtocols({ token: s.token, device: s.device }) });
       syncBibles();
       syncMediaBlobs();
       return c.id;
     }
     case 'mutate':
       await client!.mutate(call.name as MutatorName, call.args as never);
-      void client!.requestSync().then(reportStatus);
+      void requestSync().then(reportStatus);
       return;
     case 'query':
       return client!.query(call.sql, call.params);
@@ -393,7 +404,7 @@ async function handle(call: DbCall): Promise<unknown> {
     case 'status':
       return status();
     case 'syncNow':
-      await client!.requestSync();
+      await requestSync();
       syncBibles();
       syncMediaBlobs();
       return status();

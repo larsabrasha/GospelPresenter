@@ -1,6 +1,7 @@
 import type { Me, Role, SignInResponse } from '@gp/core';
 import type { Session } from '../db/protocol.ts';
 import { isHostWindow } from '../hostWindow.ts';
+import { DEMO, demoSession } from '../demo/demo.ts';
 
 // Who is signed in on this device. The session token and the identity the
 // server last gave are kept in localStorage, so a signed-in device opens
@@ -71,6 +72,7 @@ function memoryOnly(): boolean {
 
 /** What the database worker needs to open this user's database and sync it. */
 export function workerSession(s: StoredSession): Session {
+  if (DEMO) return { ...demoSession(), ...(memoryOnly() ? { storage: 'memory' as const } : {}) };
   return {
     userId: s.me.userId,
     orgId: s.me.orgId,

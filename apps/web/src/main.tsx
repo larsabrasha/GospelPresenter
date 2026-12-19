@@ -24,7 +24,8 @@ import { guestHere } from './auth/guest.ts';
 import { Watch } from './pages/Watch.tsx';
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx';
 import { OAuthAllow } from './pages/OAuthAllow.tsx';
-import { browserLanguage, installLanguage } from './i18n.ts';
+import { browserLanguage, deviceLanguage, installLanguage } from './i18n.ts';
+import { DEMO, demoNeedsContent, demoRoute, demoStored, dropOldDemos } from './demo/demo.ts';
 import { currentRoute, installLinkHandler, NAVIGATED } from './ui/router.ts';
 import { installTrail } from './report/trail.ts';
 import { installTheme } from './ui/theme.ts';
@@ -61,12 +62,16 @@ document.documentElement.style.setProperty('--scrollbar', `${probe.offsetWidth -
 probe.remove();
 const root = createRoot(document.getElementById('root')!);
 installLinkHandler();
-const route = currentRoute();
+// The demo (docs/demo.md) opens the app's pages only, signed in as its own visitor, in the language they chose there or
+// their browser's.
+if (DEMO) installLanguage(deviceLanguage());
+const route = DEMO ? demoRoute() : currentRoute();
 // A public output's viewer and a screen choose nothing: they follow their browser's language.
-installLanguage(route.page === 'watch' || route.page === 'display' ? browserLanguage() : undefined);
-const stored = storedSession();
-// A public output's viewer is anyone's phone, and a screen is a TV: neither gets a copy of the app.
-if (route.page !== 'watch' && route.page !== 'display') keepApp();
+if (!DEMO) installLanguage(route.page === 'watch' || route.page === 'display' ? browserLanguage() : undefined);
+const stored = DEMO ? demoStored() : storedSession();
+// A public output's viewer is anyone's phone, and a screen is a TV: neither gets a copy of the app. Nor does the demo,
+// whose service worker would be the website's.
+if (route.page !== 'watch' && route.page !== 'display' && !DEMO) keepApp();
 
 // The desktop app in kiosk mode (docs/kiosk.md): one screen, whatever the address.
 if (window.gpDesktop?.kiosk) await startKiosk(root, stored);
@@ -130,15 +135,18 @@ else if (route.page === 'watch') {
   const waiting = setTimeout(() => root.render(<Starting />), 1000);
   const slow = setTimeout(() => root.render(<Stopped why={{ kind: 'slow' }} />), 10_000);
   try {
+    if (DEMO) await dropOldDemos();
     await db.open(session);
+    if (DEMO && demoNeedsContent()) await (await import('./demo/demoContent.ts')).addDemoContent(db);
     // One live channel per window, for the window's lifetime.
     const live = new LiveChannel(session.orgId, 'operator');
     // The session's audio and video, wherever they play, for the window's lifetime (playback.ts).
     const playback = new Playback(live, new Player(db), live.restoredVideo && playedFromVideo(live.restoredVideo));
-    // The organisation's live sessions, and this window's own (spec 04 §2).
-    const link = new LiveLink(socketProtocols({ token: session.token, device: session.device }));
-    // A newer build on the server is taken after the next move to another page, unless this machine presents.
-    installNewBuild(() => live.pointer.presentationId !== null, () => db.settled());
+    // The organisation's live sessions, and this window's own (spec 04 §2); the demo's own only.
+    const link = new LiveLink(DEMO ? null : socketProtocols({ token: session.token, device: session.device }));
+    // A newer build on the server is taken after the next move to another page, unless this machine presents. The
+    // demo's reload takes it: it has no service worker keeping the old one.
+    if (!DEMO) installNewBuild(() => live.pointer.presentationId !== null, () => db.settled());
     // A newer desktop app the same: never offered while this window presents, nor on the host while any device does,
     // as the host's restart closes their connections (its main process asks every organisation again).
     installAppUpdate(
