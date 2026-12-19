@@ -96,12 +96,17 @@ export function demoContentAdded() {
  * this window's worker lets go of the old file, which the next start deletes (`dropOldDemos`).
  */
 export function startDemoAgain() {
+  nextGeneration();
+  location.assign(import.meta.env.BASE_URL);
+}
+
+/** The next start opens a new database file: after Börja om, or content that failed halfway, so none is added twice. */
+export function nextGeneration() {
   try {
     localStorage.setItem(GENERATION, String(generation() + 1));
   } catch {
     // Storage refused: nothing was kept, so the reload starts again anyway.
   }
-  location.assign(import.meta.env.BASE_URL);
 }
 
 /**
