@@ -72,6 +72,20 @@ test('the demo opens with no server and no sign-in: the band, and today’s serv
   expect(asked.filter((url) => !url.startsWith(`${base}/`) && !url.startsWith('blob:') && !url.startsWith('data:'))).toEqual([]);
 });
 
+test('the band offers no account, only Börja om and the way back to the website', async () => {
+  // Arrange
+  const { page } = await visitor();
+
+  // Act
+  await openDemo(page);
+
+  // Assert
+  const band = page.getByTestId('demo-band');
+  await expect(band.getByRole('link', { name: 'Till webbplatsen' })).toHaveAttribute('href', 'https://gospelpresenter.com');
+  await expect(band.getByRole('link', { name: 'Till webbplatsen' })).not.toHaveAttribute('target');
+  await expect(band).not.toContainText('konto');
+});
+
 test('a song of today’s service is presented live to an output window', async () => {
   // Arrange
   const { page } = await visitor();

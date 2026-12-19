@@ -2,13 +2,14 @@ import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { useConfirm } from '../ui/Dialog.tsx';
 import { TopLine } from '../ui/TopLine.tsx';
-import { REAL_APP, startDemoAgain } from './demo.ts';
+import { startDemoAgain, WEBSITE } from './demo.ts';
 
 const PILL = 'shrink-0 rounded-full bg-white/20 hover:bg-white/30 px-3 py-0.5 cursor-pointer text-white no-underline';
 
 /**
- * The demo's band at the window's top, on every page and above any dialog (docs/demo.md): that it is a demo, where its
- * data is, what needs an account; Börja om, which asks first; and the way to the real app.
+ * The demo's band at the window's top, on every page and above any dialog (docs/demo.md): that it is a demo and where
+ * its data is; Börja om, which asks first; and the way back to the website, in this tab (the website opened the demo
+ * in one of its own). What needs an account says so where it is (NotInDemo.tsx).
  */
 export function DemoBand() {
   const { dialog, ask } = useConfirm();
@@ -25,8 +26,8 @@ export function DemoBand() {
               <AppButton variant="plain" tabIndex={shown ? undefined : -1} className={PILL} onClick={() => void again()}>
                 {t('demo.startAgain')}
               </AppButton>
-              <AppButton variant="plain" tabIndex={shown ? undefined : -1} className={PILL} href={REAL_APP} target="_blank" rel="noopener">
-                {t('demo.getAccount')}
+              <AppButton variant="plain" tabIndex={shown ? undefined : -1} className={PILL} href={WEBSITE}>
+                {t('demo.toWebsite')}
               </AppButton>
             </span>
           </>

@@ -79,9 +79,11 @@ calendar from an address (a file works), the add dialog's Video tab, and in a pr
 fjärrstyrning and Anslut tillfällig utgång. A PowerPoint deck is refused as the cloud refuses one. The profile menu has
 no Rapportera fel or Logga ut. The output window works: it is the same browser (LiveChannel).
 
-A band above every page and dialog (`demo/DemoBand.tsx`) says it is a demo, that everything stays in this browser and
-that sync, phone control and kiosks need an account. Börja om asks first, then starts a new generation; the next
-start deletes the old files from OPFS. Skaffa ett konto opens app.gospelpresenter.com.
+A band above every page and dialog (`demo/DemoBand.tsx`) says it is a demo and that everything stays in this browser,
+short enough for one line on most screens; what needs an account says so where it is. Börja om asks first, then
+starts a new generation; the next start deletes the old files from OPFS. Till webbplatsen opens gospelpresenter.com
+in the same tab (the website opened the demo in a new one). It offers no account (Lars, 2026-12-19): an account comes
+by invitation, and app.gospelpresenter.com only signs in.
 
 ## Hosting
 
