@@ -45,6 +45,8 @@
   "gettingStarted4": "Appen fungerar i webbläsaren, på vilken dator, mobil eller surfplatta som helst. Den är öppen källkod och helt gratis.",
   "viewOnGitHub": "Visa på GitHub",
   "launch": "Öppna webbappen",
+  "tryDemo": "Prova demon",
+  "tryDemoText": "Utan konto, direkt i webbläsaren",
   "carousel_desktop": "Desktop",
   "carousel_tablet": "Surfplatta",
   "carousel_mobile": "Mobil",

@@ -44,11 +44,12 @@ export function demoStored(): StoredSession {
 
 /**
  * The page the demo opens: any of the app's, or the output; one outside the app (a sign-in, a public output, a kiosk),
- * which needs a server, is the start page instead.
+ * which needs a server, is the start page instead. So is an address outside the demo's base: on GitHub Pages the site's
+ * 404.html is the demo's page (docs/demo.md), for its deep links, and opens for any address the site does not have.
  */
 export function demoRoute(): Route {
   const route = currentRoute();
-  if (OUTSIDE.has(route.page)) {
+  if (OUTSIDE.has(route.page) || !`${location.pathname}/`.startsWith(import.meta.env.BASE_URL)) {
     history.replaceState(null, '', href({ page: 'presentations' }));
     return { page: 'presentations' };
   }
