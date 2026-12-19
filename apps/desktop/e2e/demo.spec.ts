@@ -86,6 +86,22 @@ test('the band offers no account, only Börja om and the way back to the website
   await expect(band).not.toContainText('konto');
 });
 
+test('on a phone the band leaves the presentation’s bar uncovered', async () => {
+  // Arrange
+  const { page } = await visitor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openDemo(page);
+
+  // Act
+  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+
+  // Assert
+  const back = page.getByRole('link', { name: 'Tillbaka till presentationerna' });
+  await back.waitFor();
+  const band = (await page.getByTestId('demo-band').boundingBox())!;
+  expect((await back.boundingBox())!.y).toBeGreaterThanOrEqual(band.y + band.height);
+});
+
 test('a song of today’s service is presented live to an output window', async () => {
   // Arrange
   const { page } = await visitor();

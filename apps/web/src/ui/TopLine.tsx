@@ -9,21 +9,16 @@ import { useLayerRoot } from './modal.tsx';
 export function TopLine({ testId, className, children }: { testId: string; className: string; children: (shown: boolean) => ReactNode }) {
   const layer = useLayerRoot();
   const [drawn, setDrawn] = useState<HTMLDivElement | null>(null);
+  const [kept, setKept] = useState<HTMLDivElement | null>(null);
   // The line over a modal says how tall it is (--super-line, with the notch), so a sheet the height of a phone starts
   // under it rather than under its top (ui/Dialog.tsx; Lars, 2026-12-12: it lay over Inställningar's title).
-  useEffect(() => {
-    if (!drawn) return;
-    const root = document.documentElement.style;
-    const observer = new ResizeObserver(() => root.setProperty('--super-line', `${drawn.offsetHeight}px`));
-    observer.observe(drawn);
-    return () => {
-      observer.disconnect();
-      root.removeProperty('--super-line');
-    };
-  }, [drawn]);
+  useHeightVar(drawn, '--super-line');
+  // The line in the page says it too (--top-line, without the notch), so a layer fixed over the whole window starts its
+  // content under it (PhoneLive; Lars, 2026-12-19: the demo's band lay over the presentation's bar on a phone).
+  useHeightVar(kept, '--top-line');
   const line = (shown: boolean, fixed: boolean) => (
     <div
-      ref={fixed ? setDrawn : undefined}
+      ref={fixed ? setDrawn : setKept}
       role={shown ? 'status' : undefined}
       aria-hidden={shown ? undefined : true}
       data-testid={shown ? testId : undefined}
@@ -42,4 +37,18 @@ export function TopLine({ testId, className, children }: { testId: string; class
       </>
     );
   return line(true, false);
+}
+
+/** Keeps `name` on the document's root at `element`'s height while it is drawn. */
+function useHeightVar(element: HTMLElement | null, name: string) {
+  useEffect(() => {
+    if (!element) return;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(() => root.setProperty(name, `${element.offsetHeight}px`));
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.removeProperty(name);
+    };
+  }, [element, name]);
 }

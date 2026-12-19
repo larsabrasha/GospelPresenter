@@ -123,7 +123,8 @@ export function PhoneLive({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-ground text-stone-900 dark:text-stone-100 p-safe" data-testid="phone-live">
+    // Its content under a line at the window's top (superadminläge, the demo's band: --top-line, ui/TopLine.tsx).
+    <div className="fixed inset-0 z-30 flex flex-col bg-ground text-stone-900 dark:text-stone-100 p-safe pt-[calc(env(safe-area-inset-top)+var(--top-line,0px))]" data-testid="phone-live">
       {dialog}
       {/* The same bar as on a computer (PresentationBar), its cog to Inställningar. */}
       <PresentationBar
