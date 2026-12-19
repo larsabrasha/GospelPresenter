@@ -13,8 +13,8 @@ declare const GP_DEMO: boolean;
 /** Whether this build is the demo: vite.config.ts sets it from VITE_GP_DEMO, as a literal the bundler inlines. */
 export const DEMO: boolean = GP_DEMO;
 
-/** Where the real app is, for the band's link. */
-export const REAL_APP = 'https://app.gospelpresenter.com';
+/** The website, for the band's link: where a visitor came from, and how to get started (no account is made here). */
+export const WEBSITE = 'https://gospelpresenter.com';
 
 const USER = 'demo-user';
 /** How many times Börja om has been pressed in this browser: each start again is a new database file. */
