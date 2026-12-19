@@ -3,6 +3,7 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'reac
 import { bibleSlides, verseSearchPlan } from '@gp/core/core';
 import { useData, useDataReading, useDb } from '../db/react.tsx';
 import { listBibles } from '../db/queries.ts';
+import { useDemoBibles } from '../demo/demoBibles.ts';
 import { language, t } from '../i18n.ts';
 import { newId } from '../ids.ts';
 import { AppButton } from '../ui/AppButton.tsx';
@@ -274,6 +275,8 @@ export function BibleTab({
   const toast = useToast();
   const { dialog, ask } = useConfirm();
   const bibles = useData(listBibles, []);
+  // The demo's own Bibles, fetched the first time this is used with none (docs/demo.md).
+  const demoFetching = useDemoBibles(bibles?.length === 0, active);
   const [bibleId, setBibleId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [browse, setBrowse] = useState<Browse | null>(null);
@@ -298,6 +301,7 @@ export function BibleTab({
   const read = answer?.asked === asked ? (answer.read ?? undefined) : undefined;
 
   if (!bibles) return null;
+  if (demoFetching) return <EmptyTab icon={<BookOpenIcon className="size-12 text-stone-300 dark:text-stone-600" />}>{t('demo.bibleFetching')}</EmptyTab>;
   if (!bibles.length || !bible) {
     return (
       <div data-testid="no-bibles">

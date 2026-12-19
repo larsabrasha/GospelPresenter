@@ -154,7 +154,8 @@ export const DEMO_TEXTS: Record<Language, DemoTexts> = {
     comment: 'The choir joins in on the last chorus',
     overlay: ['Offering', 'The offering is taken at the door'],
     reading: {
-      abbreviation: 'WEB',
+      // The import's own abbreviation for eBible.org's eng-web zip (its title's initials), so the item is that Bible's.
+      abbreviation: 'WEBC',
       verses: [
         'In the beginning was the Word, and the Word was with God, and the Word was God.',
         'The same was in the beginning with God.',
