@@ -204,6 +204,22 @@ event to the logs, a failed one `backup-failed`. To go back to a night: `pnpm ba
 apps/server/wrangler.app.toml --org <id> --night <day>` (`scripts/backup-zip.mjs`) fetches it with wrangler and writes an
 export zip, which Importera reads into an empty organisation (or adds to one, as an import does).
 
+**A copy off Cloudflare (2026-12-19).** The backups above live in the same account as what they back up: a lost
+account or bucket takes both. So Lars's TrueNAS (25.10) pulls them each day at 06:00 into the dataset
+`Data/gp-backups`, with nothing in the Worker changed; the first run, by hand, brought every organisation's nights,
+files and Bibles. It was set up over ssh with `midclt` (`cloudsync.credentials.create`, then `cloudsync.create`), as
+the steps below do in the web UI. In
+Cloudflare, R2 → Manage API tokens → Create API token: permission Object Read only, applied to `gp-app-backups` alone;
+keep its Access Key ID and Secret Access Key. In TrueNAS, Credentials → Backup Credentials → Cloud Credentials → Add:
+provider Amazon S3, those two keys, endpoint URL `https://<account-id>.r2.cloudflarestorage.com` (the account id is in
+`npx wrangler whoami`), region `auto`. Then Data Protection → Cloud Sync Tasks → Add: direction PULL, transfer mode
+COPY, that credential, bucket `gp-app-backups`, folder `/`, a dataset of its own as the destination, once a day. COPY,
+never SYNC: SYNC deletes on the NAS what is gone from the bucket, so an emptied bucket would empty the copy too (the
+old app's mirror had that fault, 5075c667), and a night thinned away in R2 stays on the NAS. That costs little: a
+night is a few MB and each file is kept once by its hash. R2 charges nothing for the traffic out; the reads are Class
+B operations, within the free 10 million a month. To restore from the NAS, the folder goes back into a bucket (rclone
+copy, or a new bucket bound as `BACKUPS` for `pnpm backup:zip`), which reads only from R2. Not tried against a TrueNAS.
+
 **Floods (2026-12-06).** A valid public link fetched again and again would run in the church's object each time, on
 the one thread its sync and live share. So the Worker answers an output's `/exists` and a calendar feed with 429
 (`retry-after: 60`) once one address (its /64 for IPv6) has fetched the same one more than 30 times in a minute, before
