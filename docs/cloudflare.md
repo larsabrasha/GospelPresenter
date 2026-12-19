@@ -52,10 +52,10 @@ The cutover, rehearsed on staging first: the
 churches export from 1.x (docs/import-from-1x.md), 1.x takes no more changes, the tunnel's DNS record for `app` goes,
 `pnpm deploy:app` makes the custom domain, and each church imports its zip. Passkeys made on apptest do not work here: their RP ID is apptest's.
 
-**demo.gospelpresenter.com (2026-12-19, not deployed).** The demo (docs/demo.md): Worker `gp-demo`, files only, no
-Worker code, D1 or R2 (`apps/server/wrangler.demo.toml`), so its requests are free. `pnpm deploy:demo` builds the
-demo (`pnpm --filter @gp/web build:demo`) and deploys it; no workflow does. The first deploy makes the custom domain,
-as apptest's did; it fails if a DNS record for `demo` is already there.
+**demo.gospelpresenter.com (first deployed 2026-12-19, faae8698).** The demo (docs/demo.md): Worker `gp-demo`, files
+only, no Worker code, D1 or R2 (`apps/server/wrangler.demo.toml`), so its requests are free. `pnpm deploy:demo` builds
+the demo (`pnpm --filter @gp/web build:demo`) and deploys it; no workflow does. The first deploy made the custom
+domain, as apptest's did.
 
 **A trial on a real account (2026-10-28).** With Lars's go-ahead the Worker ran on
 `https://gp-trial-gospel.lars-arvidsson.workers.dev`, with D1 `gp-trial-global` (region WEUR) and R2
