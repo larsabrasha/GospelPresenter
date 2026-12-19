@@ -130,6 +130,11 @@
           </div>
         </div>
 
+      </div>
+      <!-- The pictures on a tone of their own, the page's white (black in dark) on either side: the change of tone parts
+           them from the hero, as Apple's pages do, not a line (Lars, 2026-12-19). -->
+      <div class="relative z-10 bg-[#f5f5f7] dark:bg-[#161617]">
+      <div class="max-w-5xl mx-auto flex flex-col px-5 py-12 lg:py-16 sm:px-3">
         <!-- A picture for each selling point, each one thing, the service first (Lars, 2026-12-19: no carousel, as Apple
              shows a product). Light or dark follows the visitor's. -->
         <div class="grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
@@ -197,14 +202,17 @@
           </div>
           <img data-shot="print" alt="{{shot_print_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25 lg:order-1" />
         </div>
-
-        <!-- Why it was made and how carefully, said once after the pictures (Lars, 2026-12-19). -->
-        <div class="max-w-2xl mx-auto text-center py-16 lg:py-24">
-          <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{polish_title}}</h2>
-          <p class="text-lg text-slate-600 dark:text-slate-400 pb-4">{{polish_why}}</p>
-          <p class="text-lg text-slate-600 dark:text-slate-400">{{polish_desc}}</p>
+        <!-- Why it was made and how carefully: a selling point, but said as a thought, not shown (Lars, 2026-12-19: no
+             picture, standing out, as Jony Ive would say it). Large, quiet, centred, with room around it. -->
+        <div class="max-w-2xl mx-auto text-center py-24 lg:py-40">
+          <h2 class="text-3xl/tight sm:text-4xl/tight font-semibold tracking-tight text-balance text-neutral-900 dark:text-neutral-50 pb-6">{{polish_title}}</h2>
+          <p class="text-lg/relaxed sm:text-xl/relaxed text-pretty text-neutral-500 dark:text-neutral-400 pb-6">{{polish_why}}</p>
+          <p class="text-lg/relaxed sm:text-xl/relaxed text-pretty text-neutral-500 dark:text-neutral-400">{{polish_desc}}</p>
         </div>
 
+      </div>
+      </div>
+      <div class="relative z-10 max-w-5xl mx-auto flex flex-col px-5 py-3 sm:px-3">
         <!-- Features: a few points of one line, the rest on a page of its own (features.html) (Lars, 2026-12-19: fifteen
              cards of four lines tired). The service first, the planning after. -->
         <div id="features" class="py-20">
