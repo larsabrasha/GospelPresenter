@@ -210,9 +210,9 @@ used as it is), runs the current app in mock mode on a free port, takes its pict
 (also on Ctrl-C), takes the new app's into `<dir>/new`, and lists the names found on one side only. Three pages
 took 71 s, 4 s of it starting the current app after an earlier build.
 
-**The website's pictures** (gospelpresenter.com, `website/`): `pnpm screenshots` takes the seven views its carousel
-shows (start page, Sånger, a presentation, Lägg till sång, Lägg till bibeltext, live, and a phone following a public
-output), in Swedish and English, light and dark, desktop (1440×900) and phone (390×844), at twice the pixels, as WebP
+**The website's pictures** (gospelpresenter.com, `website/`): `pnpm screenshots` takes the views it shows: the hero's
+live on a computer, the phone that controls it and the sanctuary's TV, then a presentation, Lägg till sång, an event and
+its körschema (Lars, 2026-12-19: no carousel, each picture once), in Swedish and English, light and dark, desktop (1440×900) and phone (390×844), at twice the pixels, as WebP
 over `website/src/screenshots` (`apps/desktop/e2e/website.spec.ts`; about a minute, both languages side by side). Each
 language gets a church of its own, with public-domain songs and a Bible of all 66 books, one verse each. Run it when
 the look changes, and commit the pictures with the change; GitHub Pages publishes `docs/` when it changes on `main`.

@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, writeFileSync } from "fs";
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from "fs";
 import { resolve } from "path";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
@@ -52,6 +52,8 @@ function i18nPlugin() {
       server.middlewares.use((req, _res, next) => {
         if (/^\/sv\/?$/.test(req.url)) {
           req.url = "/index.html";
+        } else if (/^(\/sv)?\/features\/?$/.test(req.url)) {
+          req.url = "/features.html";
         }
         next();
       });
@@ -71,26 +73,29 @@ function i18nPlugin() {
     },
 
     // Build: generate all language versions from the built template
+    // Each page in each language: index.html as / and /sv/, features.html as /features/ and /sv/features/.
     closeBundle() {
       const distDir = resolve(__dirname, "dist");
-      const template = readFileSync(resolve(distDir, "index.html"), "utf-8");
-
-      for (const lang of languages) {
-        const translated = injectTranslations(template, lang, translations);
-        if (lang === defaultLang) {
-          writeFileSync(resolve(distDir, "index.html"), translated);
-        } else {
-          const dir = resolve(distDir, lang);
+      for (const [file, path] of [["index.html", ""], ["features.html", "features"]]) {
+        const template = readFileSync(resolve(distDir, file), "utf-8");
+        for (const lang of languages) {
+          const dir = resolve(distDir, lang === defaultLang ? "" : lang, path);
           mkdirSync(dir, { recursive: true });
-          writeFileSync(resolve(dir, "index.html"), translated);
+          writeFileSync(resolve(dir, "index.html"), injectTranslations(template, lang, translations));
         }
       }
+      rmSync(resolve(distDir, "features.html"));
     },
   };
 }
 
 export default defineConfig({
   plugins: [tailwindcss(), i18nPlugin()],
+  build: {
+    rollupOptions: {
+      input: { main: resolve(__dirname, "index.html"), features: resolve(__dirname, "features.html") },
+    },
+  },
   server: {
     allowedHosts: ["docstest.gospelpresenter.com"],
   },

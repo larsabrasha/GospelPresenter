@@ -62,7 +62,6 @@ export async function initDownload() {
     label.textContent = t.tUseWeb;
     other.textContent = t.tOtherPlatform;
     unsigned.remove();
-    section.classList.remove("hidden");
     return;
   }
 
@@ -74,8 +73,11 @@ export async function initDownload() {
 
   try {
     const release = await loadRelease();
-    // No release published yet (a draft is seen by no one): the section stays hidden.
-    if (!release) return;
+    // No release published yet (a draft is seen by no one): the button stays on the releases page, as in the HTML.
+    if (!release) {
+      document.getElementById("download-meta").textContent = t.tUnknownVersion;
+      return;
+    }
     const asset = release.assets.find((a) => a.name.endsWith(suffix));
     // A release without this system's build (one system's build may fail): the web app, not a 404.
     if (!asset) {
@@ -83,8 +85,7 @@ export async function initDownload() {
       label.textContent = t.tUseWeb;
       other.textContent = t.tNoBuildForPlatform;
       unsigned.remove();
-      section.classList.remove("hidden");
-      return;
+        return;
     }
     link.href = asset.browser_download_url;
     const version = release.tag_name.replace(/^v/, "");
@@ -94,12 +95,10 @@ export async function initDownload() {
     const intel = platform === "mac" && release.assets.find((a) => a.name.endsWith("-x64.dmg"));
     if (intel) links.unshift(smallLink(intel.browser_download_url, t.tForMacIntel));
     other.innerHTML = links.join(" · ");
-    section.classList.remove("hidden");
   } catch (error) {
     // Rate limited or offline: the releases page, rather than a guessed file name that would be a 404.
     console.warn("Could not read the desktop release from GitHub:", error);
     link.href = RELEASES_PAGE;
     document.getElementById("download-meta").textContent = t.tUnknownVersion;
-    section.classList.remove("hidden");
   }
 }

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-white dark:bg-neutral-900 dark:text-white scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="/src/style.css" rel="stylesheet" />
+    <title>{{all_page_title}}</title>
+    <!-- hreflang for SEO -->
+    <link rel="alternate" hreflang="en" href="https://gospelpresenter.com/features/" />
+    <link rel="alternate" hreflang="sv" href="https://gospelpresenter.com/sv/features/" />
+    <link rel="alternate" hreflang="x-default" href="https://gospelpresenter.com/features/" />
+  </head>
+  <body>
+    <div class="min-h-dvh animated-bg">
+      <div class="blob-3"></div>
+      <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-colors duration-300">
+        <div class="flex items-center justify-between mx-auto max-w-5xl p-3">
+        <a href="{{home_href}}" class="flex items-center space-x-1">
+          <div class="text-sky-500 w-8">
+            <svg width="100%" height="100%" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" fill="currentColor">
+              <g id="Path" transform="matrix(0.561794,0,0,0.561794,-63.1174,-59.6372)">
+                <path d="M192,241.195C192,180.309 257.238,141.781 310.571,171.094L802.945,441.899C858.198,472.278 858.198,551.68 802.945,582.102L464.982,768.001C464.342,768.342 463.019,767.745 463.019,767.019L463.019,601.984C463.019,601.046 464.043,600.022 464.982,600.022L541.995,600.022C542.934,599.979 543.958,598.955 544,598.016L544,548.992C543.958,548.054 542.934,547.03 541.995,546.987L464.982,546.987C464.043,546.987 463.019,545.963 463.019,544.982L463.019,468.011C462.976,467.072 461.952,466.048 461.014,466.006L411.99,466.006C411.051,466.048 410.027,467.072 409.984,468.011L409.984,544.982C409.984,545.963 408.96,546.987 408.022,546.987L331.008,546.987C330.07,547.03 329.046,548.054 329.003,548.992L329.003,598.016C329.046,598.955 330.07,599.979 331.008,600.022L407.979,599.979C408.96,600.022 409.984,601.046 409.984,601.984L409.984,795.99C409.984,797.313 409.131,798.678 408.022,799.361L310.614,852.907C257.28,882.219 192.043,843.649 192.043,782.806L192.043,241.195L192,241.195Z"/>
+              </g>
+            </svg>
+          </div>
+          <div class="uppercase text-base sm:text-lg whitespace-nowrap pr-2 sm:pr-3">
+            <span class="text-sky-500 font-bold">Gospel</span>
+            <span class="text-sky-400">Presenter</span>
+          </div>
+          <span class="bg-orange-500 text-white rounded-full text-xs px-2 sm:px-3 py-1 mr-3">Beta</span>
+        </a>
+
+        <div class="flex items-center gap-4">
+          <!-- Language switcher -->
+          <div class="flex items-center gap-1.5 sm:gap-2 text-sm text-slate-500 dark:text-slate-400">
+            <a href="/features/" data-lang="en" class="hover:text-sky-500 transition-colors">EN</a>
+            <span>/</span>
+            <a href="/sv/features/" data-lang="sv" class="hover:text-sky-500 transition-colors">SV</a>
+          </div>
+          <a href="https://github.com/larsabrasha/GospelPresenter">
+            <img src="/github-mark.svg" class="w-6 dark:invert" />
+          </a>
+        </div>
+        </div>
+      </nav>
+
+      <!-- Every feature, grouped as a church meets them on a Sunday: the front page names only the few that sell it
+           (Lars, 2026-12-19: there are very many; a page of its own to click into, as Apple does). -->
+      <main class="relative z-10 max-w-5xl mx-auto px-5 sm:px-3 pt-32 pb-24">
+        <h1 class="text-5xl sm:text-6xl font-bold pb-4 bg-gradient-to-r from-sky-500 to-sky-400 bg-clip-text text-transparent">{{all_title}}</h1>
+        <p class="text-xl text-slate-600 dark:text-slate-400 pb-16">{{all_intro}}</p>
+        <section class="border-t border-slate-200 dark:border-neutral-800 py-14 grid lg:grid-cols-[1fr_3fr] gap-8">
+          <div>
+            <h2 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{all_present_title}}</h2>
+            <p class="text-slate-600 dark:text-slate-400 pt-1">{{all_present_desc}}</p>
+          </div>
+          <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-7">
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_1_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_1_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_2_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_2_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_3_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_3_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_4_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_4_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_5_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_5_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_6_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_6_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_7_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_7_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_8_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_8_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_present_9_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_present_9_d}}</p>
+            </li>
+          </ul>
+        </section>
+        <section class="border-t border-slate-200 dark:border-neutral-800 py-14 grid lg:grid-cols-[1fr_3fr] gap-8">
+          <div>
+            <h2 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{all_presentations_title}}</h2>
+            <p class="text-slate-600 dark:text-slate-400 pt-1">{{all_presentations_desc}}</p>
+          </div>
+          <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-7">
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_1_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_1_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_2_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_2_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_3_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_3_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_4_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_4_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_5_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_5_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_6_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_6_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_7_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_7_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_8_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_8_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_presentations_9_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_presentations_9_d}}</p>
+            </li>
+          </ul>
+        </section>
+        <section class="border-t border-slate-200 dark:border-neutral-800 py-14 grid lg:grid-cols-[1fr_3fr] gap-8">
+          <div>
+            <h2 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{all_songs_title}}</h2>
+            <p class="text-slate-600 dark:text-slate-400 pt-1">{{all_songs_desc}}</p>
+          </div>
+          <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-7">
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_1_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_1_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_2_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_2_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_3_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_3_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_4_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_4_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_5_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_5_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_6_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_6_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_7_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_7_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_songs_8_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_songs_8_d}}</p>
+            </li>
+          </ul>
+        </section>
+        <section class="border-t border-slate-200 dark:border-neutral-800 py-14 grid lg:grid-cols-[1fr_3fr] gap-8">
+          <div>
+            <h2 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{all_plan_title}}</h2>
+            <p class="text-slate-600 dark:text-slate-400 pt-1">{{all_plan_desc}}</p>
+          </div>
+          <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-7">
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_1_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_1_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_2_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_2_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_3_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_3_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_4_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_4_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_5_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_5_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_6_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_6_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_7_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_7_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_8_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_8_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_plan_9_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_plan_9_d}}</p>
+            </li>
+          </ul>
+        </section>
+        <section class="border-t border-slate-200 dark:border-neutral-800 py-14 grid lg:grid-cols-[1fr_3fr] gap-8">
+          <div>
+            <h2 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{all_run_title}}</h2>
+            <p class="text-slate-600 dark:text-slate-400 pt-1">{{all_run_desc}}</p>
+          </div>
+          <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-7">
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_1_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_1_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_2_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_2_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_3_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_3_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_4_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_4_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_5_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_5_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_6_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_6_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_7_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_7_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_8_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_8_d}}</p>
+            </li>
+            <li>
+              <h3 class="font-semibold text-neutral-800 dark:text-neutral-100">{{all_run_9_t}}</h3>
+              <p class="text-slate-500 dark:text-slate-400">{{all_run_9_d}}</p>
+            </li>
+          </ul>
+        </section>
+        <p class="pt-8 text-center"><a href="{{home_href}}" class="text-sky-500 hover:text-sky-600 font-medium">← {{all_back}}</a></p>
+      </main>
+    </div>
+
+    <script type="module" src="/src/features.js"></script>
+  </body>
+</html>

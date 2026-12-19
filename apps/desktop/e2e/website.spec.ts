@@ -1,14 +1,14 @@
-// The pictures on gospelpresenter.com (website/, its carousel in website/src/carousel.js): the views of the app, in
+// The pictures on gospelpresenter.com (website/, placed by website/src/hero.js): the views of the app, in
 // Swedish and English, light and dark, desktop (1440×900) and phone (390×844), at twice the pixels, as WebP
 // named `<view>_<lang>_<theme>_<viewport>.webp`. Not a test: it runs only with GP_WEBSITE set to the directory
-// the pictures go to; `pnpm screenshots` writes them over website/src/screenshots.
+// the pictures go to; `pnpm screenshots` writes them over website/src/screenshots (old ones are not removed).
 // Every song and Bible text here is in the public domain.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { makeZip, utf8Encode } from '../../../packages/core/src/index.ts';
 import { texts, type Language } from '../../web/src/i18n.ts';
 import { launch, MUTED, type Desktop } from './apps.ts';
-import { addSongs, backToPresentation, backToSong, createOverlay, createPresentation, createSong, openAdmin, openArrangement, openEventOf, pair, pickItem, setUpHost } from './flows.ts';
+import { addScreen, addSongs, backToPresentation, backToSong, createOverlay, createPresentation, createSong, openAdmin, openArrangement, openEventOf, pair, pickItem, setUpHost } from './flows.ts';
 import { sermonFile, sermonPdf } from './website-art.ts';
 
 const out = process.env.GP_WEBSITE;
@@ -40,7 +40,8 @@ const CONTENT: Record<
     bible: [string, string, string[]];
     services: [string, number, string][];
     tasks: [string, string][];
-    phones: string;
+    screen: string;
+    reading: string;
     search: string;
     description: string;
     comment: string;
@@ -109,7 +110,8 @@ const CONTENT: Record<
       ['Musik', 'Kören och Lisa'],
       ['Ljud', 'Erik'],
     ],
-    phones: 'Mobiler',
+    screen: 'Kyrksalen',
+    reading: 'Joh 3:16',
     search: 'Gud',
     description: 'Med dop, och kyrkkaffe efteråt',
     phone: 'Annas mobil',
@@ -177,7 +179,8 @@ const CONTENT: Record<
       ['Music', 'The choir and Lisa'],
       ['Sound', 'Eric'],
     ],
-    phones: 'Phones',
+    screen: 'Sanctuary',
+    reading: 'John 3:16',
     search: 'grace',
     description: 'With a baptism, and coffee afterwards',
     phone: "Anne's phone",
@@ -189,8 +192,8 @@ const CONTENT: Record<
 // The 66 books, so the Bible tab lists them all; each holds one verse (the three above where they belong).
 /** The song of today's service that has an arrangement, a comment and an overlay: its third, with a chorus. */
 const ARRANGED = 2;
-/** The sermon's slideshow, after the three songs. */
-const SERMON = 3;
+/** The sermon's slideshow: after the three songs and the reading. */
+const SERMON = 4;
 
 const BOOKS = (
   'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL ' +
@@ -199,10 +202,11 @@ const BOOKS = (
 
 /** A DBL zip of the whole canon, a verse in each book. */
 function bibleZip([name, iso, [gen, psa, jhn]]: [string, string, string[]]): Uint8Array {
-  const verse = (code: string): [number, string] => (code === 'PSA' ? [23, psa!] : code === 'JHN' ? [3, jhn!] : [1, gen!]);
+  // Chapter, verse and text: John's is 3:16, so the reading added by its reference finds it.
+  const verse = (code: string): [number, number, string] => (code === 'PSA' ? [23, 1, psa!] : code === 'JHN' ? [3, 16, jhn!] : [1, 1, gen!]);
   const usx = (code: string) => {
-    const [c, text] = verse(code);
-    return `<?xml version="1.0" encoding="utf-8"?>\n<usx version="3.0">\n<book code="${code}" style="id">${name}</book>\n<chapter number="${c}" style="c" sid="${code} ${c}"/>\n<para style="p"><verse number="1" style="v" sid="${code} ${c}:1"/>${text}<verse eid="${code} ${c}:1"/></para>\n</usx>\n`;
+    const [c, v, text] = verse(code);
+    return `<?xml version="1.0" encoding="utf-8"?>\n<usx version="3.0">\n<book code="${code}" style="id">${name}</book>\n<chapter number="${c}" style="c" sid="${code} ${c}"/>\n<para style="p"><verse number="${v}" style="v" sid="${code} ${c}:${v}"/>${text}<verse eid="${code} ${c}:${v}"/></para>\n</usx>\n`;
   };
   const metadata = `<?xml version="1.0" encoding="utf-8"?>\n<DBLMetadata version="2.0"><identification><name>${name}</name><nameLocal>${name}</nameLocal><abbreviation>${name}</abbreviation></identification><language><iso>${iso}</iso></language></DBLMetadata>`;
   return makeZip([{ name: 'release/metadata.xml', data: utf8Encode(metadata) }, ...BOOKS.map((b) => ({ name: `release/USX_1/${b}.usx`, data: utf8Encode(usx(b)) }))]);
@@ -264,7 +268,6 @@ for (const lang of ['sv', 'en'] as const) {
       await page.getByRole('radio', { name: 'Uppe till vänster' }).filter({ visible: true }).click();
       await expect(page.getByRole('radio', { name: 'Uppe till vänster' }).filter({ visible: true })).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByTestId('saved')).toBeVisible();
-      const overlayEditor = new URL(page.url()).pathname;
       // The built-in Blått, a picture behind the words, made the default: every slide in the pictures shows it, and a
       // church gets the same look in one tap (Lars, 2026-11-26).
       browser ??= await chromium.launch({ args: MUTED });
@@ -275,6 +278,11 @@ for (const lang of ['sv', 'en'] as const) {
       // A phone of the church's, paired with this computer, to control from (the remote picture).
       remote = await launch({ server: host.base });
       await pair(page, remote.page, content.phone);
+      // A TV in the sanctuary, saved under Enheter and left on: live shows it connected under Utgångar.
+      await openAdmin(page, 'Utgångar');
+      const tv = await browser.newPage({ locale: lang === 'sv' ? 'sv-SE' : 'en-GB' });
+      await tv.goto(`${host.base}/display`);
+      await addScreen(page, tv, content.screen);
       // Pairing let the network in; off again, so no picture's QR code holds this machine's address on it.
       await openAdmin(page, 'Enheter i nätverket');
       const lan = page.getByRole('switch', { name: 'Låt mobiler och skärmar ansluta' });
@@ -283,15 +291,6 @@ for (const lang of ['sv', 'en'] as const) {
       await openAdmin(page, 'Biblar');
       await page.getByTestId('bible-file').setInputFiles({ name: 'bible.zip', mimeType: 'application/zip', buffer: Buffer.from(bibleZip(content.bible)) });
       await expect(page.getByTestId('bible-import-message')).toBeVisible();
-      // A public output, for the view a phone in the pews follows.
-      await page.goto(`${host.base}/admin/public-outputs`);
-      await page.getByRole('button', { name: 'Skapa länk', exact: true }).first().click();
-      await page.getByRole('dialog').last().getByLabel('Namn').fill(content.phones);
-      await page.getByRole('dialog').last().getByRole('button', { name: 'Skapa' }).click();
-      await page.getByRole('dialog', { name: content.phones }).getByRole('button', { name: 'Stäng' }).click();
-      await page.getByRole('listitem', { name: content.phones }).getByRole('button', { name: 'Visa QR-kod' }).click();
-      const watch = await page.getByRole('dialog').last().getByLabel('Länk').inputValue();
-      await page.getByRole('dialog').last().getByRole('button', { name: 'Stäng' }).click();
       // The services on the start page, two songs in each; the last, today's, holds three.
       for (const [name, offset, time] of content.services.slice(0, -1)) {
         await createPresentation(page, name, day(offset), time);
@@ -306,6 +305,16 @@ for (const lang of ['sv', 'en'] as const) {
         page,
         content.songs.slice(0, 3).map((s) => s.title),
       );
+      // The reading after the songs, so the running order shows a song, a Bible text and a slideshow (Lars, 2026-12-19).
+      await page.getByRole('button', { name: 'Lägg till', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Bibeltext', exact: true }).click();
+      const bible = page.getByRole('dialog', { name: 'Lägg till' });
+      const reference = bible.getByLabel('Sök bok, kapitel och vers (t.ex. Joh 3:16 eller Psaltaren 23)');
+      await reference.fill(content.reading);
+      await reference.press('Control+Enter');
+      await expect(reference).toHaveValue(''); // added: the search is emptied for the next
+      await bible.getByRole('button', { name: 'Stäng' }).click();
+      await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveCount(4);
       // The sermon's slideshow after the songs, a PDF as a church exports one from PowerPoint or Keynote.
       await page.getByRole('button', { name: 'Lägg till', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Bildspel', exact: true }).click();
@@ -332,6 +341,8 @@ for (const lang of ['sv', 'en'] as const) {
       const event = new URL(page.url()).pathname;
       await backToPresentation(page);
       const arranged = content.songs[ARRANGED]!.title;
+      // The live slide's first line, the arranged song's first verse.
+      const liveLine = content.songs[ARRANGED]!.parts[0]![1].split('\n')[0]!;
       await pickItem(page, arranged);
       const itemMenu = page.getByTestId('live-slides').getByRole('button', { name: `Fler val för ${arranged}` });
       await itemMenu.click();
@@ -373,19 +384,35 @@ for (const lang of ['sv', 'en'] as const) {
         const sheet = p.getByRole('dialog', { name: t('presentation.add') }).getByRole('button', { name: kind, exact: true });
         await p.getByRole('menuitem', { name: kind, exact: true }).or(sheet).click();
       };
-      // Live, the first song's first slide shown; a phone presents in one column with every part in view.
+      // Live on the arranged song, its first slide shown (Lars, 2026-12-19: its four slides and the collection's overlay
+      // fill the picture, the first song's two left half of it empty), on the sanctuary's screen too. A phone presents in
+      // one column, the item opened; its parts are tiles by the same names as a computer's (since 2026-12-15).
       const goLive = async (p: Page) => {
         const start = p.getByRole('button', { name: t('presentation.start') });
         if (await start.count()) {
           await pickFirst(p);
           await start.click();
         }
-        const [first] = content.songs;
+        // On a phone the outputs are in Visning's sheet.
+        if (phone) await p.getByRole('button', { name: t('live.display'), exact: true }).click();
+        const screen = p.getByRole('list', { name: t('live.outputs') }).getByLabel(content.screen);
+        await expect(screen).toBeEnabled({ timeout: 10_000 });
+        if (!(await screen.isChecked())) await screen.check();
         if (phone) {
-          await openFirst(p);
-          await p.getByRole('region', { name: first!.title }).getByRole('button', { name: first!.parts[0]![0] }).click();
-        } else await p.getByRole('button', { name: `${first!.title} 1`, exact: true }).click();
-        await livePictureSettled(p, first!.parts[0]![1].split('\n')[0]!);
+          await p.getByRole('dialog', { name: t('live.display') }).getByRole('button', { name: t('common.close') }).click();
+          // Only the shown song open: an item opened for an earlier picture stays open on a phone.
+          const fold = p.getByRole('button', { name: t('live.collapseAll'), exact: true });
+          if (await fold.count()) await fold.click();
+        }
+        await showArranged(p);
+        await p.getByRole('button', { name: `${arranged} 1`, exact: true }).click();
+        // The words alone on the screens, the song's collection overlay off: in the hero its line read as the headline
+        // (Lars, 2026-12-19). On a phone the overlays are in Visning's sheet.
+        if (phone) await p.getByRole('button', { name: t('live.display'), exact: true }).click();
+        const overlay = p.getByRole('list', { name: t('overlays.title') }).getByLabel(content.overlay[0], { exact: true });
+        if (await overlay.isChecked()) await overlay.uncheck();
+        if (phone) await p.getByRole('dialog', { name: t('live.display') }).getByRole('button', { name: t('common.close') }).click();
+        await livePictureSettled(p, liveLine);
       };
       // The live picture beside the slides (on a phone, over them) fades in out of a blur after its column slides in
       // (liveMotion.ts): taken only once it shows the slide, its fonts and pictures loaded, at rest and sharp.
@@ -414,16 +441,9 @@ for (const lang of ['sv', 'en'] as const) {
         await p.getByRole('dialog', { name: t('live.end') }).getByRole('button', { name: t('live.end') }).click();
         await expect(p.getByRole('button', { name: t('presentation.start') })).toBeVisible(); // stopped before the next view
       };
-      // On a phone a page of Inställningar shows alone; an open menu over it is closed by a tap beside it.
-      const closeAdminMenu = async (p: Page) => {
-        if (phone && (await p.locator('aside:visible').count())) await p.mouse.click(370, 400);
-      };
+      // The website's (Lars, 2026-12-19: the service first, the planning after): live and the phone that controls it
+      // (below), with the sanctuary's TV, in the hero; the running order, a song found, the event and its körschema under it.
       const views: [string, string, (p: Page) => Promise<unknown>][] = [
-        // Lista, as the device keeps the view the week's picture left.
-        ['home', '/', (p) => p.getByRole('radio', { name: t('presentations.viewList') }).click()],
-        // The planning (Lars, 2026-12-12: the app is more than what shows on the screen): the week, today's event
-        // with who does what, and its körschema about to print.
-        ['week', '/', (p) => p.getByRole('radio', { name: t('presentations.viewWeek') }).click()],
         ['event', event, async () => {}],
         [
           'print',
@@ -435,10 +455,9 @@ for (const lang of ['sv', 'en'] as const) {
             await expect(dialog.getByTestId('print-pages')).toBeVisible();
           },
         ],
-        ['songs', '/admin/songs', closeAdminMenu],
-        ['presentation', presentation, showArranged],
+        // The sermon's slides, not the song live shows: a slideshow from PowerPoint beside the songs and the reading.
         [
-          'slideshow',
+          'presentation',
           presentation,
           async (p) => {
             if (!phone) await p.getByRole('list', { name: t('presentation.items') }).getByRole('listitem').nth(SERMON).getByRole('button').first().click();
@@ -453,38 +472,24 @@ for (const lang of ['sv', 'en'] as const) {
             await p.getByLabel(t('presentation.searchSongs')).fill(content.search);
           },
         ],
-        ['bible', presentation, (p) => openAdd(p, t('add.bible'))],
-        [
-          'overlay-editor',
-          overlayEditor,
-          async (p) => {
-            await closeAdminMenu(p);
-            if (phone) return;
-            // Its text picked, so Format beside the slide shows its choices rather than a hint.
-            await p.getByTestId('slide-canvas').locator('[data-element]').filter({ hasText: content.overlay[1] }).first().click();
-            await expect(p.getByRole('radiogroup', { name: t('slideEditor.align') })).toBeVisible();
-          },
-        ],
         ['presentation-live', presentation, goLive],
-        // Still live: Fjärrstyrning switched on, its QR code for whoever is to control from a phone.
-        [
-          'remote',
-          presentation,
-          async (p) => {
-            // Fjärrstyrning is in the info sheet from the bar's name (PresentationInfo).
-            await p.locator('[data-testid="presentation-info"]:visible').first().click();
-            const sheet = p.getByRole('dialog').filter({ has: p.getByLabel(t('remote.allow')) });
-            await sheet.getByLabel(t('remote.allow')).check();
-            const qr = sheet.getByRole('img', { name: t('remote.qr') });
-            await expect(qr).toBeVisible();
-            controlLink = (await qr.getAttribute('data-value'))!;
-            // The code in the picture holds this machine's own address, never one on its network.
-            expect(new URL(controlLink).origin).toBe(new URL(host.base).origin);
-          },
-        ],
       ];
+      // Still live: Fjärrstyrning switched on, in the info sheet from the bar's name (PresentationInfo), for the phone
+      // that controls it; its QR code's link is where that phone goes.
+      const allowRemote = async (p: Page) => {
+        await p.locator('[data-testid="presentation-info"]:visible').first().click();
+        const sheet = p.getByRole('dialog').filter({ has: p.getByLabel(t('remote.allow')) });
+        await sheet.getByLabel(t('remote.allow')).check();
+        const qr = sheet.getByRole('img', { name: t('remote.qr') });
+        await expect(qr).toBeVisible();
+        const link = (await qr.getAttribute('data-value'))!;
+        // The code holds this machine's own address, never one on its network.
+        expect(new URL(link).origin).toBe(new URL(host.base).origin);
+        await sheet.getByRole('button', { name: t('common.close'), exact: true }).first().click();
+        await expect(sheet).toHaveCount(0);
+        return link;
+      };
 
-      let controlLink = '';
       const cdp = await page.context().newCDPSession(page);
       const remotePage = remote.page;
       const remoteCdp = await remotePage.context().newCDPSession(remotePage);
@@ -521,35 +526,22 @@ for (const lang of ['sv', 'en'] as const) {
             await act(page);
             await shoot(page, name);
           }
-          // The info sheet with Fjärrstyrning, left open by the last picture, closed: it covers the page.
-          const remoteSheet = page.getByRole('dialog').filter({ has: page.getByLabel(t('remote.allow')) });
-          if (await remoteSheet.isVisible()) await remoteSheet.getByRole('button', { name: t('common.close'), exact: true }).first().click();
-          await expect(remoteSheet).toHaveCount(0);
+          // The sanctuary's TV, showing what live shows: the big screen of the website's hero. Once, as it has no theme.
+          if (theme === THEMES[0] && !phone) {
+            await tv.setViewportSize({ width: 1600, height: 900 });
+            await expect(tv.getByText(liveLine)).toBeVisible();
+            await tv.waitForTimeout(500); // a cut, then the fonts and the background picture settle
+            writeFileSync(`${out}/screen_${lang}.webp`, await webp(await tv.screenshot()));
+          }
+          const controlLink = await allowRemote(page);
           // The phone that scanned the QR code, controlling what the computer presents.
           await remoteCdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: SCALE, mobile: false });
           await remoteCdp.send('Emulation.setScrollbarsHidden', { hidden: true });
           await remotePage.evaluate(([th, l]) => (localStorage.setItem('theme', th), localStorage.setItem('language', l)), [theme, lang] as const);
           const link = new URL(controlLink);
           await remotePage.goto(`${host.base}${link.pathname}${link.search}`);
-          await livePictureSettled(remotePage, content.songs[0]!.parts[0]![1].split('\n')[0]!);
+          await livePictureSettled(remotePage, liveLine);
           await shoot(remotePage, 'control');
-          // Still live: a phone in the pews that follows the public output. On a phone the outputs are in Visning's sheet.
-          if (phone) await page.getByRole('button', { name: t('live.display'), exact: true }).click();
-          const toggle = page.getByRole('list', { name: t('live.outputs') }).getByLabel(content.phones);
-          await expect(toggle).toBeEnabled({ timeout: 10_000 });
-          await toggle.check();
-          if (phone) await page.getByRole('dialog', { name: t('live.display') }).getByRole('button', { name: t('common.close') }).click();
-          const ctx = await (browser ??= await chromium.launch({ args: MUTED })).newContext({
-            viewport: { width, height },
-            deviceScaleFactor: SCALE,
-            colorScheme: theme,
-            locale: lang === 'sv' ? 'sv-SE' : 'en-GB',
-          });
-          const viewer = await ctx.newPage();
-          await viewer.goto(watch);
-          await viewer.getByTestId('watch-text').waitFor();
-          await shoot(viewer, 'watch');
-          await ctx.close();
           await stopLive(page);
         }
       }

@@ -226,7 +226,8 @@ Sources: `GospelPresenter/GospelPresenter/MauiProgram.cs`, `.../Services/*.cs`,
 
 ### Marketing site (`docs/`, www.gospelpresenter.com)
 
-Static Vite + Tailwind landing page (en/sv via build-time i18n): screenshot carousel, features, FAQ,
+Static Vite + Tailwind landing page (en/sv via build-time i18n): a hero of the app on three screens, four
+pictures of its pages, features (all of them on `website/features.html`), FAQ,
 get-started, and a **download section** that detects the visitor's OS in the browser and reads the
 latest release from the GitHub Releases API (no redeploy per release). Phones/tablets (incl. iPadOS
 reporting as Mac, Android reporting as Linux) are pointed at the web app instead of a file; macOS

@@ -29,5 +29,5 @@ npm run preview
 
 ## Screenshots
 
-The carousel's pictures in `src/screenshots/` are taken from the app itself: `pnpm screenshots` at the repository's root
+The pictures in `src/screenshots/` (placed by `src/hero.js`) are taken from the app itself: `pnpm screenshots` at the repository's root
 (`apps/desktop/e2e/website.spec.ts`; `docs/look.md` says more).

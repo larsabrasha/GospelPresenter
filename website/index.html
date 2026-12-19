@@ -24,16 +24,16 @@
               </g>
             </svg>
           </div>
-          <div class="uppercase text-lg pr-3">
+          <div class="uppercase text-base sm:text-lg whitespace-nowrap pr-2 sm:pr-3">
             <span class="text-sky-500 font-bold">Gospel</span>
             <span class="text-sky-400">Presenter</span>
           </div>
-          <span class="bg-orange-500 text-white rounded-full text-xs px-3 py-1">Beta</span>
+          <span class="bg-orange-500 text-white rounded-full text-xs px-2 sm:px-3 py-1 mr-3">Beta</span>
         </div>
 
         <div class="flex items-center gap-4">
           <!-- Language switcher -->
-          <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-1.5 sm:gap-2 text-sm text-slate-500 dark:text-slate-400">
             <a href="/" data-lang="en" class="hover:text-sky-500 transition-colors">EN</a>
             <span>/</span>
             <a href="/sv/" data-lang="sv" class="hover:text-sky-500 transition-colors">SV</a>
@@ -46,183 +46,171 @@
       </nav>
 
       <div class="relative z-10 max-w-5xl mx-auto flex flex-col px-5 py-3 sm:px-3">
-        <h1 class="text-center text-7xl sm:text-8xl font-bold pt-25 pb-15 bg-gradient-to-r from-sky-500 to-sky-400 bg-clip-text text-transparent">Gospel Presenter</h1>
-        <div class="text-center text-3xl/10 sm:text-4xl/12 font-medium text-slate-600 dark:text-slate-400 max-w-180 mx-auto">{{tagline}}</div>
+        <!-- The name only in the bar above; here what the program does (Lars, 2026-12-19: the name twice on one screen). -->
+        <h1 class="text-center text-5xl/tight sm:text-7xl/tight font-bold tracking-tight text-balance text-neutral-900 dark:text-neutral-50 pt-24 pb-6 max-w-4xl mx-auto">{{headline}}</h1>
+        <p class="text-center text-xl/8 sm:text-2xl/9 font-medium text-balance text-slate-600 dark:text-slate-400 max-w-3xl mx-auto">{{subline}}</p>
 
-        <div class="mx-auto py-20">
-          <a href="#get-started" class="bg-sky-500 rounded-full px-12 py-3 text-white uppercase font-bold hover:bg-sky-600">{{openApp}}</a>
+        <div class="mx-auto pt-12 pb-12">
+          <a href="#get-started" class="inline-block bg-sky-500 rounded-full px-8 py-3 text-lg text-white font-semibold hover:bg-sky-600">{{openApp}}</a>
         </div>
 
-        <div id="screenshot-carousel" class="pb-10">
-          <div class="relative">
-            <div id="carousel-viewport" class="overflow-hidden">
-              <div id="carousel-container" class="flex"></div>
+        <!-- The hero (src/hero.js): the slide on the big screen at the back, the computer that presents it in front and the
+             phone that controls it leaning on the computer's right corner, one group centred under the screen (the
+             computer's base from 19.5%, the phone to 80.4%; the phone a little over a quarter of the computer's width,
+             as a real one held a little nearer: Lars, 2026-12-19), the computer clear of the song's author at the screen's corner (Lars, 2026-12-19:
+             the two far apart looked unrelated); the devices drawn here,
+             the pictures the app's own. -->
+        <div role="img" aria-label="{{hero_alt}}" class="relative w-full max-w-5xl mx-auto aspect-[16/12] mt-4 mb-10 sm:mb-24">
+          <!-- The floor's shadow under the three -->
+          <div class="absolute inset-x-[12%] -bottom-[2%] h-[7%] rounded-[50%] bg-black/25 dark:bg-black/60 blur-2xl"></div>
+          <!-- The big screen -->
+          <div class="absolute left-[8%] top-0 w-[84%] rounded-[1.1%/2%] bg-neutral-900 p-[0.6%] shadow-2xl ring-1 ring-black/10 dark:ring-white/10">
+            <img data-hero="screen" alt="" class="block w-full aspect-video rounded-[0.4%/0.7%] bg-black" />
+          </div>
+          <!-- The computer -->
+          <div class="absolute left-[22.9%] bottom-[3%] w-[48%]">
+            <div class="rounded-t-[2.5%_4%] bg-neutral-800 p-[1.6%] pb-[2.4%] shadow-2xl ring-1 ring-black/10 dark:ring-white/10">
+              <!-- The picture's corners round, as the newest MacBook Pro's screen (Lars, 2026-12-19) -->
+              <img data-hero="laptop" alt="" class="block w-full aspect-[16/10] rounded-[1.4%/2.2%] bg-neutral-100 dark:bg-neutral-900" />
             </div>
-            <div class="absolute bottom-3 left-0 right-0 flex items-center justify-center pointer-events-none">
-              <div id="carousel-pills" class="flex gap-1.5 pointer-events-auto"></div>
-              <div class="absolute right-16 hidden sm:flex items-center gap-0.5 pointer-events-auto">
-                <button id="carousel-prev" class="cursor-pointer transition-colors">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-7"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>
-                </button>
-                <button id="carousel-next" class="cursor-pointer transition-colors">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-7"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
-                </button>
+            <div class="-mx-[7%] h-2 sm:h-3.5 rounded-b-[40%_100%] bg-gradient-to-b from-neutral-300 to-neutral-400 dark:from-neutral-600 dark:to-neutral-700 shadow-xl"></div>
+          </div>
+          <!-- The phone -->
+          <div class="absolute left-[66.9%] bottom-0 w-[13.5%] rounded-[16%/7.5%] bg-neutral-900 p-[0.45%] shadow-2xl ring-1 ring-black/10 dark:ring-white/10">
+            <!-- The status bar above the app, as on a phone (Lars, 2026-12-19: the app does not reach the top); its colour
+                 the picture's top, neutral-100 light and stone-950 dark. Sizes in the screen's own width (cqw). The screen
+                 is a phone's 390×844 in all: the bar's 47 over the app's top 797, its foot cut. -->
+            <div class="@container overflow-hidden rounded-[14%/6.5%] bg-neutral-100 dark:bg-stone-950">
+              <div class="relative flex items-center justify-between aspect-[390/47] px-[10%] pt-[2%] text-neutral-900 dark:text-white">
+                <span class="text-[4.2cqw] font-semibold leading-none">9:41</span>
+                <span class="absolute left-1/2 top-[24%] h-[52%] w-[31%] -translate-x-1/2 rounded-full bg-black"></span>
+                <svg viewBox="0 0 64 14" class="w-[17cqw]" fill="currentColor" aria-hidden="true">
+                  <rect x="0" y="9" width="3" height="4" rx="0.8"/><rect x="5" y="6.5" width="3" height="6.5" rx="0.8"/>
+                  <rect x="10" y="4" width="3" height="9" rx="0.8"/><rect x="15" y="1.5" width="3" height="11.5" rx="0.8"/>
+                  <path d="M30 4.2a10 10 0 0 1 12 0l-1.5 1.7a7.6 7.6 0 0 0-9 0zM32.3 6.9a6.2 6.2 0 0 1 7.4 0L38.2 8.6a3.8 3.8 0 0 0-4.4 0zM36 12.4l-1.6-1.9a2.4 2.4 0 0 1 3.2 0z"/>
+                  <rect x="46.5" y="1.5" width="15" height="10" rx="2.8" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+                  <rect x="48" y="3" width="12" height="7" rx="1.6"/><rect x="62.4" y="5" width="1.3" height="3.2" rx="0.6" opacity="0.4"/>
+                </svg>
               </div>
-            </div>
-          </div>
-
-          <div class="flex justify-center gap-2 mt-10">
-            <div class="flex gap-1 bg-neutral-100 dark:bg-neutral-800 rounded-full p-1">
-              <button data-viewport="desktop" title="{{carousel_desktop}}">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25m18 0A2.25 2.25 0 0 0 18.75 3H5.25A2.25 2.25 0 0 0 3 5.25m18 0H3"/></svg>
-              </button>
-<button data-viewport="mobile" title="{{carousel_mobile}}">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 9h3"/></svg>
-              </button>
-            </div>
-            <div class="flex gap-1 bg-neutral-100 dark:bg-neutral-800 rounded-full p-1">
-              <button data-theme="light" title="{{carousel_light}}">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/></svg>
-              </button>
-              <button data-theme="dark" title="{{carousel_dark}}">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"/></svg>
-              </button>
+              <img data-hero="phone" alt="" class="block w-full aspect-[390/797] object-cover object-top" />
             </div>
           </div>
         </div>
 
-        <!-- Features -->
-        <div id="features" class="py-16">
+        <!-- Four pictures, each once and each one thing, the service first (Lars, 2026-12-19: no carousel, no picture twice,
+             as Apple shows a product). Light or dark follows the visitor's. -->
+        <div class="grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
+          <div>
+            <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_presentation_title}}</h2>
+            <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_presentation_desc}}</p>
+          </div>
+          <img data-shot="presentation" alt="{{shot_presentation_title}}" class="w-full rounded-2xl shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-white/10" />
+        </div>
+        <div class="grid lg:grid-cols-[1.6fr_1fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
+          <div class="lg:order-2">
+            <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_addSong_title}}</h2>
+            <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_addSong_desc}}</p>
+          </div>
+          <img data-shot="add-song" alt="{{shot_addSong_title}}" class="w-full rounded-2xl shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-white/10 lg:order-1" />
+        </div>
+        <div class="grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
+          <div>
+            <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_event_title}}</h2>
+            <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_event_desc}}</p>
+          </div>
+          <img data-shot="event" alt="{{shot_event_title}}" class="w-full rounded-2xl shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-white/10" />
+        </div>
+        <div class="grid lg:grid-cols-[1.6fr_1fr] gap-8 lg:gap-14 items-center py-12 lg:py-16">
+          <div class="lg:order-2">
+            <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_print_title}}</h2>
+            <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_print_desc}}</p>
+          </div>
+          <img data-shot="print" alt="{{shot_print_title}}" class="w-full rounded-2xl shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-white/10 lg:order-1" />
+        </div>
+
+        <!-- Features: a few points of one line, the rest on a page of its own (features.html) (Lars, 2026-12-19: fifteen
+             cards of four lines tired). The service first, the planning after. -->
+        <div id="features" class="py-20">
           <h2 class="text-3xl font-bold text-center pb-4 text-sky-500">{{featuresTitle}}</h2>
-          <p class="text-center text-slate-600 dark:text-slate-400 pb-16 max-w-prose mx-auto">{{featuresIntro}}</p>
-
-          <!-- Plan first (Lars, 2026-12-12): the app is more than what shows on the screen now. -->
-          <div class="pb-8">
-            <h3 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{group_plan_title}}</h3>
-            <p class="text-slate-600 dark:text-slate-400">{{group_plan_desc}}</p>
-          </div>
-          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-8 pb-20">
+          <p class="text-center text-slate-600 dark:text-slate-400 pb-14 max-w-prose mx-auto">{{featuresIntro}}</p>
+          <div class="grid lg:grid-cols-[2fr_1fr] gap-12">
             <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_planning_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_planning_desc}}</p>
+              <h3 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{group_present_title}}</h3>
+              <p class="text-slate-600 dark:text-slate-400 pb-8">{{group_present_desc}}</p>
+              <ul class="grid sm:grid-cols-2 gap-x-8 gap-y-6">
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_presentations_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_presentations_desc}}</span>
+                  </span>
+                </li>
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_liveDisplay_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_liveDisplay_desc}}</span>
+                  </span>
+                </li>
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 9h3" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_remoteControl_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_remoteControl_desc}}</span>
+                  </span>
+                </li>
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V4.103A2.25 2.25 0 0 0 17.868 2.1l-6.236 1.78A2.25 2.25 0 0 0 9 6.032V9m0 0a2.25 2.25 0 0 0-1.632 2.163l-.001 1.59a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 9Z" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_songLibrary_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_songLibrary_desc}}</span>
+                  </span>
+                </li>
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_bible_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_bible_desc}}</span>
+                  </span>
+                </li>
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_offline_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_offline_desc}}</span>
+                  </span>
+                </li>
+                </ul>
             </div>
             <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_calendars_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_calendars_desc}}</p>
-            </div>
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_feeds_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_feeds_desc}}</p>
-            </div>
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_printing_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_printing_desc}}</p>
-            </div>
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_templates_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_templates_desc}}</p>
-            </div>
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_materials_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_materials_desc}}</p>
-            </div>
-          </div>
-
-          <div class="pb-8">
-            <h3 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{group_present_title}}</h3>
-            <p class="text-slate-600 dark:text-slate-400">{{group_present_desc}}</p>
-          </div>
-          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_presentations_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_presentations_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_liveDisplay_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_liveDisplay_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 9h3" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_remoteControl_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_remoteControl_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V4.103A2.25 2.25 0 0 0 17.868 2.1l-6.236 1.78A2.25 2.25 0 0 0 9 6.032V9m0 0a2.25 2.25 0 0 0-1.632 2.163l-.001 1.59a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 9Z" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_songLibrary_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_songLibrary_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_bible_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_bible_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0 4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0-5.571 3-5.571-3" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_overlays_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_overlays_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25M9 16.5v.75m3-3v3M15 12v5.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_songTracking_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_songTracking_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 7.125C2.25 6.504 2.754 6 3.375 6h6c.621 0 1.125.504 1.125 1.125v3.75c0 .621-.504 1.125-1.125 1.125h-6a1.125 1.125 0 0 1-1.125-1.125v-3.75ZM14.25 8.625c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-5.25a1.125 1.125 0 0 1-1.125-1.125v-8.25ZM3.75 16.125c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125h-5.25a1.125 1.125 0 0 1-1.125-1.125v-2.25Z" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_stageMode_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_stageMode_desc}}</p>
-            </div>
-
-            <div>
-              <div class="flex items-center gap-3 pb-2">
-                <svg class="w-8 h-8 text-sky-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{{feature_offline_title}}</h3>
-              </div>
-              <p class="text-slate-600 dark:text-slate-400">{{feature_offline_desc}}</p>
+              <h3 class="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{{group_plan_title}}</h3>
+              <p class="text-slate-600 dark:text-slate-400 pb-8">{{group_plan_desc}}</p>
+              <ul class="grid gap-y-6">
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_planning_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_planning_desc}}</span>
+                  </span>
+                </li>
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_calendars_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_calendars_desc}}</span>
+                  </span>
+                </li>
+                <li class="flex gap-4">
+                  <span class="size-10 shrink-0 rounded-xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center"><svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" /></svg></span>
+                  <span>
+                    <span class="block font-semibold text-neutral-800 dark:text-neutral-100">{{feature_printing_title}}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{{feature_printing_desc}}</span>
+                  </span>
+                </li>
+                </ul>
             </div>
           </div>
+          <p class="text-center pt-14"><a href="{{all_href}}" class="inline-block rounded-full px-6 py-2.5 font-medium text-sky-600 dark:text-sky-300 bg-sky-500/10 dark:bg-sky-400/15 hover:bg-sky-500/15">{{all_link}} →</a></p>
         </div>
       </div>
     </div>
@@ -234,6 +222,7 @@
         <p class="text-center text-slate-600 dark:text-slate-400 pb-10 max-w-prose mx-auto">{{faqIntro}}</p>
 
         <div class="border-t border-slate-200 dark:border-neutral-800">
+          <!-- What one asks when choosing which program to try, the service first (Lars, 2026-12-19). -->
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
               <span>{{faq_q1}}</span>
@@ -250,62 +239,6 @@
           </details>
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q3}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a3}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q4}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a4}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q5}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a5}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q6}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a6}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q7}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a7}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q8}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a8}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q9}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a9}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q10}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a10}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
               <span>{{faq_q11}}</span>
               <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
             </summary>
@@ -313,24 +246,10 @@
           </details>
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q12}}</span>
+              <span>{{faq_q10}}</span>
               <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
             </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a12}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q13}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a13}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q14}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a14}}</p>
+            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a10}}</p>
           </details>
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
@@ -348,17 +267,24 @@
           </details>
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q17}}</span>
+              <span>{{faq_q13}}</span>
               <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
             </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a17}}</p>
+            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a13}}</p>
           </details>
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q18}}</span>
+              <span>{{faq_q8}}</span>
               <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
             </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a18}}</p>
+            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a8}}</p>
+          </details>
+          <details class="group border-b border-slate-200 dark:border-neutral-800">
+            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
+              <span>{{faq_q3}}</span>
+              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+            </summary>
+            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a3}}</p>
           </details>
           <details class="group border-b border-slate-200 dark:border-neutral-800">
             <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
@@ -367,52 +293,28 @@
             </summary>
             <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a19}}</p>
           </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q20}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a20}}</p>
-          </details>
-          <details class="group border-b border-slate-200 dark:border-neutral-800">
-            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
-              <span>{{faq_q21}}</span>
-              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-            </summary>
-            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a21}}</p>
-          </details>
         </div>
       </div>
 
-      <!-- Get Started -->
-      <div id="get-started" class="max-w-prose mx-auto py-24">
-        <h2 class="text-3xl font-bold pb-6 text-sky-500 text-center">{{gettingStartedTitle}}</h2>
-        <p class="pb-4 text-slate-600 dark:text-slate-400">{{gettingStarted1}}</p>
-        <p class="pb-4 text-slate-600 dark:text-slate-400">{{gettingStarted2}}</p>
-        <p class="pb-4 text-slate-600 dark:text-slate-400">{{gettingStarted3}}</p>
-        <p class="pb-10 text-slate-600 dark:text-slate-400">{{gettingStarted4}}</p>
-        <div class="flex flex-col items-center gap-10">
-          <a href="https://github.com/larsabrasha/GospelPresenter" class="inline-flex items-center gap-2 bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-full px-7 py-3 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-50 dark:hover:bg-neutral-700">
-            <img src="/github-mark.svg" class="w-5 h-5 dark:invert" alt="GitHub logo" />
-            <span>{{viewOnGitHub}}</span>
-          </a>
-          <a href="https://app.gospelpresenter.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-sky-500 rounded-full px-7 py-3 text-white font-bold hover:bg-sky-600">
-            {{launch}}
-          </a>
-          <!-- The demo (docs/demo.md): the app in the visitor's browser, no account; deployed by hand (`pnpm deploy:demo`). -->
-          <a href="https://demo.gospelpresenter.com" target="_blank" rel="noopener noreferrer" class="inline-flex flex-col items-center bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-full px-7 py-3 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-neutral-700">
-            <span class="font-bold">{{tryDemo}}</span>
-            <span class="text-sm text-slate-500 dark:text-slate-400">{{tryDemoText}}</span>
-          </a>
-        </div>
-      </div>
+      <!-- Get started: two ways in side by side, each a sentence and a button; what few need, small under them (Lars,
+           2026-12-19: four paragraphs, two headings and a yellow box all asked for attention at once). -->
+      <div id="get-started" class="max-w-4xl mx-auto px-5 py-24">
+        <h2 class="text-3xl font-bold pb-4 text-sky-500 text-center">{{gettingStartedTitle}}</h2>
+        <p class="pb-12 text-center text-slate-600 dark:text-slate-400">{{gs_intro}}</p>
+        <div class="grid sm:grid-cols-2 gap-6">
+          <div class="flex flex-col rounded-3xl bg-white dark:bg-neutral-800/60 ring-1 ring-black/5 dark:ring-white/10 shadow-sm p-8">
+            <h3 class="text-xl font-bold text-neutral-800 dark:text-neutral-100 pb-2">{{gs_web_title}}</h3>
+            <p class="text-slate-600 dark:text-slate-400">{{gs_web_desc}}</p>
+            <div class="pt-8">
+              <!-- Grey: one blue button on the section, the one anyone can use; the cloud takes invited churches only. -->
+              <a href="https://app.gospelpresenter.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 dark:text-neutral-100 dark:bg-neutral-700 dark:hover:bg-neutral-600">{{launch}}</a>
+              <p class="pt-3 text-sm text-slate-500">{{gs_web_note}}</p>
+            </div>
+          </div>
 
-      <!--
-        The desktop app (Lars, 2026-11-26: back for 2.0). Below the button everything is filled in by src/download.js
-        from the GitHub Releases API, so a release needs no new deploy of this page; hidden until it has, as a download
-        that cannot name a version or a file is worse than none.
-      -->
-      <div id="download" class="max-w-prose mx-auto pb-24 hidden"
+          <!-- The desktop app (Lars, 2026-11-26: back for 2.0). The button, its line and the links under it are filled in
+               by src/download.js from the GitHub Releases API, so a release needs no new deploy of this page. -->
+          <div id="download" class="flex flex-col rounded-3xl bg-white dark:bg-neutral-800/60 ring-1 ring-black/5 dark:ring-white/10 shadow-sm p-8"
            data-t-version="{{downloadVersion}}"
            data-t-all-releases="{{downloadAllReleases}}"
            data-t-unknown-version="{{downloadUnknownVersion}}"
@@ -425,31 +327,31 @@
            data-t-other-platform="{{downloadOtherPlatform}}"
            data-t-unsigned-mac="{{downloadUnsignedMac}}"
            data-t-unsigned-windows="{{downloadUnsignedWindows}}">
-        <h2 class="text-3xl font-bold pb-6 text-sky-500 text-center">{{downloadTitle}}</h2>
-        <p class="pb-10 text-slate-600 dark:text-slate-400 text-center">{{downloadIntro}}</p>
-
-        <div class="flex flex-col items-center gap-4">
-          <a id="download-primary" href="#"
-             class="inline-flex items-center gap-2 bg-sky-500 rounded-full px-9 py-4 text-white font-bold hover:bg-sky-600">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" class="w-5 h-5">
-              <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/>
-            </svg>
-            <span id="download-primary-label">{{downloadForMac}}</span>
-          </a>
-          <p id="download-meta" class="text-sm text-slate-500 dark:text-slate-500"></p>
-
-          <!-- Not a footnote: an unsigned app's first start needs a step, and one not told concludes it is broken. -->
-          <details id="download-unsigned" class="w-full mt-6 rounded-xl bg-amber-50 dark:bg-amber-950/30 px-6 py-4">
-            <summary class="cursor-pointer font-semibold text-amber-800 dark:text-amber-300">
-              {{downloadUnsignedTitle}}
-            </summary>
-            <p id="download-unsigned-body" class="pt-3 text-sm text-amber-900/90 dark:text-amber-200/80"></p>
-          </details>
-
-          <p id="download-other" class="pt-6 text-sm text-slate-500 dark:text-slate-500 text-center"></p>
+            <h3 class="text-xl font-bold text-neutral-800 dark:text-neutral-100 pb-2">{{downloadTitle}}</h3>
+            <p class="text-slate-600 dark:text-slate-400">{{downloadIntro}}</p>
+            <div class="pt-8">
+              <a id="download-primary" href="https://github.com/larsabrasha/GospelPresenter/releases" class="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 font-bold text-white bg-sky-500 hover:bg-sky-600">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/>
+                </svg>
+                <span id="download-primary-label">{{downloadForMac}}</span>
+              </a>
+              <p id="download-meta" class="pt-3 text-sm text-slate-500"></p>
+              <!-- Quiet, but in the card by the button: an unsigned app's first start needs a step, and one not told
+                   concludes it is broken. -->
+              <details id="download-unsigned" class="pt-2 text-sm text-slate-500">
+                <summary class="cursor-pointer hover:text-sky-500">{{downloadUnsignedTitle}}</summary>
+                <p id="download-unsigned-body" class="pt-2"></p>
+              </details>
+              <p id="download-other" class="pt-2 text-sm text-slate-500"></p>
+            </div>
+          </div>
         </div>
+        <p class="pt-10 text-center text-sm text-slate-500">
+          <a class="underline hover:text-sky-500" href="https://github.com/larsabrasha/GospelPresenter/blob/main/docs/self-hosting.md">{{gs_own_server}}</a>
+          ·
+          <a class="underline hover:text-sky-500" href="https://github.com/larsabrasha/GospelPresenter">{{viewOnGitHub}}</a>
+        </p>
       </div>
 
 <div class="flex justify-center py-6 opacity-20 dark:opacity-15">
