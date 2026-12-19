@@ -198,6 +198,13 @@
           <img data-shot="print" alt="{{shot_print_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25 lg:order-1" />
         </div>
 
+        <!-- Why it was made and how carefully, said once after the pictures (Lars, 2026-12-19). -->
+        <div class="max-w-2xl mx-auto text-center py-16 lg:py-24">
+          <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{polish_title}}</h2>
+          <p class="text-lg text-slate-600 dark:text-slate-400 pb-4">{{polish_why}}</p>
+          <p class="text-lg text-slate-600 dark:text-slate-400">{{polish_desc}}</p>
+        </div>
+
         <!-- Features: a few points of one line, the rest on a page of its own (features.html) (Lars, 2026-12-19: fifteen
              cards of four lines tired). The service first, the planning after. -->
         <div id="features" class="py-20">
@@ -367,6 +374,14 @@
               <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
             </summary>
             <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a19}}</p>
+          </details>
+          <!-- Open about how the code is written (Lars, 2026-12-19). -->
+          <details class="group border-b border-slate-200 dark:border-neutral-800">
+            <summary class="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-neutral-800 dark:text-neutral-100">
+              <span>{{faq_q_ai}}</span>
+              <svg class="w-5 h-5 text-sky-500 transition-transform group-open:rotate-180 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+            </summary>
+            <p class="pb-5 text-slate-600 dark:text-slate-400">{{faq_a_ai}}</p>
           </details>
         </div>
       </div>
