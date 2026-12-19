@@ -1771,6 +1771,7 @@ const sv = {
   'demo.startAgainText': 'Allt du har ändrat i demon tas bort, och demon börjar om från början.',
   'demo.getAccount': 'Skaffa ett konto',
   'demo.bibleFetching': 'Hämtar bibeln…',
+  'demo.notHere': 'Finns inte i demon: det kräver ett konto.',
 } as const;
 
 export type TextKey = keyof typeof sv;
@@ -3543,6 +3544,7 @@ const en: Record<TextKey, string> = {
   'demo.startAgainText': 'Everything you changed in the demo is deleted, and the demo starts again from the beginning.',
   'demo.getAccount': 'Get an account',
   'demo.bibleFetching': 'Fetching the Bible…',
+  'demo.notHere': 'Not in the demo: it needs an account.',
 };
 
 export type Language = 'sv' | 'en';

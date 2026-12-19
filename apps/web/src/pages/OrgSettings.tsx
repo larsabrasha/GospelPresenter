@@ -11,6 +11,8 @@ import { useToast } from '../ui/Toast.tsx';
 import { LegacyImport } from './LegacyImport.tsx';
 import { OrgExport } from './OrgExport.tsx';
 import { PublicCalendar } from './settings/PublicCalendar.tsx';
+import { DEMO } from '../demo/demo.ts';
+import { NotInDemoGroup } from '../demo/NotInDemo.tsx';
 
 const POLICIES: { value: RemoteControlPolicy; label: TextKey; description: TextKey }[] = [
   { value: 'never', label: 'orgSettings.remoteNever', description: 'orgSettings.remoteNeverDescription' },
@@ -72,10 +74,11 @@ export function OrgSettings({ orgName, experiments }: { orgName: string; experim
         </Group>
         <GuestControl />
         <TimeZone />
-        <PublicCalendar />
+        {/* The server's parts: the demo has none (docs/demo.md). */}
+        {DEMO ? <NotInDemoGroup title={t('publicCalendar.title')} /> : <PublicCalendar />}
         {experiments && <Experiments />}
-        <OrgExport orgName={orgName} />
-        <LegacyImport />
+        {DEMO ? <NotInDemoGroup title={t('orgExport.title')} /> : <OrgExport orgName={orgName} />}
+        {DEMO ? <NotInDemoGroup title={t('legacy.title')} /> : <LegacyImport />}
       </div>
     </PageContainer>
   );

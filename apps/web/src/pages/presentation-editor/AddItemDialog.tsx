@@ -21,6 +21,8 @@ import { SongEditor } from '../SongEditor.tsx';
 import { VideoTab } from '../VideoTab.tsx';
 import { SlidesTab } from './SlidesTab.tsx';
 import { SongTab } from './SongTab.tsx';
+import { DEMO } from '../../demo/demo.ts';
+import { NotInDemoLine } from '../../demo/NotInDemo.tsx';
 
 export interface TabProps {
   presentationId: string;
@@ -193,7 +195,8 @@ export function AddItemDialog({
           {kind === 'images' && <ImageTab {...tabProps} toItemId={toItemId} />}
           {kind === 'audio' && <AudioTab {...tabProps} />}
           {kind === 'slides' && <SlidesTab {...tabProps} />}
-          {kind === 'video' && <VideoTab {...tabProps} />}
+          {/* A video is uploaded to the server, never kept on a device: none in the demo (docs/demo.md). */}
+          {kind === 'video' && (DEMO ? <NotInDemoLine className="p-5" /> : <VideoTab {...tabProps} />)}
         </div>
       </div>
       {dialog}

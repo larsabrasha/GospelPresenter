@@ -16,6 +16,7 @@ import { useUnreadReplies } from './report/unread.ts';
 import { initials, syncState, syncWaiting, useWaitedLong } from './ui/syncState.ts';
 import { useToast } from './ui/Toast.tsx';
 import { LIFTED, ROUND_BACK } from './ui/glass.ts';
+import { DEMO } from './demo/demo.ts';
 
 // The bar at the top of the start page and the pages outside a presentation (docs/layout-2-0.md, "The start page and
 // the bar"): + and the user's picture, whose menu holds the rest. The cloud shows only when the sync has a problem.
@@ -216,7 +217,7 @@ function ProfileMenu({ me, sync, settings }: { me: Me; sync: { problem: boolean;
           </div>
         </>
       )}
-      <div className={DIVIDER} />
+      {!DEMO && <div className={DIVIDER} />}
       {/* For everyone, on every page with this bar (docs/bug-reports.md); the desktop app also has it under Hjälp. */}
       {unread > 0 && (
         <AppButton variant="plain" role="menuitem" className={`${ROW} text-sky-600! dark:text-sky-400!`} href={href({ page: 'myReports' })}>
@@ -224,14 +225,19 @@ function ProfileMenu({ me, sync, settings }: { me: Me; sync: { problem: boolean;
           {t('myReports.answers', { n: unread })}
         </AppButton>
       )}
-      <AppButton variant="plain" role="menuitem" className={ROW} onClick={() => runCommand('report')}>
-        <BugIcon className="size-[18px] sm:size-4 shrink-0" />
-        {t('report.title')}
-      </AppButton>
-      <AppButton variant="plain" role="menuitem" className={`${ROW} text-red-600! dark:text-red-400!`} onClick={() => void signOut()}>
-        <SignOutIcon className="size-[18px] sm:size-4 shrink-0" />
-        {t('auth.signOut')}
-      </AppButton>
+      {/* The demo has neither a server to send a report to nor an account to sign out of (docs/demo.md). */}
+      {!DEMO && (
+        <>
+          <AppButton variant="plain" role="menuitem" className={ROW} onClick={() => runCommand('report')}>
+            <BugIcon className="size-[18px] sm:size-4 shrink-0" />
+            {t('report.title')}
+          </AppButton>
+          <AppButton variant="plain" role="menuitem" className={`${ROW} text-red-600! dark:text-red-400!`} onClick={() => void signOut()}>
+            <SignOutIcon className="size-[18px] sm:size-4 shrink-0" />
+            {t('auth.signOut')}
+          </AppButton>
+        </>
+      )}
     </Dropdown>
   );
 }
