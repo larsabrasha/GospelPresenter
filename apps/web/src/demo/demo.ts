@@ -1,4 +1,4 @@
-// The demo (docs/demo.md): the web app built with VITE_GP_DEMO=1, served as static files (gospelpresenter.com/demo/),
+// The demo (docs/demo.md): the web app built with VITE_GP_DEMO=1, served as static files (demo.gospelpresenter.com),
 // run wholly in the visitor's browser. No sign-in, no server, no sync: a fixed local session opens a database in the
 // browser's OPFS, filled with the demo's content on its first start. Without the flag every branch on `DEMO` is dead
 // code, and the real app's build has none of it.
@@ -44,12 +44,11 @@ export function demoStored(): StoredSession {
 
 /**
  * The page the demo opens: any of the app's, or the output; one outside the app (a sign-in, a public output, a kiosk),
- * which needs a server, is the start page instead. So is an address outside the demo's base: on GitHub Pages the site's
- * 404.html is the demo's page (docs/demo.md), for its deep links, and opens for any address the site does not have.
+ * which needs a server, is the start page instead.
  */
 export function demoRoute(): Route {
   const route = currentRoute();
-  if (OUTSIDE.has(route.page) || !`${location.pathname}/`.startsWith(import.meta.env.BASE_URL)) {
+  if (OUTSIDE.has(route.page)) {
     history.replaceState(null, '', href({ page: 'presentations' }));
     return { page: 'presentations' };
   }

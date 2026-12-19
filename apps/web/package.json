@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:demo": "node scripts/demo-bibles.mjs && VITE_GP_DEMO=1 vite build --base=/demo/ --outDir=dist-demo",
+    "build:demo": "node scripts/demo-bibles.mjs && VITE_GP_DEMO=1 vite build --outDir=dist-demo",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p sw",
     "test": "vitest run"
   },

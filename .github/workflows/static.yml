@@ -7,11 +7,6 @@ on:
     branches: ['main']
     paths:
       - 'website/**'
-      # The demo at /demo/ (docs/demo.md) is the web app's own build.
-      - 'apps/web/**'
-      - 'packages/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/static.yml'
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -47,34 +42,6 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: website
-      # The demo (docs/demo.md): the web app with no server, at gospelpresenter.com/demo/.
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          package_json_file: package.json
-      - name: Set up Node for the demo
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - name: Install the web app's dependencies
-        run: pnpm install --frozen-lockfile --filter '@gp/web...'
-      # Its Bibles from eBible.org (apps/web/scripts/demo-bibles.mjs), fetched again only when the list changes.
-      - name: Cache the demo's Bibles
-        uses: actions/cache@v4
-        with:
-          path: apps/web/demo/bibles
-          key: demo-bibles-${{ hashFiles('apps/web/scripts/demo-bibles.mjs') }}
-      - name: Build the demo
-        run: pnpm --filter @gp/web build:demo
-      # Pages serves only the site's own 404.html, for any address it does not have: the demo's page, so a deep link
-      # into the demo (a reload on a presentation, the output window) opens it; the demo opens its start page for any
-      # address outside /demo/ (demo/demo.ts). public/_headers means nothing on Pages: the CSP is a meta tag there.
-      - name: Put the demo under /demo/
-        run: |
-          cp -R apps/web/dist-demo website/dist/demo
-          rm website/dist/demo/_headers
-          cp website/dist/demo/index.html website/dist/404.html
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
