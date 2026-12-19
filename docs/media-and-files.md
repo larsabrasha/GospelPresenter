@@ -233,9 +233,12 @@ afterwards as cache.
 
 **Kept offline**, on a device that keeps its data (OPFS in a browser, the desktop app): every file of the
 presentation, whatever its date, its videos whole too, including what is added to it later. It is a choice the device
-makes for each presentation by a quiet line at the foot of its left column (on a phone, under the running order:
-"Inte sparad offline" with a cloud, a ring that fills while its files come, "Sparad offline" with a sky check), which
-opens a dialog that says what keeping does and has the switch. The start page's list and the presentation's menu
+makes for each presentation by Spara på den här enheten in its info sheet (Lars, 2026-11-29: no longer a line at the
+foot of its left column): a switch, a cloud as the row's icon whatever the switch says, and under it what keeping
+does, how far it has come or "Allt finns på enheten". Its icon says the same in grey, as Apple's iCloud does: a cloud
+with an arrow down, a ring that fills while its files come, a cloud with a tick once all is here (Lars, 2026-12-19:
+a sky check beside the switch and the line said it a third time, and a cloud with an arrow beside "Allt finns" said
+the opposite). The start page's list and the presentation's menu
 have no Spara offline (Lars, 2026-11-02) (`ui/KeepOffline.tsx`, `presentation-editor/OfflineStatus.tsx`;
 the local table `pinned_presentations`), or for every presentation dated from today to seven days ahead with "Spara
 kommande presentationer offline" under Mina inställningar ("Presentationer de närmaste sju dagarna hämtas till den

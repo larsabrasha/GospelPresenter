@@ -126,7 +126,7 @@ export function GuestKiosk({ id, code, ask, onEnter, onSignIn }: { id: string; c
       }
     >
       <div className="mt-5">
-        <CodeBoxes key={wrong} label={t('guest.code')} onComplete={(digits) => void enter('claim', { digits }, true)} />
+        <CodeBoxes key={wrong} label={t('guest.code')} wrong={wrong} onComplete={(digits) => void enter('claim', { digits }, true)} />
       </div>
       {shownError}
     </GuestSheet>

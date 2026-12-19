@@ -119,8 +119,8 @@ export function PairScreenDialog({ sessionId, onClose }: { sessionId: string; on
     <Sheet title={t('pairScreen.title')} onClose={onClose}>
       {paired ? (
         <div className="flex flex-col items-center text-center gap-3 pt-2 pb-4" role="status">
-          <div className="size-20 rounded-full bg-green-500 flex items-center justify-center">
-            <TickIcon className="size-12 text-white" />
+          <div className="success-pop size-20 rounded-full bg-green-500 flex items-center justify-center">
+            <TickIcon className="tick-draw size-12 text-white" />
           </div>
           <div className="font-semibold text-lg">{t('pairScreen.done')}</div>
           <div className="text-sm text-stone-500 dark:text-stone-400">{t('pairScreen.doneText')}</div>
@@ -144,7 +144,7 @@ export function PairScreenDialog({ sessionId, onClose }: { sessionId: string; on
                 {t('pairScreen.step2')}
               </span>
               {/* A wrong code empties the boxes (LIVE-A19): new boxes, focused again. */}
-              <CodeBoxes label={t('pairScreen.code')} onComplete={(pin) => void submit(pin)} key={wrong} />
+              <CodeBoxes label={t('pairScreen.code')} wrong={wrong} onComplete={(pin) => void submit(pin)} key={wrong} />
             </div>
           </div>
           {wrong > 0 && <p className="px-4 -mt-2 text-sm text-red-500 dark:text-red-400">{t('pairScreen.wrong')}</p>}

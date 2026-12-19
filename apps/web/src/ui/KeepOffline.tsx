@@ -8,8 +8,8 @@ import { localToday } from '../pages/dashboard.ts';
 
 // Keeping a presentation offline (TODO.md "Video, and which files a device fetches"): a choice each
 // device makes, by hand per presentation, or for the coming seven days under Lagring. A
-// presentation kept offline has every file here, its videos whole too, and its icon says so wherever
-// the presentation shows: not kept, being fetched (how far), or all here.
+// presentation kept offline has every file here, its videos whole too. Spara offline in its info sheet
+// (presentation-editor/OfflineStatus.tsx) says how far it has come while the files come, and that all is here.
 
 const KEEP_COMING_KEY = 'gp.keepComing';
 /** Fired when "Spara kommande presentationer offline" changes in this window. */
@@ -97,6 +97,19 @@ export function CloudArrowDownIcon({ className }: { className?: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M12 9.75v6.75m0 0-3-3m3 3 3-3m-8.25 6a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"
+      />
+    </svg>
+  );
+}
+
+/** Cloud with a tick (Heroicons' cloud, its tick drawn as the arrow's lines are; SF Symbols' checkmark.icloud): all here. */
+export function CloudCheckIcon({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className} aria-hidden="true">
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m9.25 13.75 2 2 3.5-4.25M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"
       />
     </svg>
   );

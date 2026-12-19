@@ -4,6 +4,9 @@ import { t } from '../i18n.ts';
 /** Every code a device shows is six digits (spec 04 LIVE-R28, LIVE-R70; spec 01 AUTH-R20), read and typed in pairs. */
 const CODE_DIGITS = 6;
 
+/** A wrong code's shake: a few px each way, smaller each time, back in place. */
+const SHAKE: Keyframe[] = [0, -8, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` }));
+
 /** A code a device shows, in pairs of two, "81 63 88" (Lars, 2026-12-16): gaps drawn, not spaces, so its text is the code. */
 export function CodePairs({ code, className, testId }: { code: string; className?: string; testId?: string }) {
   return (
@@ -21,10 +24,18 @@ export function CodePairs({ code, className, testId }: { code: string; className
  * Six one-digit boxes in three pairs, as the device shows its code (spec 04 §7b, §8; spec 01 AUTH-R20): typing moves on,
  * a paste spreads, Backspace goes back, ← and → move, and a tapped or clicked box has its digit selected, so a digit
  * typed there replaces it. The sixth digit submits by itself; `onDigits` hears the code once every box is filled, else ''.
+ * `wrong` counts the codes refused: each new count shakes the boxes once, as a Mac's password field does (Lars,
+ * 2026-12-19), on drawing too, for callers that draw new boxes after a wrong code. Still where motion is reduced: the
+ * line under the boxes says it all the same.
  */
-export function CodeBoxes({ label, onDigits, onComplete }: { label: string; onDigits?: (code: string) => void; onComplete: (code: string) => void }) {
+export function CodeBoxes({ label, wrong = 0, onDigits, onComplete }: { label: string; wrong?: number; onDigits?: (code: string) => void; onComplete: (code: string) => void }) {
   const [digits, setDigits] = useState<string[]>(() => Array<string>(CODE_DIGITS).fill(''));
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const group = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!wrong || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    group.current?.animate(SHAKE, { duration: 400, easing: 'ease-out' });
+  }, [wrong]);
   // The box to focus once drawn.
   const focusAt = useRef<number | null>(null);
   useEffect(() => {
@@ -93,7 +104,7 @@ export function CodeBoxes({ label, onDigits, onComplete }: { label: string; onDi
   );
   return (
     // Narrower than the column, room at the sides on a phone (Lars, 2026-12-16).
-    <div className="w-full max-w-[20rem] mx-auto flex justify-center gap-3" role="group" aria-label={label}>
+    <div ref={group} className="w-full max-w-[20rem] mx-auto flex justify-center gap-3" role="group" aria-label={label}>
       {[0, 2, 4].map((at) => (
         <div key={at} className="flex-1 min-w-0 max-w-[7.5rem] flex justify-center gap-1.5">
           {box(digits[at]!, at)}

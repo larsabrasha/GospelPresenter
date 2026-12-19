@@ -129,7 +129,9 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
           }}
         >
           <div className="flex flex-col items-center text-center gap-1" role="status">
-            <DevicePicture online />
+            <div className="success-pop">
+              <DevicePicture online />
+            </div>
             {/* A TV is held for this dialog, a kiosk's code checked: either is connected, and made by Klar. */}
             <div className="font-semibold text-lg">{t('outputs.connected')}</div>
             <p className="text-sm text-stone-500 dark:text-stone-400">{added.kind === 'screen' ? t('outputs.mirrors') : t('outputs.kioskText')}</p>
@@ -156,7 +158,7 @@ export function AddDevice({ onClose }: { onClose: (added: Device | null) => void
           }}
         >
           <p className="text-center font-semibold">{t('outputs.code')}</p>
-          <CodeBoxes key={wrong} label={t('outputs.code')} onDigits={setCode} onComplete={(c) => void submit(c)} />
+          <CodeBoxes key={wrong} label={t('outputs.code')} wrong={wrong} onDigits={setCode} onComplete={(c) => void submit(c)} />
           {(wrong > 0 || error) && (
             <p className="text-sm text-center text-red-500 dark:text-red-400" role="alert">
               {error ?? t('pairScreen.wrong')}

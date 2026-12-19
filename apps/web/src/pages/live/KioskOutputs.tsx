@@ -63,7 +63,7 @@ function DigitsDialog({ kiosk, working, failed, onSubmit, onClose }: { kiosk: Li
       >
         <p className="text-sm text-stone-500 dark:text-stone-400 leading-relaxed">{t('kiosk.handOver.text')}</p>
         {/* In pairs, as the kiosk shows them (Lars, 2026-12-16); the sixth digit sends them. */}
-        <CodeBoxes label={t('kiosk.admin.code')} onDigits={setDigits} onComplete={(d) => !working && onSubmit(d)} />
+        <CodeBoxes label={t('kiosk.admin.code')} wrong={failed ? 1 : 0} onDigits={setDigits} onComplete={(d) => !working && onSubmit(d)} />
         {failed && (
           <p className="text-sm text-red-500" role="alert">
             {t('kiosk.handOver.wrong')}

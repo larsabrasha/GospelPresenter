@@ -134,7 +134,7 @@ export function KioskControl({ id, code, link }: { id: string; code: string | nu
         setFailed(false);
         setTyped(digits);
       };
-      return page(name, <div className="space-y-5">{line(t(failed ? 'guest.wrongCode' : 'guest.typeCode'))}<CodeBoxes label={t('guest.code')} onComplete={retype} /></div>);
+      return page(name, <div className="space-y-5">{line(t(failed ? 'guest.wrongCode' : 'guest.typeCode'))}<CodeBoxes label={t('guest.code')} wrong={failed ? 1 : 0} onComplete={retype} /></div>);
     }
     if (free && (codeGood === false || failed)) return page(name, line(t('kiosk.page.scanAgain')));
     if (free && codeGood === null) return page(name, <div className="loading-line px-4 py-4 text-stone-400">{loadingText()}</div>);
