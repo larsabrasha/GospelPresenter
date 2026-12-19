@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -43,6 +44,18 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** The demo's Bibles (scripts/demo-bibles.mjs, docs/demo.md) as `bibles/<file>`, in the demo's build only. */
+function demoBibles(): Plugin {
+  const dir = `${import.meta.dirname}/demo/bibles`;
+  return {
+    name: 'gp-demo-bibles',
+    apply: () => process.env.VITE_GP_DEMO === '1',
+    generateBundle() {
+      for (const name of existsSync(dir) ? readdirSync(dir) : []) this.emitFile({ type: 'asset', fileName: `bibles/${name}`, source: readFileSync(`${dir}/${name}`) });
+    },
+  };
+}
+
 /**
  * The commit for the version on the sign-in page, seven characters; null when not known. A build takes it only
  * from GP_COMMIT, which a release build sets (and turbo hashes): read from git, a build cached by turbo would
@@ -59,7 +72,7 @@ function commit(command: 'build' | 'serve'): string | null {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), serviceWorker()],
+  plugins: [react(), tailwindcss(), serviceWorker(), demoBibles()],
   // GP_APP_SERVER: the phone app's default server, given when it is built (apps/web/src/server.ts); none for the browser.
   // GP_DEMO: the demo's build (`build:demo`, docs/demo.md), a constant so the real app's build drops its code.
   define: { GP_COMMIT: JSON.stringify(commit(command)), GP_APP_SERVER: JSON.stringify(process.env.GP_APP_SERVER ?? ''), GP_DEMO: JSON.stringify(process.env.VITE_GP_DEMO === '1') },
