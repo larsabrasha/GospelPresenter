@@ -1,6 +1,6 @@
 // The people of a synthetic Sunday on the demo (docs/synthetic-sunday.md): who they are, their goal in their own
 // words (never a page's or a button's name), and how the run checks from the app's state that the goal was reached.
-// Only the pastor so far: the first step.
+// The pastor and the music leader so far: the first step.
 
 /** The Sunday after `today` (a week on, if today is one), as the pastor would say it. */
 function nextSunday(today = new Date()) {
@@ -43,18 +43,24 @@ export async function before(page, base) {
   return { links, shows };
 }
 
-/** What a presentation holds as text: its items, and every item's slides. */
+/**
+ * What a presentation holds as text, read at a computer's width whatever the person used: its items' buttons in order,
+ * each one's page with its slides once it is picked, and all of that together.
+ */
 async function read(page, base, href) {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(base + href);
   const items = page.getByRole('list', { name: 'Programpunkter' }).getByRole('button');
   await items.first().waitFor({ timeout: 10_000 }).catch(() => {});
-  const names = await items.allInnerTexts();
-  let text = await page.locator('body').innerText();
-  for (let i = 0; i < names.length; i++) {
-    await items.nth(i).click().catch(() => {});
-    text += '\n' + (await page.locator('body').innerText());
+  // Each row has a second button with no text (its menu); the rows are the buttons with text.
+  const all = await items.allInnerTexts();
+  const rows = all.map((name, at) => ({ name, at })).filter((r) => r.name.trim());
+  const pages = [];
+  for (const r of rows) {
+    await items.nth(r.at).click().catch(() => {});
+    pages.push(await page.locator('body').innerText());
   }
-  return { items: names, text };
+  return { items: rows.map((r) => r.name), pages, text: pages.join('\n') };
 }
 
 export const PEOPLE = {
@@ -64,7 +70,7 @@ export const PEOPLE = {
     // A guess, not proved: the first trial run's way (Ny, the template Gudstjänst, its date, Skapa, three songs found
     // by typing, the Bible reading) took 24 actions with 3 steps back, and the slide adds a few.
     shortest: 25,
-    viewport: { width: 1280, height: 800 },
+    context: { viewport: { width: 1280, height: 800 } },
     persona: [
       'Du är Maria, 54, pastor i en liten församling. Du skriver predikningar i Word och planerar i mejl.',
       'Du öppnar programmet en gång i veckan och har aldrig använt det förut; en kollega sa bara att "allt finns där".',
@@ -109,6 +115,45 @@ export const PEOPLE = {
         judged.push({ presentation: l.href, items: p.items, criteria });
       }
       return judged.toSorted((a, b) => b.criteria.filter((c) => c.ok).length - a.criteria.filter((c) => c.ok).length)[0];
+    },
+  },
+
+  music: {
+    title: 'Musikledaren på mobilen',
+    budget: 45,
+    // A guess, not proved: the presentation opened, O store Gud moved first, its second verse left out, and a song
+    // added last through Lägg till's search.
+    shortest: 15,
+    // A phone as e2e/phone.spec.ts has it: 390 px wide, touch.
+    context: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
+    persona: [
+      'Du är Jonas, 38, och leder lovsången. Du kan sångerna utan och innan men har bara sett programmet på håll på en skärm.',
+      'Det är tio minuter kvar till gudstjänsten och du står vid pianot med mobilen i handen. Du är stressad och vill',
+      'ha det gjort snabbt: du läser bara det du måste och provar det som ser ut att stämma.',
+    ].join(' '),
+    goal() {
+      return [
+        'Gudstjänsten idag klockan 11 börjar om tio minuter. Kören vill börja med "O store Gud", så den ska sjungas först',
+        'i stället för senare. I "O store Gud" ska andra versen hoppas över idag; den ska inte visas. Och lägg till',
+        '"Den blomstertid nu kommer" allra sist, den var inte planerad. Resten ska vara som det är.',
+      ].join(' ');
+    },
+    /** Today's presentation, read again: the order, the second verse of O store Gud, and what is last. */
+    async check(page, base, was) {
+      const today = was.links.find((l) => l.href.startsWith('/presentations/') && l.row.includes('Familjegudstjänst'));
+      const p = await read(page, base, today.href);
+      const store = p.items.findIndex((i) => i.includes('O store Gud'));
+      return {
+        presentation: today.href,
+        items: p.items,
+        criteria: [
+          { what: 'O store Gud först', ok: store === 0, seen: p.items.join(' / ') },
+          // Its second verse begins so (apps/web/src/demo/demoTexts.ts); the item's page shows only the parts it shows.
+          { what: 'Andra versen i O store Gud visas inte', ok: store >= 0 && !p.pages[store].includes('åskans röst') },
+          { what: 'Den blomstertid nu kommer sist', ok: (p.items.at(-1) ?? '').includes('Den blomstertid nu kommer') },
+          { what: 'Resten kvar: Härlig är jorden, Johannes 1:1-5, Tryggare kan ingen vara, Predikan.pdf', ok: ['Härlig är jorden', 'Johannes 1:1-5', 'Tryggare kan ingen vara', 'Predikan.pdf'].every((s) => p.items.some((i) => i.includes(s))) },
+        ],
+      };
     },
   },
 };

@@ -21,6 +21,7 @@ const target = {
   role: { type: 'string', description: 'The element\'s role as the tree shows it: button, link, textbox, menuitem, checkbox, switch, tab, combobox, option…' },
   name: { type: 'string', description: 'The element\'s name as the tree shows it.' },
   text: { type: 'string', description: 'Instead of role and name: the visible text of the element.' },
+  title: { type: 'string', description: 'Instead of role and name: the tooltip of an element look lists under "Only a tooltip".' },
   nth: { type: 'number', description: 'When several elements match, which one (0 is the first).' },
 };
 const act = (props, required) => ({ type: 'object', properties: { ...props, ...thinking }, required: [...required, 'looking_for', 'expecting'] });
@@ -31,6 +32,18 @@ const TOOLS = [
   { name: 'fill', description: 'Type text into a field, replacing what it holds.', inputSchema: act({ ...target, value: { type: 'string' } }, ['value']) },
   { name: 'press', description: 'Press a key or a combination, e.g. Enter, Escape, Tab, ArrowDown, Control+A.', inputSchema: act({ key: { type: 'string' } }, ['key']) },
   { name: 'choose', description: 'Choose an option in a select box (role combobox).', inputSchema: act({ ...target, option: { type: 'string' } }, ['option']) },
+  {
+    name: 'drag',
+    description: 'Press on an element and drag it, as a finger or the mouse does, to just above or below another element; then let go.',
+    inputSchema: act(
+      {
+        from_role: target.role, from_name: target.name, from_text: target.text, from_title: target.title,
+        to_role: target.role, to_name: target.name, to_text: target.text, to_title: target.title,
+        where: { type: 'string', enum: ['above', 'below'] },
+      },
+      ['where'],
+    ),
+  },
   { name: 'switch_window', description: 'Go to another open window, by its number from look.', inputSchema: act({ window: { type: 'number' } }, ['window']) },
   {
     name: 'report',
@@ -65,8 +78,14 @@ export async function serveBrowser({ context, dir, budget, log }) {
   };
 
   async function tree() {
-    const text = await current.locator('body').ariaSnapshot({ timeout: 5_000 }).catch((e) => `(the tree could not be read: ${e.message})`);
-    return text.length > TREE_LIMIT ? `${text.slice(0, TREE_LIMIT)}\n… (cut: the page is longer)` : text;
+    let text = await current.locator('body').ariaSnapshot({ timeout: 5_000 }).catch((e) => `(the tree could not be read: ${e.message})`);
+    if (text.length > TREE_LIMIT) text = `${text.slice(0, TREE_LIMIT)}\n… (cut: the page is longer)`;
+    // What a sighted person sees and the tree leaves out: an element with no role, named only by its tooltip (the ≡
+    // a finger drags a row by is one). Listed apart, so a finding about the tree stays a finding.
+    const tips = await current.locator('[title]:visible').evaluateAll((all) =>
+      all.filter((e) => !e.getAttribute('role') && !['A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'svg'].includes(e.tagName)).map((e) => e.getAttribute('title')),
+    ).catch(() => []);
+    return tips.length ? `${text}\n\nOnly a tooltip, not in the tree (drawn on the screen; target with title):\n${tips.map((t) => `- "${t}"`).join('\n')}` : text;
   }
 
   async function screenshot(name) {
@@ -81,9 +100,11 @@ export async function serveBrowser({ context, dir, budget, log }) {
   }
 
   /** The element an action means; throws with a message the agent can act on. */
-  async function locate({ role, name, text, nth }) {
+  async function locate({ role, name, text, title, nth }) {
     let found;
-    if (role && name) {
+    if (title) {
+      found = current.getByTitle(title, { exact: true });
+    } else if (role && name) {
       found = current.getByRole(role, { name, exact: true });
       if ((await found.count()) === 0) found = current.getByRole(role, { name });
     } else if (text || name) {
@@ -94,7 +115,7 @@ export async function serveBrowser({ context, dir, budget, log }) {
       throw new Error('Give role and name, or text.');
     }
     const count = await found.count();
-    if (count === 0) throw new Error(`Nothing on the page is ${role && name ? `a ${role} named "${name}"` : `the text "${text ?? name}"`}. Look again.`);
+    if (count === 0) throw new Error(`Nothing on the page is ${title ? `the tooltip "${title}"` : role && name ? `a ${role} named "${name}"` : `the text "${text ?? name}"`}. Look again.`);
     if (count > 1 && nth === undefined) throw new Error(`${count} elements match; say which with nth (0 is the first).`);
     return found.nth(nth ?? 0);
   }
@@ -137,6 +158,19 @@ export async function serveBrowser({ context, dir, budget, log }) {
         step.back = args.key === 'Escape';
       } else if (name === 'choose') {
         await (await locate({ role: 'combobox', ...args })).selectOption({ label: args.option }, { timeout: 5_000 });
+      } else if (name === 'drag') {
+        // As the e2e tests drag (apps/desktop/e2e/flows.ts, dragTo): down, a dozen small moves, up.
+        const from = await locate({ role: args.from_role, name: args.from_name, text: args.from_text, title: args.from_title });
+        const to = await locate({ role: args.to_role, name: args.to_name, text: args.to_text, title: args.to_title });
+        await from.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        const a = await from.boundingBox();
+        const b = await to.boundingBox();
+        if (!a || !b) throw new Error('One of the two is not on the screen.');
+        const x = a.x + a.width / 2;
+        await current.mouse.move(x, a.y + a.height / 2);
+        await current.mouse.down();
+        await current.mouse.move(x, args.where === 'above' ? b.y + 2 : b.y + b.height - 2, { steps: 12 });
+        await current.mouse.up();
       } else if (name === 'switch_window') {
         const page = context.pages()[args.window];
         if (!page) throw new Error(`There is no window ${args.window}.`);

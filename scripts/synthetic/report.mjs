@@ -3,7 +3,10 @@
 
 const yes = (ok) => (ok ? 'ja' : '**nej**');
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
-const target = (a) => (a.role ? `${a.role} "${a.name}"` : a.text ? `"${a.text}"` : a.key ?? a.option ?? a.window ?? '');
+const one = (role, name, text, title) => (title ? `tooltip "${title}"` : role && name ? `${role} "${name}"` : `"${text ?? name ?? ''}"`);
+const target = (a) =>
+  a.where ? `${one(a.from_role, a.from_name, a.from_text, a.from_title)} ${a.where === 'above' ? 'över' : 'under'} ${one(a.to_role, a.to_name, a.to_text, a.to_title)}`
+  : a.role || a.name || a.text || a.title ? one(a.role, a.name, a.text, a.title) : a.key ?? a.option ?? a.window ?? '';
 
 /** The numbers of one run, from its log. */
 function tally(log) {

@@ -3,6 +3,7 @@
 // browser on the demo (browser-tools.mjs), on the person's Claude Code sign-in; nothing else of the machine.
 //
 //   pnpm synthetic                       the pastor, three runs side by side
+//   pnpm synthetic -- --person music     the music leader on a phone
 //   pnpm synthetic -- --runs 1 --model haiku --budget 20
 //
 // Reports go to synthetic-runs/ (git ignores it). Run only when Lars asks: each run spends tokens.
@@ -39,7 +40,7 @@ const person = PEOPLE[opts.person];
 if (!person) throw new Error(`No person "${opts.person}"; there is ${Object.keys(PEOPLE).join(', ')}.`);
 const budget = Number(opts.budget ?? person.budget);
 
-const SYSTEM = `You are playing a person who uses a web app for the first time, in a usability test. You reach the app only through your tools: look shows the screen as an accessibility tree and a screenshot; click, fill, press, choose and switch_window act on it. Know nothing about the app beyond what is on the screen, as an ordinary person would: never guess addresses or hidden features.
+const SYSTEM = `You are playing a person who uses a web app for the first time, in a usability test. You reach the app only through your tools: look shows the screen as an accessibility tree and a screenshot; click, fill, press, choose, drag and switch_window act on it. Know nothing about the app beyond what is on the screen, as an ordinary person would: never guess addresses or hidden features.
 
 Who you are: ${person.persona}
 
@@ -60,7 +61,7 @@ function assets() {
 
 /** Runs `claude -p` against the browser at `url`; resolves with its result message, or null. */
 function agent(url, dir) {
-  const tools = ['look', 'click', 'fill', 'press', 'choose', 'switch_window', 'report'].map((t) => `mcp__app__${t}`);
+  const tools = ['look', 'click', 'fill', 'press', 'choose', 'drag', 'switch_window', 'report'].map((t) => `mcp__app__${t}`);
   const args = [
     '-p', person.goal(),
     '--system-prompt', SYSTEM,
@@ -105,7 +106,7 @@ async function oneRun(browser, base, out, run) {
   const dir = join(out, `run-${run}`);
   await mkdir(dir, { recursive: true });
   // A visitor of their own: an empty OPFS, so the demo's content as at first start.
-  const context = await browser.newContext({ locale: 'sv-SE', timezoneId: 'Europe/Stockholm', viewport: person.viewport });
+  const context = await browser.newContext({ locale: 'sv-SE', timezoneId: 'Europe/Stockholm', ...person.context });
   const page = await context.newPage();
   await page.goto(base + '/');
   await page.getByTestId('demo-band').waitFor({ timeout: 60_000 });

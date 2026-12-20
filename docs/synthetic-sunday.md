@@ -1,6 +1,6 @@
 # A synthetic Sunday
 
-The first step built: the pastor on the demo (Lars, 2026-12-20); the rest planned. Agents play the people of a church on the built app. Each is given a goal in
+The first step built: the pastor and the music leader on the demo (Lars, 2026-12-20); the rest planned. Agents play the people of a church on the built app. Each is given a goal in
 its own words, never the steps or the buttons' names, and says before every step what it looks for and where it
 expects to find it. The run notes where they hesitate, go back, guess wrong or give up.
 
@@ -73,9 +73,11 @@ Playwright's Chromium, headless, in Swedish. Each run is a `claude -p` on the pe
 key, no new dependency), started in the run's folder so the repository's CLAUDE.md is not read, with no built-in tools
 and one MCP server: `scripts/synthetic/browser-tools.mjs`, served over HTTP on 127.0.0.1 by the script itself, so the
 script keeps the browser and checks the app's state once the agent stops. Its tools are look (the accessibility tree
-and a screenshot), click, fill, press, choose, switch_window and report; every action asks looking_for and expecting,
-and from the second on whether the last one did what was expected. An element is found by role and name as the tree
-shows it, or by its text; one the agent cannot name that way is a finding too. Playwright's own MCP server was not
+and a screenshot), click, fill, press, choose, drag (as `dragTo` in `apps/desktop/e2e/flows.ts` drags), switch_window
+and report; every action asks looking_for and expecting, and from the second on whether the last one did what was
+expected. An element is found by role and name as the tree shows it, or by its text; one the agent cannot name that
+way is a finding too. An element with no role, named only by its tooltip, is not in the tree but is drawn: look lists
+those apart, and an action can name one by its title, as a sighted person would point at it. Playwright's own MCP server was not
 used: it would need fetching, and the script could not have kept its browser.
 
 The people (`scripts/synthetic/people.mjs`) hold the persona, the goal, the budget, a guess at the shortest way, and
@@ -112,15 +114,31 @@ ones of Haiku. What they found, for Lars to judge:
 - The song and Bible dialogs stay open after Lägg till: four of six Sonnet runs said they were unsure at first whether
   anything had happened, though "har lagts till" showed.
 - An item cannot be moved without dragging, and a new one lands after the one selected: one Sonnet run and one Haiku
-  run; one deleted a song and added it again with Lägg till efter. Dragging is not among the agents' tools, so this
-  says as much about them as about the app.
+  run; one deleted a song and added it again with Lägg till efter. The agents could not drag then; the music leader
+  below could.
 - What went well, in all eight: Ny, the template Gudstjänst, its date, finding "Blott en dag" by a line of its text,
   and Joh 3:16.
+
+The music leader on a phone (390 px, touch), the same day, six runs of Sonnet in two rounds: today's service, O store
+Gud moved first, its second verse left out for today, Den blomstertid nu kommer added last.
+
+- In the first round none moved a song: every agent dragged the row, which a finger does not move (a finger drags by
+  ≡, `apps/web/src/pages/live/RunningOrder.tsx`), and none could name the ≡, a `div` with only a title and no role, so
+  not in the accessibility tree. Two found Markera and dragged there, still by the row. A screen reader has no way to
+  move a row on a phone either. With the tooltips listed (above), all three of the second round moved both songs,
+  by … → Markera → ≡; one said the way was hard to find.
+- Leaving out a verse for today took all three of the second round a new arrangement made in the song's settings
+  (Redigera, Arrangemang, Nytt), then chosen for the item; all said it was roundabout with ten minutes left, and that
+  it is kept on the song, not only today. In the first round two of three did not dare, as Redigera changes the song
+  for every service.
+- Lägg till put the new song after the item last touched, not last: five of six had to move it or add it again.
 
 What the step showed about the method: three runs of one model on one goal are nearly one run (all three of the
 second round took 25 actions, the same way), so variety has to come from other people and other models. The agents
 flagged a step as unexpected once in six runs, though their last words named three surprises: the findings are in
-the words of report, read by a person, more than in the counts. Closing a dialog counts as a step back, so the
+the words of report, read by a person, more than in the counts (the music leader, told to answer false for small
+things too, flagged three to ten a run). A run that fails everywhere may be the tools' fault: the music leader's first
+round looked like "a song cannot be moved on a phone" until a scripted drag of the ≡ moved it. Closing a dialog counts as a step back, so the
 dialogs that stay open give every run three; the count says little until that is told apart.
 
 ## Open
