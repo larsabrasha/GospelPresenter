@@ -269,12 +269,14 @@ export function pageEventView(args: unknown) {
       command = { type: 'add' };
       break;
     case 'start':
+      // Blacked out, as Släck leaves it (LIVE-R5): the picture says Släckt and Släck rests until a slide is picked
+      // (Lars, 2026-12-20; before, nothing shown but not black, a state of its own).
       if (canStart(cx, p.live)) {
         live = {
           presentationId: has(cx, 'presentationId') ? cx.presentationId : null,
           itemId: null,
           partIndex: 0,
-          black: false,
+          black: true,
         };
         command = { type: 'start' };
       }

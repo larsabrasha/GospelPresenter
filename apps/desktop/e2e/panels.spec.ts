@@ -75,3 +75,31 @@ test('the live column shows Släck under the picture and no arrows beside it', a
   await expect(live.getByRole('button', { name: 'Nästa bild' })).toHaveCount(0);
   await expect(live.getByRole('button', { name: 'Föregående bild' })).toHaveCount(0);
 });
+
+test('the picture says Välj något att visa while blanked, also after another item is chosen, until a slide is shown', async () => {
+  // Arrange: presenting, a slide shown, then Släck.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett']]);
+  await createSong(page, 'Sång B', [['Verse 1', 'B ett']]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A', 'Sång B']);
+  await page.getByRole('button', { name: 'Starta presentation' }).click();
+  // Start leaves it blacked out, as Släck does (LIVE-R5).
+  const live = page.getByTestId('live-panel');
+  await expect(live.getByRole('status')).toHaveText(/Släckt/);
+  await expect(live.getByText('Välj något att visa', { exact: true })).toBeVisible();
+  await expect(live.getByRole('button', { name: 'Släck' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Sång B 1' }).click();
+  await expect(live.getByRole('status')).toHaveCount(0);
+  await live.getByRole('button', { name: 'Släck' }).click();
+
+  // Act: the next item chosen in the running order.
+  await page.getByRole('list', { name: 'Programpunkter' }).getByRole('button', { name: 'Sång A', exact: true }).click();
+
+  // Assert: still said, and gone once a slide shows.
+  await expect(live.getByText('Välj något att visa', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sång A 1' }).click();
+  await expect(live.getByRole('status')).toHaveCount(0);
+});

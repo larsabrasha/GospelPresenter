@@ -151,10 +151,10 @@ describe('Delete', () => {
 });
 
 describe('starting', () => {
-  it('starts when nothing is presented', () => {
+  it('starts blacked out when nothing is presented', () => {
     const answer = sent({ type: 'start' });
 
-    expect([answer.live, answer.command]).toEqual([{ presentationId: 'p', itemId: null, partIndex: 0, black: false }, { type: 'start' }]);
+    expect([answer.live, answer.command]).toEqual([{ presentationId: 'p', itemId: null, partIndex: 0, black: true }, { type: 'start' }]);
   });
 
   it('does not start while another presentation is presented', () => {

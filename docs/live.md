@@ -21,7 +21,7 @@ and every output draws its page above the slide, in the presentation's theme (`S
 - A manual toggle lasts until the item changes: switched off, it stays off on the item's other slides; going back
   to the item switches it on again. An overlay chosen by hand that is not the left item's own stays when the item
   is left (Lars's choice, 2026-10-27).
-- "Svart skärm" and stopping switch the overlay off (a change from LIVE-R16, TODO.md 2026-10-27). Back from
+- Släck and stopping switch the overlay off (a change from LIVE-R16, TODO.md 2026-10-27). Back from
   black on the same item, it stays off, as after a manual off.
 - Switching an overlay on while black ends the black screen, as selecting a slide does (LIVE-R11).
 - The black screen fades in and out over 500 ms on the outputs, the paired screens and the live preview, as
@@ -86,7 +86,7 @@ primary; its state moved on), and in the e2e specs below.
 ## Video on the outputs
 
 A video item (see [Video](media-and-files.md#video)) has one slide. When it goes live, the primary output plays
-it from its start (`VideoEngine`, `apps/web/src/live/video.ts`), with its sound (above). Leaving the item stops it; the end of the presentation too. "Svart skärm" (B, Släck) pauses it, picture and
+it from its start (`VideoEngine`, `apps/web/src/live/video.ts`), with its sound (above). Leaving the item stops it; the end of the presentation too. Släck (B) pauses it, picture and
 sound, and showing the picture again resumes it where it was; a video paused by hand stays paused (Lars,
 2026-10-31). A presenting window that reloads with no output open resumes it where it was, from the state it kept
 beside the pointer in the tab (Lars, 2026-10-31). A controller's player sends play, pause and seek to the presenting

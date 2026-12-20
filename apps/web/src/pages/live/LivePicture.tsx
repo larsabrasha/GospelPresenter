@@ -72,9 +72,20 @@ export function LivePicture({
   beside?: boolean;
 }) {
   const picture = (
-      <div data-live-picture className={`relative ${beside ? 'w-1/2 shrink-0 landscape:w-full' : 'w-full'} ${maxWidthClass} aspect-video ${beside ? 'rounded-xl landscape:rounded-2xl' : 'rounded-2xl'} overflow-hidden ring-2 ${black ? 'ring-stone-500' : 'ring-red-500'}`} data-testid={testId}>
+      <div data-live-picture className={`@container relative ${beside ? 'w-1/2 shrink-0 landscape:w-full' : 'w-full'} ${maxWidthClass} aspect-video ${beside ? 'rounded-xl landscape:rounded-2xl' : 'rounded-2xl'} overflow-hidden ring-2 ${black ? 'ring-stone-500' : 'ring-red-500'}`} data-testid={testId}>
         <SlideView slide={slide} theme={theme} label={false} overlay={overlay} black={black} video={players?.video?.live && <PictureVideo control={players.video} />} />
         {players && itemId && slide && <MediaControls slide={slide} itemId={itemId} players={players} />}
+        {/* Släck's own symbol over the black picture, and the way back under it, as the synthetic Sunday's volunteers
+            could not tell it was still on once another item was chosen (Lars, 2026-12-20: the symbol, not a word, so
+            the picture repeats the button). The word is there for a screen reader. It fades in as the black's fade ends
+            (BLACK_FADE_MS), not over the slide still fading out. */}
+        {black && (
+          <div role="status" className="absolute inset-0 z-70 flex flex-col items-center justify-center gap-1 @[240px]:gap-1.5 px-3 text-center pointer-events-none transition-opacity duration-200 delay-300 starting:opacity-0">
+            <BlackScreenIcon className="size-6 @[240px]:size-9 text-white/70" />
+            <span className="sr-only">{t('live.blackedOut')}</span>
+            <span className="text-[11px] @[240px]:text-sm text-white/70">{t('live.blackedOutHint')}</span>
+          </div>
+        )}
       </div>
   );
 

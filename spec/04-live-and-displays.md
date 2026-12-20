@@ -447,6 +447,11 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   `GospelPresenter/GospelPresenter.UnitTests/Services/LiveSlideBuilderTests.cs:96`, `:188`
 - **LIVE-R5** Start clears the live slide to black with nothing selected before activating, so the
   previous presentation's slide can never be one press away. `SharedAppState.cs:140-141`; `Presentation.razor:706-707`
+  2.0 (Lars, 2026-12-20): Start leaves the session blacked out as Släck does, not only with nothing shown, so Släck
+  rests and the live picture shows Släck's own symbol with "Välj något att visa" under it (not "bild": a song, a Bible text, a video or a sound is chosen too; no word for the
+  state; "Släckt" only for a screen reader), at Start and after Släck alike, also while another item is chosen,
+  until a slide is picked. Släck is Blank in English; "svart" and "black" are not used, as they may be read as
+  negative (Lars, 2026-12-20).
 - **LIVE-R6** Selecting an audio item never changes what is projected, except in stage mode where
   picking an audio item blacks the screen. The rewrite instead shows and plays audio alone, as a video (Lars,
   2026-11-06): its slide shown puts the theme's background on the outputs and plays the file from its start; any
