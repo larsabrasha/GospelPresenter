@@ -5,7 +5,7 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.mjs"],
-      "project": ["scripts/*.mjs"]
+      "project": ["scripts/*.mjs", "scripts/synthetic/*.mjs"]
     },
     "apps/web": {
       // The service worker is built by a Vite plugin of our own (vite.config.ts), which knip cannot see.

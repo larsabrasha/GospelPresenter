@@ -10,6 +10,8 @@ dist-electron/
 apps/desktop/release/
 # The random walk's reports, screenshots and saved walks (apps/desktop/e2e/random-walk.spec.ts)
 apps/desktop/walk-report/
+# The synthetic Sunday's reports (scripts/synthetic/run.mjs, docs/synthetic-sunday.md)
+synthetic-runs/
 .turbo/
 .wrangler/
 # Wrangler's local secrets (SETUP_TOKEN, debug flags): never in the repository.

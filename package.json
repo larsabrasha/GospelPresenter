@@ -12,6 +12,7 @@
     "check:quick": "node scripts/check-quick.mjs",
     "test:properties": "GP_FUZZ_RUNS=${GP_FUZZ_RUNS:-4000} pnpm --filter @gp/core exec vitest run test/node/fuzz && GP_SYNC_RUNS=${GP_SYNC_RUNS:-500} pnpm --filter @gp/server exec vitest run test/sync-properties.test.ts",
     "test:mutation": "pnpm --filter @gp/core exec stryker run",
+    "synthetic": "node scripts/synthetic/run.mjs",
     "deploy:apptest": "node scripts/deploy.mjs apptest",
     "deploy:staging": "node scripts/deploy.mjs staging",
     "deploy:app": "node scripts/deploy.mjs app",
