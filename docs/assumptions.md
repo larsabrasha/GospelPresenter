@@ -416,8 +416,9 @@ Milestone 4 (Bibles and themes):
   and which refused imports it has queued again, live only while the app runs: after a restart a
   queued text is uploaded again (the server takes it twice), and an import refused before the restart
   is not queued again.
-- **An item's title is the reference with full Swedish book names** ("Johannes 3:16-17", spec 05
-  BIBLE-R13) rather than spec 03's abbreviated one, and its credits are "{title} · {abbreviation}"
+- **An item's title is the reference with full book names** ("Johannes 3:16-17", spec 05
+  BIBLE-R13; "John 3:16-17" when the app of the person adding is in English, Lars 2026-12-20, found by the
+  synthetic Sunday's visitor) rather than spec 03's abbreviated one, and its credits are "{title} · {abbreviation}"
   (D12). Verse text is stored as data, never HTML (D25).
 - **Verse text is cleaned at import**: headings, notes, cross references and introductions are left
   out, and a word followed by punctuation keeps no space before it (the current app writes

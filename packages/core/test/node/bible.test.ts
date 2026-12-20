@@ -101,6 +101,15 @@ describe('titles (BIBLE-R13)', () => {
   it('credits name the passage and the translation (D12)', () => {
     expect(shown([v('JHN', 3, 16)]).slides[0]!.credits).toBe('Johannes 3:16 · SFB');
   });
+
+  it('names the books in English when the app is in English', () => {
+    const english = (verses: Verse[]) => core.pure<Shown>('bibleSlidesView', { translation: 'WEBC', verses, bookNames: 'en' });
+
+    const one = english([v('JHN', 3, 16)]);
+    const across = english([v('JHN', 21, 25), v('ACT', 1, 2)]);
+
+    expect([one.title, one.label, one.slides[0]!.credits, across.title]).toEqual(['John 3:16', 'John 3:16', 'John 3:16 · WEBC', 'John 21:25 - Acts 1:2']);
+  });
 });
 
 describe('slides (BIBLE-R12)', () => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { swedishBookName } from './bible-books.ts';
+import { englishBookName, swedishBookName } from './bible-books.ts';
 import { FIELD_RULES } from './mutation.ts';
 import { cutChars } from './chars.ts';
 import { sha256Hex } from './platform.ts';
@@ -28,29 +28,36 @@ export interface BibleBookText {
 // ------------------------------------------------------------------ titles (BIBLE-R13)
 
 /**
- * The item title, with Swedish book names: `Johannes 3:16`, `Johannes 3:16-18`,
- * `Johannes 3:16-4:2`, `Johannes 21:25 - Apostlagärningarna 1:2`.
+ * The language of a title's book names: the app's of the person who adds the passage, as the Bible picker's list of
+ * books (spec 05: Swedish under sv, else English). Swedish where none is given, as before English was offered.
  */
-export function bibleTitle(verses: Pick<Verse, 'b' | 'c' | 'v'>[]): string {
+export type BookNames = 'sv' | 'en';
+const bookName = (code: string, names: BookNames) => (names === 'en' ? englishBookName(code) : swedishBookName(code));
+
+/**
+ * The item title, with full book names: `Johannes 3:16`, `Johannes 3:16-18`, `Johannes 3:16-4:2`,
+ * `Johannes 21:25 - Apostlagärningarna 1:2`; in English `John 3:16` and so on.
+ */
+export function bibleTitle(verses: Pick<Verse, 'b' | 'c' | 'v'>[], names: BookNames = 'sv'): string {
   const first = verses[0];
   const last = verses.at(-1);
   if (!first || !last) return '';
-  const name = swedishBookName(first.b);
-  if (first.b !== last.b) return `${name} ${first.c}:${first.v} - ${swedishBookName(last.b)} ${last.c}:${last.v}`;
+  const name = bookName(first.b, names);
+  if (first.b !== last.b) return `${name} ${first.c}:${first.v} - ${bookName(last.b, names)} ${last.c}:${last.v}`;
   if (first.c !== last.c) return `${name} ${first.c}:${first.v}-${last.c}:${last.v}`;
   if (first.v !== last.v) return `${name} ${first.c}:${first.v}-${last.v}`;
   return `${name} ${first.c}:${first.v}`;
 }
 
 /** An item's title of these verses (`addBibleToPresentation`): `bibleTitle`, cut to an item's 200. */
-export const bibleItemTitle = (verses: Pick<Verse, 'b' | 'c' | 'v'>[]): string => cutChars(bibleTitle(verses), FIELD_RULES.name.max);
+export const bibleItemTitle = (verses: Pick<Verse, 'b' | 'c' | 'v'>[], names: BookNames = 'sv'): string => cutChars(bibleTitle(verses, names), FIELD_RULES.name.max);
 
 /** The add button's label (spec 05 "Bibeltexter"): like the title, with spaces around a dash between chapters. */
-export function bibleLabel(verses: Pick<Verse, 'b' | 'c' | 'v'>[]): string {
+export function bibleLabel(verses: Pick<Verse, 'b' | 'c' | 'v'>[], names: BookNames = 'sv'): string {
   const first = verses[0];
   const last = verses.at(-1);
-  if (first && last && first.b === last.b && first.c !== last.c) return `${swedishBookName(first.b)} ${first.c}:${first.v} - ${last.c}:${last.v}`;
-  return bibleTitle(verses);
+  if (first && last && first.b === last.b && first.c !== last.c) return `${bookName(first.b, names)} ${first.c}:${first.v} - ${last.c}:${last.v}`;
+  return bibleTitle(verses, names);
 }
 
 // ------------------------------------------------------------------ slides (BIBLE-R12)

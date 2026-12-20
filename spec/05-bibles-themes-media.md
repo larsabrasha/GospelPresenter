@@ -383,7 +383,9 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
 - **BIBLE-R13** Item title (`…/BibleTextService.cs:34-47`, Swedish names): same verse
   `Johannes 3:16`; same chapter `Johannes 3:16-18`; same book `Johannes 3:16-4:2`; across books
   `Johannes 21:25 - Apostlagärningarna 1:2`. (The add-button label uses a slightly different format,
-  `Book 3:16 - 4:2` with spaces, `…/BibleTextTab.razor:233-244`.)
+  `Book 3:16 - 4:2` with spaces, `…/BibleTextTab.razor:233-244`.) The rewrite (Lars, 2026-12-20): the book names
+  are in the language of the app of the person who adds the passage, as the picker's list of books: Swedish under
+  sv, else English (`John 3:16`); Swedish when an older client leaves it out. The title is kept as it was made.
 - **BIBLE-R14** The add-item tab adds at most the **500** verses displayed when a search matched more
   (`…/BibleTextTab.razor:107, 230, 266`).
 - **BIBLE-R15** Offline Bibles (device apps): the sync pull carries metadata only (`Id, Name,

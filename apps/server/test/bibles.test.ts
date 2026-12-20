@@ -240,6 +240,23 @@ describe.each(adapters)('%s adapter: Bibles and themes', (adapterName) => {
     });
   });
 
+  it('a Bible reading added from the app in English is titled with English book names on the server too (BIBLE-R13)', async () => {
+    // Arrange
+    const hash = await upload(h, org, alice, SAMPLE);
+    await alice.client.mutate('importBible', importArgs(hash));
+    await alice.client.mutate('createPresentation', { id: 'P', name: 'Sunday' });
+    await alice.client.sync();
+    const verses = SAMPLE[1]!.verses.map(([c, v, t]) => ({ b: 'JHN', c, v, t }));
+
+    // Act
+    await alice.client.mutate('addBibleToPresentation', { itemId: 'I1', presentationId: 'P', bibleId: bibleId('WEB'), translation: 'WEB', verses, bookNames: 'en' });
+    await alice.client.sync();
+
+    // Assert
+    expect(alice.client.rejected).toEqual([]);
+    expect((await serverDump(h, org, 'alice')).tables.presentation_items).toMatchObject([{ title: 'John 3:16-17' }]);
+  });
+
   it('a Bible reading is added, synced and kept as slides with its translation (BIBLE-R12, D12, D25)', async () => {
     const hash = await upload(h, org, alice, SAMPLE);
     await alice.client.mutate('importBible', importArgs(hash));

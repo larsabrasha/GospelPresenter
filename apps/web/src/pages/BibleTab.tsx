@@ -319,8 +319,10 @@ export function BibleTab({
   const found = browse || !query.trim() ? [] : wanted ? read?.passage : [];
   const shown = (found ?? []).slice(0, MAX_VERSES_PER_ITEM);
   const chosen = browse ? (read?.passage ?? []) : shown;
-  // The output's own slides and the item's title (`bibleSlidesView`), as adding them freezes them.
-  const preview = chosen.length ? bibleSlides(bible.abbreviation, chosen) : null;
+  // The output's own slides and the item's title (`bibleSlidesView`), as adding them freezes them; its book names in
+  // the page's language, as the list of books (BIBLE-R13).
+  const bookNames = language() === 'sv' ? 'sv' : 'en';
+  const preview = chosen.length ? bibleSlides(bible.abbreviation, chosen, bookNames) : null;
   const slides = preview?.slides ?? [];
   const title = preview?.title ?? '';
   // The same verses there already, in any translation: a Bible item's title is its passage.
@@ -361,6 +363,7 @@ export function BibleTab({
         translation: bible.abbreviation,
         verses: chosen.map(({ b, c, v, t: text }) => ({ b, c, v, t: text })),
         afterItemId,
+        bookNames,
       }),
     );
     if (!added) return;

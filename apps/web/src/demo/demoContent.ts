@@ -189,6 +189,7 @@ async function addAll(db: Db, texts: DemoTexts) {
     translation: abbreviation,
     verses: verses.map((t, i) => ({ b: 'JHN', c: 1, v: i + 1, t })),
     afterItemId: items[0]!,
+    bookNames: language() === 'sv' ? 'sv' : 'en',
   });
   await addSermon(db, presentationId, arranged, texts.sermon);
 }

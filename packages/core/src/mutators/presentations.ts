@@ -229,12 +229,14 @@ export const addBibleToPresentationArgs = z.object({
   translation: z.string().trim().min(1).max(BIBLE_ITEM_LIMITS.translation),
   verses: z.array(verseArg).min(1).max(MAX_VERSES_PER_ITEM),
   afterItemId: id.nullable().optional(),
+  /** The title's book names, in the language of the app of the person adding (BIBLE-R13); Swedish when left out. */
+  bookNames: z.enum(['sv', 'en']).optional(),
 });
 /**
  * Adds a Bible passage. It is split into slides here, once, and frozen
  * (BIBLE-R12): re-importing or deleting the translation leaves it as it is
  * (BIBLE-A3, A7). Stored as data, never HTML (D25). The title is the
- * reference with Swedish book names (BIBLE-R13).
+ * reference with full book names, Swedish or English as `bookNames` says (BIBLE-R13).
  */
 export async function addBibleToPresentation(tx: Tx, a: z.output<typeof addBibleToPresentationArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManagePresentations');
@@ -245,7 +247,7 @@ export async function addBibleToPresentation(tx: Tx, a: z.output<typeof addBible
     id: a.itemId,
     presentationId: a.presentationId,
     type: 'bible',
-    title: bibleItemTitle(a.verses),
+    title: bibleItemTitle(a.verses, a.bookNames),
     sourceId: a.bibleId,
     arrangementId: null,
     content: JSON.stringify(content),

@@ -3,7 +3,7 @@
 // rules, a Bible passage's slides, the song import's reading and comparing, the search's marking and how the sync
 // stands. The views themselves (views/, sync-status.ts) take their arguments as JSON did when they were the Rust
 // core's; these give them their types.
-import type { BibleBookText } from './bible.ts';
+import type { BibleBookText, BookNames } from './bible.ts';
 import { runPureView } from './commands.ts';
 import type { LivePointer, LivePointerChange } from './live.ts';
 import type { SlideAt } from './presenting.ts';
@@ -111,7 +111,8 @@ export const pageEvent = (state: PageState, context: PageContext, order: SlideOr
 type PassageVerse = { b: string; c: number; v: number; t: string };
 
 /** The slides, title and add button's label an item of these verses has, split and titled as `addBibleToPresentation` freezes them. */
-export const bibleSlides = (translation: string, verses: readonly PassageVerse[]) => view<{ title: string; label: string; slides: Slide[] }>('bibleSlidesView', { translation, verses });
+export const bibleSlides = (translation: string, verses: readonly PassageVerse[], bookNames: BookNames = 'sv') =>
+  view<{ title: string; label: string; slides: Slide[] }>('bibleSlidesView', { translation, verses, bookNames });
 
 /** What a reference selects among the books `available` (BIBLE-R11), or null. */
 export const verseSearchPlan = (query: string, available: readonly string[]) =>

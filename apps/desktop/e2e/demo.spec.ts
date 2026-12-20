@@ -45,8 +45,8 @@ test.afterAll(async () => {
 });
 
 /** A new visitor (a browser profile of its own, so an empty OPFS) in Swedish, and every address the page asks for. */
-async function visitor(): Promise<{ page: Page; asked: string[] }> {
-  const context = await browser!.newContext({ locale: 'sv-SE' });
+async function visitor(locale = 'sv-SE'): Promise<{ page: Page; asked: string[] }> {
+  const context = await browser!.newContext({ locale });
   const asked: string[] = [];
   context.on('request', (r) => void asked.push(r.url()));
   return { page: await context.newPage(), asked };
@@ -137,6 +137,24 @@ test('the Bible picker fetches the demo’s Bibles the first time and opens on S
   await expect(dialog.locator('select')).toContainText('World English Bible Classic');
   await expect(dialog).toContainText('Här finns sju böcker');
   await expect(dialog).toContainText('Svenska 1917: text från Språkbanken (CC BY 4.0)');
+});
+
+test('in English a Bible reading is named with English book names, today’s and one added (BIBLE-R13)', async () => {
+  // Arrange: a visitor in English, as the synthetic Sunday's visitor was (docs/synthetic-sunday.md).
+  const { page } = await visitor('en-GB');
+  await page.goto(base + '/');
+  await page.getByRole('link', { name: 'Open the presentation Family Service' }).click();
+  const items = page.getByRole('list', { name: 'Items' });
+  await expect(items.getByRole('button', { name: /^John 1:1-5/ })).toBeVisible();
+
+  // Act
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Bible passage', exact: true }).click();
+  await page.getByPlaceholder(/^Search book/).fill('John 3:16');
+  await page.getByRole('button', { name: 'Add John 3:16', exact: true }).click();
+
+  // Assert
+  await expect(items.getByRole('button', { name: /^John 3:16/ })).toBeVisible();
 });
 
 test('the demo’s Svenska 1917 reads John 1 as the reading of today’s service does', async () => {

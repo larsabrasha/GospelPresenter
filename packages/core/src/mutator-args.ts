@@ -92,7 +92,7 @@ interface AllMutatorArgs {
   renamePresentation: { id: string; name: string };
   updatePresentation: { id: string; name?: string; themeId?: string | null } & EventFields;
   addSongToPresentation: { itemId: string; presentationId: string; songId: string; arrangementId?: string | null; afterItemId?: string | null };
-  addBibleToPresentation: { itemId: string; presentationId: string; bibleId: string; translation: string; verses: { b: string; c: number; v: number; t: string }[]; afterItemId?: string | null };
+  addBibleToPresentation: { itemId: string; presentationId: string; bibleId: string; translation: string; verses: { b: string; c: number; v: number; t: string }[]; afterItemId?: string | null; bookNames?: 'sv' | 'en' };
   addImageToPresentation: { itemId: string; presentationId: string; imageIds?: string[]; imageId?: string; title?: string; afterItemId?: string | null };
   addImagesToItem: { itemId: string; imageIds: string[] };
   removeItemImage: { itemId: string; index: number };

@@ -19,16 +19,18 @@ function verse(v: unknown): Verse {
 
 /**
  * `bibleSlidesView` {translation, verses}: what an item of these verses would show, as `addBibleToPresentation` freezes
- * it (title and content, read back as an item's), for the Bible tab's preview: its title, label and slides.
+ * it (title and content, read back as an item's), for the Bible tab's preview: its title, label and slides, the book
+ * names as `bookNames` says (BIBLE-R13; Swedish when left out).
  */
 export function bibleSlidesView(args: unknown): ItemShown & { title: string; label: string } {
   const a = argsOf(args);
   const translation = asStr(a.translation) ?? '';
   if (!Array.isArray(a.verses)) throw invalidArgs();
   const verses = (a.verses as unknown[]).map(verse);
-  const title = bibleItemTitle(verses);
+  const names = asStr(a.bookNames) === 'en' ? 'en' : 'sv';
+  const title = bibleItemTitle(verses, names);
   const content = JSON.stringify({ translation, slides: splitBibleSlides(verses) });
-  return { ...bibleItemSlides({ kind: 'bible', title, sourceId: '', arrangementId: null, content }), title, label: bibleLabel(verses) };
+  return { ...bibleItemSlides({ kind: 'bible', title, sourceId: '', arrangementId: null, content }), title, label: bibleLabel(verses, names) };
 }
 
 // ------------------------------------------------------------------ references (BIBLE-R11)
