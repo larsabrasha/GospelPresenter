@@ -30,6 +30,26 @@ may be enough, with Skriv ut in the page's … menu; on a phone the share sheet 
 The admin pages have no keys of their own yet. Keys that go straight to an admin page (Sånger, Bilder, Användare
 and the rest) inside the dialog, and are listed in the keyboard help.
 
+## Rotating and scaling in the slideshow editor (from Lars 2026-12-20; not started)
+
+An element on a slideshow's page (a text, a picture, a shape, a line) turned by a handle, as Keynote's, and scaled.
+Today it is moved and sized by react-moveable's handles (`apps/web/src/pages/custom-slides/EditorCanvas.tsx`), the
+ratio kept for a picture alone, and no element has an angle: the page's format needs one, drawn by `CustomPageView`
+on every output, and the guides and the nine points of Ordna must reckon with a turned box. Not decided: what
+scaling is beyond sizing by the handles today (the ratio kept for every kind, ⇧ as Keynote's; or a text's size
+growing with its box), whether Ordna gets the angle as a number, and whether a turn snaps to 15°.
+
+## A background and a theme per item and per slide (from Lars 2026-12-20; not started)
+
+An item in a running order, and a single slide of it (a song's verse, a Bible text's page, a picture), given a
+background of its own, and another theme than the presentation's. Today the theme is the presentation's alone
+(`theme_id` on presentations, chosen in its details, docs/themes.md), each kind's background from it; a slideshow's
+page sets its own background already (docs/custom-slides.md). Not decided: whether a background of its own is a
+colour and a picture as a theme's (a picture from the media library), or only a theme chosen; whether a slide's
+choice is kept on the item's arrangement or apart from it, and what becomes of it when the arrangement or the song
+changes; whether it is the presentation's alone or follows the song into the next one; and how the running order and
+the live view show that an item or a slide looks other than the rest.
+
 ## MCP and a CLI (from Lars 2026-10-31; MCP's first round built 2026-11-25, the second 2026-11-26)
 
 MCP is built as an experiment a Superadmin turns on per person, with 18 tools (docs/mcp.md): reading, making
