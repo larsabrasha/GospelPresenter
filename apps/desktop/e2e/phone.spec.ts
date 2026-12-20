@@ -166,7 +166,8 @@ test('on a phone the presentation is one column before and while presenting; Lä
   await expect(edit.getByRole('listitem')).toHaveText([/Sång A/, /Sång C/, /Sång B/]);
   await expect(edit.getByRole('button', { name: /Sång A/ })).toBeDisabled();
   await expect(edit.getByRole('button', { name: /Sång C/ })).toHaveAttribute('aria-pressed', 'true');
-  await dragTo(page, edit.getByTestId('drag-handle').nth(1), edit.getByRole('listitem').nth(2), 'below');
+  // The ≡ is named in the accessibility tree, as a screen reader and an agent find it (docs/synthetic-sunday.md).
+  await dragTo(page, edit.getByRole('img', { name: 'Flytta Sång C' }), edit.getByRole('listitem').nth(2), 'below');
   await expect(edit.getByRole('listitem')).toHaveText([/Sång A/, /Sång B/, /Sång C/]);
   await live.getByRole('button', { name: 'Klar' }).click();
   expect(await liveOrder.locator('section').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')))).toEqual(['Sång A', 'Sång B', 'Sång C']);

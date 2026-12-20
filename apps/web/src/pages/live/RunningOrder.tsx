@@ -241,8 +241,9 @@ export function RunningOrder({
                   </>
                 )}
                 {/* A finger drags by ≡ (a mouse drags the whole row); in select mode, where a row ticks, everyone does, as
-                    iOS's edit mode has its grips. Alt+↑/↓ moves the selected item from the keyboard. */}
-                <div {...handle(i)} data-no-drag data-testid="drag-handle" title={t('live.moveItem', { title: item.title })} className={`${ticking ? 'flex cursor-grab' : 'hidden touch:flex'} items-center justify-center size-11 shrink-0 touch-none text-stone-400 dark:text-stone-500`}>
+                    iOS's edit mode has its grips. Alt+↑/↓ moves the selected item from the keyboard. It is named in the
+                    accessibility tree as what it is, a picture to drag by: not a button, as nothing presses it. */}
+                <div {...handle(i)} data-no-drag data-testid="drag-handle" role="img" aria-label={t('live.moveItem', { title: item.title })} title={t('live.moveItem', { title: item.title })} className={`${ticking ? 'flex cursor-grab' : 'hidden touch:flex'} items-center justify-center size-11 shrink-0 touch-none text-stone-400 dark:text-stone-500`}>
                   <MenuIcon className="size-4" />
                 </div>
               </div>

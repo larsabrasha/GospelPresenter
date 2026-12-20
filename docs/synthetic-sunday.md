@@ -126,7 +126,8 @@ Gud moved first, its second verse left out for today, Den blomstertid nu kommer 
   ≡, `apps/web/src/pages/live/RunningOrder.tsx`), and none could name the ≡, a `div` with only a title and no role, so
   not in the accessibility tree. Two found Markera and dragged there, still by the row. A screen reader has no way to
   move a row on a phone either. With the tooltips listed (above), all three of the second round moved both songs,
-  by … → Markera → ≡; one said the way was hard to find.
+  by … → Markera → ≡; one said the way was hard to find. Since then the ≡ is in the tree, as an img named
+  "Flytta {title}" (`apps/desktop/e2e/phone.spec.ts` drags it by that name); a screen reader still cannot drag it.
 - Leaving out a verse for today took all three of the second round a new arrangement made in the song's settings
   (Redigera, Arrangemang, Nytt), then chosen for the item; all said it was roundabout with ten minutes left, and that
   it is kept on the song, not only today. In the first round two of three did not dare, as Redigera changes the song
