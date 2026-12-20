@@ -53,6 +53,7 @@ export function LayerList({ page, picked, onPick, onMove }: { page: CustomPage; 
           <li key={e.id} data-sort-row style={rowStyle(i)} {...wholeRow(i)} className={`bg-surface first:rounded-t-xl last:rounded-b-xl ${dragging === i ? 'shadow-lg' : ''}`}>
             <AppButton
               variant="plain"
+              aria-label={nameOf(e)}
               aria-current={e.id === picked}
               aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
               className={`w-full flex items-center gap-3 px-4 min-h-11 text-sm text-left cursor-pointer select-none [-webkit-touch-callout:none] ${e.id === picked ? 'text-sky-600 dark:text-sky-400 font-medium' : 'hover:bg-stone-200/60 dark:hover:bg-white/[0.06]'}`}
@@ -67,8 +68,9 @@ export function LayerList({ page, picked, onPick, onMove }: { page: CustomPage; 
                 <Swatch e={e} />
               </span>
               <span className="flex-1 truncate" data-testid="layer-name">{nameOf(e)}</span>
-              {/* A finger drags by the grip, so that a swipe over the rows still scrolls. */}
-              <span {...handle(i)} className="-mr-2 p-2 cursor-grab active:cursor-grabbing touch-none" aria-hidden="true">
+              {/* A finger drags by the grip, so that a swipe over the rows still scrolls. Named in the accessibility
+                  tree as a picture to drag by, as the running order's ≡; the row's own name is the layer's alone. */}
+              <span {...handle(i)} className="-mr-2 p-2 cursor-grab active:cursor-grabbing touch-none" role="img" aria-label={t('slideEditor.dragLayer', { name: nameOf(e) })} title={t('slideEditor.dragLayer', { name: nameOf(e) })}>
                 <GripIcon className="size-4 text-stone-300 dark:text-stone-500" />
               </span>
             </AppButton>

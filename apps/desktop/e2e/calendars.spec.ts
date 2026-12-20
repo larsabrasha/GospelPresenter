@@ -3,7 +3,7 @@
 // holds only the calendars ticked, and a calendar removed moves its events to the one chosen. The names are made up.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { closeAdmin, openAdmin, openMine, openPresentations, openStartSearch, setUpHost, startPage, newEventFrom } from './flows.ts';
+import { closeAdmin, dragTo, openAdmin, openMine, openPresentations, openStartSearch, setUpHost, startPage, newEventFrom } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -68,6 +68,21 @@ test('an Admin makes a calendar, and an event moved to it from the chip under it
   await shot(page, 'calendars-event-chip');
   await openAdmin(page, 'Kalendrar');
   await expect(page.getByRole('list', { name: 'Kalendrar' }).getByRole('listitem')).toHaveText([/^Kalender.*0 händelser/, /^Barn och unga.*1 händelse/]);
+});
+
+test('a calendar’s grip is named in the accessibility tree, and dragged by that name it moves the calendar', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await makeCalendar(page, 'Barn och unga');
+  const list = page.getByRole('list', { name: 'Kalendrar' });
+
+  // Act
+  await dragTo(page, list.getByRole('img', { name: 'Dra för att flytta Barn och unga' }), list.getByRole('listitem').nth(0), 'above');
+
+  // Assert
+  await expect(list.getByRole('listitem')).toHaveText([/^Barn och unga/, /^Kalender/]);
 });
 
 test('Kalendrar on the start page leaves out the events of a calendar unticked, in Lista and in Vecka', async () => {

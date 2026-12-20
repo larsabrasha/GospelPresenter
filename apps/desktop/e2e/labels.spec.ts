@@ -58,6 +58,7 @@ test('a renamed label shows in the song, a moved one comes first, and the ones d
   await dialog.getByRole('button', { name: 'Spara' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Välj', exact: true }).click();
+  await expect(list.getByRole('img', { name: 'Dra för att flytta Chorus', exact: true })).toBeVisible(); // the grip, named in the tree
   await list.getByRole('listitem', { name: 'Chorus', exact: true }).getByRole('checkbox').focus();
   await page.keyboard.press('Alt+ArrowUp');
   await expect(list.getByRole('listitem').nth(6)).toHaveAccessibleName('Chorus');

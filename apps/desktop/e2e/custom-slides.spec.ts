@@ -108,7 +108,8 @@ test('an element covered by another is picked by a tap again or from Lager, and 
   await shown('Ordna').click();
   const layers = page.getByTestId('layer-list').filter({ visible: true });
   await expect(layers.getByTestId('layer-name')).toHaveText(['Rektangel', 'Text']);
-  await layers.getByRole('button', { name: 'Rektangel' }).press('Alt+ArrowDown');
+  await expect(layers.getByRole('img', { name: 'Dra för att flytta Rektangel' })).toBeVisible(); // the grip, named in the tree
+  await layers.getByRole('button', { name: 'Rektangel', exact: true }).press('Alt+ArrowDown');
   await expect(layers.getByTestId('layer-name')).toHaveText(['Text', 'Rektangel']);
   await expect.poll(ids).toEqual([rectId, textId]);
 

@@ -60,8 +60,9 @@ export function Calendars() {
                 move(i, e.key === 'ArrowUp' ? i - 1 : i + 1);
               }}
             >
-              {/* The grip drags the row, by mouse or finger; Alt+↑/↓ moves it from the keyboard, as Etiketter's rows. */}
-              <div {...handle(i)} title={t('calendars.drag', { name: c.name })} className="flex items-center justify-center w-10 self-stretch shrink-0 touch-none cursor-grab active:cursor-grabbing text-stone-400 dark:text-stone-500">
+              {/* The grip drags the row, by mouse or finger; Alt+↑/↓ moves it from the keyboard, as Etiketter's rows. It is
+                  named in the accessibility tree as a picture to drag by, as the running order's ≡. */}
+              <div {...handle(i)} role="img" aria-label={t('calendars.drag', { name: c.name })} title={t('calendars.drag', { name: c.name })} className="flex items-center justify-center w-10 self-stretch shrink-0 touch-none cursor-grab active:cursor-grabbing text-stone-400 dark:text-stone-500">
                 <GripIcon className="size-4" />
               </div>
               <CalendarDot color={c.color} className="size-3" />

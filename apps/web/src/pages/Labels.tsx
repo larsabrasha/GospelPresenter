@@ -230,7 +230,8 @@ export function Labels() {
                     <Tick on={selection.picked.has(l.id)} />
                     <Pill label={l} />
                   </AppButton>
-                  <span className="shrink-0 self-stretch flex items-center px-4 cursor-grab active:cursor-grabbing touch-none" aria-hidden="true" {...handle(i)}>
+                  {/* Named in the accessibility tree as a picture to drag by, as the running order's ≡. */}
+                  <span className="shrink-0 self-stretch flex items-center px-4 cursor-grab active:cursor-grabbing touch-none" role="img" aria-label={t('labels.drag', { name: l.text })} title={t('labels.drag', { name: l.text })} {...handle(i)}>
                     <GripIcon className="size-4 text-stone-300 dark:text-stone-500" />
                   </span>
                 </li>
