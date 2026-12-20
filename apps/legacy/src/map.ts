@@ -118,10 +118,19 @@ export async function mapOrg(data: OldData, media: Media, now = Date.now()): Pro
     custom_slides: items.decks,
     presentation_items: items.rows,
     ccli_entries: mapCcli(data),
-    // 1.x has no videos, own themes or song materials.
+    // 1.x has no videos, own themes or song materials, and no planning (a presentation with a date gets its event on import).
     themes: [],
     videos: [],
     song_materials: [],
+    presentation_versions: [],
+    calendars: [],
+    rooms: [],
+    events: [],
+    event_fields: [],
+    event_rooms: [],
+    event_versions: [],
+    calendar_subscriptions: [],
+    subscribed_events: [],
   };
   return { rows, users: mapUsers(data), bibleTexts: bibles.texts, skipped: items.skipped };
 }

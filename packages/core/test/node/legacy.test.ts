@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEGACY_FORMAT, LEGACY_TABLES, pdfPages, TABLES_SINCE_8, type CustomPage, type LegacyRows } from '@gp/core';
 import { legacyBlobs, legacyRowsProblem, upgradeLegacyRows } from '../../src/core.ts';
+import { TABLES_SINCE_10 } from '../../src/legacy.ts';
+import { tableInfo } from '../../src/sync-sql.ts';
 
 const rowsWith = (overlays: LegacyRows['overlays']) => ({ ...(Object.fromEntries(LEGACY_TABLES.map((t) => [t, []])) as unknown as LegacyRows), overlays });
 
@@ -96,6 +98,24 @@ describe('an export of format 7', () => {
     const upgraded = upgradeLegacyRows(7, seven);
 
     expect([upgraded.themes, upgraded.videos, upgraded.song_materials, legacyRowsProblem(upgraded)]).toEqual([[], [], [], null]);
+  });
+});
+
+describe('an export of format 9', () => {
+  it("gets format 10's tables empty: the planning and the histories", () => {
+    const nine = Object.fromEntries(Object.entries(rowsWith([])).filter(([t]) => !(TABLES_SINCE_10 as readonly string[]).includes(t)));
+
+    const upgraded = upgradeLegacyRows(9, nine);
+
+    expect([TABLES_SINCE_10.map((t) => upgraded[t]), legacyRowsProblem(upgraded)]).toEqual([TABLES_SINCE_10.map(() => []), null]);
+  });
+});
+
+describe('the tables an export holds', () => {
+  it('are every synced table, so a backup lacks none', () => {
+    const synced = tableInfo.map((t) => t.name);
+
+    expect([...LEGACY_TABLES].toSorted()).toEqual(synced.toSorted());
   });
 });
 

@@ -180,6 +180,7 @@ The rest is in `docs/`, one file per topic; read the one your task touches.
 | [phone-app.md](docs/phone-app.md) | The Capacitor app for iOS and Android: which server it talks to and how a church changes it, CORS for its origins, its sign-in, and updates from the server outside the App Store |
 | [import-from-1x.md](docs/import-from-1x.md) | The one-way import from the current app: the export zip, the import in Inställningar, and what maps to what |
 | [self-hosting.md](docs/self-hosting.md) | Running it on a church's own machine with Docker Compose: the image, Caddy, the settings, updates and backups |
+| [restore.md](docs/restore.md) | A plan, set aside: restoring an organisation from a backup with its own id and people, what the backups lacked (the planning, since added) and what they still lack |
 | [cloudflare.md](docs/cloudflare.md) | The Worker serving the web app, and the trial on a real Cloudflare account with its measurements |
 | [performance.md](docs/performance.md) | How fast the most used flows are, measured before and after, and what made them so |
 | [robustness-testing.md](docs/robustness-testing.md) | The plan for tests beyond the suite, most value first: sync as properties with faults (built), fuzzing (built), a random walk through the UI, chaos on a Sunday, dependencies, axe, a long Sunday, the Worker's load, mutation testing |

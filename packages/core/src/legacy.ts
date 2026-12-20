@@ -17,9 +17,10 @@ import { isTimeZone, TIME_ZONE_SETTING } from './time-zone.ts';
  * deck is a slideshow (`custom_slides`) of PDF pages, which its item names as one. 5: a page's pictures are its own
  * blobs, not pictures of Bilder by id. 6: an item has a comment (`note`, spec 03 2f). 7: a picture may be edited, its
  * original kept (MEDIA-R19). 8: 2.0's own export, with videos, own themes and song materials (2026-11-08). 9: a song may be a
- * draft (`draft`, 2026-11-25). An import reads the older ones too (the core's upgrade).
+ * draft (`draft`, 2026-11-25). 10: the planning too, every synced table (Lars, 2026-12-20: the backups lacked it). An
+ * import reads the older ones too (the core's upgrade).
  */
-export const LEGACY_FORMAT = 9;
+export const LEGACY_FORMAT = 10;
 
 /** The zip's entries: the manifest, the users, one file of rows per table, the Bible texts and the blobs. */
 export const LEGACY_ENTRIES = {
@@ -30,7 +31,7 @@ export const LEGACY_ENTRIES = {
   blob: (hash: string) => `blobs/${hash}`,
 } as const;
 
-/** The tables an import writes, parents before the rows that name them. */
+/** The tables an import writes, parents before the rows that name them: every synced table (a test holds it to them). */
 export const LEGACY_TABLES = [
   'labels',
   'org_settings',
@@ -50,10 +51,31 @@ export const LEGACY_TABLES = [
   'custom_slides',
   'presentation_items',
   'ccli_entries',
+  'presentation_versions',
+  'calendars',
+  'rooms',
+  'events',
+  'event_fields',
+  'event_rooms',
+  'event_versions',
+  'calendar_subscriptions',
+  'subscribed_events',
 ] as const;
 type LegacyTable = (typeof LEGACY_TABLES)[number];
 /** The tables only format 8 has: a zip of an older one holds none of them. */
 export const TABLES_SINCE_8 = ['themes', 'videos', 'song_materials'] as const satisfies readonly LegacyTable[];
+/** The tables only format 10 has, the planning and the histories: a zip of an older one holds none of them. */
+export const TABLES_SINCE_10 = [
+  'presentation_versions',
+  'calendars',
+  'rooms',
+  'events',
+  'event_fields',
+  'event_rooms',
+  'event_versions',
+  'calendar_subscriptions',
+  'subscribed_events',
+] as const satisfies readonly LegacyTable[];
 
 /** At most this many rows of one table: far above a church's, so a damaged file is refused rather than read. */
 const MAX_ROWS = 200_000;
@@ -113,7 +135,7 @@ export const legacyUsersSchema = z.array(legacyUserSchema).max(1000);
  * The formats an import reads: this one, 4 (pictures of Bilder by id on a page), 3 (decks of their own), 2 (decks on
  * their items), 1 (overlays of a text and a picture too).
  */
-export const LEGACY_FORMATS_READ: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, LEGACY_FORMAT];
+export const LEGACY_FORMATS_READ: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, LEGACY_FORMAT];
 
 /** What the server answers when it refuses an import, with a `detail` naming the row. */
 export type LegacyImportRefusal = 'invalid-rows' | 'missing-media' | 'missing-bible' | 'write-failed';

@@ -34,9 +34,16 @@ interface Refused {
   detail: string;
 }
 
+/**
+ * The rows whose ids are new. The calendar every organisation starts with (org-schema.ts, schema 35) is the zip's
+ * where it was never changed here, so its name and colour come back with its events.
+ */
 const newRowsSql = (t: TableInfo, rows: number) =>
   `INSERT INTO ${t.name} (${t.columns.join(', ')}) VALUES ${Array.from({ length: rows }, () => `(${t.columns.map(() => '?').join(', ')})`).join(', ')}
-    ON CONFLICT (id) DO NOTHING`;
+    ON CONFLICT (id) DO ${t.name === 'calendars' ? `UPDATE SET ${t.columns.filter((c) => c !== 'id').map((c) => `${c} = excluded.${c}`).join(', ')} WHERE calendars.updated_at IS NULL` : 'NOTHING'}`;
+
+/** The histories whose `user_id` is the importing admin's: the zip's users are invited, with ids of their own. */
+const HISTORIES = new Set(['song_versions', 'event_versions', 'presentation_versions']);
 
 function refusal(store: OrgStore, rows: LegacyRows): Refused | null {
   // The core's checks (core.ts's legacyRowsProblem and legacyBlobs).
@@ -53,7 +60,7 @@ function refusal(store: OrgStore, rows: LegacyRows): Refused | null {
 }
 
 /**
- * Writes the rows whose ids are new, parents first. A song version's `user_id` is the importing admin's; an
+ * Writes the rows whose ids are new, parents first. A version's `user_id` (HISTORIES) is the importing admin's; an
  * output gets a new code when another output here has its code, or when it is not a code 2.0 uses (1.x let one be
  * typed, "scene"): 2.0's addresses take only its own. Of the settings, only those a change of an Admin's makes, with a
  * value it takes (`importableSetting`): never Uthyrning, a Superadmin's switch.
@@ -69,7 +76,7 @@ function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Re
     // A row removed here since an earlier import has a delete in the change log, kept for ever: it stays removed.
     const removed = new Set(store.query("SELECT pk FROM sync_change WHERE tbl = ? AND op = 'del'", [t]).map((r) => String(r.pk)));
     let all: LegacyRow[] = rows[t].filter((r) => !removed.has(String(r.id)));
-    if (t === 'song_versions') all = all.map((r) => ({ ...r, user_id: userId }));
+    if (HISTORIES.has(t)) all = all.map((r) => ({ ...r, user_id: userId }));
     if (t === 'org_settings') all = all.filter((r) => importableSetting(r, (id) => ownThemes.has(id)));
     if (t === 'displays') {
       all = all.map((d) => {

@@ -116,5 +116,9 @@ closes the databases before it goes.
 certificate for localhost, the image builds; `/api/auth/state` over https says setup is needed and passkeys are on;
 the page loads; http is redirected to https; the setup token is printed; the data volume belongs to `node` and keeps
 `global.sqlite` across a restart; a stop exits cleanly. With `docker run` on `localhost:8080`, the same state and the
-token. **Not tried**: setup and sign-in with a passkey in the container, a certificate from Let's Encrypt on a real
-address, the amd64 image, and the workflow's first run.
+token. **Tried** (2026-12-20, the published `:latest` at d55d7dd3, arm64, `docker run` on `localhost:18080`): setup with
+a passkey (Playwright's Chromium and its virtual authenticator, as `passkeyBrowser` in the e2e makes them), then
+Importera of a zip `pnpm backup:zip` made of prod's newest night: 913 songs, 58 presentations, 40 files and 2 users
+(as invitations), 160 MB, in 6 s; every table's rows in the organisation's database as many as the zip's, and every
+file's content its hash. **Not tried**: a passkey from a real device, a certificate from Let's Encrypt on a real
+address, and the amd64 image.

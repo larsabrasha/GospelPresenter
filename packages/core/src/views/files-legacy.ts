@@ -3,7 +3,7 @@
 // would refuse, and 1.x's overlay as a page. A column that holds JSON is written by files-json.ts's `stringify`. Rows
 // that are not objects, or a table the upgrade reads that is not a list of them, are refused (`invalid-rows`).
 import { CUSTOM_LIMITS, type CustomPage, type Picture, customPageBlobs, customPagesSchema, pdfPages, readCustomPage, readCustomPages } from '../custom-slides.ts';
-import { LEGACY_TABLES, type LegacyRows } from '../legacy.ts';
+import { LEGACY_TABLES, TABLES_SINCE_10, type LegacyRows } from '../legacy.ts';
 import { MutationError } from '../mutation.ts';
 import { slideDeckPagesSchema } from '../slides.ts';
 import { checkedThemeBlobs } from '../themes.ts';
@@ -117,7 +117,8 @@ function slideshowRow(id: unknown, name: unknown, pages: unknown): Json | null {
 /**
  * A zip's rows as this format has them (`upgradeLegacyRows`): before 4 a deck's pages become a slideshow of PDF pages
  * that its item names; before 5 a page's pictures of Bilder become its own; before 6 an item has no comment; before 7
- * no picture is edited; before 9 no song is a draft; in every format a song part that is only an RTF leftover goes; and the fields that keep a
+ * no picture is edited; before 9 no song is a draft; before 10 there is no planning and no history of an event or a
+ * presentation; in every format a song part that is only an RTF leftover goes; and the fields that keep a
  * time each take the row's last change.
  */
 const upgrade = (format: number, rows: Json): Json => withFieldTimes(withoutRtfLeftovers(upgradeFormat(format, rows)));
@@ -132,6 +133,7 @@ function upgradeFormat(format: number, rows: Json): Json {
   const [decks, slideshows] = [take('slide_decks'), take('custom_slides')];
   const [themes, videos, materials] = [take('themes'), take('videos'), take('song_materials')];
   Object.assign(rest, { themes, videos, song_materials: materials });
+  if (format < 10) for (const t of TABLES_SINCE_10) rest[t] = [];
   if (format < 6) rest.presentation_items = list(rest, 'presentation_items').map((i) => withKey(i, 'note', null));
   if (format < 9) rest.songs = list(rest, 'songs').map((s) => withKey(s, 'draft', null));
   if (format < 7) {
