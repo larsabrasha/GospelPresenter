@@ -1,6 +1,6 @@
 # A synthetic Sunday
 
-The first step built: the pastor and the music leader on the demo (Lars, 2026-12-20); the rest planned. Agents play the people of a church on the built app. Each is given a goal in
+The first step built: all five people on the demo (Lars, 2026-12-20); the desktop host's hand-over planned. Agents play the people of a church on the built app. Each is given a goal in
 its own words, never the steps or the buttons' names, and says before every step what it looks for and where it
 expects to find it. The run notes where they hesitate, go back, guess wrong or give up.
 
@@ -81,13 +81,19 @@ those apart, and an action can name one by its title, as a sighted person would 
 used: it would need fetching, and the script could not have kept its browser.
 
 The people (`scripts/synthetic/people.mjs`) hold the persona, the goal, the budget, a guess at the shortest way, and
-the check: for the pastor, the events and presentations the start page lists before and after, and on the new
-presentation each part of the goal. Reports (`scripts/synthetic/report.mjs`) go to synthetic-runs/, which git
+the check: for the pastor and the visitor, the events and presentations the start page lists before and after, and
+on the new presentation each part of the goal; for the music leader and the newcomer, today's presentation read
+again. A person may also watch: after each action the script reads what it led to and keeps it on the step, so the
+check sees the order things happened in, which the end state cannot show: the volunteer's output window (its
+slide's text, its overlay, whether it is black, the slide's kind), the newcomer's screen (whether the second song's
+words were on it, and whether only in the song editor's fields). A scripted run of the volunteer's slip passes all
+seven of its parts; an untouched demo passes none. Reports (`scripts/synthetic/report.mjs`) go to synthetic-runs/, which git
 ignores: per run report.md, log.json, the transcript and the screenshots, and over the runs summary.md.
 
 The model: Sonnet by default, about 0.30 USD and one to two minutes a run of the pastor at the API's prices (as
 `claude` reports it; on a subscription it is the plan's quota); Haiku about 0.02 USD, good for trying the script.
-Whether the smallest plays the newcomer better is not tried.
+Whether the smallest plays the newcomer better is not tried. The visitor runs in a context in English (`en-GB`), so
+the demo is the English one, and thinks in English.
 
 ## What can go wrong
 
@@ -133,6 +139,24 @@ Gud moved first, its second verse left out for today, Den blomstertid nu kommer 
   it is kept on the song, not only today. In the first round two of three did not dare, as Redigera changes the song
   for every service.
 - Lägg till put the new song after the item last touched, not last: five of six had to move it or add it again.
+
+The other three, the same day, three runs of Sonnet each, about 0.13 USD a run of the newcomer, 0.22 of the
+volunteer and 0.27 of the visitor:
+
+- The volunteer at the computer (today's service from a slip of six steps, the output window watched) did all six,
+  three of three, in 17 actions against a guessed 16. All three first pressed the button "Utgångsfönster Dra det till skärmen
+  som ska visa" twice, which opened nothing they could see; the window came with the checkbox Utgångsfönster. None could see the output window, so they trusted the preview,
+  and two were unsure whether the screen was still black once the next song was picked: nothing said black was on
+  until a slide was pressed. Since then the live picture shows Släck's symbol and "Välj något att visa" while black, and Start begins black as Släck
+  leaves it (spec 04, LIVE-R5); not run again yet. All three switched the Kollekt overlay off after the song, unasked.
+- The newcomer on a phone (who preaches today, the second song's words read, nothing changed) did it in four
+  actions, three of three. Each pressed the song in the running order first and got only a ticked row, then found the
+  words by unfolding the song in the presentation. In the Haiku trial the words were read in the song's editor
+  (Redigera), the one place a careful person should not be; the check now counts that apart.
+- The visitor in English planned the Sunday as the pastor did, 7 of 8, three of three, the slideshow missing as for
+  the pastor. All three found the reading labelled "Johannes 3:16" in English, the World English Bible's English
+  text under it: the Bible picker's button and the item name the book in Swedish (checked by script on the English
+  demo, not yet followed into the code). The song dialog staying open was remarked again, as by the pastor.
 
 What the step showed about the method: three runs of one model on one goal are nearly one run (all three of the
 second round took 25 actions, the same way), so variety has to come from other people and other models. The agents

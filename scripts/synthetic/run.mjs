@@ -3,7 +3,7 @@
 // browser on the demo (browser-tools.mjs), on the person's Claude Code sign-in; nothing else of the machine.
 //
 //   pnpm synthetic                       the pastor, three runs side by side
-//   pnpm synthetic -- --person music     the music leader on a phone
+//   pnpm synthetic -- --person music     the music leader on a phone; also volunteer, newcomer, visitor
 //   pnpm synthetic -- --runs 1 --model haiku --budget 20
 //
 // Reports go to synthetic-runs/ (git ignores it). Run only when Lars asks: each run spends tokens.
@@ -44,7 +44,7 @@ const SYSTEM = `You are playing a person who uses a web app for the first time, 
 
 Who you are: ${person.persona}
 
-Act as that person would. Before each action, write in looking_for what you are trying to find or do, and in expecting what you think will happen, in Swedish as the person would think it. From your second action on, say in last_step_as_expected whether your previous action did what you expected, and if it did not, in surprise what happened instead. Answer false for anything that differed from what you expected, small things too: a dialog that stayed open, an item that landed elsewhere, a word that meant something else. These answers are the test's result, so be honest about doubt and mistakes.
+Act as that person would. Before each action, write in looking_for what you are trying to find or do, and in expecting what you think will happen, in ${person.language ?? 'Swedish'} as the person would think it. From your second action on, say in last_step_as_expected whether your previous action did what you expected, and if it did not, in surprise what happened instead. Answer false for anything that differed from what you expected, small things too: a dialog that stayed open, an item that landed elsewhere, a word that meant something else. These answers are the test's result, so be honest about doubt and mistakes.
 
 You have at most ${budget} actions (look is free). When you have reached the goal, or when this person would give up, call report once and stop.`;
 
@@ -113,13 +113,13 @@ async function oneRun(browser, base, out, run) {
   const was = await before(page, base);
 
   const log = [];
-  const tools = await serveBrowser({ context, dir, budget, log });
+  const tools = await serveBrowser({ context, dir, budget, log, watch: person.watch });
   const started = Date.now();
   const result = await agent(tools.url, dir);
   const seconds = (Date.now() - started) / 1000;
   await tools.close();
 
-  const check = await person.check(context.pages()[0], base, was).catch((e) => ({ presentation: null, criteria: [{ what: `Kontrollen gick inte: ${e.message.split('\n')[0]}`, ok: false }] }));
+  const check = await person.check(context.pages()[0], base, was, log).catch((e) => ({ presentation: null, criteria: [{ what: `Kontrollen gick inte: ${e.message.split('\n')[0]}`, ok: false }] }));
   await writeFile(join(dir, 'log.json'), JSON.stringify(log, null, 2));
   await writeFile(join(dir, 'report.md'), runReport({ person, budget, run, log, check, result, seconds }));
   await context.close();

@@ -44,7 +44,9 @@ growing with its box), whether Ordna gets the angle as a number, and whether a t
 An item in a running order, and a single slide of it (a song's verse, a Bible text's page, a picture), given a
 background of its own, and another theme than the presentation's. Today the theme is the presentation's alone
 (`theme_id` on presentations, chosen in its details, docs/themes.md), each kind's background from it; a slideshow's
-page sets its own background already (docs/custom-slides.md). Not decided: whether a background of its own is a
+page sets its own background already (docs/custom-slides.md). Lars hesitates over the background (2026-12-20): it
+must not make the app complicated, and a slideshow of one's own already lets every slide be changed in every way, so
+it may be left out or kept to choosing a theme. Not decided: whether a background of its own is a
 colour and a picture as a theme's (a picture from the media library), or only a theme chosen; whether a slide's
 choice is kept on the item's arrangement or apart from it, and what becomes of it when the arrangement or the song
 changes; whether it is the presentation's alone or follows the song into the next one; and how the running order and

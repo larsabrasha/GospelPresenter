@@ -12,10 +12,10 @@ const TREE_LIMIT = 15_000;
 const BACK = /^(tillbaka|stäng|avbryt|back|close|cancel)\b/i;
 
 const thinking = {
-  looking_for: { type: 'string', description: 'What you are trying to find or do now, in your own words (Swedish).' },
-  expecting: { type: 'string', description: 'What you think will happen when you do this (Swedish).' },
+  looking_for: { type: 'string', description: 'What you are trying to find or do now, in your own words, in the language of the person you play.' },
+  expecting: { type: 'string', description: 'What you think will happen when you do this, in the language of the person you play.' },
   last_step_as_expected: { type: 'boolean', description: 'Did your previous action do what you expected? Leave out on your first action.' },
-  surprise: { type: 'string', description: 'If your previous action did not do what you expected: what happened instead (Swedish).' },
+  surprise: { type: 'string', description: 'If your previous action did not do what you expected: what happened instead, in the language of the person you play.' },
 };
 const target = {
   role: { type: 'string', description: 'The element\'s role as the tree shows it: button, link, textbox, menuitem, checkbox, switch, tab, combobox, option…' },
@@ -52,8 +52,8 @@ const TOOLS = [
       type: 'object',
       properties: {
         outcome: { type: 'string', enum: ['done', 'gave_up'] },
-        where: { type: 'string', description: 'Where you are in the app now, in your words (Swedish).' },
-        note: { type: 'string', description: 'What you would tell a colleague about how it went (Swedish).' },
+        where: { type: 'string', description: 'Where you are in the app now, in your words, in the language of the person you play.' },
+        note: { type: 'string', description: 'What you would tell a colleague about how it went, in the language of the person you play.' },
       },
       required: ['outcome', 'where'],
     },
@@ -62,9 +62,10 @@ const TOOLS = [
 
 /**
  * Starts the MCP server over `context`'s pages. `log` collects every step; `budget` is the most actions allowed.
- * Returns its URL and a close function.
+ * `watch`, when given, reads what the person's actions led to (an output window's picture, say) after each action,
+ * kept on the step as `seen` for the check. Returns its URL and a close function.
  */
-export async function serveBrowser({ context, dir, budget, log }) {
+export async function serveBrowser({ context, dir, budget, log, watch }) {
   let current = context.pages()[0];
   let actions = 0;
   let shot = 0;
@@ -182,6 +183,7 @@ export async function serveBrowser({ context, dir, budget, log }) {
       return [{ type: 'text', text: `That did not work: ${step.error}` }];
     }
     await settle();
+    if (watch) step.seen = await watch(context).catch((e) => ({ error: e.message.split('\n')[0] }));
     return [{ type: 'text', text: `Done. Windows:\n${windows()}\n\nThis window (${path()}):\n${await tree()}` }];
   }
 
