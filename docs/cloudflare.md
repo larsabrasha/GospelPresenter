@@ -216,8 +216,9 @@ provider Amazon S3, those two keys, endpoint URL `https://<account-id>.r2.cloudf
 COPY, that credential, bucket `gp-app-backups`, folder `/`, a dataset of its own as the destination, once a day. COPY,
 never SYNC: SYNC deletes on the NAS what is gone from the bucket, so an emptied bucket would empty the copy too (the
 old app's mirror had that fault, 5075c667). R2 charges nothing for the traffic out; the reads are Class B operations,
-within the free 10 million a month. To restore from the NAS, the folder goes back into a bucket (rclone copy, or a new
-bucket bound as `BACKUPS` for `pnpm backup:zip`), which reads only from R2.
+within the free 10 million a month. To restore from the NAS, with no Cloudflare: `pnpm backup:zip
+-- --dir <the copied folder> --org <id>` makes the same zip from the folder, its nights the files in it rather than
+the index (2026-12-19: byte for byte the zip `--config` made of prod's newest night).
 
 **Thinning the copy (2026-12-19).** COPY keeps every night it ever pulled, about 1.4 MB a day today. So
 `apps/server/backup-thin-nas.py` thins it as Time Machine does (Lars, 2026-12-19): within a year what

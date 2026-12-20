@@ -2,8 +2,11 @@
 // reads (docs/cloudflare.md, "Backups"). Fetched with wrangler, so `wrangler login` first. From the repository's root:
 //   pnpm backup:zip -- --config apps/server/wrangler.app.toml --org <id>                 # lists the nights, makes the newest
 //   pnpm backup:zip -- --config apps/server/wrangler.app.toml --org <id> --night 2026-11-25 --out kyrkan.zip
+// Or from a copy of the bucket in a folder, as the NAS keeps it (docs/cloudflare.md, "A copy off Cloudflare"), with no
+// Cloudflare: its nights are the files in it, as a thinned copy's index names other nights than it has.
+//   pnpm backup:zip -- --dir /Volumes/Data/gp-backups --org <id>
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -11,13 +14,13 @@ import { LEGACY_ENTRIES } from '../packages/core/src/legacy.ts';
 import { makeZip } from '../packages/core/src/zip.ts';
 
 // pnpm passes on the `--` that ends its own options.
-const { values: a } = parseArgs({ args: process.argv.slice(2).filter((x) => x !== '--'), options: { config: { type: 'string' }, org: { type: 'string' }, night: { type: 'string' }, out: { type: 'string' } } });
-if (!a.config || !a.org) {
-  console.error('usage: pnpm backup:zip -- --config apps/server/wrangler.<env>.toml --org <id> [--night YYYY-MM-DD] [--out file.zip]');
+const { values: a } = parseArgs({ args: process.argv.slice(2).filter((x) => x !== '--'), options: { config: { type: 'string' }, dir: { type: 'string' }, org: { type: 'string' }, night: { type: 'string' }, out: { type: 'string' } } });
+if (!(a.config || a.dir) || !a.org) {
+  console.error('usage: pnpm backup:zip -- (--config apps/server/wrangler.<env>.toml | --dir <copy of the bucket>) --org <id> [--night YYYY-MM-DD] [--out file.zip]');
   process.exit(2);
 }
 // The bucket bound as BACKUPS in that config.
-const bucket = /binding\s*=\s*"BACKUPS"\s*\n\s*bucket_name\s*=\s*"([^"]+)"/.exec(readFileSync(a.config, 'utf8'))?.[1];
+const bucket = a.dir ?? /binding\s*=\s*"BACKUPS"\s*\n\s*bucket_name\s*=\s*"([^"]+)"/.exec(readFileSync(a.config, 'utf8'))?.[1];
 if (!bucket) {
   console.error(`${a.config} binds no BACKUPS bucket`);
   process.exit(2);
@@ -26,6 +29,7 @@ if (!bucket) {
 const work = mkdtempSync(join(tmpdir(), 'gp-backup-zip-'));
 /** An object of the bucket, or null if it is not there. */
 function fetchObject(key) {
+  if (a.dir) return existsSync(join(a.dir, key)) ? readFileSync(join(a.dir, key)) : null;
   const file = join(work, 'object');
   try {
     execFileSync('npx', ['wrangler', 'r2', 'object', 'get', `${bucket}/${key}`, '--file', file, '--remote'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -39,9 +43,10 @@ function fetchObject(key) {
 
 try {
   const at = `orgs/${a.org}/`;
-  const index = fetchObject(`${at}index.json`);
-  if (!index) throw new Error(`no backups of organisation ${a.org} in ${bucket}`);
-  const nights = Object.keys(JSON.parse(index.toString()).nights).toSorted();
+  const nightsDir = a.dir && join(a.dir, at, 'nights');
+  const index = a.dir ? null : fetchObject(`${at}index.json`);
+  if (nightsDir ? !existsSync(nightsDir) : !index) throw new Error(`no backups of organisation ${a.org} in ${bucket}`);
+  const nights = (nightsDir ? readdirSync(nightsDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : Object.keys(JSON.parse(index.toString()).nights)).toSorted();
   console.log(`Nights: ${nights.join(', ')}`);
   const day = a.night ?? nights.at(-1);
   const night = fetchObject(`${at}nights/${day}.json`);
