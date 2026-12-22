@@ -27,7 +27,9 @@
             <span class="text-sky-500 font-bold">Gospel</span>
             <span class="text-sky-400">Presenter</span>
           </div>
-          <span class="bg-beta text-white rounded-full text-xs px-2 sm:px-3 py-1 mr-3">Beta</span>
+          <!-- White words on orange-700 here and on sky-700 on the buttons below: the first of their steps that reads at
+               the 4.5:1 small words need (WCAG AA); orange-500 read at 2.9:1, sky-500 at 2.7:1 (Lighthouse, 2026-12-22). -->
+          <span class="bg-orange-700 text-white rounded-full text-xs px-2 sm:px-3 py-1 mr-3">Beta</span>
         </div>
 
         <div class="flex items-center gap-4">
@@ -54,7 +56,7 @@
         <p class="text-center text-xl/8 sm:text-2xl/9 font-medium text-balance text-slate-600 dark:text-slate-400 max-w-3xl mx-auto">{{subline}}</p>
 
         <div class="mx-auto pt-12 pb-12">
-          <a href="#get-started" class="inline-block bg-action rounded-full px-8 py-3 text-lg text-white font-semibold hover:bg-sky-700">{{openApp}}</a>
+          <a href="#get-started" class="inline-block bg-sky-700 rounded-full px-8 py-3 text-lg text-white font-semibold hover:bg-sky-800">{{openApp}}</a>
         </div>
 
         <!-- The hero (src/hero.js): the slide on the big screen at the back, the computer that presents it in front and the
@@ -439,7 +441,7 @@
             <h3 class="text-xl font-bold text-neutral-800 dark:text-neutral-100 pb-2">{{downloadTitle}}</h3>
             <p class="text-slate-600 dark:text-slate-400">{{downloadIntro}}</p>
             <div class="pt-8">
-              <a id="download-primary" href="https://github.com/larsabrasha/GospelPresenter/releases" class="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 font-bold text-white bg-action hover:bg-sky-700">
+              <a id="download-primary" href="https://github.com/larsabrasha/GospelPresenter/releases" class="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 font-bold text-white bg-sky-700 hover:bg-sky-800">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/>
                 </svg>
