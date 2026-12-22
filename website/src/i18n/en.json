@@ -1,5 +1,6 @@
 {
   "title": "Gospel Presenter",
+  "description": "Gospel Presenter puts songs, Bible texts and slideshows on the big screen in the service, from a computer or just a phone. Free and open source.",
   "headline": "The service on the big screen.",
   "subline": "Songs, Bible texts and slideshows, from a computer or just a phone. Free and open source.",
   "openApp": "Get started",
@@ -94,6 +95,7 @@
   "home_href": "/",
   "all_back": "Back to the front page",
   "all_page_title": "All features – Gospel Presenter",
+  "all_description": "Everything Gospel Presenter does: songs, Bible texts and slideshows on the big screen, control from a phone, planning services and printouts. Free and open source.",
   "all_present_title": "Present",
   "all_present_desc": "What shows on the screen during the service.",
   "all_present_1_t": "Live",

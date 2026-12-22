@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="{{description}}" />
     <link href="/src/style.css" rel="stylesheet" />
     <title>{{title}}</title>
     <!-- hreflang for SEO -->
@@ -12,9 +13,7 @@
     <link rel="alternate" hreflang="x-default" href="https://gospelpresenter.com/" />
   </head>
   <body>
-    <div class="min-h-dvh animated-bg">
-      <div class="blob-3"></div>
-      <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-colors duration-300">
+    <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-colors duration-300">
         <div class="flex items-center justify-between mx-auto max-w-5xl p-3">
         <div class="flex items-center space-x-1">
           <div class="text-sky-500 w-8">
@@ -39,11 +38,15 @@
             <a href="/sv/" data-lang="sv" class="hover:text-sky-500 transition-colors">SV</a>
           </div>
           <a href="https://github.com/larsabrasha/GospelPresenter">
-            <img src="/github-mark.svg" class="w-6 dark:invert" />
+            <img src="/github-mark.svg" alt="GitHub" width="24" height="24" class="w-6 dark:invert" />
           </a>
         </div>
         </div>
-      </nav>
+    </nav>
+    <!-- The content in <main>, the bar before it, so a screen reader or an agent finds where the page begins. -->
+    <main>
+    <div class="min-h-dvh animated-bg">
+      <div class="blob-3"></div>
 
       <div class="relative z-10 max-w-5xl mx-auto flex flex-col px-5 py-3 sm:px-3">
         <!-- The name only in the bar above; here what the program does (Lars, 2026-12-19: the name twice on one screen). -->
@@ -64,10 +67,12 @@
         <div role="img" aria-label="{{hero_alt}}" class="relative w-full max-w-5xl mx-auto aspect-[16/12] mt-4 mb-10 sm:mb-24">
           <!-- The floor's shadow under the three -->
           <div class="absolute inset-x-[14%] -bottom-[2%] h-[7%] rounded-[50%] bg-black/25 dark:bg-black blur-2xl"></div>
-          <!-- The big screen -->
+          <!-- The big screen; its first frame in the HTML, fetched first, as the largest picture on the first screen (the
+               build swaps in the page's language, vite.config.js). Each picture's sizes say how wide it is shown, for the
+               srcset src/hero.js sets. -->
           <div class="absolute left-[4%] top-0 w-[92%] rounded-[1%/1.8%] bg-neutral-900 p-[0.5%] shadow-2xl ring-1 ring-black/10 dark:ring-white/15">
             <div class="relative overflow-hidden rounded-[0.4%/0.7%] bg-black">
-              <img data-hero="screen" data-frame="1" alt="" class="block w-full aspect-video" />
+              <img data-hero="screen" data-frame="1" src="/src/screenshots/screen_en.webp" fetchpriority="high" alt="" class="block w-full aspect-video" />
               <img data-hero="screen" data-frame="2" alt="" class="absolute inset-0 size-full aspect-video invisible" />
               <img data-hero="screen" data-frame="3" alt="" class="absolute inset-0 size-full aspect-video invisible" />
             </div>
@@ -80,9 +85,9 @@
               <span class="absolute left-1/2 top-[0.75%] w-[0.6%] aspect-square -translate-x-1/2 rounded-full bg-neutral-800"></span>
               <div class="relative overflow-hidden rounded-t-[1.8%_2.9%] bg-black">
                 <div class="relative">
-              <img data-hero="laptop" data-frame="1" alt="" class="block w-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900" />
-              <img data-hero="laptop" data-frame="2" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
-              <img data-hero="laptop" data-frame="3" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
+              <img sizes="(min-width: 1024px) 430px, 42vw" data-hero="laptop" data-frame="1" alt="" class="block w-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900" />
+              <img sizes="(min-width: 1024px) 430px, 42vw" data-hero="laptop" data-frame="2" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
+              <img sizes="(min-width: 1024px) 430px, 42vw" data-hero="laptop" data-frame="3" alt="" class="absolute inset-0 size-full aspect-[16/10] bg-neutral-100 dark:bg-neutral-900 invisible" />
                 </div>
                 <!-- The glass's reflection -->
                 <div class="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent via-40% to-transparent pointer-events-none"></div>
@@ -116,9 +121,9 @@
                 </svg>
               </div>
                 <div class="relative aspect-[390/763]">
-              <img data-hero="phone" data-frame="1" alt="" class="absolute inset-0 size-full object-cover object-top" />
-              <img data-hero="phone" data-frame="2" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
-              <img data-hero="phone" data-frame="3" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
+              <img sizes="(min-width: 1024px) 120px, 12vw" data-hero="phone" data-frame="1" alt="" class="absolute inset-0 size-full object-cover object-top" />
+              <img sizes="(min-width: 1024px) 120px, 12vw" data-hero="phone" data-frame="2" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
+              <img sizes="(min-width: 1024px) 120px, 12vw" data-hero="phone" data-frame="3" alt="" class="absolute inset-0 size-full object-cover object-top invisible" />
                 </div>
                 <!-- The home indicator's strip, under the app as iOS keeps it (the app's buttons above it, not cut) -->
                 <div class="relative aspect-[390/34]">
@@ -142,7 +147,7 @@
             <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_presentation_title}}</h2>
             <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_presentation_desc}}</p>
           </div>
-          <img data-shot="presentation" alt="{{shot_presentation_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25" />
+          <img sizes="(min-width: 1024px) 580px, 100vw" width="1440" height="900" data-shot="presentation" alt="{{shot_presentation_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25" />
         </div>
         <!-- Each selling point its picture (Lars, 2026-12-19). Sync: the same reading open on a computer and a phone. -->
         <div class="grid lg:grid-cols-[1.6fr_1fr] gap-8 lg:gap-14 items-center py-12 lg:py-24">
@@ -151,12 +156,12 @@
             <p class="text-lg text-slate-600 dark:text-slate-400">{{sync_desc}}</p>
           </div>
           <div role="img" aria-label="{{sync_title}}" class="relative lg:order-1 pb-[8%] pr-[6%]">
-            <img data-shot="reading" alt="" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25" />
+            <img sizes="(min-width: 1024px) 580px, 100vw" width="1440" height="900" data-shot="reading" alt="" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25" />
             <div class="absolute right-0 bottom-0 w-[22%]">
               <div class="rounded-[14%/6.5%] bg-black p-[3%] shadow-2xl ring-[1.5px] ring-neutral-400 dark:ring-neutral-500">
                 <div class="relative overflow-hidden rounded-[11%/5%] bg-neutral-100 dark:bg-black">
                   <div class="relative aspect-[390/47]"><span class="absolute left-1/2 top-[30%] h-[40%] w-[32%] -translate-x-1/2 rounded-full bg-black"></span></div>
-                  <img data-phone="reading" alt="" class="block w-full aspect-[390/763] object-cover object-top" />
+                  <img sizes="(min-width: 1024px) 130px, 22vw" data-phone="reading" alt="" class="block w-full aspect-[390/763] object-cover object-top" />
                   <div class="relative aspect-[390/34]"><span class="absolute left-1/2 top-[42%] h-[15%] w-[35%] -translate-x-1/2 rounded-full bg-neutral-900 dark:bg-white"></span></div>
                 </div>
               </div>
@@ -174,7 +179,7 @@
               <div class="rounded-[14%/6.5%] bg-black p-[3%] shadow-2xl ring-[1.5px] ring-neutral-400 dark:ring-neutral-500">
                 <div class="relative overflow-hidden rounded-[11%/5%] bg-neutral-100 dark:bg-black">
                   <div class="relative aspect-[390/47]"><span class="absolute left-1/2 top-[30%] h-[40%] w-[32%] -translate-x-1/2 rounded-full bg-black"></span></div>
-                  <img data-phone="offline" alt="" class="block w-full aspect-[390/763] object-cover object-top" />
+                  <img sizes="(min-width: 1024px) 175px, 38vw" data-phone="offline" alt="" class="block w-full aspect-[390/763] object-cover object-top" />
                   <div class="relative aspect-[390/34]"><span class="absolute left-1/2 top-[42%] h-[15%] w-[35%] -translate-x-1/2 rounded-full bg-neutral-900 dark:bg-white"></span></div>
                 </div>
               </div>
@@ -186,21 +191,21 @@
             <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_addSong_title}}</h2>
             <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_addSong_desc}}</p>
           </div>
-          <img data-shot="add-song" alt="{{shot_addSong_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25 lg:order-1" />
+          <img sizes="(min-width: 1024px) 580px, 100vw" width="1440" height="900" data-shot="add-song" alt="{{shot_addSong_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25 lg:order-1" />
         </div>
         <div class="grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-14 items-center py-12 lg:py-24">
           <div>
             <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_event_title}}</h2>
             <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_event_desc}}</p>
           </div>
-          <img data-shot="event" alt="{{shot_event_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25" />
+          <img sizes="(min-width: 1024px) 580px, 100vw" width="1440" height="900" data-shot="event" alt="{{shot_event_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25" />
         </div>
         <div class="grid lg:grid-cols-[1.6fr_1fr] gap-8 lg:gap-14 items-center py-12 lg:py-24">
           <div class="lg:order-2">
             <h2 class="text-3xl font-bold text-neutral-800 dark:text-neutral-100 pb-3">{{shot_print_title}}</h2>
             <p class="text-lg text-slate-600 dark:text-slate-400">{{shot_print_desc}}</p>
           </div>
-          <img data-shot="print" alt="{{shot_print_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25 lg:order-1" />
+          <img sizes="(min-width: 1024px) 580px, 100vw" width="1440" height="900" data-shot="print" alt="{{shot_print_title}}" class="w-full rounded-md shadow-xl outline outline-[0.5px] outline-black/5 dark:outline-1 dark:outline-white/25 lg:order-1" />
         </div>
         <!-- Why it was made and how carefully: a selling point, but said as a thought, not shown (Lars, 2026-12-19: no
              picture, standing out, as Jony Ive would say it). Large, quiet, centred, with room around it. -->
@@ -494,6 +499,7 @@
         </svg>
       </div>
     </div>
+    </main>
 
     <script type="module" src="/src/main.js"></script>
   </body>
