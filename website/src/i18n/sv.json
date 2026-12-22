@@ -1,5 +1,6 @@
 {
   "title": "Gospel Presenter",
+  "description": "Gospel Presenter visar sånger, bibeltexter och bildspel på storbild i gudstjänsten, från datorn eller bara mobilen. Gratis och öppen källkod.",
   "headline": "Gudstjänsten på storbild.",
   "subline": "Sånger, bibeltexter och bildspel, från datorn eller bara mobilen. Gratis och öppen källkod.",
   "openApp": "Kom igång",
@@ -94,6 +95,7 @@
   "home_href": "/sv/",
   "all_back": "Tillbaka till startsidan",
   "all_page_title": "Alla funktioner – Gospel Presenter",
+  "all_description": "Allt Gospel Presenter kan: sånger, bibeltexter och bildspel på storbild, styrning från mobilen, planering av gudstjänster och utskrifter. Gratis och öppen källkod.",
   "all_present_title": "Visa",
   "all_present_desc": "Det som syns på skärmen under gudstjänsten.",
   "all_present_1_t": "Livevisning",

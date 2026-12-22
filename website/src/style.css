@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Colours with white words on them, each the lightest of its hue that reads at the 4.5:1 small words need (WCAG AA;
+   Lighthouse, 2026-12-22). A button's blue: sky-500's white reads at 2.7:1, sky-600's at 4.0:1, this, between sky-600
+   and sky-700, at 4.6:1. The Beta badge's orange: orange-500's at 2.9:1, orange-600's at 3.6:1, this, between
+   orange-600 and orange-700, at 4.65:1. */
+@theme {
+  --color-action: #007ac2;
+  --color-beta: #d73b00;
+}
+
 @keyframes blob-1 {
   0%,
   100% {
