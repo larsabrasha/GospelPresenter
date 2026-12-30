@@ -101,7 +101,7 @@ jobs:
       # Stays on 4 until 6 is tried on Windows, also when Dependabot proposes it: with pnpm 12, 6 can leave a pnpm.cmd
       # there that does not start (github.com/pnpm/action-setup/issues/291, open 2026-12-30). The steps' bash does not
       # use that file, but release.mjs starts pnpm through cmd.exe, which does. No pull request runs this workflow.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.json
       - uses: actions/setup-node@v7
