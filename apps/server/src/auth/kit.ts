@@ -3,11 +3,13 @@
 // dependencies (throttling, sessions, callers, and starting a sign-in).
 import type { Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
-import { ACCOUNT_LIMITS, can, type AuthError, type PasskeyOptions, type Permission, type SignInResponse } from '@gp/core';
+import { ACCOUNT_LIMITS, can, safeError, type AuthError, type PasskeyOptions, type Permission, type SignInResponse } from '@gp/core';
 import { newSecret } from '../crypto.ts';
 import { LOGIN_FLOW, PASSKEY_FLOW, type Accounts, tooManyAttempts } from '../global/index.ts';
 import type { GoogleOidc } from '../google.ts';
 import type { MailConfig } from '../mail.ts';
+import { inOrg } from '../server-error.ts';
+import type { Log } from '../server-log.ts';
 import type { Passkeys } from '../webauthn.ts';
 import { authenticate, type Caller } from './caller.ts';
 import { signInFailed } from './pages.ts';
@@ -39,7 +41,7 @@ export interface AuthDeps {
   pairing?: Pairing;
   debug?: boolean;
   /** Why a sign-in was refused, for the server's log only (spec 01: the user sees one generic error). */
-  log?: (event: Record<string, unknown>) => void;
+  log?: Log;
 }
 
 /** A Zod schema, as far as this file needs one (the server does not depend on Zod itself). */
@@ -84,6 +86,7 @@ export function authKit(deps: AuthDeps) {
     async (c: Context): Promise<Response> => {
       const caller = await authenticate(c.req.raw, accounts);
       if (caller instanceof Response) return caller;
+      inOrg(c, caller.orgId);
       if (permission && !can(caller.ctx.role, permission)) return fail(c, 403, 'forbidden');
       return fn(c, caller);
     };
@@ -175,7 +178,7 @@ export function authKit(deps: AuthDeps) {
    * does not tell whether the address has an account.
    */
   const inBackground = (c: Context, work: () => Promise<void>) => {
-    const p = work().catch((e: unknown) => log({ event: 'background-failed', reason: String(e) }));
+    const p = work().catch((e: unknown) => log({ event: 'background-failed', ...safeError(e) }));
     try {
       c.executionCtx.waitUntil(p);
     } catch {

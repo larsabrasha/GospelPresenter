@@ -2,7 +2,7 @@
 // may do to someone else's account (docs/accounts-and-roles.md): their name and address, their logins, and a link
 // that replaces their logins (on a desktop host also an Admin, for someone whose only membership is the host's).
 import type { Context, Hono } from 'hono';
-import { accountRefusal, createUserRequest, mailInviteRequest, removeUserRefusal, roleChangeRefusal, updateUserRequest } from '@gp/core';
+import { accountRefusal, createUserRequest, mailInviteRequest, removeUserRefusal, roleChangeRefusal, safeError, updateUserRequest } from '@gp/core';
 import type { Caller } from './caller.ts';
 import { inviteLink, inviteMail } from '../mail.ts';
 import { body, fail, type AuthKit } from './kit.ts';
@@ -142,7 +142,7 @@ export function userRoutes(app: Hono, kit: AuthKit) {
       try {
         await mail.mailer.send(inviteMail('reset', { to: user.email, name: user.name, orgName: me?.orgName ?? '', link: inviteLink(mail.appUrl, token) }, (await body(c, mailInviteRequest))?.language));
       } catch (e) {
-        log({ event: 'mail-failed', reason: String(e) });
+        log({ event: 'mail-failed', orgId: caller.orgId, ...safeError(e) });
         return fail(c, 503, 'mail-failed');
       }
       return c.json({ inviteToken: token });

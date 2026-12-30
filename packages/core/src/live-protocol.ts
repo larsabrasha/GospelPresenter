@@ -276,9 +276,12 @@ export const STREAM_PING_MS = 15_000;
  */
 export const STREAM_SILENT_MS = 3 * STREAM_PING_MS;
 
+/** The longest an owner says it was away: a day. */
+export const LIVE_AWAY_MAX_MS = 24 * 60 * 60_000;
 
 export const liveClientMessageSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('own'), state: liveOwnStateSchema }),
+  /** `awayMs`: with the first report after a break, how long this device was without the server, for its log; one out of bounds is left out, never a report refused. */
+  z.object({ type: z.literal('own'), state: liveOwnStateSchema, awayMs: z.number().int().min(0).max(LIVE_AWAY_MAX_MS).optional().catch(undefined) }),
   /** The owner stops; or anyone ends a session whose owner is gone (LIVE-R50). */
   z.object({ type: z.literal('end'), sessionId: id }),
   z.object({ type: z.literal('set'), sessionId: id, change: liveChangeSchema }),

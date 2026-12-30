@@ -25,7 +25,7 @@ export function reportRoutes(app: Hono, kit: AuthKit) {
       const id = crypto.randomUUID();
       const reporter = { userId: me.userId, userName: me.name, userEmail: me.email, role: me.role, orgId: me.orgId, orgName: me.orgName };
       await accounts.bugReports.add({ ...a, id, createdAt: accounts.now(), reporter });
-      log({ event: 'bug-report', id, orgId: me.orgId, userId: me.userId });
+      log({ event: 'bug-report', id, orgId: me.orgId });
       return c.json({ id });
     }),
   );

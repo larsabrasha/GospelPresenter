@@ -21,7 +21,8 @@ opened (path only), a press on a button, link, menu row, tab or option (its name
 it), an app command (a key or the menu bar), a change saved (the mutator's name, never its arguments), what went live,
 and an error nothing caught. The same step again in a row counts up (`times`) rather than taking another place, so a
 field saved as it is typed in is one step. Mouse moves and keystrokes are not steps. Nothing is kept on disk or sent
-until a report is.
+until a report is. An error's step has its own text, as the user sees it before sending; the server's log gets only
+its code and place (docs/cloudflare.md, "Logs").
 
 **What is never sent**: what is typed in a field (only presses count, and `data-private` hides a part of a page from
 them), a search, the session or device token, an invite's token (the fragment is never read), a setup or pairing
@@ -49,6 +50,22 @@ read put a blue dot on the picture in the bar and a row in its menu, asked for (
 app starts and when it comes back into view, never on a timer (`apps/web/src/report/unread.ts`). An answer from the
 one who reported (`POST /api/my-reports/{id}/messages`) shows in Felrapporter as new answers, and opens a report
 marked done again.
+
+**Errors sent later (2026-12-30, issue 67).** An error nothing caught is sent to the server's log without anyone
+reporting it (docs/cloudflare.md, "Logs"). One that cannot be sent waits on the device (`apps/web/src/errorQueue.ts`,
+`gp.errorQueue` in localStorage), with whose it was, the organisation it happened in and when, and goes up to 30 seconds
+after the server is reached again, one at a time, with how old it is (`ageMs`). What could not be sent is tried again by
+itself too: after a minute or so, then twice as long each time and never more than three quarters of an hour, so a server
+in trouble is not asked more for it. It waits in the storage until the server has answered, so an app closed meanwhile
+loses nothing; one closed just as the answer was on its way sends it again, and so may two tabs over http, where the
+browser cannot let one of them do it alone (over https and in the desktop app it can). So the same line twice in the log
+may be one error. Ten at most, the oldest staying, and seven days. It stays when the network, the
+session, the limit of reports or the server was at fault, and is let go when the server refuses it otherwise, when another
+organisation is signed in to, and when the user signs out. When the server ended the session, "Logga in igen" in the
+strip under the bar keeps what waits: the same user in the same organisation sends it, and it is let go when it is anyone
+else who signs in. The user's id stays on the device, never sent with a report. What waits is already without the error's
+text. The demo keeps and sends nothing. Tested in `apps/web/test/errorQueue.test.ts` and
+`apps/desktop/e2e/client-errors.spec.ts`.
 
 **Only signed in.** Every route asks for a session; nothing takes a report without one. A church's own desktop host
 keeps its reports, for its own Superadmin, and sends nothing on (Lars, 2026-11-05: first "Vidare till molnet", then

@@ -239,15 +239,93 @@ a calendar app fetches a feed every hour or so. Without the binding (Node, a con
 The binding counts per Cloudflare location and roughly, which is enough here. Tested in
 `apps/server/test/watch.test.ts` and `calendar-feeds.test.ts` (local workerd).
 
-**Logs (2026-11-04).** The Worker writes its events as JSON lines (`console.warn`; on Node, stderr): a refused
-sign-in (`passkey-refused`), an error a client caught nothing for (`client-error`), and since 2026-11-09 one the server
-caught nothing for (`server-error`, its method and path; `apps/server/src/server-error.ts`). The path's secret is
-written as `*` (`maskedPath`, since 2026-12-05): a calendar feed's file, a play token, a temporary screen's id, a
-screen token and an output's code. `[observability] enabled`
-in every wrangler config keeps them in Workers Logs, searchable in the dashboard under the Worker's Observability,
-or followed live with `wrangler tail --config wrangler.apptest.toml`. A client error is sent by the app itself
-(`apps/web/src/clientErrors.ts`) when the yellow "Ett oväntat fel har inträffat." bar shows or a page crashes:
-`POST /api/client-errors` with the message, the stack, the page's path (never its query or fragment) and the build's
-commit, cut to `CLIENT_ERROR_LIMITS`; the server adds the organisation, the user, whether the device is paired and the
-browser, and stores nothing. Only a signed-in device sends (the route asks for a session), each message once and at
-most five in a page's life. Tested in `apps/server/test/client-errors.test.ts` and `apps/web/test/clientErrors.test.ts`.
+**Logs (2026-11-04, made again 2026-12-30, issue 67).** The server writes its events as lines of JSON (`console.warn`;
+on Node, stderr), each with `event` and, where there is one, `orgId`, the organisation's random id.
+
+| `event` | When | Fields besides |
+| --- | --- | --- |
+| `server-error` | an error nothing caught on the server (`apps/server/src/server-error.ts`), an MCP call's too | `method`, `path`, for MCP `rpc`; `error`, `code`, `at` |
+| `client-error` | an error a client caught nothing for | `message`, `stack`, `where`, `version`, `numbers`, `ageMs`, `paired`, `browser` |
+| `sync-stalled`, `sync-resumed` | a device's sync stood still too long, and works again (`packages/core/src/sync-stall.ts`) | as `client-error`; the cause in `message`, `minutes` and `pending` in `numbers` |
+| `migration-failed` | a database that would not open (`apps/server/src/migration-log.ts`): an organisation's (`scope` `org`) or the global one | `scope`, `from`, `to`, `error`, `code`, `at` |
+| `live-owner-lost` | the window or kiosk that shows a presentation lost its socket (`apps/server/src/live-owner-log.ts`) | `sessionId`, `kiosk`, `closeCode` |
+| `live-owner-back` | it reports again | `sessionId`, `kiosk`, `awayMs`, `by` |
+| `socket-failed`, `alarm-failed`, `hourly-failed`, `background-failed` | a socket's event, the organisation's timer, the hourly run or work after an answer failed | `error`, `code`, `at` |
+| `passkey-refused`, `google-refused` | a sign-in refused | `reason`, a code |
+| `mail-failed` | an e-mail that could not be sent | `error`, `code` (`mail-422`: Resend's status), `at` |
+| `bug-report` | someone sent a report (docs/bug-reports.md) | its id |
+| `backup`, `backup-made`, `backup-failed` | the nightly backup | counts; a failure's `error`, `code`, `at` |
+| `subscriptions`, `subscriptions-failed`, `subscription-unreadable` | the subscribed calendars' fetch | counts, `subscriptionId`; `error`, `code`, `at` |
+| `log-capped` | the cap was reached, and after it how many lines were left out | `of`, `code`, `path`, `at` or `rest`; `dropped` |
+
+*What an error says.* `error`, `code` and `at` come from `safeError` (`packages/core/src/safe-error.ts`): the error's
+name and a code, both picked from tables, and at most ten places as `file.js:line:column`. The error's own text is only
+looked at, never copied, since a text may quote what it was about. An error no table knows is `other`, with its place;
+one that comes often gets its own code in the table. The places are the built files'; `version` says which commit to
+build to read them.
+
+*What is never logged*: a name, an e-mail address, an IP address, a user's id, any content of an organisation, a
+token, a code or a secret address. A path keeps the words of the app's own addresses and has `*` for the rest
+(`maskedPath` on the server, `safePath` for a page), a browser is `Safari 27 iOS` (`safeBrowser`). An id a client chose
+(a live session's, a subscription's) is there only when it is a random one, `other` otherwise (`loggedId`). A device's
+report is trusted with nothing: a file is one of the build's (`BUILT` in `safe-error.ts`, held to the build by
+`apps/desktop/e2e/client-errors.spec.ts`), without its hash, or `other`; a version is seven characters of a commit; each
+count is a whole number no larger than what it counts can be; a time is told to the second.
+`apps/server/test/log-privacy.test.ts` makes the events happen with made-up personal details everywhere and looks for
+them in the lines; `packages/architecture/test/logging.test.ts` refuses an error's text in a log line.
+
+*The cap* (`cappedLog`, `apps/server/src/server-log.ts`): ten lines of a kind in ten minutes, a kind being an event of an
+organisation's with the same code, address or page, and first place in the code. The eleventh is a `log-capped` instead,
+and the first line after the ten minutes is followed by another, with how many were left out (`dropped`). An event has
+twenty kinds of its own in each organisation, and as many for its lines of none; past them the rest are counted together
+(`rest`). So no organisation, and nobody signed out, can fill the room of another's lines, or of another event's, up to a
+thousand pairs of event and organisation at once in a process; past them, those that come new to an event share one room.
+It counts in the process's memory, and Cloudflare may run several, so the real cap is a few times higher.
+
+*A migration that failed.* `from` is the version the database stands at and `to` the one this server makes: `from`
+above `to` is an older server on a newer database, below it a migration that was rolled back, the two alike something
+after the migration (the change triggers, the first labels), and null a database that cannot say. The organisation is
+not served meanwhile, and each request tries again; the error goes on with its code alone. Tested in
+`apps/server/test/migration-log.test.ts` on Node and in local workerd, where the count of the cap outlives an object
+whose constructor threw; whether Cloudflare keeps an isolate then as workerd does here is not shown. A device whose own
+database does not open sends a `client-error` as it shows "Appen startar inte" (`apps/desktop/e2e/client-errors.spec.ts`).
+
+*A presenting device that dropped.* The server often notices late, when a Wi-Fi died, so the device measures: `awayMs`
+is how long it was without the server, by its own clock (`by` `client`): from when the browser closed its socket, or, when
+it had heard nothing for 30 seconds by then, from the last it heard, as one that slept notices only as it wakes. When the
+server knew it lost for longer than that, or an older app measures nothing, it is the server's time (`by` `server`). It is
+no exact measure: from the last it heard it may be up to 20 seconds too long (a device pings that often), and from a
+socket the browser closed late as much as 30 too short. A device that begins to present while the server is away was never lost, and tells no time. A
+`live-owner-lost` with no `live-owner-back` after it did not come back, unless a `log-capped` of `live-owner` or
+`live-owner-back` in the same ten minutes says that lines were left out. `closeCode` 1001 is a page closed or loaded
+again, which is no fault; 1006 is a connection that broke. A server that restarts writes no `live-owner-lost`, but the device still tells its time. A free kiosk, which shows nothing, is
+not told. Ten lines a session in ten minutes, counted in the organisation's database since its object sleeps between
+slides, then `log-capped` as above, with the `sessionId`: once at the cap, and once with `dropped` after the first line
+when they are over (never, for a session that ended meanwhile). The lines are written after everything is sent to the
+outputs, and a failure there stops nothing.
+
+*A sync that stands still.* A signed-in device looks at its sync once a minute (`apps/web/src/syncWatch.ts`) and tells
+of a stop once: after 10 minutes when the server wants a newer app (`update-required`), when it is `offline`, when the
+server answers every sync with an error (`failing`) and when changes wait and nothing sends them (`waiting`), and after
+30 when one sync goes on and on (`busy`), as a large upload may take long. Only time awake counts: more than 3 minutes
+between two looks is a computer that slept. Signed out is no fault. One stop an hour and device at most, its tabs
+together; offline the line comes later, with its `ageMs`. `sync-resumed` is told by the page that told of the stop: one
+loaded again meanwhile, or closed, has forgotten it, so a `sync-stalled` with no `sync-resumed` after it may well be
+over. `failing` is read from the sync driver's `failedRuns`, the runs that
+failed since one last went all the way; what the user sees of the sync is as before. An older server writes these as
+`client-error` with the same `message`. A kiosk and a device signed out send neither these nor `client-error`.
+
+*Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
+the dashboard under the Worker's Observability. Cloudflare's own line for each request holds its whole address, so
+`[observability.logs] invocation_logs = false` turns it off. Whether Cloudflare also keeps a request's address with the
+lines the Worker writes itself is not settled: it is looked at in the test environment before a deploy
+(docs/security-review.md, 17). `wrangler tail` still shows each request's address and
+IP as it comes: read the kept logs to help someone, not `tail`.
+
+*A client's error* is sent by the app (`apps/web/src/clientErrors.ts`) when the yellow "Ett oväntat fel har inträffat."
+bar shows or a page crashes: `POST /api/client-errors` with the report already made of the same fixed words, and the
+build's commit, within `CLIENT_ERROR_LIMITS`. The server makes it safe once more (`safeReport`), since an older app
+sends the text as it is, and stores nothing. Only a signed-in device sends (the route asks for a session), each error
+once and at most five in a page's life. One made without the network is sent later (docs/bug-reports.md, "Errors sent
+later"): the log's time less `ageMs` is when it happened. Tested in `apps/server/test/client-errors.test.ts` and
+`apps/web/test/clientErrors.test.ts`.

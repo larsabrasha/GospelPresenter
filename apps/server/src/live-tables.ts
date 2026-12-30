@@ -30,6 +30,8 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS live_rejoined (display_id TEXT NOT NULL, session_id TEXT NOT NULL, unheard INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (display_id, session_id))`,
   // A guest's tries by address (LIVE-R66, R67; live-guest.ts): `key` names the kiosk, the address and what is counted.
   `CREATE TABLE IF NOT EXISTS live_guest_tries (key TEXT PRIMARY KEY NOT NULL, n INTEGER NOT NULL, first_at INTEGER NOT NULL, locked_until INTEGER NOT NULL)`,
+  // The log of owners lost and back (live-owner-log.ts): `lost_at`, since when one is away; `since` and `n`, the lines its session wrote in this window.
+  `CREATE TABLE IF NOT EXISTS live_owner_log (session_id TEXT PRIMARY KEY NOT NULL, lost_at INTEGER, since INTEGER NOT NULL, n INTEGER NOT NULL)`,
 ];
 
 /** Makes the tables; a table made before audio, the canvas, video, kiosks, their codes or guests is simply made again, as sessions are short-lived. */

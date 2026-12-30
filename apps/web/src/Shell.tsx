@@ -14,9 +14,9 @@ import { reportClientError } from './clientErrors.ts';
 // What the signed-in app's frame shares (Layout/MainLayout.razor): signing out, the warnings under the bar, and the
 // bar for an error nothing caught. The bar is TopBar.tsx; Inställningar's frame pages/settings/SettingsLayout.tsx.
 
-/** Back to the sign-in screen. The local database stays (D3, DESK-A7). */
-function toSignIn() {
-  forgetSession();
+/** Back to the sign-in screen. The local database stays (D3, DESK-A7); `ended`, when it was the server that ended the session. */
+function toSignIn(ended = false) {
+  forgetSession({ keepReports: ended });
   location.reload();
 }
 
@@ -69,7 +69,7 @@ export function SyncWarnings() {
     warnings.push(
       <>
         {t('status.authRequired')}
-        <AppButton variant="secondary" className="ml-3 py-1.5!" onClick={toSignIn}>
+        <AppButton variant="secondary" className="ml-3 py-1.5!" onClick={() => toSignIn(true)}>
           {t('status.signInAgain')}
         </AppButton>
       </>,

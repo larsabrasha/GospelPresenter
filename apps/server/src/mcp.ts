@@ -4,7 +4,7 @@
 // the organisation's queue, one at a time (a read that a change depends on in the same turn, `atomic`), a change as
 // its own transaction, announced to the devices as a push's is; a picture is fetched and made outside it.
 import { Hono, type Context } from 'hono';
-import { callMcpTool, can, isMcpTool, mcpTools, MutationError, randomId, sha256HexBytes, type ImportedPicture, type McpToolContext, type MutatorName } from '@gp/core';
+import { callMcpTool, can, isMcpTool, mcpTools, MutationError, randomId, safeError, sha256HexBytes, type ImportedPicture, type McpToolContext, type MutatorName } from '@gp/core';
 import { runMutation } from '@gp/core/core';
 import { currentSeq } from '@gp/sync/server';
 import type { Org } from './app.ts';
@@ -14,6 +14,7 @@ import { keepBlob, type MediaStorage } from './media.ts';
 import type { FetchPicture } from './picture-fetch.ts';
 import { makePicture } from './picture-import.ts';
 import type { MakePicture } from './picture-thread.ts';
+import type { Log } from './server-log.ts';
 
 /** What the tools need of the server beyond the organisation: where pictures are kept, how they are fetched and made. */
 export interface McpDeps {
@@ -25,6 +26,9 @@ export interface McpDeps {
 
 /** The protocol versions this server speaks, newest first; it uses nothing a later one changed. */
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+
+/** The methods answered (`answer`), as a log may name them: any other is the client's own text. */
+const METHODS = ['initialize', 'ping', 'tools/list', 'tools/call'];
 
 type Id = string | number;
 interface Message {
@@ -120,8 +124,6 @@ export async function answerPictureCall(call: { id: Id; args: unknown }, caller:
   return result(call.id, await callMcpTool('add_picture_from_url', call.args, cx));
 }
 
-type Log = (event: Record<string, unknown>) => void;
-
 /** Whether a message is a JSON-RPC 2.0 request or notification. */
 const isMessage = (m: unknown): m is Message =>
   !!m && typeof m === 'object' && !Array.isArray(m) && (m as Message).jsonrpc === '2.0' && typeof (m as Message).method === 'string';
@@ -135,7 +137,7 @@ async function answerOne(org: Org, caller: Caller, deps: McpDeps, m: unknown, lo
     return await answer(org, caller, deps, m);
   } catch (e) {
     // Logged as the server's other errors are (server-error.ts), and answered as JSON-RPC's, so the assistant reads it.
-    log({ event: 'server-error', method: 'POST', path: '/api/mcp', rpc: String(m.method), error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+    log({ event: 'server-error', orgId: caller.orgId, method: 'POST', path: '/api/mcp', rpc: METHODS.find((x) => x === m.method) ?? 'other', ...safeError(e) });
     return rpcError(m.id, -32603, 'Internal error');
   }
 }

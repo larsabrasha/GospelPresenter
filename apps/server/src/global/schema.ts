@@ -1,6 +1,6 @@
 // The global tables' shape and their migrations, oldest first. Order matters: a migration
 // runs the versions in turn, and a new database gets `globalDdl` as it stands.
-import { schemaMetaDdl } from '@gp/core';
+import { MutationError, schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
@@ -371,7 +371,7 @@ const globalMigrations: Record<number, string[]> = {
  */
 export function globalSchemaPlan(version: number | null, hasMemberships: boolean, target = GLOBAL_SCHEMA_VERSION): string[] {
   const from = version ?? (hasMemberships ? 1 : 0);
-  if (from > GLOBAL_SCHEMA_VERSION) throw new Error(`the global database has schema ${from}, newer than this server's ${GLOBAL_SCHEMA_VERSION}`);
+  if (from > GLOBAL_SCHEMA_VERSION) throw new MutationError('schema-too-new', `the global database has schema ${from}, newer than this server's ${GLOBAL_SCHEMA_VERSION}`);
   const steps: string[] = [];
   if (from === 0) steps.push(...globalDdl);
   else for (let v = from + 1; v <= target; v++) steps.push(...globalMigrations[v]!);

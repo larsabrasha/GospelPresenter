@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 import type { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { SCREEN_IDLE_MS, SESSION_IDLE_MS, type LiveServerMessage, type LiveSessionInfo, type Role } from '@gp/core';
-import { LiveHub, type LiveSocket } from '../src/live-hub.ts';
+import { LiveHub } from '../src/live-hub.ts';
+import type { LiveSocket } from '../src/live-socket.ts';
 import { ownState } from './live-window.ts';
 
 const require = createRequire(import.meta.url);

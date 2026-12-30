@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DbStatus } from '../src/db/protocol.ts';
 import { initials, syncState } from '../src/ui/syncState.ts';
 
-const synced: DbStatus = { storage: 'opfs', connected: true, unreachable: false, syncing: false, pending: 0, updateRequired: false, authError: null, rejected: [] };
+const synced: DbStatus = { storage: 'opfs', connected: true, unreachable: false, syncing: false, failedRuns: 0, pending: 0, updateRequired: false, authError: null, rejected: [] };
 
 describe('syncState', () => {
   it('a page not yet connected is no problem yet', () => {

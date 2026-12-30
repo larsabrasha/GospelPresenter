@@ -1,3 +1,5 @@
+import { MutationError } from '@gp/core';
+
 // E-mail (GAPS.md "E-post", decided on 2026-10-31): an invite sent to the person, and a new invite for
 // someone who lost every way in. Sent through Resend (https://resend.com/docs/api-reference/emails/send-email),
 // whose sender domain must be verified there; a server without a key sends none and says so (`AuthState.mail`).
@@ -34,7 +36,7 @@ export function resendMailer(opts: { apiKey: string; from: string; endpoint?: st
         headers: { authorization: `Bearer ${opts.apiKey}`, 'content-type': 'application/json' },
         body: JSON.stringify({ from: opts.from, to: [mail.to], subject: mail.subject, text: mail.text }),
       });
-      if (!res.ok) throw new Error(`Resend answered ${res.status}: ${await res.text()}`);
+      if (!res.ok) throw new MutationError(`mail-${res.status}`, 'the mail was not sent'); // never what Resend says: it may name the address
     },
   };
 }

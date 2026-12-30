@@ -3,7 +3,7 @@
 // the owner freezes the session until it reports again or someone ends it.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, SCHEMA_VERSION, type RemoteControlPolicy } from '@gp/core';
-import { api, setRole, startAdapter, type AdapterName, type Harness } from './harness.ts';
+import { api, setRole, startAdapter, waitFor, type AdapterName, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',') as AdapterName[];
@@ -243,6 +243,42 @@ describe.each(adapters)('%s adapter: live sessions and remote control', (adapter
       anonymous.addEventListener('error', () => resolve(true));
     });
     expect(refused).toBe(true);
+  });
+});
+
+describe.each(adapters)('%s adapter: the log of a presenting window that drops', (adapterName) => {
+  let h: Harness;
+  const lines: Record<string, unknown>[] = [];
+  beforeAll(async () => {
+    h = await startAdapter(adapterName, { log: (e) => lines.push(e) });
+  }, 60_000);
+  afterAll(async () => {
+    await h?.close();
+  });
+
+  it('tells it lost, with the code its socket closed with, and back with the time it was away', async () => {
+    const org = `org-${crypto.randomUUID()}`;
+    const id = crypto.randomUUID();
+    const about = { orgId: org, sessionId: id, kiosk: false };
+    await setRole(h, 'anna', org, 'admin');
+    await setRole(h, 'bo', org, 'user');
+    const phone = await Window.open(h, org, 'bo');
+    const first = await Window.open(h, org, 'anna');
+    first.send({ type: 'own', state: state(id) });
+    await phone.sessions((s) => s[0]?.ownerOnline === true);
+
+    const frozen = phone.sessions((s) => s[0]?.ownerOnline === false);
+    first.ws.close(4000, 'Söndag');
+    await frozen;
+    const again = await Window.open(h, org, 'anna');
+    again.send({ type: 'own', state: state(id), awayMs: 7_000 });
+    await waitFor(async () => lines.length >= 2, 5000);
+
+    expect(lines).toEqual([
+      { event: 'live-owner-lost', ...about, closeCode: 4000 },
+      { event: 'live-owner-back', ...about, awayMs: 7_000, by: 'client' },
+    ]);
+    for (const w of [phone, again]) w.close();
   });
 });
 

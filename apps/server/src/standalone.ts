@@ -2,6 +2,7 @@
 // its data in GP_DATA_DIR, configured by GP_* (node-env.ts). Bundled by build-node.mjs into dist/node-server.mjs.
 // `node node-server.mjs backup` makes tonight's backup and stops, beside a running server too.
 import { join } from 'node:path';
+import { safeError } from '@gp/core';
 import { backupDataDir } from './backup-node.ts';
 import { startNodeServer } from './node.ts';
 import { proxiesFromEnv, signInFromEnv } from './node-env.ts';
@@ -44,7 +45,7 @@ if (env.GP_BACKUPS !== 'off') {
       const r = backupDataDir(dataDir, backupDir);
       if (r.made) console.warn(JSON.stringify({ event: 'backup-made', day: r.day, removed: r.removed }));
     } catch (e) {
-      console.warn(JSON.stringify({ event: 'backup-failed', error: String(e) }));
+      console.warn(JSON.stringify({ event: 'backup-failed', ...safeError(e) }));
     }
   };
   setTimeout(nightly, 60_000);

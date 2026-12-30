@@ -2,6 +2,7 @@
 // `state` and `nonce`, and the ID token verified here against Google's keys.
 // Web Crypto and fetch only, so the same code runs on Node, Workers and in
 // Electron with no dependency.
+import { MutationError } from '@gp/core';
 import { fromB64url, pkceChallenge } from './crypto.ts';
 
 /**
@@ -142,7 +143,7 @@ export class GoogleOidc {
       }),
     });
     const body = (await res.json().catch(() => null)) as { id_token?: unknown; error?: unknown } | null;
-    if (!res.ok || typeof body?.id_token !== 'string') throw new Error(`token endpoint: ${res.status} ${String(body?.error ?? '')}`);
+    if (!res.ok || typeof body?.id_token !== 'string') throw new MutationError(`token-${res.status}`, 'the token endpoint gave no ID token');
     return body.id_token;
   }
 
@@ -206,7 +207,7 @@ export class GoogleOidc {
 
   private async fetchKeys() {
     const res = await fetch(this.endpoints.jwks, { headers: { accept: 'application/json' } });
-    if (!res.ok) throw new Error(`jwks: ${res.status}`);
+    if (!res.ok) throw new MutationError(`jwks-${res.status}`, 'no keys');
     const { keys } = (await res.json()) as { keys?: Jwk[] };
     const next = new Map<string, CryptoKey>();
     for (const k of keys ?? []) {

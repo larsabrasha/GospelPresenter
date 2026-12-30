@@ -35,6 +35,8 @@ export * from './video.ts';
 export * from './legacy.ts';
 export * from './custom-slides.ts';
 export * from './client-errors.ts';
+export * from './safe-error.ts';
+export { syncStall, type Stall, type StallReport, type SyncSample } from './sync-stall.ts';
 export * from './bug-reports.ts';
 export * from './chars.ts';
 export * from './calendar.ts';

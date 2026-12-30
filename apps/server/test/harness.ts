@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
@@ -35,6 +37,8 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 export const POKE_WINDOW_MS = 500;
 
 export interface AdapterOptions {
+  /** Where the databases are, for a test that opens them between two servers; it removes the folder. Default: a folder of the server's own. */
+  dataDir?: string;
   /** Sessions unused for this long are refused (the expiry tests shorten it). */
   sessionIdleMs?: number;
   setupToken?: string;
@@ -52,8 +56,10 @@ export interface AdapterOptions {
   deployBuild?: boolean;
   /** A built web app to serve beside the API (Node's `webRoot`, the Worker's static assets). */
   webRoot?: string;
-  /** Node only: where the server's log events go (none by default). */
+  /** Where the server's log events go (none by default); from workerd, a moment after they are written. */
   log?: (event: Record<string, unknown>) => void;
+  /** Workers only: every line workerd writes, the runtime's own about an error nothing caught among them. */
+  line?: (line: string) => void;
   /** Node only: a PowerPoint deck's renderer, as the desktop host gives one (apps/desktop/src/pptx.ts). */
   pptx?: PptxPages;
 }
@@ -67,9 +73,9 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
   }
   if (name === 'node' || name === 'node-sqlite') {
     // 'node-sqlite' is the driver the Electron build uses (see apps/desktop).
-    const dataDir = mkdtempSync(join(tmpdir(), 'gp-sync-'));
+    const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), 'gp-sync-'));
     const driver = name === 'node' ? 'better-sqlite3' : 'node:sqlite';
-    const { google, deployBuild: _, ...rest } = opts;
+    const { google, deployBuild: _, dataDir: kept, ...rest } = opts;
     const media = memoryStorage();
     const start = (port?: number) =>
       startNodeServer({
@@ -98,7 +104,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       },
       async close() {
         await s.close();
-        rmSync(dataDir, { recursive: true, force: true });
+        if (!kept) rmSync(dataDir, { recursive: true, force: true });
       },
     };
   }
@@ -158,6 +164,18 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       : {}),
     host: '127.0.0.1',
     port: 0,
+    ...(opts.dataDir ? { defaultPersistRoot: opts.dataDir, d1Persist: true, durableObjectsPersist: true } : {}),
+    ...(opts.log || opts.line
+      ? {
+          handleRuntimeStdio: (...streams: Readable[]) => {
+            for (const input of streams)
+              createInterface({ input }).on('line', (line) => {
+                opts.line?.(line);
+                if (line.startsWith('{')) opts.log?.(JSON.parse(line) as Record<string, unknown>);
+              });
+          },
+        }
+      : {}),
   });
   const url = (await mf.ready).toString().replace(/\/$/, '');
   const bucket = await mf.getR2Bucket('MEDIA');

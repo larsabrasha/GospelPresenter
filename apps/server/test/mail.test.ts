@@ -346,9 +346,9 @@ describe('sending through Resend', () => {
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Gospel Presenter <noreply@example.org>', to: ['bo@x.se'], subject: 'Ämne', text: 'Text' });
   });
 
-  it('throws when Resend answers with an error', async () => {
+  it('throws the status when Resend answers with an error, never its words', async () => {
     const mailer = resendMailer({ apiKey: 'k', from: 'f', fetch: (async () => new Response('bad domain', { status: 422 })) as unknown as typeof fetch });
 
-    await expect(mailer.send({ to: 'bo@x.se', subject: 's', text: 't' })).rejects.toThrow('Resend answered 422: bad domain');
+    await expect(mailer.send({ to: 'bo@x.se', subject: 's', text: 't' })).rejects.toMatchObject({ code: 'mail-422', message: 'the mail was not sent' });
   });
 });

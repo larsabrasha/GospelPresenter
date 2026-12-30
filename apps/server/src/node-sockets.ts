@@ -6,7 +6,8 @@ import type { SerialQueue } from '@gp/sync/server';
 import { authenticate, credentials, deviceOf, SOCKET_PATHS, WS_PROTOCOL, type Pairing } from './auth/index.ts';
 import type { Accounts } from './global/index.ts';
 import { guestSocketHolds } from './guest-routes.ts';
-import type { LiveHub, LiveSocket } from './live-hub.ts';
+import type { LiveHub } from './live-hub.ts';
+import type { LiveSocket } from './live-socket.ts';
 import { endIfGone, liveTokenHash, recheckDue, sweepMs } from './live-session.ts';
 import { nodeViewers, type FetchApp } from './node-viewers.ts';
 import { VIEWER_SOCKET } from './viewer-socket.ts';
@@ -92,10 +93,10 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
           run(() => org.live.message(s, String(data)));
           if (recheckDue(session.checkedAt, checkMs)) void recheck(ws, session);
         });
-        ws.on('close', () => {
+        ws.on('close', (code) => {
           org.liveSockets.delete(ws);
           sessions.delete(ws);
-          run(() => org.live.closed(s));
+          run(() => org.live.closed(s, code));
         });
       });
     }

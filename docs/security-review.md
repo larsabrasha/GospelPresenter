@@ -64,7 +64,15 @@ or read past what it shows.
     theirs at once.
 16. **A Node WebSocket message may be 100 MB.** Fixed: `maxPayload` is three times `LIVE_MESSAGE_MAX` (a character
     may be three bytes).
-17. **Secrets in paths reach the log.** Fixed: `maskedPath` stars them in `server-error`.
+17. **Secrets in paths reach the log.** Fixed in what the server writes: `maskedPath` stars them in `server-error`,
+    and since 2026-12-30 (issue 67) everything logged is picked from fixed words. Cloudflare's own line for each
+    request, which held its address, is turned off (docs/cloudflare.md, "Logs"). **Open again, 2026-12-30:** Cloudflare
+    adds fields of its own to each line the Worker writes, and whether the request's whole address is among them
+    (`$metadata.url`, `$metadata.trigger`) is not settled. It is checked in the test environment before issue 67 is
+    deployed: with the config of this version there, a request with a made-up word in its path and query is made to
+    write a line, from the Worker and from an organisation's object, and the line is opened in Workers Logs with all
+    its fields and searched for the word. If it is there, what Workers Logs keeps is decided on before the deploy; what
+    was found is written here.
 18. **Every temporary-screen PIN can be taken.** Fixed: a renewal counts too, and a network (/24, /64) holds at most
     20 unpaired codes; still four digits.
 19. **A client's time locks a row.** Fixed: on the server a change's time is at most the server's clock plus 10
@@ -85,7 +93,6 @@ or read past what it shows.
 
 ## Not settled
 
-- Whether Workers Logs (`observability` in the wrangler config) records request URLs, and so every secret in a path.
 - Whether production has `SUPER_ADMINS` as a secret; it is not in `[vars]`, and without it the database mark rules.
 - A member of any church may pair another church's waiting TV by guessing its four digits (throttled per user).
 

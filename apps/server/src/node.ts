@@ -1,16 +1,13 @@
 import { lookup } from 'node:dns/promises';
 import { mkdirSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
 import { serve, type HttpBindings, type ServerType } from '@hono/node-server';
 import { createServer as createHttpsServer } from 'node:https';
-import type BetterSqlite3 from 'better-sqlite3';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import type { WebSocket } from 'ws';
-import { serverChangeBackfill, serverChangeTriggers, serverSyncDdl, type Poke } from '@gp/core';
+import type { Poke } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import type { PptxPages } from './pptx-routes.ts';
 import { playRoutes } from './video-routes.ts';
@@ -22,12 +19,14 @@ import { calendarImportRoutes } from './calendar-import.ts';
 import { calendarSubscriptionRoutes, refreshEveryHour } from './calendar-subscriptions.ts';
 import { guestEntryRoutes, withGuestGate } from './guest-routes.ts';
 import { threadPictureMaker } from './picture-thread.ts';
-import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql } from './global/index.ts';
-import { LiveHub, type LiveSocket } from './live-hub.ts';
+import { Accounts, addressPrefix, tooManyAttempts } from './global/index.ts';
+import { LiveHub } from './live-hub.ts';
+import type { LiveSocket } from './live-socket.ts';
 import { authenticateMcp, mcpRoutes } from './mcp.ts';
 import { calendarFeedServeRoutes } from './calendar-feed.ts';
 import { capBodies } from './body-cap.ts';
-import { logServerErrors } from './server-error.ts';
+import { inOrg, logServerErrors } from './server-error.ts';
+import { cappedLog, type Log } from './server-log.ts';
 import { LIVE_SESSION_CHECK_MS } from './live-session.ts';
 import { nodeSockets } from './node-sockets.ts';
 import { nodeViewerAccept } from './node-viewers.ts';
@@ -41,136 +40,14 @@ import { ScreenRegistry } from './screens.ts';
 import { isAppPage, staticHeaders } from './static.ts';
 import { Passkeys, type PasskeyConfig } from './webauthn.ts';
 import { lookupThrottled, WatchRegistry } from './watch.ts';
-import { PokeCoalescer, SerialQueue, type OrgStore } from '@gp/sync/server';
+import { PokeCoalescer, SerialQueue } from '@gp/sync/server';
 import { appCors } from './cors.ts';
-import { Core } from '@gp/core/core';
+import { openGlobalFile, openOrgFile, type NodeDriver, type SqliteFile } from './node-sqlite.ts';
 
 export { mailConfigFrom, type MailConfig } from './mail.ts';
 export { signInFromEnv } from './node-env.ts';
+export { nodeGlobalSql, nodeOrgStore, openSqlite, type NodeDriver } from './node-sqlite.ts';
 export type { PptxPages } from './pptx-routes.ts';
-
-const require = createRequire(import.meta.url);
-
-export type NodeDriver = 'better-sqlite3' | 'node:sqlite';
-
-/** A synchronous SQLite connection, whichever driver opened it. */
-interface SqliteFile {
-  query(sql: string, params?: unknown[]): Record<string, unknown>[];
-  /** The same, each row an array in column order. */
-  rows(sql: string, params: unknown[]): unknown[][];
-  /** Runs one writing statement and returns the number of rows it changed. */
-  run(sql: string, params?: unknown[]): number;
-  exec(sql: string): void;
-  inTransaction(): boolean;
-  close(): void;
-}
-
-function openBetterSqlite3(file: string): SqliteFile {
-  // Loaded lazily, so a node:sqlite build never needs the native module.
-  // better-sqlite3 13 is a Node-API addon: the same binary loads in Node 22 and Electron 45.
-  const Database = require('better-sqlite3') as typeof BetterSqlite3;
-  const db = new Database(file);
-  return {
-    query(sql, params = []) {
-      const stmt = db.prepare(sql);
-      if (stmt.reader) return stmt.all(...params) as Record<string, unknown>[];
-      stmt.run(...params);
-      return [];
-    },
-    rows(sql, params) {
-      const stmt = db.prepare(sql);
-      if (stmt.reader) return stmt.raw(true).all(...params) as unknown[][];
-      stmt.run(...params);
-      return [];
-    },
-    run: (sql, params = []) => db.prepare(sql).run(...params).changes,
-    exec: (sql) => void db.exec(sql),
-    inTransaction: () => db.inTransaction,
-    close: () => db.close(),
-  };
-}
-
-/** Node's built-in node:sqlite (Electron 45 ships Node 24): an option that needs no native module at all. */
-function openNodeSqlite(file: string): SqliteFile {
-  const { DatabaseSync: Db } = require('node:sqlite') as { DatabaseSync: typeof DatabaseSync };
-  const db = new Db(file);
-  db.exec('PRAGMA foreign_keys = ON'); // better-sqlite3's default; node:sqlite leaves it off
-  const rows = (sql: string, params: unknown[]) => {
-    const stmt = db.prepare(sql);
-    stmt.setReturnArrays(true);
-    return stmt.all(...(params as never[])) as unknown as unknown[][];
-  };
-  return {
-    query: (sql, params = []) => db.prepare(sql).all(...(params as never[])) as Record<string, unknown>[],
-    rows,
-    run: (sql, params = []) => Number(db.prepare(sql).run(...(params as never[])).changes),
-    exec: (sql) => db.exec(sql),
-    inTransaction: () => db.isTransaction,
-    close: () => db.close(),
-  };
-}
-
-export function openSqlite(file: string, driver: NodeDriver): SqliteFile {
-  const f = driver === 'node:sqlite' ? openNodeSqlite(file) : openBetterSqlite3(file);
-  f.exec('PRAGMA journal_mode = WAL');
-  return f;
-}
-
-/** An organisation's SQLite file as an OrgStore. */
-export function nodeOrgStore(f: SqliteFile): OrgStore {
-  const core = new Core();
-  // The schema's migration, in one transaction: a refused database is left as it was.
-  f.exec('BEGIN IMMEDIATE');
-  try {
-    core.runSync('migrateOrgSchema', f.rows);
-    f.exec('COMMIT');
-  } catch (e) {
-    if (f.inTransaction()) f.exec('ROLLBACK');
-    throw e;
-  }
-  for (const s of [...serverSyncDdl, ...serverChangeTriggers(), ...serverChangeBackfill()]) f.exec(s);
-  // After the change triggers, so the default labels sync like any change (SONG-R47).
-  core.runSync('seedLabels', f.rows);
-  return {
-    query: f.query,
-    rows: f.rows,
-    core,
-    // better-sqlite3's own db.transaction() refuses async functions. Instead an
-    // explicit BEGIN/COMMIT around the awaited mutator: safe because the
-    // caller's SerialQueue lets nothing else touch this connection meanwhile,
-    // and the core awaits only this connection's synchronous queries.
-    async transaction(fn) {
-      f.exec('BEGIN IMMEDIATE');
-      try {
-        const result = await fn();
-        f.exec('COMMIT');
-        return result;
-      } catch (e) {
-        if (f.inTransaction()) f.exec('ROLLBACK');
-        throw e;
-      }
-    },
-  };
-}
-
-/** The global SQLite file as `GlobalSql`. Every call is synchronous underneath, so a batch cannot interleave with anything. */
-export function nodeGlobalSql(f: SqliteFile): GlobalSql {
-  return {
-    all: async (sql, params) => f.query(sql, params),
-    run: async (sql, params) => f.run(sql, params),
-    async batch(statements) {
-      f.exec('BEGIN IMMEDIATE');
-      try {
-        const changes = statements.map(([sql, params]) => f.run(sql, params));
-        f.exec('COMMIT');
-        return changes;
-      } catch (e) {
-        if (f.inTransaction()) f.exec('ROLLBACK');
-        throw e;
-      }
-    },
-  };
-}
 
 export interface NodeServerOptions {
   dataDir: string;
@@ -236,7 +113,7 @@ export interface NodeServerOptions {
    */
   trustedProxies?: string[];
   /** Where refused sign-ins are reported (JSON on stderr by default). */
-  log?: (event: Record<string, unknown>) => void;
+  log?: Log;
 }
 
 export interface RunningServer {
@@ -257,9 +134,8 @@ export interface RunningServer {
 export async function startNodeServer(opts: NodeServerOptions): Promise<RunningServer> {
   const driver = opts.driver ?? 'better-sqlite3';
   mkdirSync(opts.dataDir, { recursive: true });
-  const globalFile = openSqlite(join(opts.dataDir, 'global.sqlite'), driver);
-  const globalSql = nodeGlobalSql(globalFile);
-  await migrateGlobal(globalSql);
+  const log = cappedLog(opts.log ?? ((e) => void process.stderr.write(JSON.stringify(e) + '\n')));
+  const { file: globalFile, sql: globalSql } = await openGlobalFile(log, join(opts.dataDir, 'global.sqlite'), driver);
   const accounts = new Accounts(globalSql, { sessionIdleMs: opts.sessionIdleMs, superAdmins: opts.superAdmins });
   const watch = new WatchRegistry(globalSql);
   const screens = new ScreenRegistry(globalSql);
@@ -271,13 +147,12 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   function openOrg(orgId: string) {
     let org = orgs.get(orgId);
     if (!org) {
-      const file = openSqlite(orgFile(orgId), driver);
+      const { file, store } = openOrgFile(log, orgId, orgFile(orgId), driver);
       const sockets = new Map<WebSocket, string>();
       const poke = new PokeCoalescer((exclude, seq) => {
         const msg = JSON.stringify({ type: 'poke', seq } satisfies Poke);
         for (const [ws, clientId] of sockets) if (clientId !== exclude) ws.send(msg);
       }, opts.pokeWindowMs);
-      const store = nodeOrgStore(file);
       const liveSockets = new Map<WebSocket, LiveSocket>();
       const queue = new SerialQueue();
       const live = new LiveHub(
@@ -286,12 +161,19 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
         Date.now,
         (ids) => void screens.release(ids).catch(() => undefined),
         (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
+        undefined,
+        { log, orgId },
       );
       org = { file, store, queue, poke, sockets, live, liveSockets };
       orgs.set(orgId, org);
     }
     return org;
   }
+  /** The organisation `c`'s request is for, named in the log also when it does not open. */
+  const orgFor = (c: Context, orgId: string) => {
+    inOrg(c, orgId);
+    return openOrg(orgId);
+  };
 
   const media = opts.media ?? diskStorage(join(opts.dataDir, 'media'));
   const orgFile = (orgId: string) => join(opts.dataDir, `org-${encodeURIComponent(orgId)}.sqlite`);
@@ -317,7 +199,6 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   // As counted (an IPv6 address's /64); the pairing guard alone asks the address itself, whether it is loopback.
   const clientAddress = (c: Context) => addressPrefix(peerAddress(c));
   const app = new Hono<{ Bindings: HttpBindings }>();
-  const log = opts.log ?? ((e: Record<string, unknown>) => void process.stderr.write(JSON.stringify(e) + '\n'));
   logServerErrors(app, log);
   // The phone app's calls, before any guard: a preflight carries no credentials (cors.ts).
   app.use('/api/*', appCors());
@@ -348,39 +229,39 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
         const t = await lookupThrottled(watch, accounts, code, clientAddress(c), kind);
         if (t && 'lockedUntil' in t) return tooManyAttempts(t.lockedUntil, Date.now());
         if (!t) return null;
-        const org = openOrg(t.orgId);
+        const org = orgFor(c, t.orgId);
         return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: t.displayId, code };
       }, media, clientAddress, nodeViewerAccept),
     );
   }
   app.route(
     '/',
-    outputRoutes('screen', async (_c, id) => {
+    outputRoutes('screen', async (c, id) => {
       const t = await screens.orgOf(id);
       if (!t) return null;
-      const org = openOrg(t.orgId);
+      const org = orgFor(c, t.orgId);
       return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: id, code: id };
     }, media, clientAddress, nodeViewerAccept),
   );
   // A video's `<video src>`: the token names the organisation and the blob (TODO.md "Video").
   app.route(
     '/',
-    playRoutes(async (_c, token, hash) => {
+    playRoutes(async (c, token, hash) => {
       const orgId = await playTokens.orgOf(token, hash);
-      return orgId ? { org: openOrg(orgId), orgId } : null;
+      return orgId ? { org: orgFor(c, orgId), orgId } : null;
     }, media),
   );
   // The organisation's routes, a kiosk's too (PERM-R11), and a guest's where it may (AUTH-R23).
   const resolveCaller = withGuestGate(async (c: Context) => {
     const caller = await authenticate(c.req.raw, accounts, { kiosk: true });
-    return caller instanceof Response ? caller : { caller, org: openOrg(caller.orgId) };
+    return caller instanceof Response ? caller : { caller, org: orgFor(c, caller.orgId) };
   });
   // A calendar feed's secret names its organisation (docs/planning.md, "Calendar feeds").
   app.route(
     '/',
-    calendarFeedServeRoutes(async (_c, secret) => {
+    calendarFeedServeRoutes(async (c, secret) => {
       const feed = await accounts.calendarFeeds.resolve(secret);
-      return feed ? { org: openOrg(feed.orgId), feed } : null;
+      return feed ? { org: orgFor(c, feed.orgId), feed } : null;
     }, opts.mail?.appUrl),
   );
   // An MCP key names its organisation as a session does (docs/mcp.md).
@@ -388,7 +269,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     '/',
     mcpRoutes(async (c) => {
       const caller = await authenticateMcp(c.req.raw, accounts);
-      return caller instanceof Response ? caller : { caller, org: openOrg(caller.orgId) };
+      return caller instanceof Response ? caller : { caller, org: orgFor(c, caller.orgId) };
     }, log, {
       media,
       // On Node the host name's addresses are looked up first: a desktop host sits in the church's own network.
@@ -413,7 +294,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     '/',
     guestEntryRoutes(async (c, id) => {
       const t = await accounts.kiosks.guestTarget(id);
-      const org = t && openOrg(t.orgId);
+      const org = t && orgFor(c, t.orgId);
       return t && org ? { org, live: org.live, kiosk: t.kiosk, address: clientAddress(c) } : null;
     }),
   );

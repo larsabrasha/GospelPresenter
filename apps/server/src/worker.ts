@@ -1,18 +1,20 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
-import { LIVE_PING, LIVE_PONG, mediaKey, type LegacyUser, type Poke, type Role } from '@gp/core';
+import { LIVE_PING, LIVE_PONG, mediaKey, safeError, type LegacyUser, type Poke, type Role } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, credentials, isApiPath, SOCKET_PATHS, WS_PROTOCOL } from './auth/index.ts';
 import { mailConfigFrom } from './mail.ts';
-import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
-import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts } from './global/index.ts';
+import { TEST_ISSUER_BUILD } from './google.ts';
+import { addressPrefix, tooManyAttempts, type Accounts } from './global/index.ts';
 import { LiveHub } from './live-hub.ts';
 import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mcp.ts';
 import { capBodies } from './body-cap.ts';
 import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
-import { logServerErrors } from './server-error.ts';
+import { inOrg, logServerErrors, serverError } from './server-error.ts';
+import { cappedLog, plainError } from './server-log.ts';
+import { openedGlobal, openedOrg } from './migration-log.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
 import { answerCode, armLiveCheck, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
@@ -21,12 +23,12 @@ import { calendarImportRoutes } from './calendar-import.ts';
 import { calendarSubscriptionRoutes, refreshSubscriptions } from './calendar-subscriptions.ts';
 import { hourly } from './worker-hourly.ts';
 import { PlayTokens } from './play-tokens.ts';
-import { Passkeys } from './webauthn.ts';
 import { lookupThrottled, WatchRegistry } from './watch.ts';
 import { screenPairRoutes, screenStartRoutes } from './screen-routes.ts';
 import { ScreenRegistry } from './screens.ts';
 import { isAppPage, staticHeaders } from './static.ts';
 import { PokeCoalescer, SerialQueue } from '@gp/sync/server';
+import { accountsOf, googleOf, passkeysOf, type Env } from './worker-env.ts';
 import { d1Sql, durableSqliteStore } from './worker-store.ts';
 import { guestEntryRoutes, guestFromHeaders, guestSocketHolds, withGuestGate } from './guest-routes.ts';
 import { WorkerViewers } from './worker-viewers.ts';
@@ -40,66 +42,6 @@ import { backupOrg, orgContent, type BackupBucket } from './backup-r2.ts';
  */
 const cloudflareAddress = (c: Context) => addressPrefix(c.req.header('cf-connecting-ip') ?? 'unknown');
 
-interface Env {
-  DB: D1Database;
-  /** Where picture blobs are kept (D31). Without the binding the media endpoints answer 503. */
-  MEDIA?: R2Bucket;
-  ORG: DurableObjectNamespace<OrgDurableObject>;
-  SPIKE_DEBUG?: string;
-  POKE_WINDOW_MS?: string;
-  /** What first-run setup must be given (D19). Unset: setup stays closed. A secret, so never in wrangler.toml. */
-  SETUP_TOKEN?: string;
-  /** The Superadmins' addresses, comma-separated (docs/accounts-and-roles.md); without it the mark setup gave counts. */
-  SUPER_ADMINS?: string;
-  SESSION_IDLE_MS?: string;
-  /** Tests only: how long a picture blob nothing names is kept. */
-  MEDIA_GRACE_MS?: string;
-  /** Test builds only (GP_TEST_ISSUER): MCP may fetch a picture from this machine, which the tests serve it from. */
-  PICTURE_TEST_LOOPBACK?: string;
-  /** Sign-in with Google. Without both, nobody can sign in or set up. The secret is a secret: never in wrangler.toml. */
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  /** The public origin, e.g. https://app.example.org: the redirect URI is `{it}/api/auth/google/callback`. */
-  GOOGLE_REDIRECT_BASE_URL?: string;
-  /** Test builds only (GP_TEST_ISSUER): a fake issuer instead of Google. A deploy build refuses to start with it set. */
-  GOOGLE_TEST_ISSUER?: string;
-  /** Passkeys: the RP ID (the domain, e.g. app.example.org) and the allowed origins, comma-separated. Both, or passkeys are off. */
-  PASSKEY_RP_ID?: string;
-  PASSKEY_ORIGINS?: string;
-  /** Tests only: how young a session must be to add a login. */
-  FRESH_SIGN_IN_MS?: string;
-  /** How long a live socket's session is trusted before its next message checks it (`LIVE_SESSION_CHECK_MS`; tests shorten it). */
-  LIVE_SESSION_CHECK_MS?: string;
-  /** The built web app (Workers static assets, wrangler.toml's [assets]). Without it, only the API answers. */
-  ASSETS?: Fetcher;
-  /** E-mail through Resend: the key (a secret), the sender ("Gospel Presenter <noreply@example.org>") and the app's public address for links. All three, or no mail. */
-  RESEND_API_KEY?: string;
-  MAIL_FROM?: string;
-  APP_URL?: string;
-  /** The nightly backups (backup-r2.ts): a bucket of their own. Without it, the hourly trigger does nothing. */
-  BACKUPS?: R2Bucket;
-  /** How many files a backup run copies per organisation (default 15: the free plan's 50 reads and writes a run). */
-  BACKUP_BUDGET?: string;
-  /** Workers Rate Limiting (wrangler.toml's [[ratelimits]]): one address fetching a valid public link again and again. Without it, no limit. */
-  PUBLIC_LIMIT?: RateLimit;
-}
-
-function passkeysOf(env: Env): Passkeys | null {
-  if (!env.PASSKEY_RP_ID || !env.PASSKEY_ORIGINS) return null;
-  return new Passkeys({ rpId: env.PASSKEY_RP_ID, origins: env.PASSKEY_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean) });
-}
-
-function googleOf(env: Env): GoogleOidc | null {
-  if (env.GOOGLE_TEST_ISSUER && !TEST_ISSUER_BUILD) throw new Error('GOOGLE_TEST_ISSUER is set, but this build does not allow a test issuer');
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return null;
-  return new GoogleOidc({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-    redirectBaseUrl: env.GOOGLE_REDIRECT_BASE_URL || undefined,
-    testIssuer: TEST_ISSUER_BUILD ? env.GOOGLE_TEST_ISSUER || undefined : undefined,
-  });
-}
-
 /** One per organisation: serialises its pushes and holds its poke WebSockets (hibernatable). */
 export class OrgDurableObject extends DurableObject<Env> {
   private org: Org;
@@ -109,16 +51,19 @@ export class OrgDurableObject extends DurableObject<Env> {
   private liveSessionCheckMs: number;
   private fetchCalendar: WebFetch;
   private viewers: WorkerViewers;
+  /** The organisation, for the log: the object's name, null where the runtime does not tell it. */
+  private orgId: string | null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.orgId = ctx.id.name ?? null;
     // A live socket's ping, or an output's, is answered by the runtime: the object is not woken for it, so it can sleep.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LIVE_PING, LIVE_PONG));
     const poke = new PokeCoalescer((exclude, seq) => {
       const msg = JSON.stringify({ type: 'poke', seq } satisfies Poke);
       for (const ws of ctx.getWebSockets('poke')) if (ctx.getTags(ws)[1] !== exclude) ws.send(msg);
     }, Number(env.POKE_WINDOW_MS ?? 500));
-    const store = durableSqliteStore(ctx.storage);
+    const store = openedOrg(log, this.orgId, (sql) => ctx.storage.sql.exec(sql).one().version, () => durableSqliteStore(ctx.storage));
     // Which socket owns which session lives on the socket, so it survives hibernation.
     const screens = new ScreenRegistry(d1Sql(env.DB));
     const queue = new SerialQueue();
@@ -130,6 +75,7 @@ export class OrgDurableObject extends DurableObject<Env> {
       (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
       // The idle check (LIVE-R43) on the alarm, so a bound screen lets the object hibernate between slides.
       () => void this.arm().catch(() => undefined),
+      { log, orgId: this.orgId },
     );
     this.org = { store, queue, poke, live: this.live };
     this.viewers = new WorkerViewers(ctx, this.live, queue, () => this.arm()); // before any request: the list as it was
@@ -149,7 +95,7 @@ export class OrgDurableObject extends DurableObject<Env> {
       playTokens: new PlayTokens(d1Sql(env.DB)),
     });
     // The organisation's routes log what they throw too; the Worker's own are in `globals`.
-    logServerErrors(this.app, log);
+    logServerErrors(this.app, log, this.orgId);
     const media = env.MEDIA ? r2Storage(env.MEDIA as unknown as R2Like) : null;
     // A video's stream: the Worker checked the token in D1 and names its organisation (only it reaches this object).
     this.app.route(
@@ -202,7 +148,16 @@ export class OrgDurableObject extends DurableObject<Env> {
     });
   }
 
+  /** A request, and what nothing caught of it logged here: Cloudflare logs an error that leaves the object with its own text, so only its code does. */
   override async fetch(request: Request): Promise<Response> {
+    try {
+      return await this.answer(request);
+    } catch (e) {
+      log(serverError({ method: request.method, path: new URL(request.url).pathname }, e, this.orgId));
+      throw plainError(e);
+    }
+  }
+  private async answer(request: Request): Promise<Response> {
     if (isUpgrade(request)) {
       const url = new URL(request.url);
       // An output's socket: the Worker found its code (`x-code`), and the output's route opens it (worker-viewers.ts).
@@ -221,7 +176,7 @@ export class OrgDurableObject extends DurableObject<Env> {
           checkedAt: Date.now(),
         } satisfies LiveAttachment);
         const s = liveSocket(pair[1]);
-        void this.org.queue.run(() => this.live.opened(s));
+        void this.caught(() => this.org.queue.run(() => this.live.opened(s)));
         await this.arm();
       } else this.ctx.acceptWebSocket(pair[1], pokeTags(url.searchParams.get('clientId') ?? '', request.headers.get('x-user')!, request.headers.get('x-role')!, request.headers.get('x-role') === 'kiosk' ? await liveTokenHash(credentials(request).token) : null));
       // The client offered credentials as subprotocols too; the answer names only this one.
@@ -246,11 +201,22 @@ export class OrgDurableObject extends DurableObject<Env> {
       return Response.json(report);
     }
     // The subscribed calendars due (calendar-subscriptions.ts), on the Worker's hourly trigger.
-    if (new URL(request.url).pathname === '/internal/subscriptions' && request.method === 'POST') return Response.json({ fetched: await refreshSubscriptions(this.org, this.fetchCalendar, Date.now(), log) });
+    if (new URL(request.url).pathname === '/internal/subscriptions' && request.method === 'POST') return Response.json({ fetched: await refreshSubscriptions(this.org, this.orgId, this.fetchCalendar, Date.now(), log) });
     return this.app.fetch(request);
   }
 
-  override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+  /** What a socket's event starts, a failure logged and no more, as on Node: the socket goes on. */
+  private async caught(fn: () => Promise<unknown>) {
+    try {
+      await fn();
+    } catch (e) {
+      log({ event: 'socket-failed', orgId: this.orgId, ...safeError(e) });
+    }
+  }
+  override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    return this.caught(() => this.heard(ws, message));
+  }
+  private async heard(ws: WebSocket, message: string | ArrayBuffer) {
     const text = typeof message === 'string' ? message : new TextDecoder().decode(message);
     if (this.ctx.getTags(ws)[0] === 'viewer') return this.viewers.message(ws, text);
     if (this.ctx.getTags(ws)[0] !== 'live') return;
@@ -265,22 +231,24 @@ export class OrgDurableObject extends DurableObject<Env> {
       .then(() => this.viewers.sweep())
       .then(() => ((this.live.idleDue() ?? Infinity) <= Date.now() ? this.org.queue.run(() => this.live.checkIdle()) : undefined))
       .finally(() => this.arm())
-      .catch((e: unknown) => log({ event: 'alarm-failed', message: String(e) })); // logged, not retried: the next is set
+      .catch((e: unknown) => log({ event: 'alarm-failed', orgId: this.orgId, ...safeError(e) })); // logged, not retried: the next is set
   }
   private arm() {
     return armLiveCheck(this.ctx, this.liveSessionCheckMs, [this.viewers.due(), this.live.idleDue(), kioskPokeDue(this.ctx, this.liveSessionCheckMs)]);
   }
   override async webSocketClose(ws: WebSocket, code: number) {
-    await this.gone(ws);
-    ws.close(answerCode(code), 'closing');
+    await this.gone(ws, code);
+    await this.caught(async () => ws.close(answerCode(code), 'closing'));
   }
   /** A socket that failed is gone as surely as one that closed: what it owned freezes, an output's viewer is let go. */
   override async webSocketError(ws: WebSocket) {
-    await this.gone(ws);
+    await this.gone(ws, 1006); // as a socket's own close event has for one that broke
   }
-  private async gone(ws: WebSocket) {
-    if (this.ctx.getTags(ws)[0] === 'viewer') this.viewers.closed(ws);
-    if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
+  private gone(ws: WebSocket, code: number) {
+    return this.caught(async () => {
+      if (this.ctx.getTags(ws)[0] === 'viewer') this.viewers.closed(ws);
+      if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws), code));
+    });
   }
 }
 
@@ -288,19 +256,13 @@ export class OrgDurableObject extends DurableObject<Env> {
 const isUpgrade = (request: Request) => request.headers.get('upgrade')?.toLowerCase() === 'websocket';
 
 /** The server's events as JSON lines, kept in Workers Logs (docs/cloudflare.md, "Logs"). */
-const log = (e: Record<string, unknown>) => console.warn(JSON.stringify(e));
-
-/** The global tables' services against D1, as the Worker and every organisation's object make them. */
-function accountsOf(env: Env): Accounts {
-  return new Accounts(d1Sql(env.DB), { sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined, superAdmins: superAdminsOf(env) });
-}
+const log = cappedLog((e) => console.warn(JSON.stringify(e)));
 
 /** The global tables and the auth routes, made once per isolate (and again if the migration failed). */
 let ready: Promise<{ accounts: Accounts; auth: Hono }> | undefined;
 function globals(env: Env) {
   ready ??= (async () => {
-    const sql = d1Sql(env.DB);
-    await migrateGlobal(sql);
+    await openedGlobal(log, () => d1Sql(env.DB));
     const accounts = accountsOf(env);
     const auth = authRoutes({
       accounts,
@@ -340,6 +302,7 @@ const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-disp
  * 2026-12-05).
  */
 async function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Record<string, string>): Promise<Response> {
+  inOrg(c, orgId);
   const viewer = !!trusted['x-code'] && VIEWER_SOCKET.test(c.req.path);
   if (isUpgrade(c.req.raw) && !trusted['x-user'] && !viewer) return c.json({ error: 'not-found' }, 404);
   const headers = new Headers(c.req.raw.headers);
@@ -352,6 +315,8 @@ async function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Reco
 const orgPaths = ['/api/sync/', '/api/bibles/', '/api/media/', '/api/live/', '/api/import/legacy', '/api/debug/dump', '/api/calendar-subscriptions/'];
 
 const worker = new Hono<{ Bindings: Env }>();
+// What nothing below caught, an organisation's object that failed among it: without this, Hono writes it with its text.
+logServerErrors(worker, log);
 
 // The phone app's calls, before everything else: a preflight carries no credentials (cors.ts).
 worker.use('/api/*', appCors());
@@ -492,9 +457,4 @@ async function hourlyRun(env: Env) {
   await hourly({ orgs, object: (id) => env.ORG.get(env.ORG.idFromName(id)), backupUsers: env.BACKUPS && env.MEDIA ? users : null, budget: Number(env.BACKUP_BUDGET ?? 15), log });
 }
 
-export default { fetch: worker.fetch, scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(hourlyRun(env)) } satisfies ExportedHandler<Env>;
-
-/** `SUPER_ADMINS` as a list, or null without it. */
-function superAdminsOf(env: Env): string[] | null {
-  return env.SUPER_ADMINS ? env.SUPER_ADMINS.split(',').map((e) => e.trim()).filter(Boolean) : null;
-}
+export default { fetch: worker.fetch, scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(hourlyRun(env).catch((e: unknown) => log({ event: 'hourly-failed', ...safeError(e) }))) } satisfies ExportedHandler<Env>;
