@@ -1,8 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createInterface } from 'node:readline';
-import type { Readable } from 'node:stream';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
@@ -35,6 +33,8 @@ export interface Harness {
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 export const POKE_WINDOW_MS = 500;
+/** The Worker's name in Miniflare, which its object's binding points at. */
+const WORKER = 'gp';
 
 export interface AdapterOptions {
   /** Where the databases are, for a test that opens them between two servers; it removes the folder. Default: a folder of the server's own. */
@@ -58,7 +58,7 @@ export interface AdapterOptions {
   webRoot?: string;
   /** Where the server's log events go (none by default); from workerd, a moment after they are written. */
   log?: (event: Record<string, unknown>) => void;
-  /** Workers only: every line workerd writes, the runtime's own about an error nothing caught among them. */
+  /** Workers only: the lines workerd writes that Miniflare hands on, which are not all of them. */
   line?: (line: string) => void;
   /** Node only: a PowerPoint deck's renderer, as the desktop host gives one (apps/desktop/src/pptx.ts). */
   pptx?: PptxPages;
@@ -110,8 +110,8 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
   }
   // Workers: bundle the Worker and run it in workerd through Miniflare, with a
   // SQLite-backed Durable Object per organisation and a local D1. Nothing is deployed.
-  const outfile = join(here, '..', 'dist', opts.deployBuild ? 'worker-deploy.js' : 'worker.js');
-  await build({
+  const modulesRoot = join(here, '..', 'dist');
+  const { outputFiles } = await build({
     // As in package.json's build:worker for a deploy; test builds may use a fake Google.
     define: { GP_TEST_ISSUER: opts.deployBuild ? 'false' : 'true' },
     minifySyntax: !!opts.deployBuild,
@@ -123,56 +123,63 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     external: ['cloudflare:workers'],
     // The picture codecs' WebAssembly beside the bundle, which workerd compiles as wrangler's deploy does.
     loader: { '.wasm': 'copy' },
-    outfile,
+    outfile: join(modulesRoot, 'worker.js'),
+    write: false,
     logLevel: 'silent',
   });
-  const mf = new Miniflare({
-    modules: true,
-    modulesRules: [{ type: 'CompiledWasm', include: ['**/*.wasm'] }],
-    scriptPath: outfile,
-    compatibilityDate: '2026-08-01',
-    d1Databases: { DB: 'gp-sync-spike-global' },
-    r2Buckets: { MEDIA: 'gp-media' },
-    durableObjects: { ORG: { className: 'OrgDurableObject', useSQLite: true } },
-    // As the wrangler configs' [[ratelimits]].
-    ratelimits: { PUBLIC_LIMIT: { namespace_id: '1001', simple: { limit: 30, period: 60 } } },
-    bindings: {
-      SPIKE_DEBUG: '1',
-      POKE_WINDOW_MS: String(POKE_WINDOW_MS),
-      // MCP's pictures are served from this machine in the tests (picture-fetch.ts).
-      PICTURE_TEST_LOOPBACK: '1',
-      ...(opts.mediaGraceMs !== undefined ? { MEDIA_GRACE_MS: String(opts.mediaGraceMs) } : {}),
-      ...(opts.setupToken ? { SETUP_TOKEN: opts.setupToken } : {}),
-      ...(opts.sessionIdleMs ? { SESSION_IDLE_MS: String(opts.sessionIdleMs) } : {}),
-      ...(opts.freshSignInMs ? { FRESH_SIGN_IN_MS: String(opts.freshSignInMs) } : {}),
-      ...(opts.liveSessionCheckMs !== undefined ? { LIVE_SESSION_CHECK_MS: String(opts.liveSessionCheckMs) } : {}),
-      ...(opts.passkeys ? { PASSKEY_RP_ID: opts.passkeys.rpId, PASSKEY_ORIGINS: opts.passkeys.origins.join(',') } : {}),
-      ...(opts.google
-        ? { GOOGLE_CLIENT_ID: opts.google.clientId, GOOGLE_CLIENT_SECRET: opts.google.clientSecret, GOOGLE_TEST_ISSUER: opts.google.url }
-        : {}),
-    },
-    // As wrangler.toml's [assets] with `run_worker_first`: the Worker answers every request.
-    ...(opts.webRoot
-      ? {
-          assets: {
-            directory: opts.webRoot,
-            binding: 'ASSETS',
-            routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
-            assetConfig: { html_handling: 'none' as const },
-          },
-        }
+  const modules = Object.fromEntries(
+    outputFiles.map((f) => [
+      relative(modulesRoot, f.path),
+      f.path.endsWith('.wasm') ? { type: 'wasm' as const, contents: new Uint8Array(f.contents) } : { type: 'esm' as const, contents: f.text },
+    ]),
+  );
+  const vars = {
+    SPIKE_DEBUG: '1',
+    POKE_WINDOW_MS: String(POKE_WINDOW_MS),
+    // MCP's pictures are served from this machine in the tests (picture-fetch.ts).
+    PICTURE_TEST_LOOPBACK: '1',
+    ...(opts.mediaGraceMs !== undefined ? { MEDIA_GRACE_MS: String(opts.mediaGraceMs) } : {}),
+    ...(opts.setupToken ? { SETUP_TOKEN: opts.setupToken } : {}),
+    ...(opts.sessionIdleMs ? { SESSION_IDLE_MS: String(opts.sessionIdleMs) } : {}),
+    ...(opts.freshSignInMs ? { FRESH_SIGN_IN_MS: String(opts.freshSignInMs) } : {}),
+    ...(opts.liveSessionCheckMs !== undefined ? { LIVE_SESSION_CHECK_MS: String(opts.liveSessionCheckMs) } : {}),
+    ...(opts.passkeys ? { PASSKEY_RP_ID: opts.passkeys.rpId, PASSKEY_ORIGINS: opts.passkeys.origins.join(',') } : {}),
+    ...(opts.google
+      ? { GOOGLE_CLIENT_ID: opts.google.clientId, GOOGLE_CLIENT_SECRET: opts.google.clientSecret, GOOGLE_TEST_ISSUER: opts.google.url }
       : {}),
+  };
+  const mf = new Miniflare({
+    workers: [
+      {
+        config: {
+          name: WORKER,
+          compatibilityDate: '2026-08-01',
+          manifest: { mainModule: 'worker.js', modulesRoot, modules },
+          exports: { OrgDurableObject: { type: 'durable-object', storage: 'sqlite' } },
+          env: {
+            ...Object.fromEntries(Object.entries(vars).map(([k, value]) => [k, { type: 'text' as const, value }])),
+            DB: { type: 'd1', id: 'gp-sync-spike-global' },
+            MEDIA: { type: 'r2', name: 'gp-media' },
+            ORG: { type: 'durable-object', worker: WORKER, exportName: 'OrgDurableObject' },
+            // As the wrangler configs' [[ratelimits]].
+            PUBLIC_LIMIT: { type: 'rate-limit', namespace: '1001', simple: { limit: 30, period: 60 } },
+            ...(opts.webRoot ? { ASSETS: { type: 'assets' as const } } : {}),
+          },
+          // As wrangler.toml's [assets] with `run_worker_first`: the Worker answers every request.
+          ...(opts.webRoot ? { assets: { directory: opts.webRoot, hasUserWorker: true, runWorkerFirst: true, htmlHandling: 'none' as const } } : {}),
+        },
+      },
+    ],
     host: '127.0.0.1',
     port: 0,
-    ...(opts.dataDir ? { defaultPersistRoot: opts.dataDir, d1Persist: true, durableObjectsPersist: true } : {}),
+    // Not told of to other Workers on this machine (a `wrangler dev`), as it is by default.
+    enableDevRegistry: false,
+    ...(opts.dataDir ? { resourcePersistencePath: opts.dataDir } : {}),
     ...(opts.log || opts.line
       ? {
-          handleRuntimeStdio: (...streams: Readable[]) => {
-            for (const input of streams)
-              createInterface({ input }).on('line', (line) => {
-                opts.line?.(line);
-                if (line.startsWith('{')) opts.log?.(JSON.parse(line) as Record<string, unknown>);
-              });
+          handleStructuredLogs: ({ message }: { message: string }) => {
+            opts.line?.(message);
+            if (message.startsWith('{')) opts.log?.(JSON.parse(message) as Record<string, unknown>);
           },
         }
       : {}),

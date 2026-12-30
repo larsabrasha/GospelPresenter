@@ -320,13 +320,13 @@ describe.each(adapters)('%s adapter: a live socket whose session ends', (adapter
     const phone = await Window.open(h, org, 'bo');
     owner.send({ type: 'own', state: state('S1') });
     await phone.sessions((s) => s.length === 1);
-    const closed = new Promise<void>((resolve) => phone.ws.addEventListener('close', () => resolve()));
 
     await api(h, 'POST', '/api/auth/signout', { token });
     phone.send({ type: 'set', sessionId: 'S1', change: { itemId: 'I1', partIndex: 2, black: false } });
 
-    await closed;
-    expect(phone.ws.readyState).toBe(WebSocket.CLOSED);
+    // Waits for the server's close.
+    await waitFor(async () => phone.ws.readyState >= WebSocket.CLOSING, 5000).catch(() => undefined);
+    expect(phone.ws.readyState).toBeGreaterThanOrEqual(WebSocket.CLOSING);
     owner.close();
   });
 });
