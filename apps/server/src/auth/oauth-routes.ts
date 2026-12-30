@@ -20,7 +20,7 @@ const oauthError = (c: Context, error: string, description: string, status: 400 
 /** A token request's fields, sent as a form or as JSON. */
 async function fields(c: Context): Promise<Record<string, string>> {
   const json = (c.req.header('content-type') ?? '').includes('application/json');
-  const raw = json ? ((await c.req.json().catch(() => ({}))) as Record<string, unknown>) : await c.req.parseBody().catch(() => ({}));
+  const raw = json ? (((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>) : await c.req.parseBody().catch(() => ({}));
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, typeof v === 'string' ? v : '']));
 }
 
@@ -91,7 +91,7 @@ export function oauthRoutes(app: Hono, kit: AuthKit) {
   app.post('/api/oauth/register', async (c) => {
     const locked = await accounts.throttle.count([`oauth-client:${deps.clientAddress(c)}`], THROTTLE.oauthClient);
     if (locked) return tooMany(locked);
-    const b = (await c.req.json().catch(() => ({}))) as { redirect_uris?: unknown; client_name?: unknown };
+    const b = ((await c.req.json().catch(() => null)) ?? {}) as { redirect_uris?: unknown; client_name?: unknown };
     const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.filter((u): u is string => typeof u === 'string') : [];
     if (!uris.length || uris.length > 10) return oauthError(c, 'invalid_redirect_uri', 'redirect_uris is missing');
     const refused = uris.find((u) => !redirectAllowed(u));
