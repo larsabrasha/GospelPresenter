@@ -75,6 +75,16 @@ describe.each(adapters)('%s adapter: the log of a server given markers', (adapte
     expect(logged.find((l) => l.event === 'client-error')).toEqual({ event: 'client-error', orgId: 'org-1', paired: false, browser: 'other', message: 'SyntaxError: invalid-json', stack: 'index-A1.js:1:2', where: '/watch/*', version: null });
   });
 
+  it('a report that the sync stands still, with a text where its cause goes', async () => {
+    const report = { kind: 'sync-stalled', message: `sync-stalled: ${CODE}`, stack: TEXT, where: `/kiosk/${CODE}`, version: CODE, numbers: { minutes: 10, pending: TEXT }, note: TEXT };
+
+    await api(h, 'POST', '/api/client-errors', { user: USER, org: 'org-1', body: report, headers });
+    await seen((l) => l.event === 'sync-stalled');
+
+    expect(leaks([...logged, ...raw])).toEqual([]);
+    expect(logged.find((l) => l.event === 'sync-stalled')).toMatchObject({ message: 'sync-stalled: other', numbers: { minutes: 10 } });
+  });
+
   it('a passkey and a Google sign-in refused', async () => {
     const b64 = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: CODE, origin: EMAIL })).toString('base64url');
     const credential = { id: CODE, rawId: CODE, type: 'public-key', response: { clientDataJSON: b64, authenticatorData: b64, signature: b64, userHandle: USER } };

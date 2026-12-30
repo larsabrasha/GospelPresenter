@@ -441,7 +441,9 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   are pushed immediately after it, not at the next poll.
 - **SYNC-R49** Failures never surface as exceptions: not signed in or no network → Offline; unreachable
   server → Offline; 401 → AuthRequired (doorbell stops retrying); anything else → Error. Next trigger
-  retries (`SyncScheduler.cs:289-348`).
+  retries (`SyncScheduler.cs:289-348`). A sync that has stood still for 10 minutes awake (30 when one sync goes on
+  and on) is told to the server's log once, with its cause, how long and how many changes wait, and again when it works;
+  nothing is shown for it, and signed out is not counted (new in the rewrite, issue 67, 2026-12-30).
 - **SYNC-R50** Doorbell reconnects forever (0, 2, 5, 10, then every 30 s; initial connect backoff
   1→32 s capped at 30 s); a 401 stops it only if the sync engine also says AuthRequired; signing in
   again restarts it; reconnect counts as an announcement (`GospelPresenter/GospelPresenter.Client/Sync/OrganizationChangesClient.cs:126-281`;

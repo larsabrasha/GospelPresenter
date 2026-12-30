@@ -4,6 +4,7 @@
 // file and line it came from. The devices clean their reports with this before they send them, and the server cleans
 // them again, as an older device sends the text as it was. A code missing here is added here, never copied.
 import type { ClientErrorReport } from './client-errors.ts';
+import { isStallCause } from './sync-stall.ts';
 
 export interface SafeError {
   /** The error's kind: one of NAMES. */
@@ -135,9 +136,13 @@ export function safeReport(r: ClientErrorReport): ClientErrorReport {
   const named = /^([A-Za-z]+): /.exec(r.message);
   const name = named && NAMES.has(named[1]!) ? named[1]! : 'Error';
   const text = named ? r.message.slice(named[0].length) : r.message;
+  const stall = r.kind !== undefined && r.kind !== 'error' ? r.kind : null;
+  const cause = r.message.slice(r.message.lastIndexOf(' ') + 1);
   // Each field by name, so one added to the report is not logged until it is written here.
   return {
-    ...reportText({ error: name, code: codeOf(name, text), at: placesIn(r.stack ?? '', text) }),
+    ...(stall
+      ? { kind: stall, message: `${stall}: ${isStallCause(cause) ? cause : 'other'}`, stack: null }
+      : reportText({ error: name, code: codeOf(name, text), at: placesIn(r.stack ?? '', text) })),
     where: safePath(r.where),
     version: r.version && /^[0-9a-f]{7,40}$/.test(r.version) ? r.version : null,
     ...(r.numbers && { numbers: r.numbers }),

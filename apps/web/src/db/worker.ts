@@ -101,12 +101,13 @@ const requestSync = (): Promise<void> => (session?.demo ? Promise.resolve() : cl
 
 async function status(): Promise<DbStatus> {
   // The demo is as a device with nothing left to sync: no cloud, no "offline", no changes waiting.
-  if (session?.demo) return { storage, connected: true, unreachable: false, syncing: false, pending: 0, updateRequired: false, authError: null, rejected: [] };
+  if (session?.demo) return { storage, connected: true, unreachable: false, syncing: false, failedRuns: 0, pending: 0, updateRequired: false, authError: null, rejected: [] };
   return {
     storage,
     connected: client?.connected ?? false,
     unreachable: client?.unreachable ?? false,
     syncing: client?.busy ?? false, // read before the await below, so the report is of this moment
+    failedRuns: client?.failedRuns ?? 0,
     pending: client ? (await client.pending()).length : 0,
     updateRequired: client?.updateRequired ?? false,
     authError: client?.authError ?? null,

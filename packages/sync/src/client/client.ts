@@ -56,6 +56,7 @@ interface DriverState {
   unreachable: boolean;
   busy: boolean;
   stopped: string | null;
+  failedRuns: number;
 }
 
 /** What the core's sync driver tells the shell to do, in order. */
@@ -248,6 +249,11 @@ export class SyncClient {
     return this.state.unreachable;
   }
 
+  /** The syncs that have failed since one last went all the way; no listener is told when it moves, as nothing shows it. */
+  get failedRuns(): number {
+    return this.state.failedRuns;
+  }
+
   /** Set when the server answered "update required": the client stops syncing and keeps its queue. */
   get updateRequired(): boolean {
     return this.state.stopped === 'update-required';
@@ -301,7 +307,7 @@ export class SyncClient {
 
   // ------------------------------------------------------------ the core's sync driver
 
-  private state: DriverState = { connected: false, unreachable: false, busy: false, stopped: null };
+  private state: DriverState = { connected: false, unreachable: false, busy: false, stopped: null, failedRuns: 0 };
   private events = new SerialQueue();
   /** Sync events sent and not yet worked out: `busy` from the moment one is asked for. */
   private asked = 0;

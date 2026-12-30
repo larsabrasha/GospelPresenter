@@ -153,6 +153,27 @@ describe('syncStepView', () => {
     expect(opened.state).toMatchObject({ connected: true, unreachable: false });
   });
 
+  it('counts the runs that fail, through a state given back, until one goes all the way', async () => {
+    const d = await device();
+    const failing = async (state: unknown, answer: object) => (await d.step((await d.step(state, { type: 'sync' })).state, answer)).state;
+
+    const once = await failing(d.state, { type: 'answer', status: 500, body: null });
+    const twice = await failing(JSON.parse(JSON.stringify(once)), { type: 'failed', error: 'offline' });
+    const pulled = await failing(twice, { type: 'answer', status: 200, body: { cookie: 'c1', lastMutationId: 0, more: false, patch: [], results: [], clear: false } });
+    const whole = await d.step(pulled, { type: 'rebased' });
+
+    expect([once, twice, pulled, whole.state].map((s) => (s as { failedRuns: number }).failedRuns)).toEqual([1, 2, 2, 0]);
+  });
+
+  it('counts none failed in a state of before they were counted', async () => {
+    const d = await device();
+    const { failedRuns: _, ...before } = d.state as Record<string, unknown>;
+
+    const s = await d.step(before, { type: 'sync' });
+
+    expect(s.state).toMatchObject({ failedRuns: 0 });
+  });
+
   it('is not unreachable when an open socket closes: it is tried again first', async () => {
     const d = await device();
     const opening = await d.step(d.state, { type: 'start' });

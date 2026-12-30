@@ -56,6 +56,30 @@ test('an error while the network is away is sent once it is back, with how old i
   await expect.poll(() => page.evaluate(() => localStorage.getItem('gp.errorQueue'))).toBeNull();
 });
 
+test('a device whose every sync the server fails tells so after ten minutes, though it is connected', async () => {
+  host = await launch();
+  await setUpHost(host);
+  const page = await phone();
+  await page.route('**/api/sync/pull', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal"}' }));
+  await page.clock.install(); // the page's clock is the test's; its database's worker keeps its own
+  await page.reload();
+  await expect(page.getByTestId('status')).toBeVisible();
+
+  const reports: Request[] = [];
+  page.on('request', (r) => void (isReport(r) && reports.push(r)));
+  const report = page.waitForRequest(isReport);
+  // Ten minutes and a little; more of them where a busy computer's worker answers late, as a look is then passed over.
+  for (let minute = 0; minute < 40 && reports.length === 0; minute++) {
+    await page.clock.runFor(60_000);
+    await page.waitForTimeout(50); // the worker's answer to that minute's look
+  }
+
+  const sent = (await report).postDataJSON() as { numbers: { minutes: number } };
+  expect(sent).toMatchObject({ kind: 'sync-stalled', message: 'sync-stalled: failing', numbers: { pending: 0 } });
+  expect(sent.numbers.minutes).toBeGreaterThanOrEqual(10);
+  expect((await (await report).response())!.status()).toBe(200);
+});
+
 test('a device whose database does not open says so to the server, as what stopped it is shown', async () => {
   host = await launch();
   await setUpHost(host);

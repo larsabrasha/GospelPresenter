@@ -246,6 +246,7 @@ on Node, stderr), each with `event` and, where there is one, `orgId`, the organi
 | --- | --- | --- |
 | `server-error` | an error nothing caught on the server (`apps/server/src/server-error.ts`), an MCP call's too | `method`, `path`, for MCP `rpc`; `error`, `code`, `at` |
 | `client-error` | an error a client caught nothing for | `message`, `stack`, `where`, `version`, `numbers`, `ageMs`, `paired`, `browser` |
+| `sync-stalled`, `sync-resumed` | a device's sync stood still too long, and works again (`packages/core/src/sync-stall.ts`) | as `client-error`; the cause in `message`, `minutes` and `pending` in `numbers` |
 | `migration-failed` | a database that would not open (`apps/server/src/migration-log.ts`): an organisation's (`scope` `org`) or the global one | `scope`, `from`, `to`, `error`, `code`, `at` |
 | `live-owner-lost` | the window or kiosk that shows a presentation lost its socket (`apps/server/src/live-owner-log.ts`) | `sessionId`, `kiosk`, `closeCode` |
 | `live-owner-back` | it reports again | `sessionId`, `kiosk`, `awayMs`, `by` |
@@ -289,6 +290,15 @@ that restarts writes no `live-owner-lost`, but the device still tells its time. 
 not told. Ten lines a session in ten minutes, counted in the organisation's database since its object sleeps between
 slides, then one `log-capped` and no more until they are over. The lines are written after everything is sent to the
 outputs, and a failure there stops nothing.
+
+*A sync that stands still.* A signed-in device looks at its sync once a minute (`apps/web/src/syncWatch.ts`) and tells
+of a stop once: after 10 minutes when the server wants a newer app (`update-required`), when it is `offline`, when the
+server answers every sync with an error (`failing`) and when changes wait and nothing sends them (`waiting`), and after
+30 when one sync goes on and on (`busy`), as a large upload may take long. Only time awake counts: more than 3 minutes
+between two looks is a computer that slept. Signed out is no fault. One stop an hour and device at most, its tabs
+together; offline the line comes later, with its `ageMs`. `failing` is read from the sync driver's `failedRuns`, the runs that
+failed since one last went all the way; what the user sees of the sync is as before. An older server writes these as
+`client-error` with the same `message`. A kiosk and a device signed out send neither these nor `client-error`.
 
 *Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
 the dashboard under the Worker's Observability. Cloudflare's own line for each request holds its whole address, so

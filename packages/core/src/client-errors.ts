@@ -11,6 +11,9 @@ const count = z.number().min(0).max(1e9).optional().catch(undefined);
 
 /** What a report may count, each under a name of its own and a number: never a text. */
 const numbersSchema = z.object({
+  /** A sync that stood still (sync-stall.ts): how long, and how many changes wait. */
+  minutes: count,
+  pending: count,
   /** An import's video that was not decoded (media/video.ts): the MediaError, how far it loaded, its size and length. */
   mediaError: count,
   readyState: count,
@@ -23,6 +26,8 @@ const numbersSchema = z.object({
 export type ReportNumbers = z.infer<typeof numbersSchema>;
 
 export const clientErrorReportSchema = z.object({
+  /** What it tells of: an error, which it is when not said or not known here, or the sync standing still and going again. */
+  kind: z.enum(['error', 'sync-stalled', 'sync-resumed']).optional().catch('error'),
   /** What went wrong, `TypeError: null-property` (safe-error.ts); from an older client, as the error says it. */
   message: z.string().max(CLIENT_ERROR_LIMITS.message),
   /** Where in the code, when the error has a stack: `file.js:line:column`, a line each. */

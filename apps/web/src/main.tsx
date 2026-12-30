@@ -7,6 +7,7 @@ import { CrashGuard, errorMessage, Stopped } from './Stopped.tsx';
 import { Starting } from './pages/AuthCard.tsx';
 import { reportClientError } from './clientErrors.ts';
 import { sendKeptOnContact } from './errorQueue.ts';
+import { watchSync } from './syncWatch.ts';
 import { keepApp } from './keepApp.ts';
 import { installNewBuild } from './newBuild.ts';
 import { installAppUpdate } from './appUpdate.ts';
@@ -141,6 +142,7 @@ else if (route.page === 'watch') {
   try {
     if (DEMO) await dropOldDemos();
     await db.open(session);
+    if (!DEMO) watchSync(() => db.status());
     if (DEMO) {
       // A database in memory (no OPFS, as in Safari's private browsing) starts empty each time: its content again too.
       const kept = (await db.status()).storage === 'opfs';

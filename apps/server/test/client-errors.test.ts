@@ -40,6 +40,15 @@ describe.each(adapters)('%s adapter: client errors', (adapterName) => {
     expect(await event((e) => e.where === where)).toEqual({ event: 'client-error', orgId: 'org-1', paired: false, browser: 'Safari 27 iOS', ...report, where });
   });
 
+  it('writes a sync that stands still as an event of its own, with its cause, how long and how old', async () => {
+    const stalled: ClientErrorReport = { kind: 'sync-stalled', message: 'sync-stalled: offline', stack: null, where: '/', version: 'f88d45a', numbers: { minutes: 10, pending: 3 }, ageMs: 60_000 };
+
+    await api(h, 'POST', '/api/client-errors', { user: 'alice', org: 'org-1', body: stalled, headers: { 'user-agent': SAFARI } });
+
+    const { kind, ...fields } = stalled;
+    expect(await event((e) => e.event === 'sync-stalled')).toEqual({ event: kind, orgId: 'org-1', paired: false, browser: 'Safari 27 iOS', ...fields });
+  });
+
   it('takes a report with fields it does not know, as a newer client sends', async () => {
     const r = await api(h, 'POST', '/api/client-errors', { user: 'alice', org: 'org-1', body: { ...report, something: 'new', numbers: { mb: 3, more: 'new' } } });
 

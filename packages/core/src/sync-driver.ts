@@ -56,6 +56,8 @@ export interface DriverState {
   /** After the runs: the media fetched (on a connection and a poll), and the socket tried again (after it failed). */
   media: boolean;
   reconnect: boolean;
+  /** The runs that ended with an error since one last went all the way: what tells a server that answers but refuses each sync (sync-stall.ts). */
+  failedRuns: number;
 }
 
 /** One thing for the shell to do, in order, before a push or pull is made into its request. */
@@ -94,7 +96,7 @@ const BOTH: Parts = { push: true, pull: true };
 function fresh(protocol: number, hooks: boolean): DriverState {
   return {
     protocol, hooks, started: false, socket: 'closed', connected: false, unreachable: false, stopped: null, busy: false, phase: 'idle',
-    parts: { ...BOTH }, run: 0, again: null, pushedTo: 0, pushMore: false, media: false, reconnect: false,
+    parts: { ...BOTH }, run: 0, again: null, pushedTo: 0, pushMore: false, media: false, reconnect: false, failedRuns: 0,
   };
 }
 
@@ -159,7 +161,10 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
       if (s.phase !== 'idle') end(s, out, ev.error);
       break;
     case 'rebased':
-      if (s.phase === 'rebase') end(s, out, null);
+      if (s.phase === 'rebase') {
+        s.failedRuns = 0;
+        end(s, out, null);
+      }
       break;
     case 'start':
       if (!s.started) {
@@ -252,6 +257,7 @@ function afterPush(s: DriverState, out: Do[]): void {
 
 /** The run ended, well or with `error`: the next one asked for meanwhile begins, or the device is idle. */
 function end(s: DriverState, out: Do[], error: string | null): void {
+  if (error !== null) s.failedRuns++;
   out.push({ type: 'ended', run: s.run, error });
   if (s.again) {
     s.run++;
@@ -342,6 +348,7 @@ function stateOf(o: unknown): DriverState {
     pushMore: bool(o, 'pushMore', false),
     media: bool(o, 'media', false),
     reconnect: bool(o, 'reconnect', false),
+    failedRuns: int(o.failedRuns) ?? 0,
   };
 }
 

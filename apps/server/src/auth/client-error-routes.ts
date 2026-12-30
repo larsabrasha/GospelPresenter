@@ -15,7 +15,8 @@ export function clientErrorRoutes(app: Hono, kit: AuthKit) {
       const locked = await accounts.throttle.count([`client-error:${caller.ctx.userId}`], THROTTLE.clientError);
       if (locked) return tooMany(locked);
       // Cleaned here too: an older device sends the error's own text. Never which user, only their organisation.
-      log({ event: 'client-error', orgId: caller.orgId, paired: caller.paired, browser: safeBrowser(c.req.header('user-agent')), ...safeReport(report) });
+      const { kind, ...safe } = safeReport(report);
+      log({ event: kind ?? 'client-error', orgId: caller.orgId, paired: caller.paired, browser: safeBrowser(c.req.header('user-agent')), ...safe });
       return c.json({ ok: true });
     }),
   );

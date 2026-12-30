@@ -119,6 +119,24 @@ describe('a device\'s report', () => {
     expect(safeReport(once)).toEqual(once);
   });
 
+  it('that the sync stands still keeps its cause, its numbers and its age, and is the same cleaned again', () => {
+    const stalled = report({ kind: 'sync-stalled', message: 'sync-stalled: offline', stack: null, where: '/', version: 'f88d45a', numbers: { minutes: 10, pending: 3 }, ageMs: 5_000 });
+
+    expect(safeReport(stalled)).toEqual(stalled);
+  });
+
+  it('that the sync stands still for a cause not known loses it, and any text beside it', () => {
+    const stalled = report({ kind: 'sync-stalled', message: `sync-stalled: ${VERSE}`, stack: VERSE });
+
+    expect(safeReport(stalled)).toMatchObject({ message: 'sync-stalled: other', stack: null });
+  });
+
+  it('of a kind not known is an error, and one too old in its own eyes is taken without its age', () => {
+    const parsed = clientErrorReportSchema.parse({ ...report({}), kind: VERSE, ageMs: -1 });
+
+    expect([parsed.kind, parsed.ageMs]).toEqual(['error', undefined]);
+  });
+
   it('keeps no field it was not made for', () => {
     expect(safeReport({ ...report({}), note: VERSE } as ClientErrorReport)).not.toHaveProperty('note');
   });
