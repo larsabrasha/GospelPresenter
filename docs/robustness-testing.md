@@ -161,8 +161,14 @@ Built on 2026-12-14. The job `audit` in .github/workflows/app-checks.yml runs `p
 in crates/gp-pptx, `cargo-audit audit` (cargo-audit itself, as `cargo audit` there would first fetch the crate's
 pinned toolchain), on the workflow's pull requests and pushes and on Mondays at 05:00 UTC, for advisories
 published while nothing changed. A job of its own, so it does not hide the checks' result. .github/dependabot.yml asks
-for newer versions of npm, cargo (crates/gp-pptx) and the workflows' actions on Mondays, as one pull request
-(`multi-ecosystem-groups`); DeckCraft's crates are left out, as they are pinned to a commit by hand.
+for newer versions of npm, cargo (crates/gp-pptx) and the workflows' actions on Mondays: since 2026-12-30 the minor
+and patch versions as one pull request for each of the three, and each major version as its own (Lars; the first
+one, 63, mixed them across the three and could not be merged). While a major version of a package waits, its minor
+and patch versions wait too, a fix among them: Dependabot looks only at the newest version, and leaves the package
+out of the small ones when that is a major. So take a major soon, or raise the package by hand meanwhile (on
+2026-12-30: hono, miniflare, fast-check and Capacitor's). Capacitor's majors come together. DeckCraft's crates
+are left out, as they are pinned to a commit by hand, and so are @types/node's majors, which follow the Node the app
+runs on.
 
 A known vulnerable version fails, seen locally on its own: a project with only lodash 4.17.20 fails `pnpm audit`
 (GHSA-35jh-r3h4-6jhm) and passes with 4.18.1; a crate with only serde_json 1.0.154 fails cargo-audit
@@ -183,9 +189,9 @@ On 2026-12-14 both failed on the repository's own dependencies; upgraded the sam
 
 Left out: moderate and low npm advisories (11 moderate, 1 low on 2026-12-14); cargo-audit's warnings (chrono
 unmaintained, yanked serde and pin-project-lite), which do not fail it; Dependabot's security
-updates, a switch in the repository's settings; and a run in Actions, as the workflow and Dependabot's config were
-only checked locally (the YAML parses; the multi-ecosystem keys were not confirmed against GitHub's docs: Insights → Dependency graph →
-Dependabot shows an error after the first push if one is wrong).
+updates, a switch in the repository's settings; and a run of Dependabot's config as it is since 2026-12-30, only
+checked locally against GitHub's docs and SchemaStore's schema for it (Insights → Dependency graph → Dependabot
+shows an error once it is on main, if a key is wrong).
 
 ## 6. Accessibility (axe): built, the fixes left
 

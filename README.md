@@ -151,7 +151,7 @@ export GP_RESEND_API_KEY=… GP_MAIL_FROM='Gospel Presenter <noreply@…>' GP_AP
                                            # e-mail through Resend (see docs/sign-in-and-pairing.md, "E-mail")
 ```
 
-Needs Node 22 or later, pnpm 12, and Rust for the desktop host's PowerPoint drawing (`crates/gp-pptx`, its toolchain fetched by rustup). The e2e runs the real app, with its windows hidden: they are made but never
+Needs Node 22.12 or later, pnpm 12, and Rust for the desktop host's PowerPoint drawing (`crates/gp-pptx`, its toolchain fetched by rustup). The e2e runs the real app, with its windows hidden: they are made but never
 shown, there is no Dock icon, and the output never takes a second display, so a run takes no focus from whoever
 is at the computer (`GP_E2E_VISIBLE=1 pnpm e2e` shows them). It plays the system browser and
 Google itself (`apps/server/test/fake-google.ts`), so it needs no internet and no Google client. Its

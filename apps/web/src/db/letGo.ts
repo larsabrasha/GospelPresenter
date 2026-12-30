@@ -6,7 +6,7 @@
 // does in the background (a sync, a presentation's files) takes the handles again for that moment only.
 import { SQLITE_LOCK_NONE } from '@journeyapps/wa-sqlite';
 
-/** The VFS's own fields this reads and sets: OPFSCoopSyncVFS.js of @journeyapps/wa-sqlite 2.0.8, pinned exactly. */
+/** The VFS's own fields this reads and sets: OPFSCoopSyncVFS.js of @journeyapps/wa-sqlite 2.0.11, pinned exactly. */
 interface CoopFile {
   persistentFile?: { isFileLocked: boolean; isHandleRequested: boolean; handleLockReleaser: unknown } | null;
 }

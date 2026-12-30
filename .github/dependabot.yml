@@ -1,29 +1,59 @@
-# Newer versions of the dependencies once a week, as one pull request across npm, cargo and the workflows' actions
-# (docs/robustness-testing.md, "Dependencies in CI"). The pull request runs app-checks.yml, the audit job among them.
+# Newer versions of the dependencies once a week (docs/robustness-testing.md, "Dependencies in CI"): the minor and patch
+# versions as one pull request each for npm, cargo and the workflows' actions, and each major version as a pull request
+# of its own. Not one pull request across the three (`multi-ecosystem-groups`): that kind of group cannot be limited to
+# minor and patch versions. A pull request that changes a package.json, the lockfile, the crates or app-checks.yml runs
+# app-checks.yml, the audit job among them; one that changes only static.yml or desktop-release.yml runs no check, so
+# read those by hand. Up to ten open at a time for each of the three, as GitHub's own limit of five is reached by the
+# majors waiting. Written out, not with YAML anchors, which GitHub's docs for this file do not mention.
 version: 2
-
-multi-ecosystem-groups:
-  weekly:
-    schedule:
-      interval: weekly
-      day: monday
-      time: '05:00'
-      timezone: Europe/Stockholm
 
 updates:
   # The pnpm workspace: the root's lockfile covers apps/* and packages/*.
   - package-ecosystem: npm
     directory: /
-    patterns: ['*']
-    multi-ecosystem-group: weekly
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 10
+    groups:
+      small:
+        patterns: ['*']
+        update-types: [minor, patch]
+      # The phone app's packages are released together, so their major versions come together too.
+      capacitor:
+        patterns: ['@capacitor/*']
+        update-types: [major]
+    ignore:
+      # The types follow the Node the app runs on: 24 in CI, the Docker image and Electron 45. A new major comes by
+      # hand, with the Node it describes.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   # The PowerPoint drawing, a workspace of its own; DeckCraft's git crates are pinned by rev and left alone.
   - package-ecosystem: cargo
     directory: /crates/gp-pptx
-    patterns: ['*']
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 10
+    groups:
+      small:
+        patterns: ['*']
+        update-types: [minor, patch]
     ignore:
       - dependency-name: 'deckcraft-*'
-    multi-ecosystem-group: weekly
   - package-ecosystem: github-actions
     directory: /
-    patterns: ['*']
-    multi-ecosystem-group: weekly
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 10
+    groups:
+      small:
+        patterns: ['*']
+        update-types: [minor, patch]
