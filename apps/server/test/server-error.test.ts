@@ -60,4 +60,19 @@ describe('the path an error is logged with', () => {
 
     expect(logged[0]?.path).toBe('/api/watch/*/state');
   });
+
+  // Hono 4 let one through to the platform, which logs it with its text; Hono 5 hands it to onError, in an Error.
+  it.each([['a text', 'sagt av Markör'], ['an object', { said: 'sagt av Markör' }]])('is logged without what it says when %s is thrown, no Error', async (_, thrown) => {
+    const logged: Record<string, unknown>[] = [];
+    const app = new Hono();
+    logServerErrors(app, (e) => logged.push(e));
+    app.get('/api/sync/pull', () => {
+      throw thrown;
+    });
+
+    const res = await app.request('/api/sync/pull');
+
+    expect([res.status, await res.json()]).toEqual([500, { error: 'internal' }]);
+    expect(logged).toEqual([{ event: 'server-error', method: 'GET', path: '/api/sync/pull', error: 'Error', code: 'other', at: expect.any(Array) }]);
+  });
 });
