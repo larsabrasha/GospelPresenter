@@ -117,13 +117,13 @@ describe('a subscription fetch, read', () => {
   const answering = () => Promise.resolve(new TextEncoder().encode(HOLIDAYS));
 
   it('names a name that gives no address now unreachable, to be tried again, not refused', async () => {
-    const read = await fetchedAndRead(failing('unresolved'), due, day, noLog);
+    const read = await fetchedAndRead(failing('unresolved'), 'org-1', due, day, noLog);
 
     expect(read).toEqual({ error: 'unreachable' });
   });
 
   it('names a calendar larger than the server takes too-large', async () => {
-    const read = await fetchedAndRead(failing('too-large'), due, day, noLog);
+    const read = await fetchedAndRead(failing('too-large'), 'org-1', due, day, noLog);
 
     expect(read).toEqual({ error: 'too-large' });
   });
@@ -133,19 +133,22 @@ describe('a subscription fetch, read', () => {
       throw new TypeError('a fault');
     };
 
-    const read = await fetchedAndRead(answering, due, day, noLog, broken);
+    const read = await fetchedAndRead(answering, 'org-1', due, day, noLog, broken);
 
     expect(read).toEqual({ error: 'unreadable' });
   });
 
-  it('logs a fault in reading a calendar', async () => {
+  it.each([
+    ['d2f1c3b4-0000-4000-8000-000000000001', 'd2f1c3b4-0000-4000-8000-000000000001'],
+    ['Markus kalender', 'other'],
+  ])('logs a fault in reading a calendar, with whose it is and its id only when that is a random one: %s', async (id, said) => {
     const logged: Record<string, unknown>[] = [];
     const broken = () => {
       throw new TypeError('a fault');
     };
 
-    await fetchedAndRead(answering, due, day, (e) => logged.push(e), broken);
+    await fetchedAndRead(answering, 'org-1', { ...due, id }, day, (e) => logged.push(e), broken);
 
-    expect(logged).toEqual([{ event: 'subscription-unreadable', subscriptionId: 's1', error: 'TypeError', code: 'other', at: expect.any(Array) as string[] }]);
+    expect(logged).toEqual([{ event: 'subscription-unreadable', orgId: 'org-1', subscriptionId: said, error: 'TypeError', code: 'other', at: expect.any(Array) as string[] }]);
   });
 });

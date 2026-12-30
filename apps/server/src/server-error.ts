@@ -1,5 +1,5 @@
 import { safeError, safePath } from '@gp/core';
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { Log } from './server-log.ts';
 
 // An error nothing caught, written to the server's log beside its own events (the review, 2026-11-09): without it,
@@ -28,11 +28,15 @@ export function maskedPath(path: string): string {
 /** A request's error as the log has it; `orgId` where the organisation is known. */
 export const serverError = (req: { method: string; path: string }, e: unknown, orgId?: string | null) => ({ event: 'server-error', ...(orgId === undefined ? {} : { orgId }), method: req.method, path: maskedPath(req.path), ...safeError(e) });
 
-/** Logs every error `app`'s routes throw as `server-error`, and answers 500 `internal`; `orgId`, when `app` is one organisation's. */
+const ORG = 'logOrg';
+/** Notes which organisation `c`'s request turned out to be for, as soon as it is known: an error in it is logged with it, and counted apart from another's. */
+export const inOrg = (c: Context, orgId: string) => c.set(ORG, orgId);
+
+/** Logs every error `app`'s routes throw as `server-error`, and answers 500 `internal`; `orgId`, when `app` is one organisation's, or else the one the request was for (`inOrg`). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any app, whatever its bindings
 export function logServerErrors(app: Hono<any>, log: Log, orgId?: string | null) {
   app.onError((err, c) => {
-    log(serverError(c.req, err, orgId));
+    log(serverError(c.req, err, orgId ?? (c.get(ORG) as string | undefined)));
     return c.json({ error: 'internal' }, 500);
   });
 }

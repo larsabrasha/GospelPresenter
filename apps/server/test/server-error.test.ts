@@ -1,7 +1,7 @@
 // The path an error is logged with (server-error.ts): a secret in it is masked, as it is kept elsewhere only as a hash.
 import { describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
-import { logServerErrors, maskedPath } from '../src/server-error.ts';
+import { inOrg, logServerErrors, maskedPath } from '../src/server-error.ts';
 
 describe('the path an error is logged with', () => {
   it.each([
@@ -26,6 +26,26 @@ describe('the path an error is logged with', () => {
 
   it('keeps a path that holds no secret as it is', () => {
     expect(maskedPath('/api/sync/push')).toBe('/api/sync/push');
+  });
+
+  it('goes with the organisation the request was for, where the route found it before it threw', async () => {
+    const logged: Record<string, unknown>[] = [];
+    const app = new Hono();
+    const routes = new Hono();
+    logServerErrors(app, (e) => logged.push(e));
+    routes.get('/api/sync/pull', (c) => {
+      inOrg(c, 'org-1');
+      throw new Error('boom');
+    });
+    routes.get('/api/sync/push', () => {
+      throw new Error('boom');
+    });
+    app.route('/', routes);
+
+    await app.request('/api/sync/pull');
+    await app.request('/api/sync/push');
+
+    expect(logged.map((l) => l.orgId)).toEqual(['org-1', undefined]);
   });
 
   it('is what the log gets when a route throws', async () => {

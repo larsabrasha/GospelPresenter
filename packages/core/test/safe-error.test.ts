@@ -57,6 +57,24 @@ describe('the code an error gets', () => {
     expect(safeError(new MutationError('markor-markorsson', EMAIL)).code).toBe('other');
   });
 
+  it('is found in a long text\'s beginning and end', () => {
+    const long = 'x'.repeat(5_000);
+
+    expect([safeError(new Error(`no such table: ${long}`)).code, safeError(new Error(`${long}: database is locked`)).code]).toEqual(['sqlite-missing-table', 'sqlite-busy']);
+  });
+
+  it.each([
+    ['text', () => safeError(new Error('Durable Object '.repeat(20_000)))],
+    ['stack', () => safeError(thrown('Error', 'x', `Error: x\n    at ${'(a '.repeat(100_000)}`))],
+    ['browser', () => safeBrowser('Version/1 '.repeat(20_000))],
+  ])('takes no time on a long %s', (_, clean) => {
+    const from = Date.now();
+
+    clean();
+
+    expect(Date.now() - from).toBeLessThan(250);
+  });
+
   it('tells the computer\'s own code', () => {
     expect(safeError(Object.assign(new Error('x'), { code: 'SQLITE_CONSTRAINT_UNIQUE' })).code).toBe('sqlite-constraint');
   });
@@ -108,9 +126,40 @@ describe('where an error happened', () => {
 
 describe('a device\'s report', () => {
   it('from an older version loses its text, its page\'s ids and codes, and a version that is no commit', () => {
-    const old = report({ message: `SyntaxError: "${VERSE}" is not valid JSON`, stack: `SyntaxError: "${VERSE}" is not valid JSON\n    at p (https://h/index-A.js:1:2)`, where: '/watch/markorkod', version: EMAIL });
+    const old = report({ message: `SyntaxError: "${VERSE}" is not valid JSON`, stack: `SyntaxError: "${VERSE}" is not valid JSON\n    at p (https://h/index-Bx3f_91a.js:1:2)`, where: '/watch/markorkod', version: EMAIL });
 
-    expect(safeReport(old)).toEqual({ message: 'SyntaxError: invalid-json', stack: 'index-A.js:1:2', where: '/watch/*', version: null });
+    expect(safeReport(old)).toEqual({ message: 'SyntaxError: invalid-json', stack: 'index.js:1:2', where: '/watch/*', version: null });
+  });
+
+  it.each([
+    ['index-Bx3f_91a.js:46:1403237', 'index.js:46:1403237'],
+    ['pdf.worker.min-CIqJB0yW.mjs:1:2', 'pdf.worker.min.mjs:1:2'],
+    ['preload-helper-DdBB-4Xk.js:1:0', 'preload-helper.js:1:0'],
+    ['index.js:1:2', 'index.js:1:2'],
+    ['MarkusMarkorsson.js:1:2', 'other:1:2'],
+    ['markor-Bx3f_91a.js:1:2', 'other:1:2'],
+    ['index-070000000000.js:1:2', 'other:1:2'],
+    ['Songs.tsx:12:3', 'other:12:3'],
+    ['other:12:3', 'other:12:3'],
+    ['index.js:0700000:12', null],
+    ['index.js:700000:12', null],
+    ['index.js:12:0700000', null],
+  ])('names only the build\'s own files, without their hash, at lines a file has: %s is %s', (place, said) => {
+    expect(safeReport(report({ stack: place })).stack).toBe(said);
+  });
+
+  it.each([['0700000000'], ['f88d45a1'], ['f88d45'], ['0123456789abcdef0123456789abcdef01234567']])('loses a version that is not a commit as the build writes one: %s', (version) => {
+    expect(safeReport(report({ version })).version).toBeNull();
+  });
+
+  it('tells its age to the second', () => {
+    expect(safeReport(report({ ageMs: 70_012_345 })).ageMs).toBe(70_012_000);
+  });
+
+  it.each(['minutes', 'pending', 'mediaError', 'readyState', 'networkState', 'width', 'height', 'seconds', 'mb'])('is taken without a number of %s larger than there can be, or no whole one', (name) => {
+    const numbers = (n: number) => clientErrorReportSchema.parse({ ...report({}), numbers: { [name]: n } }).numbers;
+
+    expect([numbers(700_000_000), numbers(1.5), numbers(2)]).toEqual([{}, {}, { [name]: 2 }]);
   });
 
   it('is the same when it is cleaned again', () => {

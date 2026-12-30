@@ -25,7 +25,7 @@ import type { LiveSocket } from './live-socket.ts';
 import { authenticateMcp, mcpRoutes } from './mcp.ts';
 import { calendarFeedServeRoutes } from './calendar-feed.ts';
 import { capBodies } from './body-cap.ts';
-import { logServerErrors } from './server-error.ts';
+import { inOrg, logServerErrors } from './server-error.ts';
 import { cappedLog, type Log } from './server-log.ts';
 import { LIVE_SESSION_CHECK_MS } from './live-session.ts';
 import { nodeSockets } from './node-sockets.ts';
@@ -169,6 +169,11 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     }
     return org;
   }
+  /** The organisation `c`'s request is for, named in the log also when it does not open. */
+  const orgFor = (c: Context, orgId: string) => {
+    inOrg(c, orgId);
+    return openOrg(orgId);
+  };
 
   const media = opts.media ?? diskStorage(join(opts.dataDir, 'media'));
   const orgFile = (orgId: string) => join(opts.dataDir, `org-${encodeURIComponent(orgId)}.sqlite`);
@@ -224,39 +229,39 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
         const t = await lookupThrottled(watch, accounts, code, clientAddress(c), kind);
         if (t && 'lockedUntil' in t) return tooManyAttempts(t.lockedUntil, Date.now());
         if (!t) return null;
-        const org = openOrg(t.orgId);
+        const org = orgFor(c, t.orgId);
         return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: t.displayId, code };
       }, media, clientAddress, nodeViewerAccept),
     );
   }
   app.route(
     '/',
-    outputRoutes('screen', async (_c, id) => {
+    outputRoutes('screen', async (c, id) => {
       const t = await screens.orgOf(id);
       if (!t) return null;
-      const org = openOrg(t.orgId);
+      const org = orgFor(c, t.orgId);
       return { org, live: org.live, orgId: t.orgId, orgName: t.orgName, displayId: id, code: id };
     }, media, clientAddress, nodeViewerAccept),
   );
   // A video's `<video src>`: the token names the organisation and the blob (TODO.md "Video").
   app.route(
     '/',
-    playRoutes(async (_c, token, hash) => {
+    playRoutes(async (c, token, hash) => {
       const orgId = await playTokens.orgOf(token, hash);
-      return orgId ? { org: openOrg(orgId), orgId } : null;
+      return orgId ? { org: orgFor(c, orgId), orgId } : null;
     }, media),
   );
   // The organisation's routes, a kiosk's too (PERM-R11), and a guest's where it may (AUTH-R23).
   const resolveCaller = withGuestGate(async (c: Context) => {
     const caller = await authenticate(c.req.raw, accounts, { kiosk: true });
-    return caller instanceof Response ? caller : { caller, org: openOrg(caller.orgId) };
+    return caller instanceof Response ? caller : { caller, org: orgFor(c, caller.orgId) };
   });
   // A calendar feed's secret names its organisation (docs/planning.md, "Calendar feeds").
   app.route(
     '/',
-    calendarFeedServeRoutes(async (_c, secret) => {
+    calendarFeedServeRoutes(async (c, secret) => {
       const feed = await accounts.calendarFeeds.resolve(secret);
-      return feed ? { org: openOrg(feed.orgId), feed } : null;
+      return feed ? { org: orgFor(c, feed.orgId), feed } : null;
     }, opts.mail?.appUrl),
   );
   // An MCP key names its organisation as a session does (docs/mcp.md).
@@ -264,7 +269,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     '/',
     mcpRoutes(async (c) => {
       const caller = await authenticateMcp(c.req.raw, accounts);
-      return caller instanceof Response ? caller : { caller, org: openOrg(caller.orgId) };
+      return caller instanceof Response ? caller : { caller, org: orgFor(c, caller.orgId) };
     }, log, {
       media,
       // On Node the host name's addresses are looked up first: a desktop host sits in the church's own network.
@@ -289,7 +294,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
     '/',
     guestEntryRoutes(async (c, id) => {
       const t = await accounts.kiosks.guestTarget(id);
-      const org = t && openOrg(t.orgId);
+      const org = t && orgFor(c, t.orgId);
       return t && org ? { org, live: org.live, kiosk: t.kiosk, address: clientAddress(c) } : null;
     }),
   );

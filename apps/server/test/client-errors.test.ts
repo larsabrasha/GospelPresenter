@@ -5,7 +5,7 @@ import { api, setRole, startAdapter, tokenOf, waitFor, type AdapterName, type Ha
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',') as AdapterName[];
 
-const report: ClientErrorReport = { message: 'TypeError: null-property', stack: 'Presentations.tsx:12:3', where: '/presentations/*', version: 'f88d45a' };
+const report: ClientErrorReport = { message: 'TypeError: null-property', stack: 'index.js:12:3', where: '/presentations/*', version: 'f88d45a' };
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1';
 
 describe.each(adapters)('%s adapter: client errors', (adapterName) => {
@@ -75,10 +75,10 @@ describe.each(adapters)('%s adapter: client errors', (adapterName) => {
     expect(r.status).toBe(400);
   });
 
-  it('writes an error nothing caught on the server with where it happened, and answers it as an error of the server', async () => {
+  it('writes an error nothing caught on the server with where it happened and in which organisation, and answers it as an error of the server', async () => {
     const r = await fetch(`${h.url}/api/sync/push`, { method: 'POST', headers: { authorization: `Bearer ${tokenOf(h, 'org-1', 'alice')}`, 'content-type': 'application/json' }, body: '{not json' });
 
     expect([r.status, await r.json()]).toEqual([500, { error: 'internal' }]);
-    expect(await event((e) => e.event === 'server-error')).toMatchObject({ method: 'POST', path: '/api/sync/push', error: 'SyntaxError', code: 'invalid-json' });
+    expect(await event((e) => e.event === 'server-error')).toMatchObject({ orgId: 'org-1', method: 'POST', path: '/api/sync/push', error: 'SyntaxError', code: 'invalid-json' });
   });
 });

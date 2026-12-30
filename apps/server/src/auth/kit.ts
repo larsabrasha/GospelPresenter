@@ -8,6 +8,7 @@ import { newSecret } from '../crypto.ts';
 import { LOGIN_FLOW, PASSKEY_FLOW, type Accounts, tooManyAttempts } from '../global/index.ts';
 import type { GoogleOidc } from '../google.ts';
 import type { MailConfig } from '../mail.ts';
+import { inOrg } from '../server-error.ts';
 import type { Log } from '../server-log.ts';
 import type { Passkeys } from '../webauthn.ts';
 import { authenticate, type Caller } from './caller.ts';
@@ -85,6 +86,7 @@ export function authKit(deps: AuthDeps) {
     async (c: Context): Promise<Response> => {
       const caller = await authenticate(c.req.raw, accounts);
       if (caller instanceof Response) return caller;
+      inOrg(c, caller.orgId);
       if (permission && !can(caller.ctx.role, permission)) return fail(c, 403, 'forbidden');
       return fn(c, caller);
     };

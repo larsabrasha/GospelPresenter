@@ -12,7 +12,7 @@ import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mc
 import { capBodies } from './body-cap.ts';
 import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
-import { logServerErrors, serverError } from './server-error.ts';
+import { inOrg, logServerErrors, serverError } from './server-error.ts';
 import { cappedLog, plainError } from './server-log.ts';
 import { openedGlobal, openedOrg } from './migration-log.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
@@ -201,7 +201,7 @@ export class OrgDurableObject extends DurableObject<Env> {
       return Response.json(report);
     }
     // The subscribed calendars due (calendar-subscriptions.ts), on the Worker's hourly trigger.
-    if (new URL(request.url).pathname === '/internal/subscriptions' && request.method === 'POST') return Response.json({ fetched: await refreshSubscriptions(this.org, this.fetchCalendar, Date.now(), log) });
+    if (new URL(request.url).pathname === '/internal/subscriptions' && request.method === 'POST') return Response.json({ fetched: await refreshSubscriptions(this.org, this.orgId, this.fetchCalendar, Date.now(), log) });
     return this.app.fetch(request);
   }
 
@@ -302,6 +302,7 @@ const TRUSTED = ['x-user', 'x-role', 'x-session', 'x-org', 'x-play-org', 'x-disp
  * 2026-12-05).
  */
 async function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Record<string, string>): Promise<Response> {
+  inOrg(c, orgId);
   const viewer = !!trusted['x-code'] && VIEWER_SOCKET.test(c.req.path);
   if (isUpgrade(c.req.raw) && !trusted['x-user'] && !viewer) return c.json({ error: 'not-found' }, 404);
   const headers = new Headers(c.req.raw.headers);

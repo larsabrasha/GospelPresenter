@@ -5,7 +5,7 @@ import type { Org } from './app.ts';
 import type { Caller } from './auth/index.ts';
 import { fetchCalendarText } from './calendar-import.ts';
 import type { WebFetch } from './picture-fetch.ts';
-import type { Log } from './server-log.ts';
+import { loggedId, type Log } from './server-log.ts';
 
 // Subscribed calendars (docs/calendars.md, "Subscriptions"; Lars, 2026-12-13): the server fetches each once a day for
 // every device of the church, so no device asks the other site itself (Google's holidays, a school's terms). Looked for
@@ -25,7 +25,7 @@ const REFUSALS: Record<string, SubscriptionError> = { 'invalid-url': 'refused', 
  * What fetching `due` gave, read as of `day`: its events, or why there are none. An address the server will not fetch
  * (not https, not on the internet) is `refused`; a fault in reading the calendar is logged and `unreadable`.
  */
-export async function fetchedAndRead(get: WebFetch, due: SubscriptionDue, day: { today: string; zone: string }, log: Log, read = readSubscription): Promise<SubscriptionRead> {
+export async function fetchedAndRead(get: WebFetch, orgId: string | null, due: SubscriptionDue, day: { today: string; zone: string }, log: Log, read = readSubscription): Promise<SubscriptionRead> {
   let text: string | null;
   try {
     text = await fetchCalendarText(get, due.url, MAX_BYTES);
@@ -36,21 +36,21 @@ export async function fetchedAndRead(get: WebFetch, due: SubscriptionDue, day: {
   try {
     return read(text, day);
   } catch (e) {
-    log({ event: 'subscription-unreadable', subscriptionId: due.id, ...safeError(e) });
+    log({ event: 'subscription-unreadable', orgId, subscriptionId: loggedId(due.id), ...safeError(e) });
     return { error: 'unreadable' };
   }
 }
 
 /**
- * Fetches the organisation's subscriptions that are due at `now` (`only`: that one, due or not) and writes what each
+ * Fetches the organisation `orgId`'s subscriptions that are due at `now` (`only`: that one, due or not) and writes what each
  * gave, poking the devices when anything changed. The queue is held to read and to write, not while a calendar is
  * fetched or read. Returns how many were fetched.
  */
-export async function refreshSubscriptions(org: Org, get: WebFetch, now: number, log: Log, only?: string): Promise<number> {
+export async function refreshSubscriptions(org: Org, orgId: string | null, get: WebFetch, now: number, log: Log, only?: string): Promise<number> {
   const sql = async (s: string, p: unknown[]) => org.store.rows(s, p);
   const { due, day } = await org.queue.run(async () => ({ due: await dueSubscriptions(sql, now, only), day: await subscriptionDay(sql, now) }));
   for (const d of due) {
-    const read = await fetchedAndRead(get, d, day, log);
+    const read = await fetchedAndRead(get, orgId, d, day, log);
     await org.queue.run(async () => {
       const before = currentSeq(org.store);
       await org.store.transaction(() => storeSubscriptionFetch(sql, d, now, read));
@@ -73,7 +73,7 @@ export function calendarSubscriptionRoutes(resolve: (c: Context) => Promise<{ ca
     const { id } = ((await c.req.json().catch(() => null)) ?? {}) as { id?: unknown };
     if (!can(r.caller.ctx.role, 'ManageOrganizationSettings')) return c.json({ error: 'forbidden' }, 403);
     if (typeof id !== 'string' || !id || id.length > 100) return c.json({ error: 'invalid-args' }, 400);
-    return c.json({ fetched: await refreshSubscriptions(r.org, get, Date.now(), log, id) });
+    return c.json({ fetched: await refreshSubscriptions(r.org, r.caller.orgId, get, Date.now(), log, id) });
   });
   return app;
 }
@@ -94,7 +94,7 @@ export function refreshEveryHour(orgIds: () => Promise<string[]>, openOrg: (id: 
     }
     for (const id of ids)
       try {
-        await refreshSubscriptions(openOrg(id), get, Date.now(), log);
+        await refreshSubscriptions(openOrg(id), id, get, Date.now(), log);
       } catch (e) {
         log({ event: 'subscriptions-failed', orgId: id, ...safeError(e) });
       }

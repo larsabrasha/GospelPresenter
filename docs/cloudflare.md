@@ -255,8 +255,8 @@ on Node, stderr), each with `event` and, where there is one, `orgId`, the organi
 | `mail-failed` | an e-mail that could not be sent | `error`, `code` (`mail-422`: Resend's status), `at` |
 | `bug-report` | someone sent a report (docs/bug-reports.md) | its id |
 | `backup`, `backup-made`, `backup-failed` | the nightly backup | counts; a failure's `error`, `code`, `at` |
-| `subscriptions`, `subscriptions-failed`, `subscription-unreadable` | the subscribed calendars' fetch | counts, the subscription's id; `error`, `code`, `at` |
-| `log-capped` | lines left out by the cap | `of`, `code`, `dropped` |
+| `subscriptions`, `subscriptions-failed`, `subscription-unreadable` | the subscribed calendars' fetch | counts, `subscriptionId`; `error`, `code`, `at` |
+| `log-capped` | the cap was reached, and after it how many lines were left out | `of`, `code`, `path`, `at` or `rest`; `dropped` |
 
 *What an error says.* `error`, `code` and `at` come from `safeError` (`packages/core/src/safe-error.ts`): the error's
 name and a code, both picked from tables, and at most ten places as `file.js:line:column`. The error's own text is only
@@ -266,13 +266,20 @@ build to read them.
 
 *What is never logged*: a name, an e-mail address, an IP address, a user's id, any content of an organisation, a
 token, a code or a secret address. A path keeps the words of the app's own addresses and has `*` for the rest
-(`maskedPath` on the server, `safePath` for a page), a browser is `Safari 27 iOS` (`safeBrowser`), a count is a number.
+(`maskedPath` on the server, `safePath` for a page), a browser is `Safari 27 iOS` (`safeBrowser`). An id a client chose
+(a live session's, a subscription's) is there only when it is a random one, `other` otherwise (`loggedId`). A device's
+report is trusted with nothing: a file is one of the build's (`BUILT` in `safe-error.ts`, held to the build by
+`apps/desktop/e2e/client-errors.spec.ts`), without its hash, or `other`; a version is seven characters of a commit; each
+count is a whole number no larger than what it counts can be; a time is told to the second.
 `apps/server/test/log-privacy.test.ts` makes the events happen with made-up personal details everywhere and looks for
 them in the lines; `packages/architecture/test/logging.test.ts` refuses an error's text in a log line.
 
-*The cap* (`cappedLog`, `apps/server/src/server-log.ts`): ten lines of an event, code and organisation in ten minutes;
-the first line after that is followed by `log-capped` with how many were left out. It counts in the process's memory,
-and Cloudflare may run several, so the real cap is a few times higher.
+*The cap* (`cappedLog`, `apps/server/src/server-log.ts`): ten lines of a kind in ten minutes, a kind being an event of an
+organisation's with the same code, address or page, and first place in the code. The eleventh is a `log-capped` instead,
+and the first line after the ten minutes is followed by another, with how many were left out (`dropped`). An event has
+twenty kinds of its own in each organisation, and as many for its lines of none; past them the rest are counted together
+(`rest`). So no organisation, and nobody signed out, can fill the room of another's lines, or of another event's. It
+counts in the process's memory, and Cloudflare may run several, so the real cap is a few times higher.
 
 *A migration that failed.* `from` is the version the database stands at and `to` the one this server makes: `from`
 above `to` is an older server on a newer database, below it a migration that was rolled back, the two alike something
@@ -283,12 +290,17 @@ whose constructor threw; whether Cloudflare keeps an isolate then as workerd doe
 database does not open sends a `client-error` as it shows "Appen startar inte" (`apps/desktop/e2e/client-errors.spec.ts`).
 
 *A presenting device that dropped.* The server often notices late, when a Wi-Fi died, so the device measures: `awayMs`
-is how long it was without the server, by its own clock from the last it heard (`by` `client`), or from when the
-server noticed for an older app (`by` `server`). A `live-owner-lost` with no `live-owner-back` after it did not come
-back. `closeCode` 1001 is a page closed or loaded again, which is no fault; 1006 is a connection that broke. A server
-that restarts writes no `live-owner-lost`, but the device still tells its time. A free kiosk, which shows nothing, is
+is how long it was without the server, by its own clock (`by` `client`): from when the browser closed its socket, or, when
+it had heard nothing for 30 seconds by then, from the last it heard, as one that slept notices only as it wakes. When the
+server knew it lost for longer than that, or an older app measures nothing, it is the server's time (`by` `server`). It is
+no exact measure: from the last it heard it may be up to 20 seconds too long (a device pings that often), and from a
+socket the browser closed late as much as 30 too short. A device that begins to present while the server is away was never lost, and tells no time. A
+`live-owner-lost` with no `live-owner-back` after it did not come back, unless a `log-capped` of `live-owner` or
+`live-owner-back` in the same ten minutes says that lines were left out. `closeCode` 1001 is a page closed or loaded
+again, which is no fault; 1006 is a connection that broke. A server that restarts writes no `live-owner-lost`, but the device still tells its time. A free kiosk, which shows nothing, is
 not told. Ten lines a session in ten minutes, counted in the organisation's database since its object sleeps between
-slides, then one `log-capped` and no more until they are over. The lines are written after everything is sent to the
+slides, then `log-capped` as above, with the `sessionId`: once at the cap, and once with `dropped` after the first line
+when they are over (never, for a session that ended meanwhile). The lines are written after everything is sent to the
 outputs, and a failure there stops nothing.
 
 *A sync that stands still.* A signed-in device looks at its sync once a minute (`apps/web/src/syncWatch.ts`) and tells
@@ -296,13 +308,17 @@ of a stop once: after 10 minutes when the server wants a newer app (`update-requ
 server answers every sync with an error (`failing`) and when changes wait and nothing sends them (`waiting`), and after
 30 when one sync goes on and on (`busy`), as a large upload may take long. Only time awake counts: more than 3 minutes
 between two looks is a computer that slept. Signed out is no fault. One stop an hour and device at most, its tabs
-together; offline the line comes later, with its `ageMs`. `failing` is read from the sync driver's `failedRuns`, the runs that
+together; offline the line comes later, with its `ageMs`. `sync-resumed` is told by the page that told of the stop: one
+loaded again meanwhile, or closed, has forgotten it, so a `sync-stalled` with no `sync-resumed` after it may well be
+over. `failing` is read from the sync driver's `failedRuns`, the runs that
 failed since one last went all the way; what the user sees of the sync is as before. An older server writes these as
 `client-error` with the same `message`. A kiosk and a device signed out send neither these nor `client-error`.
 
 *Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
 the dashboard under the Worker's Observability. Cloudflare's own line for each request holds its whole address, so
-`[observability.logs] invocation_logs = false` turns it off. `wrangler tail` still shows each request's address and
+`[observability.logs] invocation_logs = false` turns it off. Whether Cloudflare also keeps a request's address with the
+lines the Worker writes itself is not settled: it is looked at in the test environment before a deploy
+(docs/security-review.md, 17). `wrangler tail` still shows each request's address and
 IP as it comes: read the kept logs to help someone, not `tail`.
 
 *A client's error* is sent by the app (`apps/web/src/clientErrors.ts`) when the yellow "Ett oväntat fel har inträffat."

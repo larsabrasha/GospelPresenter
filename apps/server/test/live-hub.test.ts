@@ -139,9 +139,20 @@ describe('live hub: the log of an owner lost and back', () => {
     drop(1006);
     clock.now += 5_000;
 
-    report({}, 42_000);
+    report({}, 42_345); // to the second, as the log has it
 
     expect(lines[1]).toEqual({ event: 'live-owner-back', orgId: 'org-1', sessionId: SESSION, kiosk: false, awayMs: 42_000, by: 'client' });
+  });
+
+  it('tells its own time when it knew the owner lost for longer than the client says, as one that slept may', () => {
+    const { clock, lines, report, drop } = loggedSetup();
+    report();
+    drop(1006);
+    clock.now += 45_000;
+
+    report({}, 13);
+
+    expect(lines[1]).toMatchObject({ event: 'live-owner-back', awayMs: 45_000, by: 'server' });
   });
 
   it('counts the time itself for a client that measures none', () => {
@@ -233,7 +244,7 @@ describe('live hub: the log of an owner lost and back', () => {
     expect(lines.at(-1)).toEqual({ event: 'log-capped', of: 'live-owner', orgId: 'org-1', sessionId: SESSION });
   });
 
-  it('writes again once the ten minutes are over', () => {
+  it('writes again once the ten minutes are over, and how many it left out', () => {
     const { clock, lines, report, drop } = loggedSetup();
     report();
     for (let i = 0; i < 6; i++) {
@@ -244,7 +255,10 @@ describe('live hub: the log of an owner lost and back', () => {
 
     drop(1001);
 
-    expect(lines.at(-1)).toMatchObject({ event: 'live-owner-lost', closeCode: 1001 });
+    expect(lines.slice(11)).toMatchObject([
+      { event: 'live-owner-lost', closeCode: 1001 },
+      { event: 'log-capped', of: 'live-owner', orgId: 'org-1', sessionId: SESSION, dropped: 2 },
+    ]);
   });
 
   it('never writes a session\'s id that is not a random one', () => {

@@ -1,17 +1,16 @@
 // A presenting device that lost the server, in the log (docs/cloudflare.md, "Logs"): `live-owner-lost` when the server
 // notices, which may be long after when a Wi-Fi died, and `live-owner-back` with how long it was away when it reports
-// again. One lost and never back did not come back. The hub calls these last, after everything is sent, and nothing
+// again. One lost and never back did not come back, unless a `log-capped` says that lines were left out. The hub calls these last, after everything is sent, and nothing
 // here throws: what the outputs show never waits for a line in a log.
 import type { LiveStore } from './live-tables.ts';
-import type { Log } from './server-log.ts';
+import { loggedId, type Log } from './server-log.ts';
 
 /** Lines a session writes in a window, counted in the database: an organisation's object forgets as it sleeps between slides. */
 const MOST = 10;
 const WINDOW_MS = 10 * 60_000;
 
-/** An id as our own clients make one (`randomId`); a client may name its session anything, and the log takes no text of its. */
-const RANDOM_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const idOf = (sessionId: string) => (RANDOM_ID.test(sessionId) ? sessionId : 'other');
+/** To the second, as a device's reports are (`safeReport`): a client's number says how long, and no more. */
+const wholeSeconds = (ms: number) => Math.round(ms / 1000) * 1000;
 
 export class LiveOwnerLog {
   constructor(
@@ -34,7 +33,10 @@ export class LiveOwnerLog {
     });
   }
 
-  /** Its owner reports: a line if it was away, as the client measured (`awayMs`) or, from one that does not, since the server noticed. */
+  /**
+   * Its owner reports: a line if it was away, for as long as the client measured (`awayMs`) or since the server noticed,
+   * whichever is longer: the server notices a dead Wi-Fi late, and a computer that slept notices late itself.
+   */
   reported(sessionId: string, kiosk: boolean, awayMs: number | undefined) {
     this.quietly(() => {
       const [row] = this.store.query('SELECT lost_at FROM live_owner_log WHERE session_id = ?', [sessionId]) as { lost_at: number | null }[];
@@ -42,7 +44,9 @@ export class LiveOwnerLog {
       if (since === null && awayMs === undefined) return; // it was never away: every slide comes here
       if (row) this.store.query('UPDATE live_owner_log SET lost_at = NULL WHERE session_id = ?', [sessionId]);
       else this.store.query('INSERT INTO live_owner_log (session_id, lost_at, since, n) VALUES (?, NULL, 0, 0)', [sessionId]);
-      this.write(sessionId, { event: 'live-owner-back', kiosk, awayMs: awayMs ?? Math.max(0, this.now() - since!), by: awayMs === undefined ? 'server' : 'client' });
+      const noticed = since === null ? 0 : Math.max(0, this.now() - since);
+      const by = awayMs !== undefined && awayMs >= noticed ? 'client' : 'server';
+      this.write(sessionId, { event: 'live-owner-back', kiosk, awayMs: wholeSeconds(by === 'client' ? awayMs! : noticed), by });
     });
   }
 
@@ -51,15 +55,18 @@ export class LiveOwnerLog {
     this.quietly(() => void this.store.query('DELETE FROM live_owner_log WHERE session_id = ?', [sessionId]));
   }
 
-  /** One line of the session's MOST in a window; the one past them says that the rest are left out, and then nothing. */
+  /** One line of the session's MOST in a window; then `log-capped` as `cappedLog` has it: once at the cap, and once after the next window's first line, with how many were left out. */
   private write(sessionId: string, { event, ...what }: Record<string, unknown>) {
     const [row] = this.store.query('SELECT since, n FROM live_owner_log WHERE session_id = ?', [sessionId]) as { since: number; n: number }[];
     const now = this.now();
-    const [since, n] = row && now - row.since < WINDOW_MS ? [row.since, row.n + 1] : [now, 1];
-    if (n > MOST + 1) return;
-    this.store.query('UPDATE live_owner_log SET since = ?, n = ? WHERE session_id = ?', [since, n, sessionId]);
-    const of = { orgId: this.orgId, sessionId: idOf(sessionId) };
-    this.log(n > MOST ? { event: 'log-capped', of: 'live-owner', ...of } : { event, ...of, ...what });
+    const over = !row || now - row.since >= WINDOW_MS;
+    const n = over ? 1 : row.n + 1;
+    this.store.query('UPDATE live_owner_log SET since = ?, n = ? WHERE session_id = ?', [over ? now : row.since, n, sessionId]);
+    const of = { orgId: this.orgId, sessionId: loggedId(sessionId) };
+    const capped = { event: 'log-capped', of: 'live-owner', ...of };
+    if (n <= MOST) this.log({ event, ...of, ...what });
+    else if (n === MOST + 1) this.log(capped);
+    if (over && row && row.n > MOST) this.log({ ...capped, dropped: row.n - MOST });
   }
 
   private quietly(fn: () => void) {

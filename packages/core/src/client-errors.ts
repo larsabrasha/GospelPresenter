@@ -6,22 +6,25 @@ import { z } from 'zod';
 
 export const CLIENT_ERROR_LIMITS = { message: 500, stack: 4000, where: 300, version: 64, perLoad: 5 } as const;
 
-/** A number a report may carry; one out of its bounds is left out, never a reason to refuse the report. */
-const count = z.number().min(0).max(1e9).optional().catch(undefined);
+/**
+ * A whole number a report may carry, as large as what it counts can be and no larger: a number too may say what a log
+ * must not (a telephone number). One out of its bounds is left out, never a reason to refuse the report.
+ */
+const upTo = (max: number) => z.number().int().min(0).max(max).optional().catch(undefined);
 
 /** What a report may count, each under a name of its own and a number: never a text. */
 const numbersSchema = z.object({
-  /** A sync that stood still (sync-stall.ts): how long, and how many changes wait. */
-  minutes: count,
-  pending: count,
+  /** A sync that stood still (sync-stall.ts): how long (ten weeks at most), and how many changes wait. */
+  minutes: upTo(100_000),
+  pending: upTo(100_000),
   /** An import's video that was not decoded (media/video.ts): the MediaError, how far it loaded, its size and length. */
-  mediaError: count,
-  readyState: count,
-  networkState: count,
-  width: count,
-  height: count,
-  seconds: count,
-  mb: count,
+  mediaError: upTo(4),
+  readyState: upTo(4),
+  networkState: upTo(3),
+  width: upTo(20_000),
+  height: upTo(20_000),
+  seconds: upTo(100_000),
+  mb: upTo(100_000),
 });
 export type ReportNumbers = z.infer<typeof numbersSchema>;
 

@@ -22,8 +22,10 @@ const VERSE = 'Markörvers om nåd';
 const TOKEN = 'gpst_markortoken';
 const CODE = 'markorkod';
 const USER = 'user-markor';
+/** A telephone number no one has (PTS keeps these for made-up ones). */
+const PHONE = '0701740605';
 /** Every marker, and the parts of one a cut or an encoding could leave. */
-const MARKERS = [/mark(?:ö|%C3%B6|\\u00f6|o)r/i, /Markus/, /203\.0\.113/];
+const MARKERS = [/mark(?:ö|%C3%B6|\\u00f6|o)r/i, /Markus/, /203\.0\.113/, /7017406|1740605/];
 /** What an error's text may quote: all of it at once. */
 const TEXT = `"${VERSE}" ${NAME} ${EMAIL} ${ADDRESS} ${TOKEN} ${CODE} ${USER}`;
 
@@ -66,13 +68,33 @@ describe.each(adapters)('%s adapter: the log of a server given markers', (adapte
   });
 
   it('a report from a device of before, with the error\'s own text', async () => {
-    const report = { message: `SyntaxError: ${TEXT} is not valid JSON`, stack: `SyntaxError: ${TEXT} is not valid JSON\n    at ${CODE} (https://${CODE}/${EMAIL}/index-A1.js:1:2)`, where: `/watch/${CODE}`, version: TOKEN };
+    const report = { message: `SyntaxError: ${TEXT} is not valid JSON`, stack: `SyntaxError: ${TEXT} is not valid JSON\n    at ${CODE} (https://${CODE}/${EMAIL}/index-Bx3f_91a.js:1:2)`, where: `/watch/${CODE}`, version: TOKEN };
 
     await api(h, 'POST', '/api/client-errors', { user: USER, org: 'org-1', body: report, headers });
     await seen((l) => l.event === 'client-error');
 
     expect(leaks([...logged, ...raw])).toEqual([]);
-    expect(logged.find((l) => l.event === 'client-error')).toEqual({ event: 'client-error', orgId: 'org-1', paired: false, browser: 'other', message: 'SyntaxError: invalid-json', stack: 'index-A1.js:1:2', where: '/watch/*', version: null });
+    expect(logged.find((l) => l.event === 'client-error')).toEqual({ event: 'client-error', orgId: 'org-1', paired: false, browser: 'other', message: 'SyntaxError: invalid-json', stack: 'index.js:1:2', where: '/watch/*', version: null });
+  });
+
+  it('a report made by hand, each field in the form a true one has', async () => {
+    const said = [
+      { stack: `${CODE}.js:1:2\nindex-${CODE.slice(0, 8)}.js:1:2\n${PHONE}.js:1:2\nindex.js:${PHONE.slice(0, 7)}:${PHONE.slice(3)}` },
+      { stack: `x\n    at f (https://h/${CODE}.js:3:4)\n    at g (https://h/index-${PHONE.slice(2)}.js:5:6)` },
+      { version: PHONE },
+      { numbers: Object.fromEntries(['minutes', 'pending', 'mediaError', 'readyState', 'networkState', 'width', 'height', 'seconds', 'mb'].map((n) => [n, Number(PHONE)])) },
+      { ageMs: Number(PHONE.slice(0, 9)) },
+      { message: `${CODE}: ${CODE}` },
+      { message: `Error: mail-${PHONE}` },
+      { where: `/${CODE}/${PHONE}` },
+    ];
+    const before = logged.length;
+
+    for (const over of said) await api(h, 'POST', '/api/client-errors', { user: USER, org: 'org-1', body: { message: 'Error: other', stack: null, where: '/', version: null, ...over }, headers });
+    await waitFor(async () => logged.length === before + said.length, 5000);
+
+    expect(leaks([...logged, ...raw])).toEqual([]);
+    expect(logged.slice(before).map((l) => l.stack).slice(0, 2)).toEqual(['other:1:2\nindex.js:1:2\nother:1:2', 'other:3:4\nindex.js:5:6']);
   });
 
   it('a report that the sync stands still, with a text where its cause goes', async () => {
@@ -181,7 +203,7 @@ describe('the log of what goes on without a request, given markers', () => {
     const log = (e: Line) => void logged.push(e);
     await hourly({ orgs: [{ id: 'org-1', name: NAME }], object: () => ({ fetch: failing }), backupUsers: async () => [{ name: NAME, email: EMAIL, role: 'user', google: [] }], budget: 1, log });
     await hourly({ orgs: [{ id: 'org-1', name: NAME }], object: () => ({ fetch: async () => Response.json({ made: true, copied: 1, gone: [CODE], fetched: 1 }) }), backupUsers: async () => [], budget: 1, log });
-    await fetchedAndRead(async () => new TextEncoder().encode('BEGIN:VCALENDAR\r\nEND:VCALENDAR'), { id: 's1', url: `https://example.org/${CODE}` }, { today: '2026-12-30', zone: 'Europe/Stockholm' }, log, () => {
+    await fetchedAndRead(async () => new TextEncoder().encode('BEGIN:VCALENDAR\r\nEND:VCALENDAR'), 'org-1', { id: TEXT, url: `https://example.org/${CODE}` }, { today: '2026-12-30', zone: 'Europe/Stockholm' }, log, () => {
       throw new Error(TEXT);
     });
     await refreshEveryHour(async () => ['org-1'], () => {

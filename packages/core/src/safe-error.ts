@@ -78,18 +78,37 @@ function codeOf(name: string, text: string, own?: unknown): string {
   if (known(own)) return own;
   const computer = typeof own === 'string' && COMPUTER.find(([like]) => like.test(own));
   if (computer) return computer[1];
+  const said = ends(text);
   // The text of a refusal is its code (`MutationError`), also after what passed it on: "database worker: not-found".
-  const last = text.slice(text.lastIndexOf(': ') + 1).trim();
+  const last = said.slice(said.lastIndexOf(': ') + 1).trim();
   if (known(last)) return last;
-  return NAMED[name] ?? TEXTS.find(([like]) => like.test(text))?.[1] ?? 'other';
+  return NAMED[name] ?? TEXTS.find(([like]) => like.test(said))?.[1] ?? 'other';
 }
+
+/** As much of a text's beginning and end as is looked at: what went wrong is said there, and a pattern may take long on a long text. */
+const END = 500;
+const ends = (text: string) => (text.length > 2 * END ? `${text.slice(0, END)}\n${text.slice(-END)}` : text);
 
 /** The most lines of a stack a log keeps. */
 const AT_MOST = 10;
 /** A source file's name, with the line and column: nothing else of an address or a path is kept. */
 const FILE = /^[\w$.-]{1,80}\.(?:[cm]?js|tsx?)$/;
-const CLEANED = /^[\w$.-]{1,80}\.(?:[cm]?js|tsx?):\d+:\d+$/;
+const CLEANED = /^(?:other|[\w$.-]{1,80}\.(?:[cm]?js|tsx?)):\d+:\d+$/;
 const PLACE = /^(.*?):(\d{1,7}):(\d{1,7})$/;
+/** As much of a stack as is looked at: more than its AT_MOST lines take. */
+const STACK_MOST = 10_000;
+
+/**
+ * The web app's built files, by the name before the hash Vite gives them (`index-Bx3f_91a.js`), held to the build by
+ * apps/desktop/e2e/client-errors.spec.ts. A device's report names no other: the name of a file is a text too.
+ */
+const BUILT = new Set(['index', 'src', 'ids', 'worker', 'dist', 'encode', 'pdf', 'pdf.worker.min', 'preload-helper', 'rolldown-runtime', 'webp_enc', 'webp_enc_simd', 'demoContent']);
+const REPORTED = /^(?:(.+?)(?:-[\w-]{8})?(\.m?js)|[^:]*):([1-9]\d{0,4}):(0|[1-9]\d{0,6})$/;
+/** A place a device reported: a built file without its hash, as the report's version says which build it was, or `other`; none when its line or column is no file's. */
+function builtPlace(place: string): string[] {
+  const m = REPORTED.exec(place);
+  return m ? [`${m[1] && BUILT.has(m[1]) ? m[1] + m[2] : 'other'}:${m[3]}:${m[4]}`] : [];
+}
 
 /**
  * The places in `stack`, without its functions' names and addresses. `text` is the error's own, which V8 writes first:
@@ -98,7 +117,8 @@ const PLACE = /^(.*?):(\d{1,7}):(\d{1,7})$/;
 function placesIn(stack: string, text: string): string[] {
   const start = text ? stack.indexOf(text) : -1;
   // V8's header is "Name: text", or the text alone.
-  const lines = (start >= 0 && /^(?:[\w$. ]{1,80}: )?$/.test(stack.slice(0, start)) ? stack.slice(start + text.length) : stack).split('\n').filter((l) => l.trim());
+  const headed = start >= 0 && /^(?:[\w$. ]{1,80}: )?$/.test(stack.slice(0, Math.min(start, 100)));
+  const lines = stack.slice(headed ? start + text.length : 0).slice(0, STACK_MOST).split('\n').filter((l) => l.trim());
   if (lines.length && lines.every((l) => CLEANED.test(l))) return lines.slice(0, AT_MOST);
   const v8 = lines.some((l) => /^\s+at /.test(l));
   return lines
@@ -129,8 +149,9 @@ export function safeError(e: unknown): SafeError {
 export const reportText = (e: SafeError): Pick<ClientErrorReport, 'message' | 'stack'> => ({ message: `${e.error}: ${e.code}`, stack: e.at.length ? e.at.join('\n') : null });
 
 /**
- * A device's report as a log may hold it: its message, stack and page cleaned as `safeError` and `safePath` do, and a
- * version only as a commit. The same again when it was cleaned already, as a device of this version does.
+ * A device's report as a log may hold it: its message, stack and page cleaned as `safeError` and `safePath` do, its
+ * files only the build's, its version only as the build writes one (seven characters of a commit), and its age to the
+ * second. Whatever a device sends, no text of its own is left. The same again when it was cleaned already.
  */
 export function safeReport(r: ClientErrorReport): ClientErrorReport {
   const named = /^([A-Za-z]+): /.exec(r.message);
@@ -142,11 +163,11 @@ export function safeReport(r: ClientErrorReport): ClientErrorReport {
   return {
     ...(stall
       ? { kind: stall, message: `${stall}: ${isStallCause(cause) ? cause : 'other'}`, stack: null }
-      : reportText({ error: name, code: codeOf(name, text), at: placesIn(r.stack ?? '', text) })),
+      : reportText({ error: name, code: codeOf(name, text), at: placesIn(r.stack ?? '', text).flatMap(builtPlace) })),
     where: safePath(r.where),
-    version: r.version && /^[0-9a-f]{7,40}$/.test(r.version) ? r.version : null,
+    version: r.version && /^[0-9a-f]{7}$/.test(r.version) ? r.version : null,
     ...(r.numbers && { numbers: r.numbers }),
-    ...(r.ageMs !== undefined && { ageMs: r.ageMs }),
+    ...(r.ageMs !== undefined && { ageMs: Math.round(r.ageMs / 1000) * 1000 }),
   };
 }
 
@@ -188,7 +209,7 @@ const SYSTEMS: readonly [RegExp, string][] = [
 
 /** A browser as a log says it: its name, its version's first number and the system ("Safari 27 iOS"); `other` for one not known. */
 export function safeBrowser(userAgent: string | undefined): string {
-  const ua = userAgent ?? '';
+  const ua = (userAgent ?? '').slice(0, END);
   for (const [like, name] of BROWSERS) {
     const m = like.exec(ua);
     if (m) return [name, m[1], SYSTEMS.find(([s]) => s.test(ua))?.[1]].filter(Boolean).join(' ');
