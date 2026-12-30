@@ -153,7 +153,9 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   shows its name. **When the server starts again** the bindings are in its database but who is connected is not, so
   the screens bound then are awaited (`OutputViewers`, `ownerBack`; issue 71, 2026-12-30): they count as online, and
   the 15 s start only once their session's owner has reported. Either may be back first: the TV gets its slide as it
-  connects, and one the owner switched off meanwhile is missing from its report and let go. Not from the start: the
+  connects, and one the owner switched off meanwhile is missing from its report and let go. (Not one that was itself
+  away longer than the 15 s while its owner was without the server, restart or not: back again, it is taken for one
+  whose owner has not heard yet, and is switched on though it was switched off meanwhile.) Not from the start: the
   clock would run out before an owner that waits 30 s between its tries (LIVE-R51), and a timer in every woken
   organisation's object keeps it awake. Until its owner is back, such a screen shows Online also when it is off. An
   object that wakes from hibernation puts its open screens back from their sockets, and awaits none of those. A
@@ -209,8 +211,9 @@ picture only if the slide is in the presentation) and
 `apps/desktop/e2e/screens.spec.ts` (LIVE-A17 to A21, a TV played by Playwright's Chromium; the canvas, its theme,
 black, and a picture item's picture); the server started again in `apps/server/test/live-restart.test.ts` (who is back
 first, how late, on the test's clock), `apps/server/test/screens-restart.test.ts` (three adapters) and
-`apps/desktop/e2e/server-restart.spec.ts` (the whole app, the presenter back first); the QR codes in `watch.spec.ts`,
-`remote.spec.ts` and, through `pair()`, `https.spec.ts`.
+`apps/desktop/e2e/server-restart.spec.ts` (the whole app, the presenter back first); a presentation stopped without the
+server, with another window that has gone on with it, in `apps/desktop/test/live-windows.test.ts`; the QR codes in
+`watch.spec.ts`, `remote.spec.ts` and, through `pair()`, `https.spec.ts`.
 
 ## Remote control
 
@@ -234,11 +237,15 @@ which session is kept on the socket (a hibernatable socket's attachment), so a D
 between messages. Every hub call runs in the organisation's queue, so a live write never lands inside a
 mutation's transaction. Only the user who first reported a session id may report it again. A lost owner
 freezes the session (LIVE-R50): it stays, cannot be driven, and anyone in the organisation may then end it
-("Avsluta presentationen"). One its own window stopped without the server is ended by that window as it is back
-(`endStopped` in `remote.ts`; issue 71, 2026-12-30): the first sessions list on the new socket says whether the server
-still has it. If the server takes the lost socket for open still, the window reports the session once more, as the
-server has it, and then ends it, since only its owner may. A window closed or reloaded before that ends nothing: the
-session is frozen, as any lost one. The device that owned it keeps its id (`gp.ownedSession`), and an app started again
+("Avsluta presentationen"). One its own window stopped without the server is ended by that window once it is back
+(`endStopped` in `remote.ts`; issue 71, 2026-12-30), as a sessions list has it still with its owner gone. Never one
+another window has gone on with: that one counts the pointer's `rev` on (`resumedSession`), so a `rev` other than the
+last the window heard for the session means that it is no longer its own to end. While the server takes the window's
+lost socket for open, the window waits and the last slide stays, until the server notices or at most 4 hours after the
+last slide change (LIVE-R42, LIVE-R43): only its owner may end it then, and a report to become that could take the
+session from a window going on with it just then. Presenting again in that window and stopping ends it at once. A
+window closed or reloaded before that ends nothing, nor does one that lost the server before it heard its newest slide
+back: the session is frozen, as any lost one. The device that owned it keeps its id (`gp.ownedSession`), and an app started again
 there asks "Fortsätta presentationen?" (`ResumeOffer.tsx`, `resumableSession` in the core): yes reloads the window
 under that id, its slide and outputs, so the outputs are still its own and none asks "Ta över". After 2 hours without its owner, or 4 hours without a report from it (LIVE-R42),
 it is ended when the sessions are next read. The server's log says when an owner that shows something was lost, and,

@@ -327,28 +327,50 @@ describe('live hub: a screen that is not to come back after a restart (LIVE-R24)
   });
 });
 
-describe('live hub: a presentation stopped while its window was without the server (LIVE-R50)', () => {
-  const end = (s: ReturnType<typeof server>, who: Owner) => s.hub().message(who, JSON.stringify({ type: 'end', sessionId: 'S1' }));
+describe('live hub: a screen and its presenter both away, no restart (LIVE-R24)', () => {
+  const rejoined = [{ type: 'rejoined', sessionId: 'S1', outputs: ['K1'] }];
 
+  it('switches the screen on again when it is back after an app that started again and went on without it', () => {
+    const s = server();
+    const tv = s.screen('K1');
+    s.drop(s.connect('anna', showing('S1', 'Vers 1', ['K1'])));
+    tv.close();
+    s.pass(SCREEN_GRACE_MS + 5_000);
+    const app = s.connect('anna');
+    const frozen = app.bound(); // what Fortsätta takes up: the screen is no longer in it
+    s.report(app, showing('S1', 'Vers 1', frozen));
+
+    const back = s.screen('K1');
+
+    expect([frozen, app.bound(), back.shown(), app.got.filter((m) => m.type === 'rejoined')]).toEqual([[], ['K1'], 'Vers 1', rejoined]);
+  });
+
+  it('switches the screen on again when it blinked twice, the second time while its presenter was away', () => {
+    const s = server();
+    s.screen('K1').close();
+    const before = s.connect('anna', showing('S1', 'Vers 1', ['K1']));
+    s.pass(SCREEN_GRACE_MS);
+    s.report(before, showing('S1', 'Vers 1', [])); // its window heard that the screen is off, and switched it off too
+    s.drop(before);
+    s.screen('K1').close();
+    s.pass(SCREEN_GRACE_MS + 5_000);
+
+    const tv = s.screen('K1');
+    const anna = s.connect('anna', showing('S1', 'Vers 2', []));
+
+    expect([anna.bound(), tv.shown(), anna.got.filter((m) => m.type === 'rejoined')]).toEqual([['K1'], 'Vers 2', rejoined]);
+  });
+});
+
+describe('live hub: a presentation stopped while its window was without the server (LIVE-R50)', () => {
+  // Which window ends it, and when it must not: apps/desktop/test/live-windows.test.ts.
   it('ends as the window is back after a restart, and the screen no longer shows it', () => {
     const s = restarted();
     const tv = s.screen('K1');
 
     const anna = s.connect('anna');
-    end(s, anna);
+    s.hub().message(anna, JSON.stringify({ type: 'end', sessionId: 'S1' }));
 
     expect([anna.list.sessions, tv.all(), s.screen('K1').shown()]).toEqual([[], ['Vers 1', 'black'], 'name']);
-  });
-
-  it('ends though the server has not noticed that the old socket is gone, once the window has reported it as it was', () => {
-    const s = server();
-    const tv = s.screen('K1');
-    const lost = s.connect('anna', showing('S1', 'Vers 1', ['K1']));
-
-    const anna = s.connect('anna', showing('S1', 'Vers 1', ['K1']));
-    end(s, anna);
-    s.drop(lost); // noticed at last
-
-    expect([anna.list.sessions, tv.shown(), anna.got.filter((m) => m.type === 'error')]).toEqual([[], 'black', []]);
   });
 });

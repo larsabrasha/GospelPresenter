@@ -199,10 +199,9 @@ describe('how long the presenting window was without the server', () => {
 });
 
 describe('a presentation stopped while the server was away (LIVE-R50)', () => {
-  const own = (partIndex: number, sessionId = 'S1') =>
-    ({ sessionId, presentationId: 'P', pointer: { partIndex }, outputs: ['K1', 'D1'], takeOver: ['D1'] }) as unknown as LiveOwnState;
-  const list = (...sessions: { id: string; ownerOnline: boolean; outputs?: { id: string }[] }[]) => ({ type: 'sessions', sessions, online: [], screens: [] });
-  const frozen = { id: 'S1', ownerOnline: false };
+  const own = (rev: number) => ({ sessionId: 'S1', presentationId: 'P', pointer: { partIndex: rev, rev }, outputs: ['K1'], takeOver: [] }) as unknown as LiveOwnState;
+  const list = (...sessions: { id: string; ownerOnline: boolean; pointer: { rev: number } }[]) => ({ type: 'sessions', sessions, online: [], screens: [] });
+  const frozen = { id: 'S1', ownerOnline: false, pointer: { rev: 1 } };
   const end = { type: 'end', sessionId: 'S1' };
   /** What the newest socket was sent, but for pings. */
   const sent = () => FakeSocket.made.at(-1)!.sent.filter((m) => (m as { type: string }).type !== 'ping');
@@ -211,8 +210,8 @@ describe('a presentation stopped while the server was away (LIVE-R50)', () => {
     vi.useFakeTimers();
     const link = new LiveLink([]);
     FakeSocket.made[0]!.open();
-    FakeSocket.made[0]!.answer(list());
-    link.own(own(0));
+    link.own(own(1));
+    FakeSocket.made[0]!.answer(list({ ...frozen, ownerOnline: true }));
     return link;
   };
   const lose = async () => {
@@ -287,16 +286,17 @@ describe('a presentation stopped while the server was away (LIVE-R50)', () => {
     link.close();
   });
 
-  it('is taken up as it was and then ended when the server takes the lost socket for open, as it ends a session for its owner only', async () => {
+  it('is ended though its last slides never reached the server', async () => {
     const link = presenting();
+    link.own(own(2)); // into a socket that was dead already
     await lose();
-    link.own(own(1)); // a slide the server never got: it must not flash by on the screens
+    link.own(own(3));
     link.own(null);
 
     FakeSocket.made[1]!.open();
-    FakeSocket.made[1]!.answer(list({ id: 'S1', ownerOnline: true, outputs: [{ id: 'K1' }] }));
+    FakeSocket.made[1]!.answer(list(frozen));
 
-    expect(sent()).toEqual([{ type: 'own', state: { ...own(0), outputs: ['K1'], takeOver: [] } }, end]);
+    expect(sent()).toEqual([end]);
     link.close();
   });
 
@@ -307,7 +307,7 @@ describe('a presentation stopped while the server was away (LIVE-R50)', () => {
     await lose();
 
     FakeSocket.made[1]!.open();
-    FakeSocket.made[1]!.answer(list({ id: 'S1', ownerOnline: true, outputs: [] }));
+    FakeSocket.made[1]!.answer(list(frozen));
 
     expect(sent()).toEqual([]);
     link.close();
