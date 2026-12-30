@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resumedSession } from '@gp/core';
 // An output window says bye on `pagehide`; Node has no window.
 globalThis.addEventListener ??= () => undefined;
 
@@ -16,6 +17,7 @@ const open = (org: string, role: 'operator' | 'output') => {
 const settle = () => new Promise((r) => setTimeout(r, 30)); // a BroadcastChannel delivers in a later task
 afterEach(() => {
   for (const c of opened.splice(0)) c.close();
+  vi.unstubAllGlobals();
 });
 
 describe('two presenting windows on one machine', () => {
@@ -49,5 +51,24 @@ describe('two presenting windows on one machine', () => {
       [true, false],
       [false, true],
     ]);
+  });
+
+  it('one that goes on with a presentation (Fortsätt) presents, though the window that stopped it had changed slides the server never got', async () => {
+    const org = `org-${crypto.randomUUID()}`;
+    const stopped = open(org, 'operator');
+    stopped.set({ presentationId: 'P', itemId: 'I1', partIndex: 0, black: false });
+    const frozen = { id: 'S1', presentationId: 'P', pointer: stopped.pointer, outputs: [] } as unknown as Parameters<typeof resumedSession>[0]; // as the server has it
+    for (const partIndex of [1, 2]) stopped.set({ partIndex });
+    stopped.set({ presentationId: null });
+    const kept = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+
+    const asked = open(org, 'operator');
+    await settle();
+    asked.keepForReload(resumedSession(frozen, asked.pointer.rev).pointer);
+    const reloaded = open(org, 'operator');
+    await settle();
+
+    expect([reloaded.pointer.presentationId, reloaded.pointer.partIndex, reloaded.presents()]).toEqual(['P', 0, true]);
   });
 });

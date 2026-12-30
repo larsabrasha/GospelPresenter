@@ -37,7 +37,7 @@ export function ResumeOffer({ role, live, link, sessionId }: { role: Role; live:
         primary: true,
       }).then((yes) => {
         if (!yes) return forgetOwned();
-        const resumed = resumedSession(frozen);
+        const resumed = resumedSession(frozen, live.pointer.rev);
         // Kept for the reload, which goes on under the old id: its report binds the same outputs again.
         adoptWindowSession(resumed.sessionId);
         for (const id of resumed.outputs) setOutput(id, true);

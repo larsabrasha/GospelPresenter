@@ -58,11 +58,15 @@ describe('a frozen session the device may go on with (LIVE-R50)', () => {
   });
 
   it('goes on under the same id, at its slide and with its outputs, newer than the slide it left', () => {
-    expect(resumedSession(session())).toEqual({
+    expect(resumedSession(session(), 0)).toEqual({
       sessionId: 'S1',
       pointer: { presentationId: 'P1', itemId: 'I1', partIndex: 2, black: false, overlayId: null, rev: 8 },
       outputs: ['K1'],
     });
+  });
+
+  it('goes on newer than what another window of the device did after the server was lost', () => {
+    expect(resumedSession(session(), 11).pointer.rev).toBe(12);
   });
 });
 

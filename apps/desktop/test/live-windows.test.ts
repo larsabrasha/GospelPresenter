@@ -137,7 +137,7 @@ async function stoppedWithoutServer(o: { noticed: boolean }) {
 async function takesOver() {
   const b = await open('B');
   const frozen = b.sessions.find((s) => s.id === 'S1' && !s.ownerOnline) as LiveSessionInfo & { presentationId: string };
-  const resumed = resumedSession(frozen);
+  const resumed = resumedSession(frozen, 0);
   b.own(showing('B:s vers', resumed.pointer.rev, { outputs: resumed.outputs }));
   await pass(10);
   return b;

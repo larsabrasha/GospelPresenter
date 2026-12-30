@@ -44,12 +44,16 @@ export function controllableSessions(sessions: LiveSessionInfo[], ownId: string)
   return sessions.filter((s) => s.remote && s.ownerOnline && s.id !== ownId && s.presentationId !== null);
 }
 
-/** Where a resumed session goes on (LIVE-R50): the slide it showed, its outputs, under its own id, so no output asks "Ta över" (LIVE-R23). */
-export function resumedSession(s: LiveSessionInfo & { presentationId: string }): { sessionId: string; pointer: LivePointer; outputs: string[] } {
-  const { itemId, partIndex, black, overlayId, rev } = s.pointer;
+/**
+ * Where a resumed session goes on (LIVE-R50): the slide it showed, its outputs, under its own id, so no output asks
+ * "Ta över" (LIVE-R23). Its pointer is newer than the session's and than `rev`, the newest this device's windows have:
+ * one of them may have changed slides the server never got and then stopped, which would stop it here too.
+ */
+export function resumedSession(s: LiveSessionInfo & { presentationId: string }, rev: number): { sessionId: string; pointer: LivePointer; outputs: string[] } {
+  const { itemId, partIndex, black, overlayId } = s.pointer;
   return {
     sessionId: s.id,
-    pointer: { presentationId: s.presentationId, itemId, partIndex, black, overlayId: overlayId ?? null, rev: rev + 1 },
+    pointer: { presentationId: s.presentationId, itemId, partIndex, black, overlayId: overlayId ?? null, rev: Math.max(s.pointer.rev, rev) + 1 },
     outputs: s.outputs.map((o) => o.id),
   };
 }
