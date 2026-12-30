@@ -23,7 +23,8 @@ import { calendarSubscriptionRoutes, refreshEveryHour } from './calendar-subscri
 import { guestEntryRoutes, withGuestGate } from './guest-routes.ts';
 import { threadPictureMaker } from './picture-thread.ts';
 import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts, type GlobalSql } from './global/index.ts';
-import { LiveHub, type LiveSocket } from './live-hub.ts';
+import { LiveHub } from './live-hub.ts';
+import type { LiveSocket } from './live-socket.ts';
 import { authenticateMcp, mcpRoutes } from './mcp.ts';
 import { calendarFeedServeRoutes } from './calendar-feed.ts';
 import { capBodies } from './body-cap.ts';

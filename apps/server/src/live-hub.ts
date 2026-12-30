@@ -14,7 +14,6 @@ import {
   type LiveServerMessage,
   type LiveSessionInfo,
   type PublicSlide,
-  type Role,
   type WatchEvent,
 } from '@gp/core';
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
@@ -24,6 +23,7 @@ import { GuestDesk } from './live-guest.ts';
 import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentationOpenable, restartSockets } from './live-kiosk.ts';
 import { commandFor, relay } from './live-relay.ts';
 import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
+import type { LiveSocket } from './live-socket.ts';
 import { OutputViewers, SCREEN_GRACE_MS, type Viewer, type Watching } from './live-viewers.ts';
 
 // An organisation's live sessions (spec 04, ADR 0004): which window presents
@@ -32,19 +32,6 @@ import { OutputViewers, SCREEN_GRACE_MS, type Viewer, type Watching } from './li
 // and in the organisation's Durable Object, which may hibernate between
 // messages: so the sessions are rows in a server-only table, and which socket
 // owns which session is kept on the socket (an attachment in a Durable Object).
-
-/** One window's live socket, whichever runtime holds it. */
-export interface LiveSocket {
-  /** Stable for the connection, whichever object stands for it. */
-  readonly id: string;
-  readonly userId: string;
-  readonly role: Role;
-  /** The sessions this socket reported as their owner. */
-  owns: string[];
-  /** A guest's: the hash of its token, which its kiosk's session must still hold (live-guest.ts). */
-  readonly tokenHash?: string | null;
-  send(message: string): void;
-}
 
 /**
  * Callers serialise every call with the organisation's other writes (its

@@ -1,5 +1,5 @@
 import { SCREEN_IDLE_MS, type LiveServerMessage } from '@gp/core';
-import type { LiveSocket } from './live-hub.ts';
+import type { LiveSocket } from './live-socket.ts';
 import { relay } from './live-relay.ts';
 import type { LiveStore } from './live-tables.ts';
 

@@ -5,8 +5,8 @@ import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, credentials, isApiPath, SOCKET_PATHS, WS_PROTOCOL } from './auth/index.ts';
 import { mailConfigFrom } from './mail.ts';
-import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
-import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts } from './global/index.ts';
+import { TEST_ISSUER_BUILD } from './google.ts';
+import { addressPrefix, migrateGlobal, tooManyAttempts, type Accounts } from './global/index.ts';
 import { LiveHub } from './live-hub.ts';
 import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mcp.ts';
 import { capBodies } from './body-cap.ts';
@@ -21,12 +21,12 @@ import { calendarImportRoutes } from './calendar-import.ts';
 import { calendarSubscriptionRoutes, refreshSubscriptions } from './calendar-subscriptions.ts';
 import { hourly } from './worker-hourly.ts';
 import { PlayTokens } from './play-tokens.ts';
-import { Passkeys } from './webauthn.ts';
 import { lookupThrottled, WatchRegistry } from './watch.ts';
 import { screenPairRoutes, screenStartRoutes } from './screen-routes.ts';
 import { ScreenRegistry } from './screens.ts';
 import { isAppPage, staticHeaders } from './static.ts';
 import { PokeCoalescer, SerialQueue } from '@gp/sync/server';
+import { accountsOf, googleOf, passkeysOf, type Env } from './worker-env.ts';
 import { d1Sql, durableSqliteStore } from './worker-store.ts';
 import { guestEntryRoutes, guestFromHeaders, guestSocketHolds, withGuestGate } from './guest-routes.ts';
 import { WorkerViewers } from './worker-viewers.ts';
@@ -39,66 +39,6 @@ import { backupOrg, orgContent, type BackupBucket } from './backup-r2.ts';
  * the Worker passes on to an organisation's object.
  */
 const cloudflareAddress = (c: Context) => addressPrefix(c.req.header('cf-connecting-ip') ?? 'unknown');
-
-interface Env {
-  DB: D1Database;
-  /** Where picture blobs are kept (D31). Without the binding the media endpoints answer 503. */
-  MEDIA?: R2Bucket;
-  ORG: DurableObjectNamespace<OrgDurableObject>;
-  SPIKE_DEBUG?: string;
-  POKE_WINDOW_MS?: string;
-  /** What first-run setup must be given (D19). Unset: setup stays closed. A secret, so never in wrangler.toml. */
-  SETUP_TOKEN?: string;
-  /** The Superadmins' addresses, comma-separated (docs/accounts-and-roles.md); without it the mark setup gave counts. */
-  SUPER_ADMINS?: string;
-  SESSION_IDLE_MS?: string;
-  /** Tests only: how long a picture blob nothing names is kept. */
-  MEDIA_GRACE_MS?: string;
-  /** Test builds only (GP_TEST_ISSUER): MCP may fetch a picture from this machine, which the tests serve it from. */
-  PICTURE_TEST_LOOPBACK?: string;
-  /** Sign-in with Google. Without both, nobody can sign in or set up. The secret is a secret: never in wrangler.toml. */
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  /** The public origin, e.g. https://app.example.org: the redirect URI is `{it}/api/auth/google/callback`. */
-  GOOGLE_REDIRECT_BASE_URL?: string;
-  /** Test builds only (GP_TEST_ISSUER): a fake issuer instead of Google. A deploy build refuses to start with it set. */
-  GOOGLE_TEST_ISSUER?: string;
-  /** Passkeys: the RP ID (the domain, e.g. app.example.org) and the allowed origins, comma-separated. Both, or passkeys are off. */
-  PASSKEY_RP_ID?: string;
-  PASSKEY_ORIGINS?: string;
-  /** Tests only: how young a session must be to add a login. */
-  FRESH_SIGN_IN_MS?: string;
-  /** How long a live socket's session is trusted before its next message checks it (`LIVE_SESSION_CHECK_MS`; tests shorten it). */
-  LIVE_SESSION_CHECK_MS?: string;
-  /** The built web app (Workers static assets, wrangler.toml's [assets]). Without it, only the API answers. */
-  ASSETS?: Fetcher;
-  /** E-mail through Resend: the key (a secret), the sender ("Gospel Presenter <noreply@example.org>") and the app's public address for links. All three, or no mail. */
-  RESEND_API_KEY?: string;
-  MAIL_FROM?: string;
-  APP_URL?: string;
-  /** The nightly backups (backup-r2.ts): a bucket of their own. Without it, the hourly trigger does nothing. */
-  BACKUPS?: R2Bucket;
-  /** How many files a backup run copies per organisation (default 15: the free plan's 50 reads and writes a run). */
-  BACKUP_BUDGET?: string;
-  /** Workers Rate Limiting (wrangler.toml's [[ratelimits]]): one address fetching a valid public link again and again. Without it, no limit. */
-  PUBLIC_LIMIT?: RateLimit;
-}
-
-function passkeysOf(env: Env): Passkeys | null {
-  if (!env.PASSKEY_RP_ID || !env.PASSKEY_ORIGINS) return null;
-  return new Passkeys({ rpId: env.PASSKEY_RP_ID, origins: env.PASSKEY_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean) });
-}
-
-function googleOf(env: Env): GoogleOidc | null {
-  if (env.GOOGLE_TEST_ISSUER && !TEST_ISSUER_BUILD) throw new Error('GOOGLE_TEST_ISSUER is set, but this build does not allow a test issuer');
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return null;
-  return new GoogleOidc({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-    redirectBaseUrl: env.GOOGLE_REDIRECT_BASE_URL || undefined,
-    testIssuer: TEST_ISSUER_BUILD ? env.GOOGLE_TEST_ISSUER || undefined : undefined,
-  });
-}
 
 /** One per organisation: serialises its pushes and holds its poke WebSockets (hibernatable). */
 export class OrgDurableObject extends DurableObject<Env> {
@@ -289,11 +229,6 @@ const isUpgrade = (request: Request) => request.headers.get('upgrade')?.toLowerC
 
 /** The server's events as JSON lines, kept in Workers Logs (docs/cloudflare.md, "Logs"). */
 const log = (e: Record<string, unknown>) => console.warn(JSON.stringify(e));
-
-/** The global tables' services against D1, as the Worker and every organisation's object make them. */
-function accountsOf(env: Env): Accounts {
-  return new Accounts(d1Sql(env.DB), { sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined, superAdmins: superAdminsOf(env) });
-}
 
 /** The global tables and the auth routes, made once per isolate (and again if the migration failed). */
 let ready: Promise<{ accounts: Accounts; auth: Hono }> | undefined;
@@ -493,8 +428,3 @@ async function hourlyRun(env: Env) {
 }
 
 export default { fetch: worker.fetch, scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(hourlyRun(env)) } satisfies ExportedHandler<Env>;
-
-/** `SUPER_ADMINS` as a list, or null without it. */
-function superAdminsOf(env: Env): string[] | null {
-  return env.SUPER_ADMINS ? env.SUPER_ADMINS.split(',').map((e) => e.trim()).filter(Boolean) : null;
-}

@@ -1,7 +1,8 @@
 import type { Role } from '@gp/core';
 import type { SerialQueue } from '@gp/sync/server';
 import type { Accounts } from './global/index.ts';
-import type { LiveHub, LiveSocket } from './live-hub.ts';
+import type { LiveHub } from './live-hub.ts';
+import type { LiveSocket } from './live-socket.ts';
 import { endIfGone, recheckDue, sweepMs } from './live-session.ts';
 
 // An organisation's Durable Object's live sockets: hibernatable, so who each is, what it owns and its session to check

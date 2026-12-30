@@ -14,7 +14,7 @@ import {
 } from '@gp/core';
 import { newDigits } from './crypto.ts';
 import type { GuestKioskRef } from './global/kiosks.ts';
-import type { LiveSocket } from './live-hub.ts';
+import type { LiveSocket } from './live-socket.ts';
 import { relay } from './live-relay.ts';
 import type { LiveStore, SessionRow } from './live-tables.ts';
 

@@ -1,5 +1,5 @@
 import type { LiveClientMessage, LiveServerMessage } from '@gp/core';
-import type { LiveSocket } from './live-hub.ts';
+import type { LiveSocket } from './live-socket.ts';
 
 // A controller's command, as the hub passes it on to the session's owner (LIVE-R48): never queued.
 
