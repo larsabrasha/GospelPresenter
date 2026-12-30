@@ -278,8 +278,9 @@ them in the lines; `packages/architecture/test/logging.test.ts` refuses an error
 organisation's with the same code, address or page, and first place in the code. The eleventh is a `log-capped` instead,
 and the first line after the ten minutes is followed by another, with how many were left out (`dropped`). An event has
 twenty kinds of its own in each organisation, and as many for its lines of none; past them the rest are counted together
-(`rest`). So no organisation, and nobody signed out, can fill the room of another's lines, or of another event's. It
-counts in the process's memory, and Cloudflare may run several, so the real cap is a few times higher.
+(`rest`). So no organisation, and nobody signed out, can fill the room of another's lines, or of another event's, up to a
+thousand pairs of event and organisation at once in a process; past them, those that come new to an event share one room.
+It counts in the process's memory, and Cloudflare may run several, so the real cap is a few times higher.
 
 *A migration that failed.* `from` is the version the database stands at and `to` the one this server makes: `from`
 above `to` is an older server on a newer database, below it a migration that was rolled back, the two alike something

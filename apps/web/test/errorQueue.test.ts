@@ -78,12 +78,12 @@ describe('a report', () => {
 
   it('made without the network is sent when the server is reached again, with how old it is', async () => {
     await madeOffline(1);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(30_000); // less than the minute after which it is tried by itself
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5);
 
     await contact();
 
-    expect(got).toEqual([{ ...report(1), ageMs: 60_000 + 1 + 15_000 }]);
+    expect(got).toEqual([{ ...report(1), ageMs: 30_000 + 1 + 15_000 }]);
   });
 
   it('waits a while after the contact, so many devices do not send at once', async () => {
