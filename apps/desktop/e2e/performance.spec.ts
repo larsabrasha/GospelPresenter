@@ -587,9 +587,10 @@ async function measureFlows(page: Page, runs: number): Promise<Flows> {
     const name = `${songName(Math.floor(step / 5))} ${(step % 5) + 1}`;
     return timeKeyPress(page, 'PageDown', (label) => window.gpArm(() => document.querySelector(`[aria-label="${label}"]`)?.getAttribute('aria-pressed') === 'true'), name);
   });
-  // Ended, so the start page links to the editor again.
+  // Ended, so the start page links to the editor again. The picture fades first (PresentationBar.tsx): a reload before
+  // Starta presentation is back would leave it live.
   await endPresentation(page);
-  await expect(page.getByRole('heading', { name: 'Perf 30', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Starta presentation' })).toBeVisible();
   return f;
 }
 
