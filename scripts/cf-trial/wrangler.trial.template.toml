@@ -18,6 +18,15 @@ GOOGLE_REDIRECT_BASE_URL = "https://gp-trial-gospel.__SUBDOMAIN__.workers.dev"
 PASSKEY_RP_ID = "gp-trial-gospel.__SUBDOMAIN__.workers.dev"
 PASSKEY_ORIGINS = "https://gp-trial-gospel.__SUBDOMAIN__.workers.dev"
 
+# The log as every other Worker of the repo has it (docs/cloudflare.md, "Logs").
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
 [assets]
 directory = "../../../apps/web/dist"
 binding = "ASSETS"

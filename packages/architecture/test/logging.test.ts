@@ -76,11 +76,20 @@ describe('logging', () => {
     expect([...new Set(routes.flatMap(fixedWords))].filter((w) => !known.has(w))).toEqual([]);
   });
 
-  it('keeps Cloudflare\'s own line per request, with its whole address, out of every Worker\'s log', () => {
-    const configs = readdirSync(`${ROOT}/apps/server`).filter((name) => /^wrangler.*\.toml$/.test(name)).map((name) => ({ name, text: readFileSync(`${ROOT}/apps/server/${name}`, 'utf8') }));
-    const logging = configs.filter((c) => c.text.includes('[observability]'));
+  /** The configurations that run code (`main`): the demo's is files only, and logs nothing. */
+  const workers = ['apps/server', 'scripts/cf-trial']
+    .flatMap((dir) => readdirSync(`${ROOT}/${dir}`).filter((name) => /^wrangler.*\.toml$/.test(name)).map((name) => ({ name, text: readFileSync(`${ROOT}/${dir}/${name}`, 'utf8') })))
+    .filter((c) => /^main = /m.test(c.text));
 
-    expect(logging).toHaveLength(4);
-    expect(logging.filter((c) => !/^\[observability\.logs\]\nenabled = true\ninvocation_logs = false$/m.test(c.text)).map((c) => c.name)).toEqual([]);
+  it('finds every Worker\'s configuration', () => {
+    expect(workers.map((c) => c.name).toSorted()).toEqual(['wrangler.app.toml', 'wrangler.apptest.toml', 'wrangler.staging.toml', 'wrangler.toml', 'wrangler.trial.template.toml']);
+  });
+
+  it('keeps Cloudflare\'s own line per request, with its whole address, out of every Worker\'s log', () => {
+    expect(workers.filter((c) => !/^\[observability\.logs\]\nenabled = true\ninvocation_logs = false$/m.test(c.text)).map((c) => c.name)).toEqual([]);
+  });
+
+  it('has Cloudflare remove the query from the request\'s own address, for every Worker', () => {
+    expect(workers.filter((c) => !/^\[observability\]\nenabled = true\nredact_query_string = true$/m.test(c.text)).map((c) => c.name)).toEqual([]);
   });
 });
