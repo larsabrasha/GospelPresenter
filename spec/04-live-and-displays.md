@@ -228,7 +228,10 @@ Entry points: dashboard card **Ta kontroll** (one card "Visas just nu" + present
 presentation" per remote-enabled session in the user's active org, excluding the viewer's own tab
 session, a frozen one (LIVE-R50: its owner gone; Lars, 2026-12-15) and a free kiosk (LIVE-R53); `GospelPresenter/GospelPresenter.Shared/Components/Dashboard.razor:34-56`, `:241-253`), or the
 QR/link from §9.
-- Amber banner "Fjärrstyrningsläge – du styr en aktiv presentation".
+- Amber banner "Fjärrstyrningsläge – du styr en aktiv presentation". While the controller has no contact with the
+  server it says "Ingen kontakt – ändringar når inte skärmen" instead, in the same form and colour, and goes back by
+  itself (new in the rewrite, issue 73, 2026-12-30). No contact: the connection is down, or nothing has been heard for
+  2 s after a command. Not before there is a session to control.
 - Session resolution (`Presentation.razor:566-578`): candidates = active sessions of this presentation in
   the user's active org (sorted by session id). `session` from the URL wins if it is a candidate;
   else a single candidate is taken; else (several) a picker "Den här presentationen visas på flera
@@ -241,12 +244,16 @@ QR/link from §9.
   - no session: "Ingen aktiv presentation just nu";
   - remote control off: "Fjärrstyrning är inte aktiverad av presentatören".
 - Ready: the controller sees the same grid and LivePanel (without Utgångar, Fjärrstyrning, audio
-  engine), and its clicks write to the *presenter's* session directly (optimistic).
+  engine), and its clicks write to the *presenter's* session directly (optimistic). Without contact a click changes
+  nothing on the controller either: toast (warning) "Ändringen nådde inte skärmen.", not started over while it shows.
+  The same for sound, video and ending (a kiosk's or an abandoned session), and the page stays where it is.
 - Stop is offered when the presenter is a browser session (it then stops it for real); for a
   device-owned session it is replaced by the "Bara datorn som presenterar…" text.
-- For a mirrored session, 2 s after the controller's last change, if the owner's last report disagrees,
-  toast (warning) once: "Datorn som presenterar har inte bekräftat ändringen. Kontrollera vad som
-  visas på skärmen." (`Presentation.razor:492-559`).
+- For a mirrored session, 2 s after a slide change of the controller's that the owner has not reported since,
+  toast (warning), each time (1.x: once): "Datorn som presenterar har inte bekräftat ändringen. Kontrollera vad som
+  visas på skärmen." (`Presentation.razor:492-559`), and the controller shows what the owner last reported. The 2 s
+  run from the oldest change without an answer, so quick clicks do not put the warning off. Sound and video show only
+  what the owner reports, and give no such warning.
 - Template mode ignores `remote`.
 
 ### 3. Stage mode — removed in 2.0
@@ -628,7 +635,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
 - **LIVE-R48** Controller writes on the server are forwarded to the owner as absolute commands only
   if they differ from the owner's last report (in presentation, item, part, black, overlay); not while
   a report is being applied; not while the owner is offline (dropped, not queued). Remote-toggle and
-  output changes are never commands. `GospelPresenter/GospelPresenter.Web/Live/LiveCommandForwarder.cs:41-63`;
+  output changes are never commands. A controller without contact sends none, neither then nor later, and shows none
+  as made (issue 73); one sent as the network went silent may still arrive late.
+  `GospelPresenter/GospelPresenter.Web/Live/LiveCommandForwarder.cs:41-63`;
   `GospelPresenter/GospelPresenter.Shared/Live/MirroredSessionStateReader.cs:16-46`
 - **LIVE-R49** The device applies commands regardless of which page is open; a command for a session
   that is not presenting, or naming an item it doesn't have, is ignored; a command equal to what is
@@ -775,7 +784,8 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   synchronous events; to public viewers a single SSE write; to a device one hub message.
 - Operator click → own outputs: no network round trip on desktop (local), one server round trip on web.
 - Controller click → controller's own screen updates immediately (optimistic); device confirmation
-  expected within 2 s, otherwise a single warning toast.
+  expected within 2 s, otherwise a warning toast, each time. Without contact it does not update, and a toast says so
+  at once.
 - Network loss never blanks outputs: public outputs/screens freeze; the desktop projector is unaffected;
   only an explicit end or the 2 h reaper ends a frozen session.
 - Public viewers on bad connections always get the newest state, never a backlog (LIVE-R36). SSE
@@ -928,7 +938,7 @@ Setup unless stated: org "Församling", admin user, presentation P with items [S
 - **LIVE-A38** Given D connected and a server-side deactivation of its session, When D reports next,
   Then the session is active again.
 - **LIVE-A39** Given the phone selects an item that D does not have yet, Then after 2 s the phone shows
-  the warning "Datorn som presenterar har inte bekräftat ändringen…" once.
+  the warning "Datorn som presenterar har inte bekräftat ändringen…"; When it is selected again, Then again.
 - **LIVE-A40** Given a song with CCLI 123 shown live for 11 s, Then one CCLI usage is recorded; shown
   for 9 s then changed → none. Mirrored device session: recorded once (by the device), not twice.
 - **LIVE-A41** Given a session not touched for SessionTimeoutMinutes, Then it is evicted and the operator
@@ -1000,6 +1010,10 @@ P's event in that room at 11:00 to 12:00 today.
   Koppla från (Lokal and Skriv ut QR-kod once the guest mode is built).
 - **LIVE-A68** Given a code that expired, When it is typed under Lägg till enhet, Then "Ogiltig eller
   utgången kod" shows and the boxes are cleared.
+- **LIVE-A69** Given a phone controlling P at part 1, When its network goes, Then the amber banner says "Ingen kontakt –
+  ändringar når inte skärmen"; When part 2 is pressed, and pressed again, Then each time the phone says "Ändringen
+  nådde inte skärmen." and goes on showing part 1, as the outputs do; When the network is back, Then the banner is the
+  usual one and the outputs still show part 1; When part 2 is pressed, Then they show it.
 
 ## Implementation artefacts
 

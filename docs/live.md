@@ -231,7 +231,17 @@ the owner is gone. Whether it is off is the organisation's policy first (`org_se
 "Aldrig", "Presentatören väljer", the default, or "Alltid"), and the window's toggle only under "Presentatören
 väljer"; the sessions everyone gets carry that result. The owner applies it if it still makes sense (presenting, item exists, not already showing;
 LIVE-R49), whichever page is open (`apps/web/src/live/owner.ts`), and its next report is what everyone sees.
-A controller's own click shows at once; if the owner has not confirmed it within 2 s, it warns once.
+A controller's own click shows at once; each that the owner has not confirmed within 2 s gives a warning, and the page
+shows the owner's last report again (`apps/web/src/live/remoteControl.ts`).
+
+A controller knows whether its commands reach the server (`LiveLink.contact`; issue 73, 2026-12-30). Each command is
+followed by a ping, and when nothing at all is heard for 2 s, or the socket is closed, there is no contact: the amber
+line at the top says "Ingen kontakt – ändringar når inte skärmen" and a press is not sent, only told ("Ändringen nådde
+inte skärmen."), with nothing changed on the page. Whatever is heard next, or a new socket, is contact again. The
+socket is not closed for it, as the network may only be slow: the ping every 20 s closes a dead one. While the
+presenting computer is the one gone silent, and the server has not noticed, the server still answers: the line is the
+usual one, and each press gives the warning after 2 s. A window's own session asks for none of this: its reports and
+its end (`own`, `endStopped`) are sent whenever the socket is open.
 
 **On the server** (`apps/server/src/live-hub.ts`) the same code runs in process on Node and in the
 organisation's Durable Object. Sessions are rows in a server-only table, `live_sessions`, and which socket owns
@@ -281,7 +291,8 @@ window of the organisation sees "Visas just nu · {name}" with "Ta kontroll" for
 no switches for this computer's own outputs, and "Bara datorn som presenterar kan stoppa presentationen." instead of Avsluta. With
 several candidates it asks which; otherwise it says "Ingen aktiv presentation just nu", "Fjärrstyrning är inte
 aktiverad av presentatören" or that the presenting computer lost contact. Tested in `apps/server/test/live.test.ts`
-(three adapters) and `apps/desktop/e2e/remote.spec.ts` (two desktops).
+(three adapters), `apps/web/test/remoteControl.test.ts` (the contact) and `apps/desktop/e2e/remote.spec.ts` (two
+desktops).
 
 ## Public outputs
 

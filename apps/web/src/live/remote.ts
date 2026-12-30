@@ -94,6 +94,8 @@ export function remoteAllowed(): boolean {
  */
 export const LIVE_PING_MS = 20_000;
 const LIVE_PONG_MS = 10_000;
+/** How long after a controller's command the server may be silent before the contact counts as lost (issue 73). */
+const COMMAND_HEARD_MS = 2_000;
 
 /** The server's messages to a kiosk alone. */
 export type KioskMessage = Extract<LiveServerMessage, { type: 'open-command' | 'free' | 'restart' | 'take-digits' }>;
@@ -112,6 +114,10 @@ export class LiveLink {
   private heard = 0;
   /** A ping is out: the next message answers it. */
   private pinged = false;
+  /** Nothing heard since a controller's command, on a socket that has not closed (`control`). */
+  private quiet = false;
+  /** Runs from a controller's first command that nothing was heard after. */
+  private unheard: ReturnType<typeof setTimeout> | null = null;
   private owned: LiveOwnState | null = null;
   /** The session this window stopped, and the `rev` the server last had from it, until the server has ended it (LIVE-R50, `endStopped`). */
   private stopped: { id: string; rev: number; endSentOn: WebSocket | null } | null = null;
@@ -146,12 +152,12 @@ export class LiveLink {
       this.attempt = 0;
       this.connected = true;
       this.stopPinging();
+      this.hear();
       this.heard = Date.now();
       this.pinging = setInterval(() => {
         if (this.ws !== ws) return;
         if (this.silent()) return ws.close();
-        this.pinged = true;
-        if (ws.readyState === WebSocket.OPEN) ws.send(LIVE_PING);
+        this.ping();
       }, LIVE_PING_MS);
       // The whole state again on every reconnect (LIVE-R47).
       this.lastSent = '';
@@ -162,6 +168,7 @@ export class LiveLink {
       const answered = this.pinged;
       this.pinged = false;
       this.heard = Date.now();
+      if (this.hear()) this.notify();
       let m: LiveServerMessage;
       try {
         m = JSON.parse(String(e.data)) as LiveServerMessage;
@@ -198,6 +205,7 @@ export class LiveLink {
     ws.addEventListener('close', () => {
       if (this.ws !== ws) return;
       this.stopPinging();
+      this.hear(); // nothing more to wait for on this one
       this.connected = false;
       // Lost here only if this one was open: a try that never opened moves nothing, nor does it lose a session begun since.
       // A computer that slept learns of it as it wakes, so one that had heard nothing for long was lost since then.
@@ -217,8 +225,55 @@ export class LiveLink {
     this.pinging = null;
   }
 
-  private send(m: unknown) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+  /** Asks the server for a sign of life, in the very text the Worker's runtime answers by itself; false on a socket that is not open. */
+  private ping(): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(LIVE_PING);
+    this.pinged = true;
+    return true;
+  }
+
+  /** Whether it was handed to an open socket. */
+  private send(m: unknown): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(m));
+    return true;
+  }
+
+  /**
+   * Whether a controller's commands reach the server, as far as this window knows: false while the socket is down, and
+   * while it is silent after a command. What this window presents itself never asks for it.
+   */
+  get contact(): boolean {
+    return this.connected && !this.quiet;
+  }
+
+  /**
+   * A controller's command: sent only with contact, and never later (LIVE-R48); false when it was not sent. Each asks
+   * the server for a sign of life, and one that nothing is heard after in `COMMAND_HEARD_MS` means that the contact is
+   * lost until something is heard again. The socket stays, as the network may only be slow: the ping every
+   * `LIVE_PING_MS` closes one that is dead.
+   */
+  private control(m: unknown): boolean {
+    const sent = this.contact && this.send(m);
+    if (this.ping()) this.unheard ??= setTimeout(() => this.lose(), COMMAND_HEARD_MS);
+    if (!sent && this.connected) this.lose(); // a socket on its way to close takes nothing either
+    return sent;
+  }
+
+  private lose() {
+    if (this.quiet) return;
+    this.quiet = true;
+    this.notify();
+  }
+
+  /** The server was heard, or the socket is another: true when the contact had counted as lost. */
+  private hear(): boolean {
+    if (this.unheard) clearTimeout(this.unheard);
+    this.unheard = null;
+    const was = this.quiet;
+    this.quiet = false;
+    return was;
   }
 
   private sendOwned() {
@@ -274,14 +329,14 @@ export class LiveLink {
     this.sendOwned();
   }
 
-  /** A controller's command: absolute, and dropped if the server cannot be reached (never queued, LIVE-R48). */
-  command(sessionId: string, change: LiveChange) {
-    this.send({ type: 'set', sessionId, change });
+  /** A controller's command, absolute; false when it was not sent (`control`). */
+  command(sessionId: string, change: LiveChange): boolean {
+    return this.control({ type: 'set', sessionId, change });
   }
 
-  /** A controller's audio command, relayed to the presenting computer (spec 04 §1b). Dropped if unsent. */
-  audioCommand(sessionId: string, command: AudioCommand) {
-    this.send({ type: 'audio', sessionId, command });
+  /** A controller's audio command, relayed to the presenting computer (spec 04 §1b); false when it was not sent. */
+  audioCommand(sessionId: string, command: AudioCommand): boolean {
+    return this.control({ type: 'audio', sessionId, command });
   }
 
   onAudioCommand(fn: (sessionId: string, command: AudioCommand) => void): () => void {
@@ -289,9 +344,9 @@ export class LiveLink {
     return () => this.audioListeners.delete(fn);
   }
 
-  /** A controller's video command (play, pause, seek), relayed to the presenting computer. Dropped if unsent. */
-  videoCommand(sessionId: string, command: VideoCommand) {
-    this.send({ type: 'video', sessionId, command });
+  /** A controller's video command (play, pause, seek), relayed to the presenting computer; false when it was not sent. */
+  videoCommand(sessionId: string, command: VideoCommand): boolean {
+    return this.control({ type: 'video', sessionId, command });
   }
 
   onVideoCommand(fn: (sessionId: string, command: VideoCommand) => void): () => void {
@@ -310,6 +365,11 @@ export class LiveLink {
   /** Ends a session whose owner is gone (LIVE-R50), or a kiosk's presenting, which then goes free (LIVE-R56). */
   end(sessionId: string) {
     this.send({ type: 'end', sessionId });
+  }
+
+  /** The same from the controller's page, as any of its commands; false when it was not sent. */
+  endControlled(sessionId: string): boolean {
+    return this.control({ type: 'end', sessionId });
   }
 
   subscribe(fn: () => void): () => void {
@@ -361,6 +421,7 @@ export class LiveLink {
   close() {
     this.closed = true;
     this.stopPinging();
+    this.hear();
     this.ws?.close();
   }
 
@@ -369,11 +430,11 @@ export class LiveLink {
   }
 }
 
-/** The organisation's live sessions, as they change, and whether this window's socket is up. */
-export function useLiveSessions(link: LiveLink): { sessions: LiveSessionInfo[]; connected: boolean; online: string[]; screens: LiveScreen[] } {
-  const [value, setValue] = useState(() => ({ sessions: link.sessions, connected: link.connected, online: link.online, screens: link.screens }));
+/** The organisation's live sessions, as they change, whether this window's socket is up, and a controller's `contact`. */
+export function useLiveSessions(link: LiveLink): Pick<LiveLink, 'sessions' | 'connected' | 'contact' | 'online' | 'screens'> {
+  const [value, setValue] = useState(() => ({ sessions: link.sessions, connected: link.connected, contact: link.contact, online: link.online, screens: link.screens }));
   useEffect(() => {
-    const read = () => setValue({ sessions: link.sessions, connected: link.connected, online: link.online, screens: link.screens });
+    const read = () => setValue({ sessions: link.sessions, connected: link.connected, contact: link.contact, online: link.online, screens: link.screens });
     const off = link.subscribe(read);
     read(); // a list that arrived between the render and this subscription would otherwise be missed until the next one
     return off;

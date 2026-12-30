@@ -139,7 +139,7 @@ export function PhoneLive({
       />
 
       {presentation.isTemplate && <div className="bg-sky-500 text-white text-center py-1.5 text-sm font-medium shrink-0">{t('templates.banner')}</div>}
-      {presenting && !owner && <RemoteBanner />}
+      {presenting && !owner && <RemoteBanner noContact={!!presenting.noContact} />}
       {/* Lying down, two columns: the running order at the left, the picture and its buttons at the right (Lars,
           2026-11-02). */}
       <div className="flex-1 min-h-0 flex flex-col landscape:flex-row-reverse">

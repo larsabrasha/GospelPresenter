@@ -63,6 +63,8 @@ export type Presenting = {
   link: LiveLink;
   /** On a controller of a kiosk's session: ends it, and the kiosk goes free (LIVE-R56). */
   kioskEnd?: () => void;
+  /** On a controller: its commands do not reach the server (`LiveLink.contact`), which the line at the top says. */
+  noContact?: boolean;
 };
 
 /** How long after this window's own write a change of the presentation is taken as its own (a push's round trip). */
@@ -319,7 +321,8 @@ export function PresentationEditor({
         />
       )}
       {template && <div className="bg-sky-500 text-white text-center py-1.5 text-sm font-medium shrink-0">{t('templates.banner')}</div>}
-      {presenting && !owner && <RemoteBanner />}
+      {/* On a phone its own (PhoneLive), over this page: two would be read out twice as the line changes. */}
+      {presenting && !owner && !phone && <RemoteBanner noContact={!!presenting.noContact} />}
       {presenting && <LiveKeys />}
       {/* ⌘K adds a song here, where Lägg till would (ui/CommandPalette.tsx). */}
       {!template && (

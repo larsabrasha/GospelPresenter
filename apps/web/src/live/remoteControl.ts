@@ -7,17 +7,20 @@ const CONFIRM_MS = 2000;
 /**
  * A session elsewhere, driven from here: it shows what the owner last
  * reported, except that a click shows at once (optimistic) until the echo.
- * If the owner has not confirmed within 2 s, `onUnconfirmed` is called once.
+ * Each click that may not have reached the screen is told (issue 73):
+ * `onUnconfirmed` when the owner has not confirmed it within 2 s, and
+ * `onNotSent` at once when there is no contact, which changes nothing here.
  */
 export class RemoteControl implements LiveControl {
-  private pending: { change: LiveChange; at: number } | null = null;
-  private warned = false;
+  /** The clicks sent and not yet confirmed, oldest first; the newest is what shows. */
+  private pending: { change: LiveChange; at: number }[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private link: LiveLink,
     readonly sessionId: string,
     private onUnconfirmed: () => void,
+    private onNotSent: () => void,
   ) {}
 
   private session(): LiveSessionInfo | undefined {
@@ -27,7 +30,8 @@ export class RemoteControl implements LiveControl {
   get pointer(): LivePointer {
     const s = this.session();
     const reported = s?.pointer ?? { itemId: null, partIndex: 0, black: false, overlayId: null, rev: 0 };
-    const shown = this.pending && !matches(reported, this.pending.change) ? { ...reported, ...this.pending.change } : reported;
+    const newest = this.pending.at(-1);
+    const shown = newest && !matches(reported, newest.change) ? { ...reported, ...newest.change } : reported;
     return {
       presentationId: s?.presentationId ?? null,
       itemId: shown.itemId,
@@ -47,19 +51,37 @@ export class RemoteControl implements LiveControl {
       next.overlayId = change.overlayId;
       if (change.overlayId) next.black = false; // as the owner does: showing an overlay ends the black screen
     }
-    this.pending = { change: next, at: Date.now() };
-    this.link.command(this.sessionId, next);
+    if (!this.link.command(this.sessionId, next)) return this.onNotSent();
+    this.pending.push({ change: next, at: Date.now() });
+    this.wait();
+    this.notifySelf();
+  }
+
+  /** The owner's echo settles the click it shows, and those before it. */
+  private settle() {
+    const reported = this.session()?.pointer;
+    const shown = reported ? this.pending.findLastIndex((p) => matches(reported, p.change)) : -1;
+    if (shown < 0) return;
+    this.pending.splice(0, shown + 1);
+    this.wait();
+  }
+
+  /**
+   * Waits for the oldest click's echo, each its own 2 s from the click: clicks closer than that neither put the
+   * warning off nor bring one on while the owner answers each. Without its echo, those after it are let go as well.
+   */
+  private wait() {
     clearTimeout(this.timer);
+    const oldest = this.pending[0];
+    if (!oldest) return;
     this.timer = setTimeout(() => {
-      const s = this.session();
-      if (this.pending && (!s || !matches(s.pointer, this.pending.change)) && !this.warned) {
-        this.warned = true; // once (spec 04 §2)
+      this.settle();
+      if (this.pending[0] === oldest) {
+        this.pending = [];
         this.onUnconfirmed();
       }
-      this.pending = null;
       this.notifySelf();
-    }, CONFIRM_MS);
-    this.notifySelf();
+    }, oldest.at + CONFIRM_MS - Date.now());
   }
 
   private selfListeners = new Set<(p: LivePointer) => void>();
@@ -70,8 +92,7 @@ export class RemoteControl implements LiveControl {
   subscribe(fn: (p: LivePointer) => void): () => void {
     this.selfListeners.add(fn);
     const off = this.link.subscribe(() => {
-      const s = this.session();
-      if (this.pending && s && matches(s.pointer, this.pending.change)) this.pending = null; // the echo settles it
+      this.settle();
       fn(this.pointer);
     });
     fn(this.pointer);
