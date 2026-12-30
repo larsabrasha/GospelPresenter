@@ -198,6 +198,122 @@ describe('how long the presenting window was without the server', () => {
   });
 });
 
+describe('a presentation stopped while the server was away (LIVE-R50)', () => {
+  const own = (partIndex: number, sessionId = 'S1') =>
+    ({ sessionId, presentationId: 'P', pointer: { partIndex }, outputs: ['K1', 'D1'], takeOver: ['D1'] }) as unknown as LiveOwnState;
+  const list = (...sessions: { id: string; ownerOnline: boolean; outputs?: { id: string }[] }[]) => ({ type: 'sessions', sessions, online: [], screens: [] });
+  const frozen = { id: 'S1', ownerOnline: false };
+  const end = { type: 'end', sessionId: 'S1' };
+  /** What the newest socket was sent, but for pings. */
+  const sent = () => FakeSocket.made.at(-1)!.sent.filter((m) => (m as { type: string }).type !== 'ping');
+  /** A window that presents S1, its first slide with the server. */
+  const presenting = () => {
+    vi.useFakeTimers();
+    const link = new LiveLink([]);
+    FakeSocket.made[0]!.open();
+    FakeSocket.made[0]!.answer(list());
+    link.own(own(0));
+    return link;
+  };
+  const lose = async () => {
+    FakeSocket.made.at(-1)!.close();
+    await vi.advanceTimersByTimeAsync(0); // the first reconnect is at once (LIVE-R51)
+  };
+
+  it('is ended once the server is back and still has it, and only once', async () => {
+    const link = presenting();
+    await lose();
+    link.own(null);
+
+    FakeSocket.made[1]!.open();
+    FakeSocket.made[1]!.answer(list(frozen));
+    FakeSocket.made[1]!.answer(list(frozen)); // sent before the server took the end
+
+    expect(sent()).toEqual([end]);
+    link.close();
+  });
+
+  it('is not ended when the window presents again: its report takes the old one’s place', async () => {
+    const link = presenting();
+    await lose();
+    link.own(null);
+    link.own(own(2));
+
+    FakeSocket.made[1]!.open();
+    FakeSocket.made[1]!.answer(list(frozen));
+
+    expect(sent()).toMatchObject([{ type: 'own', state: own(2) }]);
+    link.close();
+  });
+
+  it('is left alone when the server has it no more', async () => {
+    const link = presenting();
+    await lose();
+    link.own(null);
+
+    FakeSocket.made[1]!.open();
+    FakeSocket.made[1]!.answer(list());
+
+    expect(sent()).toEqual([]);
+    link.close();
+  });
+
+  it('is ended again when the end went into a socket that was dead already', async () => {
+    const link = presenting();
+    link.own(null); // sent, but never heard
+    await lose();
+
+    FakeSocket.made[1]!.open();
+    FakeSocket.made[1]!.answer(list(frozen));
+
+    expect(sent()).toEqual([end]);
+    link.close();
+  });
+
+  it('is ended through tries that fail and a connection lost before the end was heard', async () => {
+    const link = presenting();
+    await lose();
+    link.own(null);
+    await lose();
+    await vi.advanceTimersByTimeAsync(10_000);
+    FakeSocket.made.at(-1)!.open();
+    FakeSocket.made.at(-1)!.answer(list(frozen));
+    await lose();
+
+    FakeSocket.made.at(-1)!.open();
+    FakeSocket.made.at(-1)!.answer(list(frozen));
+
+    expect(sent()).toEqual([end]);
+    link.close();
+  });
+
+  it('is taken up as it was and then ended when the server takes the lost socket for open, as it ends a session for its owner only', async () => {
+    const link = presenting();
+    await lose();
+    link.own(own(1)); // a slide the server never got: it must not flash by on the screens
+    link.own(null);
+
+    FakeSocket.made[1]!.open();
+    FakeSocket.made[1]!.answer(list({ id: 'S1', ownerOnline: true, outputs: [{ id: 'K1' }] }));
+
+    expect(sent()).toEqual([{ type: 'own', state: { ...own(0), outputs: ['K1'], takeOver: [] } }, end]);
+    link.close();
+  });
+
+  it('is not ended again once the server has ended it, though another window goes on under its id', async () => {
+    const link = presenting();
+    link.own(null);
+    FakeSocket.made[0]!.answer(list());
+    await lose();
+
+    FakeSocket.made[1]!.open();
+    FakeSocket.made[1]!.answer(list({ id: 'S1', ownerOnline: true, outputs: [] }));
+
+    expect(sent()).toEqual([]);
+    link.close();
+  });
+});
+
 describe('the first sessions list (ResumeOffer)', () => {
   const frozen = { id: 'S1', ownerOnline: false };
 

@@ -326,3 +326,29 @@ describe('live hub: a screen that is not to come back after a restart (LIVE-R24)
     expect(s.connect('anna').list.online).toEqual([]);
   });
 });
+
+describe('live hub: a presentation stopped while its window was without the server (LIVE-R50)', () => {
+  const end = (s: ReturnType<typeof server>, who: Owner) => s.hub().message(who, JSON.stringify({ type: 'end', sessionId: 'S1' }));
+
+  it('ends as the window is back after a restart, and the screen no longer shows it', () => {
+    const s = restarted();
+    const tv = s.screen('K1');
+
+    const anna = s.connect('anna');
+    end(s, anna);
+
+    expect([anna.list.sessions, tv.all(), s.screen('K1').shown()]).toEqual([[], ['Vers 1', 'black'], 'name']);
+  });
+
+  it('ends though the server has not noticed that the old socket is gone, once the window has reported it as it was', () => {
+    const s = server();
+    const tv = s.screen('K1');
+    const lost = s.connect('anna', showing('S1', 'Vers 1', ['K1']));
+
+    const anna = s.connect('anna', showing('S1', 'Vers 1', ['K1']));
+    end(s, anna);
+    s.drop(lost); // noticed at last
+
+    expect([anna.list.sessions, tv.shown(), anna.got.filter((m) => m.type === 'error')]).toEqual([[], 'black', []]);
+  });
+});

@@ -113,6 +113,10 @@ export class LiveLink {
   /** A ping is out: the next message answers it. */
   private pinged = false;
   private owned: LiveOwnState | null = null;
+  /** The newest report that went out on an open socket: what the server shows for this window. */
+  private reported: LiveOwnState | null = null;
+  /** The session this window stopped, as last reported, until a list without it says that the server ended it (LIVE-R50). */
+  private stopped: LiveOwnState | null = null;
   /** The session this window presented as the server was lost, and since when: told with the first report after, for the server's log. */
   private away: { sessionId: string; at: number } | null = null;
   private lastSent = '';
@@ -139,6 +143,7 @@ export class LiveLink {
     const ws = new WebSocket(socketUrl('/api/live/socket'), this.protocols);
     this.ws = ws;
     let opened = false;
+    let listed = false;
     ws.addEventListener('open', () => {
       opened = true;
       this.attempt = 0;
@@ -172,6 +177,8 @@ export class LiveLink {
           for (const fn of this.firstListeners) fn(m.sessions);
           this.firstListeners.clear();
         }
+        this.endStopped(m.sessions, !listed);
+        listed = true;
         this.sessions = m.sessions;
         this.online = m.online;
         this.screens = m.screens;
@@ -222,7 +229,24 @@ export class LiveLink {
     const json = JSON.stringify(this.owned);
     if (json === this.lastSent) return; // only what changed (LIVE-R47)
     this.lastSent = json;
+    if (this.ws?.readyState === WebSocket.OPEN) this.reported = this.owned;
     this.send({ type: 'own', state: this.owned, ...this.awayFor() });
+  }
+
+  /**
+   * Ends the session this window stopped when `sessions`, the first list on a new socket (`first`), still has it: the
+   * server was away as it was stopped, or its end was lost, and the outputs would go on showing it for two hours. A
+   * server that has not noticed that the old socket is gone ends it for its owner only, so it is reported first,
+   * just as the server has it: nothing moves on the outputs, and none is asked for that another session took.
+   */
+  private endStopped(sessions: LiveSessionInfo[], first: boolean) {
+    const last = this.stopped;
+    if (!last) return;
+    const left = sessions.find((s) => s.id === last.sessionId);
+    if (!left) this.stopped = null;
+    if (!left || !first) return;
+    if (left.ownerOnline) this.send({ type: 'own', state: { ...last, outputs: left.outputs.map((o) => o.id), takeOver: [] } });
+    this.end(left.id);
   }
 
   /** How long this window was without the server, once: with the first report that reaches it, of the same session. */
@@ -233,15 +257,20 @@ export class LiveLink {
     return sessionId === this.owned?.sessionId ? { awayMs: Math.min(Math.max(Date.now() - at, 0), LIVE_AWAY_MAX_MS) } : {};
   }
 
-  /** Reports the session this window presents; null when it stops presenting, which ends it. */
+  /** Reports the session this window presents; null when it stops presenting, which ends it, at once or when the server is back (`endStopped`). */
   own(state: LiveOwnState | null) {
     if (!state) {
-      if (this.owned) this.send({ type: 'end', sessionId: this.owned.sessionId });
+      if (this.owned) {
+        this.end(this.owned.sessionId);
+        this.stopped = this.reported?.sessionId === this.owned.sessionId ? this.reported : this.owned;
+      }
       this.owned = null;
+      this.reported = null;
       this.away = null;
       this.lastSent = '';
       return;
     }
+    if (this.stopped?.sessionId === state.sessionId) this.stopped = null; // presenting again: this report takes its place
     this.owned = state;
     this.sendOwned();
   }

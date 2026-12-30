@@ -5,7 +5,7 @@
 import { once } from 'node:events';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED, testPort } from './apps.ts';
-import { addScreen, addSongs, closeAdmin, createPresentation, createSong, createUser, openAdmin, openPresentations, pair, setUpHost, startRow } from './flows.ts';
+import { addScreen, addSongs, closeAdmin, createPresentation, createSong, createUser, endPresentation, openAdmin, openPresentations, pair, setUpHost, startRow } from './flows.ts';
 import { link, type Link } from './network.ts';
 
 let host: Desktop | undefined;
@@ -132,4 +132,17 @@ test('a screen switched off while the server was away does not come back when it
   await expect(phone.getByTestId('watch-text')).toHaveText('Vers tre', { timeout: 5_000 });
   await expect(tv.getByTestId('display-idle')).toContainText('Kyrksal');
   await expect(outputs.getByLabel('Kyrksal')).not.toBeChecked();
+});
+
+test('a presentation stopped while the server was away is gone from the screen and the phones once it is back', async () => {
+  const { page, tv, phone } = await service();
+  const start = await serverGone(page);
+  await endPresentation(page);
+  await expect(tv.getByTestId('slide-text')).toHaveText('Vers ett'); // no one could tell it yet
+
+  await start();
+
+  // The screen's name when its page is back after the laptop, black when it was first (Display.razor).
+  await expect(tv.getByTestId('display-idle').or(tv.getByTestId('display-black'))).toBeVisible({ timeout: BACK });
+  await expect(phone.getByTestId('watch-waiting')).toBeVisible({ timeout: BACK });
 });
