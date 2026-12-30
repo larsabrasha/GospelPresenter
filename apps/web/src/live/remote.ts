@@ -138,18 +138,16 @@ export class LiveLink {
     if (this.closed || !this.protocols) return;
     const ws = new WebSocket(socketUrl('/api/live/socket'), this.protocols);
     this.ws = ws;
-    let silent = false; // closed here, for hearing nothing
+    let opened = false;
     ws.addEventListener('open', () => {
+      opened = true;
       this.attempt = 0;
       this.connected = true;
       this.stopPinging();
       this.heard = Date.now();
       this.pinging = setInterval(() => {
         if (this.ws !== ws) return;
-        if (Date.now() - this.heard > LIVE_PING_MS + LIVE_PONG_MS) {
-          silent = true;
-          return ws.close();
-        }
+        if (this.silent()) return ws.close();
         this.pinged = true;
         if (ws.readyState === WebSocket.OPEN) ws.send(LIVE_PING);
       }, LIVE_PING_MS);
@@ -198,11 +196,17 @@ export class LiveLink {
       if (this.ws !== ws) return;
       this.stopPinging();
       this.connected = false;
-      // A try that fails later moves nothing: it was lost here.
-      if (this.owned?.presentationId) this.away ??= { sessionId: this.owned.sessionId, at: silent ? this.heard : Date.now() };
+      // Lost here only if this one was open: a try that never opened moves nothing, nor does it lose a session begun since.
+      // A computer that slept learns of it as it wakes, so one that had heard nothing for long was lost since then.
+      if (opened && this.owned?.presentationId) this.away = { sessionId: this.owned.sessionId, at: this.silent() ? this.heard : Date.now() };
       this.notify();
       setTimeout(() => this.connect(), liveReconnectDelay(this.attempt++)); // LIVE-R51
     });
+  }
+
+  /** Nothing heard for longer than a ping and its answer take. */
+  private silent(): boolean {
+    return Date.now() - this.heard > LIVE_PING_MS + LIVE_PONG_MS;
   }
 
   private stopPinging() {

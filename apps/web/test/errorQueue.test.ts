@@ -12,13 +12,16 @@ vi.stubGlobal('localStorage', storage);
 vi.stubGlobal('location', { origin: 'http://kyrkan.local' });
 
 const { forgetSession, saveSession } = await import('../src/auth/session.ts');
-const { sendKeptOnContact, sendReport } = await import('../src/errorQueue.ts');
+let { sendKeptOnContact, sendReport } = await import('../src/errorQueue.ts');
 
 /** What the server answers, 0 for a network that is away; and the reports that reached it. */
 let answer: number | ((n: number) => number) = 200;
 let got: ClientErrorReport[] = [];
 let asked = 0;
+/** A network that neither answers nor fails until the test says so. */
+let hang: Promise<never> | null = null;
 vi.stubGlobal('fetch', async (_: string, init: { body: string }) => {
+  if (hang) await hang;
   const status = typeof answer === 'number' ? answer : answer(asked);
   asked++;
   if (!status) throw new TypeError('Failed to fetch');
@@ -26,9 +29,10 @@ vi.stubGlobal('fetch', async (_: string, init: { body: string }) => {
   return new Response('{}', { status });
 });
 
-const DAY = 24 * 60 * 60_000;
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 const report = (n: number): ClientErrorReport => ({ message: 'TypeError: null-property', stack: `index.js:${n}:1`, where: '/', version: null });
-const signIn = (orgId = 'org-1') => saveSession({ token: 't', me: { userId: 'anna', name: 'Anna', role: 'admin', orgId, orgName: 'Lilla Kyrkan' } } as never);
+const signIn = (orgId = 'org-1', userId = 'anna') => saveSession({ token: 't', me: { userId, name: 'Anna', role: 'admin', orgId, orgName: 'Lilla Kyrkan' } } as never);
 const settled = () => vi.advanceTimersByTimeAsync(0);
 /** Which reports the server got, by the line that tells them apart. */
 const lines = () => got.map((r) => Number(r.stack!.split(':')[1]));
@@ -47,12 +51,17 @@ const madeOffline = async (...ns: number[]) => {
   answer = 200;
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  // A page just loaded each time: what it knows of earlier tries is its own.
+  vi.resetModules();
+  ({ sendKeptOnContact, sendReport } = await import('../src/errorQueue.ts'));
   vi.useFakeTimers();
   stored.clear();
   answer = 200;
   got = [];
   asked = 0;
+  hang = null;
+  vi.stubGlobal('navigator', {}); // as over http, where no tab can tell what another does
   signIn();
 });
 afterEach(() => {
@@ -119,7 +128,9 @@ describe('a report', () => {
 
   it('is let go after seven days', async () => {
     await madeOffline(1);
+    answer = 0;
     await vi.advanceTimersByTimeAsync(7 * DAY);
+    answer = 200;
 
     await contact();
 
@@ -129,6 +140,94 @@ describe('a report', () => {
   it('is not sent for another organisation than the one it happened in', async () => {
     await madeOffline(1);
     signIn('org-2');
+
+    await contact();
+
+    expect([got, stored.has('gp.errorQueue')]).toEqual([[], false]);
+  });
+
+  /** A report whose sending neither ends nor fails until the test says so (`fail`). */
+  const hanging = async () => {
+    let fail: (e: Error) => void = () => undefined;
+    hang = new Promise<never>((_, reject) => (fail = reject));
+    sendReport(report(1));
+    await settled();
+    hang = null;
+    return () => fail(new TypeError('Failed to fetch'));
+  };
+
+  it('is kept while it is sent, so an app closed meanwhile sends it the next time', async () => {
+    await hanging();
+
+    expect((JSON.parse(stored.get('gp.errorQueue')!) as { report: unknown }[]).map((k) => k.report)).toEqual([report(1)]);
+  });
+
+  it('is sent soon after a try that hung as the server was reached again, however many failed before', async () => {
+    answer = 0;
+    const status = sendKeptOnContact();
+    sendReport(report(1));
+    await vi.advanceTimersByTimeAsync(2 * 60 * MINUTE);
+    const fail = await hanging();
+    answer = 200;
+    status(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    fail();
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+
+    expect(lines()).toEqual([1, 1]); // the first and the one that hung, alike here
+  });
+
+  it('is tried again by itself after a while when the server failed once and is still connected', async () => {
+    answer = (n) => (n === 0 ? 503 : 200);
+    sendReport(report(1));
+    await settled();
+    got = [];
+
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+
+    expect([lines(), stored.has('gp.errorQueue')]).toEqual([[1], false]);
+  });
+
+  it('is tried less and less often by a server that goes on failing', async () => {
+    answer = 503;
+    sendReport(report(1));
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    const first = asked;
+    asked = 0;
+
+    await vi.advanceTimersByTimeAsync(24 * 60 * MINUTE);
+
+    expect(first).toBeLessThanOrEqual(5);
+    expect(asked).toBeLessThanOrEqual(50); // every half an hour at most
+    expect(asked).toBeGreaterThanOrEqual(24);
+  });
+
+  /** The session has ended on the server, one report waits, and the user presses "Logga in igen". */
+  const signedOutByServer = async () => {
+    answer = 401;
+    sendReport(report(1));
+    await settled();
+    got = [];
+    answer = 200;
+    forgetSession({ keepReports: true });
+  };
+
+  it('is sent when the same user signs in again after the session ended', async () => {
+    await signedOutByServer();
+    signIn();
+
+    await contact();
+
+    expect(lines()).toEqual([1]);
+  });
+
+  it.each([
+    ['another user', 'org-1', 'bo'],
+    ['the same user in another organisation', 'org-2', 'anna'],
+  ])('is let go when it is %s who signs in then', async (_, orgId, userId) => {
+    await signedOutByServer();
+    signIn(orgId, userId);
 
     await contact();
 
@@ -188,17 +287,29 @@ describe('the reports kept', () => {
     expect([first, lines()]).toEqual([[1, 2], [2, 3]]);
   });
 
-  it('are out of the storage while they are sent, so another tab does not send the same', async () => {
+  it('are left to the tab that is sending them, where the browser can tell, and looked for again later', async () => {
     await madeOffline(1);
-    let during: string | undefined;
+    let busy = true;
+    vi.stubGlobal('navigator', { locks: { request: async (_: string, __: unknown, fn: (lock: object | null) => unknown) => fn(busy ? null : {}) } });
+    await contact();
+    const meanwhile = lines();
+    busy = false; // the other tab is done, or closed
+
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+
+    expect([meanwhile, lines()]).toEqual([[], [1]]);
+  });
+
+  it('made while others are being sent are sent with them', async () => {
     answer = () => {
-      during = stored.get('gp.errorQueue');
+      if (asked === 0) sendReport(report(2));
       return 200;
     };
 
-    await contact();
+    sendReport(report(1));
+    await settled();
 
-    expect(during).toBeUndefined();
+    expect([lines(), stored.has('gp.errorQueue')]).toEqual([[1, 2], false]);
   });
 
   it.each([

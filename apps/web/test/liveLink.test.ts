@@ -91,6 +91,35 @@ describe('how long the presenting window was without the server', () => {
     link.close();
   });
 
+  it('is not told by a window that began to present while the server was away already', async () => {
+    vi.useFakeTimers();
+    const link = new LiveLink([]);
+    FakeSocket.made[0]!.close(); // never opened
+    link.own(own('S1'));
+    await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.made[1]!.close(); // nor this one, tried as it presents
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    FakeSocket.made.at(-1)!.open();
+
+    expect(told()).toEqual([undefined]);
+    link.close();
+  });
+
+  it('is not told by a window that began to present after its socket was lost', async () => {
+    const link = presenting(own('S1', null));
+    FakeSocket.made[0]!.close();
+    link.own(own('S1'));
+    await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.made[1]!.close();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    FakeSocket.made.at(-1)!.open();
+
+    expect(told()).toEqual([undefined]);
+    link.close();
+  });
+
   it('is counted from the drop, through tries that fail', async () => {
     const link = presenting();
 
@@ -103,6 +132,18 @@ describe('how long the presenting window was without the server', () => {
     FakeSocket.made[3]!.open();
 
     expect(told()).toEqual([7_000]);
+    link.close();
+  });
+
+  it('is counted from the last sign of life when the socket is found lost as the computer wakes', async () => {
+    const link = presenting();
+    vi.setSystemTime(Date.now() + 45_000); // asleep: no timer ran
+
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.made[1]!.open();
+
+    expect(told()).toEqual([45_000]);
     link.close();
   });
 

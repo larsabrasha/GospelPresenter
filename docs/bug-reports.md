@@ -53,11 +53,18 @@ marked done again.
 
 **Errors sent later (2026-12-30, issue 67).** An error nothing caught is sent to the server's log without anyone
 reporting it (docs/cloudflare.md, "Logs"). One that cannot be sent waits on the device (`apps/web/src/errorQueue.ts`,
-`gp.errorQueue` in localStorage), with the organisation it happened in and when, and goes up to 30 seconds after the
-server is reached again, one at a time, with how old it is (`ageMs`). Ten at most, the oldest staying, and seven days.
-It stays when the network, the session, the limit of reports or the server was at fault, and is let go when the server
-refuses it otherwise, when another organisation is signed in to, and when the user signs out. What waits is already
-without the error's text. The demo keeps and sends nothing. Tested in `apps/web/test/errorQueue.test.ts` and
+`gp.errorQueue` in localStorage), with whose it was, the organisation it happened in and when, and goes up to 30 seconds
+after the server is reached again, one at a time, with how old it is (`ageMs`). What could not be sent is tried again by
+itself too: after a minute or so, then twice as long each time and never more than three quarters of an hour, so a server
+in trouble is not asked more for it. It waits in the storage until the server has answered, so an app closed meanwhile
+loses nothing; one closed just as the answer was on its way sends it again, and so may two tabs over http, where the
+browser cannot let one of them do it alone (over https and in the desktop app it can). So the same line twice in the log
+may be one error. Ten at most, the oldest staying, and seven days. It stays when the network, the
+session, the limit of reports or the server was at fault, and is let go when the server refuses it otherwise, when another
+organisation is signed in to, and when the user signs out. When the server ended the session, "Logga in igen" in the
+strip under the bar keeps what waits: the same user in the same organisation sends it, and it is let go when it is anyone
+else who signs in. The user's id stays on the device, never sent with a report. What waits is already without the error's
+text. The demo keeps and sends nothing. Tested in `apps/web/test/errorQueue.test.ts` and
 `apps/desktop/e2e/client-errors.spec.ts`.
 
 **Only signed in.** Every route asks for a session; nothing takes a report without one. A church's own desktop host

@@ -48,10 +48,14 @@ export function saveSession(r: SignInResponse) {
 /** Where the reports of errors not sent yet are kept (errorQueue.ts): they go with the session they were made in. */
 export const ERROR_QUEUE_KEY = 'gp.errorQueue';
 
-/** Forgets the session on this device. The local database stays (D3): signing in again as the same user resumes it. */
-export function forgetSession() {
+/**
+ * Forgets the session on this device. The local database stays (D3): signing in again as the same user resumes it.
+ * `keepReports` when the server ended the session and the user is on the way in again: the reports of errors wait for
+ * them, and are let go when it is another who signs in (errorQueue.ts).
+ */
+export function forgetSession({ keepReports = false } = {}) {
   write(SESSION_KEY, null);
-  write(ERROR_QUEUE_KEY, null);
+  if (!keepReports) write(ERROR_QUEUE_KEY, null);
 }
 
 export function updateMe(me: Me | null) {

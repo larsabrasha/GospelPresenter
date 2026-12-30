@@ -1,6 +1,10 @@
 // What a device tells the server's log of an error nothing caught (docs/cloudflare.md, "Logs"): what kind it was and
 // where in the code, never its text. The page is a phone's browser, signed in at the host.
+import { readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium, expect, test, type Browser, type Page, type Request } from '@playwright/test';
+import { safeReport } from '@gp/core';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { pair, setUpHost } from './flows.ts';
 import { link, type Link } from './network.ts';
@@ -56,6 +60,26 @@ test('an error while the network is away is sent once it is back, with how old i
   await expect.poll(() => page.evaluate(() => localStorage.getItem('gp.errorQueue'))).toBeNull();
 });
 
+test('an error whose report still waits for a silent network as the app is closed is sent the next time it opens', async () => {
+  test.setTimeout(90_000); // the report waits up to half a minute after the contact
+  host = await launch();
+  await setUpHost(host);
+  const page = await phone();
+  await page.route('**/api/client-errors', () => undefined); // neither answered nor refused
+  const asked = page.waitForRequest(isReport);
+  await fail(page);
+  await asked;
+
+  await page.close({ runBeforeUnload: false });
+  const again = await page.context().newPage();
+  const answered = again.waitForResponse((r) => isReport(r.request()), { timeout: 60_000 });
+  await again.goto(host.base);
+
+  const response = await answered;
+  expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON()).toMatchObject({ message: 'TypeError: not-a-function' });
+});
+
 test('a device whose every sync the server fails tells so after ten minutes, though it is connected', async () => {
   host = await launch();
   await setUpHost(host);
@@ -78,6 +102,37 @@ test('a device whose every sync the server fails tells so after ten minutes, tho
   expect(sent).toMatchObject({ kind: 'sync-stalled', message: 'sync-stalled: failing', numbers: { pending: 0 } });
   expect(sent.numbers.minutes).toBeGreaterThanOrEqual(10);
   expect((await (await report).response())!.status()).toBe(200);
+});
+
+test('a report the server refused as the session had ended still waits after "Logga in igen"', async () => {
+  host = await launch();
+  await setUpHost(host);
+  const page = await phone();
+  const ended = { status: 401, contentType: 'application/json', body: '{"error":"unauthenticated"}' };
+  await page.route('**/api/sync/pull', (route) => route.fulfill(ended));
+  await page.route('**/api/client-errors', (route) => route.fulfill(ended));
+  await page.reload();
+  const again = page.getByTestId('sync-warnings').getByRole('button', { name: 'Logga in igen' });
+  await expect(again).toBeVisible();
+  const refused = page.waitForResponse((r) => isReport(r.request()));
+  await fail(page);
+  await refused;
+
+  await again.click();
+
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('gp.session'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('gp.errorQueue'))).toContain('TypeError: not-a-function');
+});
+
+test('the log knows every file of the build a report may name', () => {
+  const assets = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'dist', 'assets');
+  const files = readdirSync(assets).filter((f) => /\.m?js$/.test(f));
+
+  const said = files.map((f) => safeReport({ message: 'Error: other', stack: `${f}:1:2`, where: '/', version: null }).stack);
+
+  // Without its hash; one that comes out as `other` is added to BUILT (packages/core/src/safe-error.ts).
+  expect(said).toEqual(files.map((f) => `${f.replace(/-[\w-]{8}(?=\.m?js$)/, '')}:1:2`));
+  expect(new Set(said).size).toBe(files.length);
 });
 
 test('a device whose database does not open says so to the server, as what stopped it is shown', async () => {
