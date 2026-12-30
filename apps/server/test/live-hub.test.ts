@@ -19,12 +19,12 @@ function store() {
   return { query: (sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as never[])) as Record<string, unknown>[] };
 }
 
-function socket(id: string, userId: string): LiveSocket & { got: LiveServerMessage[]; refuseAttachment: boolean } {
+function socket(id: string, userId: string, role: LiveSocket['role'] = 'admin'): LiveSocket & { got: LiveServerMessage[]; refuseAttachment: boolean } {
   let owns: string[] = [];
   const s = {
     id,
     userId,
-    role: 'admin' as const,
+    role,
     got: [] as LiveServerMessage[],
     refuseAttachment: false,
     get owns() {
@@ -90,6 +90,182 @@ describe('live hub', () => {
     expect(bound()).toEqual(['K1']);
     grace[1]!.fn(); // B: the screen is off
     expect(bound()).toEqual([]);
+  });
+});
+
+const SESSION = 'd2f1c3b4-0000-4000-8000-000000000001';
+
+/** A hub that logs, on a clock the test moves: an owner that comes and goes on a new socket each time, and a phone that watches. */
+function loggedSetup(kiosk = false) {
+  const db = store();
+  const clock = { now: 1_000_000 };
+  const lines: Record<string, unknown>[] = [];
+  const log = { write: (e: Record<string, unknown>) => void lines.push(e) };
+  const phone = socket('phone', 'bo');
+  const listed: LiveSocket[] = [phone];
+  const hubOn = () => new LiveHub(db, () => listed, () => clock.now, () => undefined, () => undefined, undefined, { log: (e) => log.write(e), orgId: 'org-1' });
+  let hub = hubOn();
+  let owner: LiveSocket | undefined;
+  let sockets = 0;
+  /** The owner reports, on a new socket unless it has one; `awayMs` as a client that measures sends it. */
+  const report = (over: Parameters<typeof ownState>[1] = {}, awayMs?: number, sessionId = SESSION) => {
+    if (!owner) {
+      owner = socket(`owner-${++sockets}`, 'anna', kiosk ? 'kiosk' : 'admin');
+      listed.push(owner);
+    }
+    hub.message(owner,JSON.stringify({ type: 'own', state: ownState(sessionId, over), ...(awayMs === undefined ? {} : { awayMs }) }));
+  };
+  const drop = (code?: number) => {
+    listed.splice(listed.indexOf(owner!), 1);
+    hub.closed(owner!, code);
+    owner = undefined;
+  };
+  return { clock, lines, log, phone, report, drop, hub: () => hub, sleep: () => void (hub = hubOn()) };
+}
+
+describe('live hub: the log of an owner lost and back', () => {
+  it('tells an owner whose socket closed, with the code it closed with', () => {
+    const { lines, report, drop } = loggedSetup();
+    report();
+
+    drop(1006);
+
+    expect(lines).toEqual([{ event: 'live-owner-lost', orgId: 'org-1', sessionId: SESSION, kiosk: false, closeCode: 1006 }]);
+  });
+
+  it('tells it back with the time the client measured', () => {
+    const { clock, lines, report, drop } = loggedSetup();
+    report();
+    drop(1006);
+    clock.now += 5_000;
+
+    report({}, 42_000);
+
+    expect(lines[1]).toEqual({ event: 'live-owner-back', orgId: 'org-1', sessionId: SESSION, kiosk: false, awayMs: 42_000, by: 'client' });
+  });
+
+  it('counts the time itself for a client that measures none', () => {
+    const { clock, lines, report, drop } = loggedSetup();
+    report();
+    drop(1006);
+    clock.now += 5_000;
+
+    report();
+
+    expect(lines[1]).toMatchObject({ event: 'live-owner-back', awayMs: 5_000, by: 'server' });
+  });
+
+  it('tells it back also when the server never noticed, as after a restart', () => {
+    const { lines, report } = loggedSetup();
+
+    report({}, 42_000);
+
+    expect(lines).toMatchObject([{ event: 'live-owner-back', awayMs: 42_000, by: 'client' }]);
+  });
+
+  it('says nothing of a slide change', () => {
+    const { lines, report } = loggedSetup();
+    report();
+
+    report({ pointer: pointer(1, 2) });
+
+    expect(lines).toEqual([]);
+  });
+
+  it('says nothing of a free kiosk, which shows nothing', () => {
+    const { lines, report, drop } = loggedSetup(true);
+    report({ presentationId: null });
+
+    drop(1006);
+
+    expect(lines).toEqual([]);
+  });
+
+  it('tells a kiosk that shows something as one', () => {
+    const { lines, report, drop } = loggedSetup(true);
+    report();
+
+    drop(1006);
+
+    expect(lines).toMatchObject([{ event: 'live-owner-lost', kiosk: true }]);
+  });
+
+  it('takes a report whose time away is out of bounds, and counts it itself', () => {
+    const { clock, lines, phone, report, drop } = loggedSetup();
+    report();
+    drop(1006);
+    clock.now += 1_000;
+
+    report({ pointer: pointer(3, 9) }, -5);
+
+    expect(lastSessions(phone)[0]).toMatchObject({ ownerOnline: true, pointer: { partIndex: 3 } });
+    expect(lines[1]).toMatchObject({ awayMs: 1_000, by: 'server' });
+  });
+
+  it('writes after the sessions were sent, and a log that throws stops nothing', () => {
+    const { log, phone, report, drop } = loggedSetup();
+    const sentWhenWritten: (boolean | undefined)[] = [];
+    log.write = () => {
+      sentWhenWritten.push(lastSessions(phone)[0]?.ownerOnline);
+      throw new Error('the log is full');
+    };
+    report();
+
+    drop(1006);
+    report({ pointer: pointer(4, 9) }, 1_000);
+
+    expect(sentWhenWritten).toEqual([false, true]); // lost: already told frozen; back: already told online
+    expect(lastSessions(phone)[0]).toMatchObject({ ownerOnline: true, pointer: { partIndex: 4 } });
+  });
+
+  it('writes ten lines a session in ten minutes and that it stopped, also when the hub was made again between', () => {
+    const { clock, lines, report, drop, sleep } = loggedSetup();
+    report();
+
+    for (let i = 0; i < 8; i++) {
+      clock.now += 1_000;
+      drop(1006);
+      sleep();
+      report({}, 1_000);
+    }
+
+    expect(lines.map((l) => l.event)).toEqual([...Array.from({ length: 5 }, () => ['live-owner-lost', 'live-owner-back']).flat(), 'log-capped']);
+    expect(lines.at(-1)).toEqual({ event: 'log-capped', of: 'live-owner', orgId: 'org-1', sessionId: SESSION });
+  });
+
+  it('writes again once the ten minutes are over', () => {
+    const { clock, lines, report, drop } = loggedSetup();
+    report();
+    for (let i = 0; i < 6; i++) {
+      drop(1006);
+      report({}, 1_000);
+    }
+    clock.now += 10 * 60_000;
+
+    drop(1001);
+
+    expect(lines.at(-1)).toMatchObject({ event: 'live-owner-lost', closeCode: 1001 });
+  });
+
+  it('never writes a session\'s id that is not a random one', () => {
+    const { lines, report, drop } = loggedSetup();
+    report({}, undefined, 'Härlig är jorden');
+
+    drop(1006);
+
+    expect(lines).toMatchObject([{ event: 'live-owner-lost', sessionId: 'other' }]);
+  });
+
+  it('forgets a session that ended while its owner was away', () => {
+    const { clock, lines, phone, report, drop, hub } = loggedSetup();
+    report();
+    drop(1006);
+    hub().message(phone, JSON.stringify({ type: 'end', sessionId: SESSION }));
+    clock.now += 5_000;
+
+    report();
+
+    expect(lines).toMatchObject([{ event: 'live-owner-lost' }]);
   });
 });
 

@@ -228,7 +228,9 @@ freezes the session (LIVE-R50): it stays, cannot be driven, and anyone in the or
 ("Avsluta presentationen"). The device that owned it keeps its id (`gp.ownedSession`), and an app started again
 there asks "Fortsätta presentationen?" (`ResumeOffer.tsx`, `resumableSession` in the core): yes reloads the window
 under that id, its slide and outputs, so the outputs are still its own and none asks "Ta över". After 2 hours without its owner, or 4 hours without a report from it (LIVE-R42),
-it is ended when the sessions are next read. A screen whose session has not changed slide for 4 hours is let go
+it is ended when the sessions are next read. The server's log says when an owner that shows something was lost, and,
+once it reports again, how long it was away as the device itself measured it (`awayMs` beside `state` in its first
+report; docs/cloudflare.md, "Logs"). A screen whose session has not changed slide for 4 hours is let go
 (LIVE-R43, `docs/assumptions.md`).
 Starting and controlling need `ManagePresentations` (ADR 0007 decision 5), which every role has, so any
 member may control, as LIVE-R38 says. The hub reads the policy on every command and every sessions list; after

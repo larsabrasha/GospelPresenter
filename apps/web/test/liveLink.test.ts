@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LIVE_AWAY_MAX_MS, type LiveOwnState } from '@gp/core';
 
 // The organisation's live socket (live/remote.ts) on a socket made here, under a clock the test moves.
 class FakeSocket extends EventTarget {
@@ -60,6 +61,98 @@ describe('the live socket', () => {
     }
 
     expect([FakeSocket.made.length, link.connected]).toEqual([1, true]);
+    link.close();
+  });
+});
+
+describe('how long the presenting window was without the server', () => {
+  const own = (sessionId: string, presentationId: string | null = 'P', partIndex = 0) => ({ sessionId, presentationId, pointer: { partIndex } }) as unknown as LiveOwnState;
+  /** The times away the newest socket told, one for each report. */
+  const told = () => (FakeSocket.made.at(-1)!.sent as { type: string; awayMs?: number }[]).filter((m) => m.type === 'own').map((m) => m.awayMs);
+  /** A window presenting S1 with its socket open. */
+  const presenting = (state = own('S1')) => {
+    vi.useFakeTimers();
+    const link = new LiveLink([]);
+    FakeSocket.made[0]!.open();
+    link.own(state);
+    return link;
+  };
+
+  it('is told with the first report after, and not again', async () => {
+    const link = presenting();
+
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0); // the first reconnect is at once (LIVE-R51)
+    await vi.advanceTimersByTimeAsync(3_000);
+    FakeSocket.made[1]!.open();
+    link.own(own('S1', 'P', 1));
+
+    expect(told()).toEqual([3_000, undefined]);
+    link.close();
+  });
+
+  it('is counted from the drop, through tries that fail', async () => {
+    const link = presenting();
+
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeSocket.made[1]!.close();
+    await vi.advanceTimersByTimeAsync(2_000);
+    FakeSocket.made[2]!.close();
+    await vi.advanceTimersByTimeAsync(5_000);
+    FakeSocket.made[3]!.open();
+
+    expect(told()).toEqual([7_000]);
+    link.close();
+  });
+
+  it('is counted from the last sign of life when the server went silent', async () => {
+    const link = presenting();
+
+    await vi.advanceTimersByTimeAsync(2 * LIVE_PING_MS); // closed here, by the second tick
+    await vi.advanceTimersByTimeAsync(1);
+    FakeSocket.made[1]!.open();
+
+    expect(told()).toEqual([2 * LIVE_PING_MS + 1]);
+    link.close();
+  });
+
+  it.each([
+    ['another presentation began meanwhile', (link: InstanceType<typeof LiveLink>) => link.own(own('S2'))],
+    ['the presenting was stopped and begun again', (link: InstanceType<typeof LiveLink>) => (link.own(null), link.own(own('S1')))],
+  ])('is not told when %s', async (_, meanwhile) => {
+    const link = presenting();
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0);
+
+    meanwhile(link);
+    await vi.advanceTimersByTimeAsync(1_000);
+    FakeSocket.made[1]!.open();
+
+    expect(told()).toEqual([undefined]);
+    link.close();
+  });
+
+  it('is not told of a free kiosk, which shows nothing', async () => {
+    const link = presenting(own('S1', null));
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0);
+
+    FakeSocket.made[1]!.open();
+
+    expect(told()).toEqual([undefined]);
+    link.close();
+  });
+
+  it('is a day at most, as the server takes no more', async () => {
+    const link = presenting();
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0);
+
+    vi.setSystemTime(Date.now() + 3 * LIVE_AWAY_MAX_MS);
+    FakeSocket.made[1]!.open();
+
+    expect(told()).toEqual([LIVE_AWAY_MAX_MS]);
     link.close();
   });
 });

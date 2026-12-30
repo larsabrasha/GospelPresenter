@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  LIVE_PING, liveReconnectDelay,
+  LIVE_AWAY_MAX_MS, LIVE_PING, liveReconnectDelay,
   type AudioCommand,
   type KioskOpenAt,
   type VideoCommand,
@@ -113,6 +113,8 @@ export class LiveLink {
   /** A ping is out: the next message answers it. */
   private pinged = false;
   private owned: LiveOwnState | null = null;
+  /** The session this window presented as the server was lost, and since when: told with the first report after, for the server's log. */
+  private away: { sessionId: string; at: number } | null = null;
   private lastSent = '';
   private closed = false;
   private listeners = new Set<() => void>();
@@ -136,6 +138,7 @@ export class LiveLink {
     if (this.closed || !this.protocols) return;
     const ws = new WebSocket(socketUrl('/api/live/socket'), this.protocols);
     this.ws = ws;
+    let silent = false; // closed here, for hearing nothing
     ws.addEventListener('open', () => {
       this.attempt = 0;
       this.connected = true;
@@ -143,7 +146,10 @@ export class LiveLink {
       this.heard = Date.now();
       this.pinging = setInterval(() => {
         if (this.ws !== ws) return;
-        if (Date.now() - this.heard > LIVE_PING_MS + LIVE_PONG_MS) return ws.close();
+        if (Date.now() - this.heard > LIVE_PING_MS + LIVE_PONG_MS) {
+          silent = true;
+          return ws.close();
+        }
         this.pinged = true;
         if (ws.readyState === WebSocket.OPEN) ws.send(LIVE_PING);
       }, LIVE_PING_MS);
@@ -192,6 +198,8 @@ export class LiveLink {
       if (this.ws !== ws) return;
       this.stopPinging();
       this.connected = false;
+      // A try that fails later moves nothing: it was lost here.
+      if (this.owned?.presentationId) this.away ??= { sessionId: this.owned.sessionId, at: silent ? this.heard : Date.now() };
       this.notify();
       setTimeout(() => this.connect(), liveReconnectDelay(this.attempt++)); // LIVE-R51
     });
@@ -210,7 +218,15 @@ export class LiveLink {
     const json = JSON.stringify(this.owned);
     if (json === this.lastSent) return; // only what changed (LIVE-R47)
     this.lastSent = json;
-    this.send({ type: 'own', state: this.owned });
+    this.send({ type: 'own', state: this.owned, ...this.awayFor() });
+  }
+
+  /** How long this window was without the server, once: with the first report that reaches it, of the same session. */
+  private awayFor(): { awayMs?: number } {
+    if (!this.away || this.ws?.readyState !== WebSocket.OPEN) return {};
+    const { sessionId, at } = this.away;
+    this.away = null;
+    return sessionId === this.owned?.sessionId ? { awayMs: Math.min(Math.max(Date.now() - at, 0), LIVE_AWAY_MAX_MS) } : {};
   }
 
   /** Reports the session this window presents; null when it stops presenting, which ends it. */
@@ -218,6 +234,7 @@ export class LiveLink {
     if (!state) {
       if (this.owned) this.send({ type: 'end', sessionId: this.owned.sessionId });
       this.owned = null;
+      this.away = null;
       this.lastSent = '';
       return;
     }

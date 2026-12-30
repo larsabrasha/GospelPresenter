@@ -161,6 +161,8 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
         Date.now,
         (ids) => void screens.release(ids).catch(() => undefined),
         (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
+        undefined,
+        { log, orgId },
       );
       org = { file, store, queue, poke, sockets, live, liveSockets };
       orgs.set(orgId, org);

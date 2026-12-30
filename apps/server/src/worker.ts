@@ -75,6 +75,7 @@ export class OrgDurableObject extends DurableObject<Env> {
       (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
       // The idle check (LIVE-R43) on the alarm, so a bound screen lets the object hibernate between slides.
       () => void this.arm().catch(() => undefined),
+      { log, orgId: this.orgId },
     );
     this.org = { store, queue, poke, live: this.live };
     this.viewers = new WorkerViewers(ctx, this.live, queue, () => this.arm()); // before any request: the list as it was
@@ -236,17 +237,17 @@ export class OrgDurableObject extends DurableObject<Env> {
     return armLiveCheck(this.ctx, this.liveSessionCheckMs, [this.viewers.due(), this.live.idleDue(), kioskPokeDue(this.ctx, this.liveSessionCheckMs)]);
   }
   override async webSocketClose(ws: WebSocket, code: number) {
-    await this.gone(ws);
+    await this.gone(ws, code);
     await this.caught(async () => ws.close(answerCode(code), 'closing'));
   }
   /** A socket that failed is gone as surely as one that closed: what it owned freezes, an output's viewer is let go. */
   override async webSocketError(ws: WebSocket) {
-    await this.gone(ws);
+    await this.gone(ws, 1006); // as a socket's own close event has for one that broke
   }
-  private gone(ws: WebSocket) {
+  private gone(ws: WebSocket, code: number) {
     return this.caught(async () => {
       if (this.ctx.getTags(ws)[0] === 'viewer') this.viewers.closed(ws);
-      if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
+      if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws), code));
     });
   }
 }

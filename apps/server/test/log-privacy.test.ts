@@ -11,6 +11,7 @@ import { nodeGlobalSql, openSqlite } from '../src/node.ts';
 import { hourly } from '../src/worker-hourly.ts';
 import { startFakeGoogle, TestBrowser, type FakeGoogle } from './fake-google.ts';
 import { api, setRole, startAdapter, waitFor, type AdapterName, type Harness } from './harness.ts';
+import { ownState, Window } from './live-window.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',').filter((a) => a !== 'remote') as AdapterName[];
 
@@ -103,6 +104,25 @@ describe.each(adapters)('%s adapter: the log of a server given markers', (adapte
 
     expect(leaks([...logged, ...raw])).toEqual([]);
     expect(logged.find((l) => l.event === 'bug-report')).toEqual({ event: 'bug-report', id: expect.any(String), orgId: 'org-1' });
+  });
+
+  it('a presenting window that drops and comes back, its session, presentation and device named after someone', async () => {
+    const state = ownState(CODE, { presentationName: NAME, deviceName: NAME, slide: null });
+    const presents = async (awayMs?: number) => {
+      const w = await Window.open(h, 'org-1', USER);
+      w.send({ type: 'own', state, awayMs });
+      await waitFor(async () => w.messages.some((m) => m.type === 'sessions' && m.sessions[0]?.ownerOnline === true), 5000);
+      return w;
+    };
+
+    (await presents()).ws.close(4000, NAME);
+    await seen((l) => l.event === 'live-owner-lost');
+    const back = await presents(1_000);
+    await seen((l) => l.event === 'live-owner-back');
+    back.close();
+
+    expect(leaks([...logged, ...raw])).toEqual([]);
+    expect(logged.find((l) => l.event === 'live-owner-back')).toMatchObject({ orgId: 'org-1', sessionId: 'other', awayMs: 1_000 });
   });
 
   it('an assistant\'s call that fails', async () => {

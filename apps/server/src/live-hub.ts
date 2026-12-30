@@ -24,7 +24,9 @@ import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentati
 import { commandFor, relay } from './live-relay.ts';
 import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
 import type { LiveSocket } from './live-socket.ts';
+import { LiveOwnerLog } from './live-owner-log.ts';
 import { OutputViewers, SCREEN_GRACE_MS, type Viewer, type Watching } from './live-viewers.ts';
+import type { Log } from './server-log.ts';
 
 // An organisation's live sessions (spec 04, ADR 0004): which window presents
 // what, and whether phones may drive it (the window's toggle, under the
@@ -45,6 +47,7 @@ export class LiveHub {
   /** The pending check for idle screens (LIVE-R43), due at `at`; a timer whose entry was replaced does nothing. */
   private idleCheck: { at: number; timer: unknown } | null = null;
   readonly guests: GuestDesk; // at the kiosks (live-guest.ts)
+  private owners: LiveOwnerLog;
 
   constructor(
     private store: LiveStore,
@@ -56,8 +59,11 @@ export class LiveHub {
     private later: (fn: () => void, ms: number) => unknown = (fn, ms) => setTimeout(fn, ms),
     /** Given, called when `idleDue` moved sooner, and the runtime calls `checkIdle` by then: a timer keeps a Durable Object awake. */
     private wake?: () => void,
+    /** Where a lost owner is told, and whose organisation it is; nowhere by default. */
+    { log, orgId }: { log: Log; orgId: string | null } = { log: () => undefined, orgId: null },
   ) {
     prepareLiveTables(store);
+    this.owners = new LiveOwnerLog(store, now, log, orgId);
     this.guests = new GuestDesk(store, () => this.sockets(), () => this.broadcast(), now);
     this.viewers = new OutputViewers(
       () => this.broadcast(),
@@ -89,8 +95,8 @@ export class LiveHub {
     s.send(this.guests.seen(s, this.snapshot()));
   }
 
-  /** A socket went away: what it owned freezes (LIVE-R50) until its owner reports again. */
-  closed(s: LiveSocket) {
+  /** A socket went away, with `closeCode`: what it owned freezes (LIVE-R50) until its owner reports again. */
+  closed(s: LiveSocket, closeCode?: number) {
     this.gone.add(s.id);
     const owned = s.owns;
     try {
@@ -102,7 +108,12 @@ export class LiveHub {
     const replaced = s.role === 'kiosk' && kioskReplaced(this.store, s.userId, owned, new Set(this.sockets().flatMap((o) => o.owns)));
     for (const id of owned) if (replaced && !this.ownerOnline(id)) this.endSession(id);
     else if (!this.ownerOnline(id)) this.store.query('UPDATE live_sessions SET owner_seen_at = ? WHERE id = ?', [this.now(), id]);
-    if (owned.length) this.broadcast();
+    if (!owned.length) return;
+    this.broadcast();
+    for (const id of owned) {
+      const row = this.row(id);
+      if (row?.presentation_id && !this.ownerOnline(id)) this.owners.lost(id, row.kiosk === 1, closeCode); // a free kiosk shows nothing
+    }
   }
 
   message(s: LiveSocket, raw: string) {
@@ -121,7 +132,7 @@ export class LiveHub {
     const [kiosk, guest] = [s.role === 'kiosk', s.role === 'guest'];
     const allowed = guest ? this.guests.mayCommand(s, msg) : kiosk ? msg.type === 'own' || msg.type === 'end' : can(s.role, 'ManagePresentations');
     if (!allowed) return reply(s, { type: 'error', error: 'forbidden' });
-    if (msg.type === 'own') return this.own(s, msg.state);
+    if (msg.type === 'own') return this.own(s, msg.state, msg.awayMs);
     const row = this.row(msg.sessionId);
     if (!row) return reply(s, { type: 'error', error: 'not-found' });
     // The owner stops; anyone but a kiosk may end a session whose owner is gone (LIVE-R50).
@@ -145,7 +156,7 @@ export class LiveHub {
     return restartSockets(this.sockets(), kioskId);
   }
 
-  private own(s: LiveSocket, report: LiveOwnState) {
+  private own(s: LiveSocket, report: LiveOwnState, awayMs?: number) {
     const kiosk = s.role === 'kiosk';
     // Only a kiosk is free, with no presentation (LIVE-R53); its session allows remote control unless the policy is Aldrig (LIVE-R57).
     if (report.presentationId === null && !kiosk) return reply(s, { type: 'error', error: 'invalid-message' });
@@ -166,6 +177,7 @@ export class LiveHub {
     if (changed) this.store.query('UPDATE live_bindings SET active_at = ? WHERE session_id = ?', [this.now(), state.sessionId]);
     this.broadcast();
     for (const displayId of touched) this.pushTo(displayId);
+    this.owners.reported(state.sessionId, kiosk, awayMs);
   }
 
   /** Binds the outputs the owner asked for (live-bind.ts). */
@@ -192,6 +204,7 @@ export class LiveHub {
     // A saved screen whose session was stopped draws black (Display.razor keeps the pairing when the presentation
     // stops), its name when its page is opened again; one whose session expired shows its name at once.
     for (const d of bound) this.pushTo(d, !expired);
+    this.owners.ended(id);
   }
 
   /**

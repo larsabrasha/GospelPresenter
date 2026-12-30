@@ -247,6 +247,8 @@ on Node, stderr), each with `event` and, where there is one, `orgId`, the organi
 | `server-error` | an error nothing caught on the server (`apps/server/src/server-error.ts`), an MCP call's too | `method`, `path`, for MCP `rpc`; `error`, `code`, `at` |
 | `client-error` | an error a client caught nothing for | `message`, `stack`, `where`, `version`, `numbers`, `paired`, `browser` |
 | `migration-failed` | a database that would not open (`apps/server/src/migration-log.ts`): an organisation's (`scope` `org`) or the global one | `scope`, `from`, `to`, `error`, `code`, `at` |
+| `live-owner-lost` | the window or kiosk that shows a presentation lost its socket (`apps/server/src/live-owner-log.ts`) | `sessionId`, `kiosk`, `closeCode` |
+| `live-owner-back` | it reports again | `sessionId`, `kiosk`, `awayMs`, `by` |
 | `socket-failed`, `alarm-failed`, `hourly-failed`, `background-failed` | a socket's event, the organisation's timer, the hourly run or work after an answer failed | `error`, `code`, `at` |
 | `passkey-refused`, `google-refused` | a sign-in refused | `reason`, a code |
 | `mail-failed` | an e-mail that could not be sent | `error`, `code` (`mail-422`: Resend's status), `at` |
@@ -278,6 +280,15 @@ not served meanwhile, and each request tries again; the error goes on with its c
 `apps/server/test/migration-log.test.ts` on Node and in local workerd, where the count of the cap outlives an object
 whose constructor threw; whether Cloudflare keeps an isolate then as workerd does here is not shown. A device whose own
 database does not open sends a `client-error` as it shows "Appen startar inte" (`apps/desktop/e2e/client-errors.spec.ts`).
+
+*A presenting device that dropped.* The server often notices late, when a Wi-Fi died, so the device measures: `awayMs`
+is how long it was without the server, by its own clock from the last it heard (`by` `client`), or from when the
+server noticed for an older app (`by` `server`). A `live-owner-lost` with no `live-owner-back` after it did not come
+back. `closeCode` 1001 is a page closed or loaded again, which is no fault; 1006 is a connection that broke. A server
+that restarts writes no `live-owner-lost`, but the device still tells its time. A free kiosk, which shows nothing, is
+not told. Ten lines a session in ten minutes, counted in the organisation's database since its object sleeps between
+slides, then one `log-capped` and no more until they are over. The lines are written after everything is sent to the
+outputs, and a failure there stops nothing.
 
 *Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
 the dashboard under the Worker's Observability. Cloudflare's own line for each request holds its whole address, so

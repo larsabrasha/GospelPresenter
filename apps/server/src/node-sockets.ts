@@ -93,10 +93,10 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
           run(() => org.live.message(s, String(data)));
           if (recheckDue(session.checkedAt, checkMs)) void recheck(ws, session);
         });
-        ws.on('close', () => {
+        ws.on('close', (code) => {
           org.liveSockets.delete(ws);
           sessions.delete(ws);
-          run(() => org.live.closed(s));
+          run(() => org.live.closed(s, code));
         });
       });
     }

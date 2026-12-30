@@ -632,7 +632,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   the owner is still connected is undone by the owner's next report. A device that starts the app again and
   last owned a session that is now frozen asks "Fortsätta presentationen?"; yes reopens the presentation under the
   same session, at its slide and with its outputs (no "Ta över", LIVE-R23), no leaves it frozen as before. Nothing
-  happens without an answer (new in the rewrite, Lars 2026-12-14).
+  happens without an answer (new in the rewrite, Lars 2026-12-14). The server logs an owner lost while it shows a
+  presentation and, when it reports again, how long it was away; never whose it was or what it showed (new in the
+  rewrite, issue 67, 2026-12-30).
   `LiveSessionHub.cs:70-82`; `GospelPresenter/GospelPresenter.Web/Live/AbandonedSessionReaper.cs:33-48`;
   `MirroredSessionProjector.cs:178-191`; `GospelPresenter/GospelPresenter.Web/Program.cs:247-255`;
   `GospelPresenter/GospelPresenter.IntegrationTests/Live/LiveSessionHubIntegrationTests.cs:121`
