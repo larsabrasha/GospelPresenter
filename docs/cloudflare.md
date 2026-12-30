@@ -317,10 +317,10 @@ failed since one last went all the way; what the user sees of the sync is as bef
 
 *Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
 the dashboard under the Worker's Observability. Cloudflare's own line for each request holds its whole address, so
-`[observability.logs] invocation_logs = false` turns it off. Whether Cloudflare also keeps a request's address with the
-lines the Worker writes itself is not settled: it is looked at in the test environment before a deploy
-(docs/security-review.md, 17). `wrangler tail` still shows each request's address and
-IP as it comes: read the kept logs to help someone, not `tail`.
+`[observability.logs] invocation_logs = false` turns it off, and `[observability] redact_query_string = true` has
+Cloudflare remove the query from the request's own address (docs/security-review.md, 17).
+`packages/architecture/test/logging.test.ts` holds every Worker's configuration to both. `wrangler tail` still shows
+each request's address and IP as it comes: read the kept logs to help someone, not `tail`.
 
 *A client's error* is sent by the app (`apps/web/src/clientErrors.ts`) when the yellow "Ett oväntat fel har inträffat."
 bar shows or a page crashes: `POST /api/client-errors` with the report already made of the same fixed words, and the

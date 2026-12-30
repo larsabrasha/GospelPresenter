@@ -21,9 +21,11 @@ GOOGLE_REDIRECT_BASE_URL = "https://apptest.gospelpresenter.com"
 
 # Workers Logs: what the Worker writes (its JSON events, client errors among them) is kept and searchable in the
 # dashboard, under the Worker's Observability (docs/cloudflare.md, "Logs").
-# Not Cloudflare's own line per request, which holds the whole address and so any code or token in it.
+# Not Cloudflare's own line per request, which holds the whole address and so any code or token in it; and the query
+# is removed from the request's own address (redact_query_string).
 [observability]
 enabled = true
+redact_query_string = true
 
 [observability.logs]
 enabled = true
