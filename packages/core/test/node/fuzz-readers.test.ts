@@ -27,8 +27,8 @@ const enc = new TextEncoder();
 const zipOfDamaged = (name: string, text: string) => damaged(enc.encode(text), 12).map((data) => makeZip([{ name, data }]));
 
 describe('inflate, fuzzed', () => {
-  it('gives back what zlib deflated, at any level', () => {
-    fc.assert(
+  it('gives back what zlib deflated, at any level', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 4096 }), fc.integer({ min: 0, max: 9 }), (bytes, level) => {
         expect(inflate(deflateRawSync(bytes, { level }))).toEqual(bytes);
       }),
@@ -36,9 +36,9 @@ describe('inflate, fuzzed', () => {
     );
   });
 
-  it('reads or refuses damaged DEFLATE data, and never gives more than its most', () => {
+  it('reads or refuses damaged DEFLATE data, and never gives more than its most', async () => {
     const valid = deflateRawSync(enc.encode('Härlig är jorden, härlig är Guds himmel. '.repeat(40)));
-    fc.assert(
+    await fc.assert(
       fc.property(bytesLike(valid), (bytes) => {
         let out: Uint8Array | undefined;
         readsOrRefuses(() => (out = inflate(bytes, 64 * 1024)), [Error]);
@@ -52,8 +52,8 @@ describe('inflate, fuzzed', () => {
 describe('zips, fuzzed', () => {
   const files = fc.uniqueArray(fc.record({ name: fc.stringMatching(/^[a-z][a-z0-9/._-]{0,20}$/), data: fc.uint8Array({ maxLength: 300 }) }), { selector: (f) => f.name, maxLength: 5 });
 
-  it('reads back the files a zip it made holds', () => {
-    fc.assert(
+  it('reads back the files a zip it made holds', async () => {
+    await fc.assert(
       fc.property(files, (fs) => {
         const zip = makeZip(fs);
         expect(readZip(zip).map((e) => [e.name, [...zipEntryBytes(zip, e)]])).toEqual(fs.map((f) => [f.name, [...f.data]]));
@@ -62,15 +62,15 @@ describe('zips, fuzzed', () => {
     );
   });
 
-  it('reads or refuses a damaged zip and each entry in it', () => {
+  it('reads or refuses a damaged zip and each entry in it', async () => {
     const valid = makeZip([{ name: 'a.txt', data: enc.encode('Psalm 23') }, { name: 'b/c.usx', data: enc.encode('<usx/>') }]);
-    fc.assert(fc.property(bytesLike(valid), (bytes) => readsOrRefuses(() => readZip(bytes).map((e) => zipEntryBytes(bytes, e)))), opts);
+    await fc.assert(fc.property(bytesLike(valid), (bytes) => readsOrRefuses(() => readZip(bytes).map((e) => zipEntryBytes(bytes, e)))), opts);
   });
 
-  it('reads or refuses a damaged translation zip', () => {
+  it('reads or refuses a damaged translation zip', async () => {
     const usx = '<usx version="3.0"><book code="JHN"/><chapter number="3"/><verse number="16"/>Ty så älskade Gud världen</usx>';
     const valid = makeZip([{ name: 'USX_1/JHN.usx', data: enc.encode(usx) }]);
-    fc.assert(fc.property(fc.oneof(bytesLike(valid), zipOfDamaged('USX_1/JHN.usx', usx)), (bytes) => readsOrRefuses(() => importZip(bytes))), opts);
+    await fc.assert(fc.property(fc.oneof(bytesLike(valid), zipOfDamaged('USX_1/JHN.usx', usx)), (bytes) => readsOrRefuses(() => importZip(bytes))), opts);
   });
 });
 
@@ -78,13 +78,13 @@ describe('spreadsheets, fuzzed', () => {
   const sheet = '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Datum</t></is></c><c r="B1" s="1"><v>46000</v></c></row></sheetData></worksheet>';
   const xlsx = makeZip([{ name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheet) }]);
 
-  it('reads or refuses a damaged .xlsx', () => {
+  it('reads or refuses a damaged .xlsx', async () => {
     const parts = fc.oneof(bytesLike(xlsx), zipOfDamaged('xl/worksheets/sheet1.xml', sheet));
-    fc.assert(fc.property(parts, (bytes) => readsOrRefuses(() => readSheet(bytes))), opts);
+    await fc.assert(fc.property(parts, (bytes) => readsOrRefuses(() => readSheet(bytes))), opts);
   });
 
-  it('reads any text as CSV rows', () => {
-    fc.assert(fc.property(fc.string({ unit: 'binary', maxLength: 300 }), (text) => readsOrRefuses(() => readSheet(enc.encode(text)))), opts);
+  it('reads any text as CSV rows', async () => {
+    await fc.assert(fc.property(fc.string({ unit: 'binary', maxLength: 300 }), (text) => readsOrRefuses(() => readSheet(enc.encode(text)))), opts);
   });
 });
 
@@ -105,42 +105,42 @@ describe('calendar files, fuzzed', () => {
   const ics = fc.tuple(fc.array(line, { maxLength: 30 }), fc.constantFrom('\r\n', '\n', '\r')).map(([ls, eol]) => ls.join(eol));
   const day = { today: '2026-12-13', zone: 'Europe/Stockholm' };
 
-  it('reads any text as a calendar or as none', () => {
-    fc.assert(fc.property(ics, (text) => readsOrRefuses(() => readIcs(text), [NotACalendarError])), opts);
+  it('reads any text as a calendar or as none', async () => {
+    await fc.assert(fc.property(ics, (text) => readsOrRefuses(() => readIcs(text), [NotACalendarError])), opts);
   });
 
-  it('turns any calendar text into events from today, or refuses it, within a second', () => {
-    fc.assert(fc.property(ics, (text) => readsOrRefuses(() => eventsFromIcs(text, day), [NotACalendarError])), opts);
+  it('turns any calendar text into events from today, or refuses it, within a second', async () => {
+    await fc.assert(fc.property(ics, (text) => readsOrRefuses(() => eventsFromIcs(text, day), [NotACalendarError])), opts);
   });
 
-  it('reads any subscription text without throwing', () => {
-    fc.assert(fc.property(ics, (text) => readsOrRefuses(() => readSubscription(text, day))), opts);
+  it('reads any subscription text without throwing', async () => {
+    await fc.assert(fc.property(ics, (text) => readsOrRefuses(() => readSubscription(text, day))), opts);
   });
 });
 
 describe('JSON and song files, fuzzed', () => {
   const json = fc.oneof(fc.json({ maxDepth: 4 }), fc.string({ unit: 'binary', maxLength: 100 }));
 
-  it('reads any text as stored JSON or as nothing', () => {
-    fc.assert(fc.property(json, (text) => readsOrRefuses(() => readStoredJson(text))), opts);
+  it('reads any text as stored JSON or as nothing', async () => {
+    await fc.assert(fc.property(json, (text) => readsOrRefuses(() => readStoredJson(text))), opts);
   });
 
-  it('reads any text as a 1.x export or as nothing', () => {
-    fc.assert(fc.property(json, (text) => readsOrRefuses(() => parseLegacyJson(text))), opts);
+  it('reads any text as a 1.x export or as nothing', async () => {
+    await fc.assert(fc.property(json, (text) => readsOrRefuses(() => parseLegacyJson(text))), opts);
   });
 
-  it("upgrades any export's rows, or refuses them", () => {
+  it("upgrades any export's rows, or refuses them", async () => {
     const table = fc.dictionary(fc.constantFrom(...LEGACY_TABLES, 'slide_decks'), fc.array(fc.dictionary(fc.string({ maxLength: 12 }), fc.jsonValue({ maxDepth: 2 })), { maxLength: 3 }));
-    fc.assert(fc.property(fc.constantFrom(...LEGACY_FORMATS_READ), fc.oneof(table, fc.jsonValue({ maxDepth: 3 })), (format, rows) => readsOrRefuses(() => upgradeLegacyRows(format, rows))), opts);
+    await fc.assert(fc.property(fc.constantFrom(...LEGACY_FORMATS_READ), fc.oneof(table, fc.jsonValue({ maxDepth: 3 })), (format, rows) => readsOrRefuses(() => upgradeLegacyRows(format, rows))), opts);
   });
 
-  it('reads a damaged ProPresenter file as a song or as none', () => {
+  it('reads a damaged ProPresenter file as a song or as none', async () => {
     const valid = pro({ name: 'Amazing Grace', groups: [{ id: 'v1', name: 'Verse 1', slides: ['Amazing grace, how sweet the sound'] }], arrangements: [{ name: 'Normal', groups: ['v1'] }] });
-    fc.assert(fc.property(bytesLike(valid), (bytes) => readsOrRefuses(() => proPresenterSong(bytes, 'a.pro'))), opts);
+    await fc.assert(fc.property(bytesLike(valid), (bytes) => readsOrRefuses(() => proPresenterSong(bytes, 'a.pro'))), opts);
   });
 
-  it('sniffs any bytes as a file type or as none', () => {
-    fc.assert(
+  it('sniffs any bytes as a file type or as none', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 64 }), (bytes) => readsOrRefuses(() => [sniffAudio(bytes), sniffMedia(bytes), sniffStoredImage(bytes), sniffVideoContainer(bytes)])),
       opts,
     );
