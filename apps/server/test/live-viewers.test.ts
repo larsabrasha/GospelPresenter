@@ -8,6 +8,7 @@ function viewers() {
     () => undefined,
     () => undefined,
     () => null,
+    () => [],
   );
 }
 

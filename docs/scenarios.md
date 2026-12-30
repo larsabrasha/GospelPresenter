@@ -32,6 +32,8 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | A clicker: next, previous and black from its keys | `milestone6.spec.ts`: "a clicker's keys" |
 | The presenting computer drops out mid-service | `remote.spec.ts`: "when the presenting computer drops out" |
 | The TV in the hall loses its network for longer than 15 s and comes back to the slide by itself, switched on again | `chaos.spec.ts`: "a Sunday where the host restarts" |
+| The server starts again while presenting, several times: the TV in the hall keeps its slide, follows on by itself and is still switched on; one switched off meanwhile stays off | `server-restart.spec.ts`: "the server starts again three times", `server-restart.spec.ts`: "a screen switched off while the server was away" |
+| Avsluta while the server is away: the TV and the phones let the last slide go once it is back | `server-restart.spec.ts`: "a presentation stopped while the server was away" |
 | The presenting app closes and starts again: it asks "Fortsätta presentationen?", and yes goes on with the slide and the TV, without "Ta över" | `chaos.spec.ts`: "a Sunday where the host restarts" |
 | The CCLI report | `ccli.spec.ts`: "a song with a CCLI number" |
 

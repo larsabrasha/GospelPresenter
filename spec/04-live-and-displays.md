@@ -519,6 +519,14 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   (`SCREEN_REJOIN_MS`), while that session still exists and no other session has taken the screen meanwhile; the
   owner hears `rejoined` and switches it on again (up to two reports sent before it heard do not drop it). A
   screen deleted or given a new code meanwhile comes back to no session. Later than that, it shows its name and the operator switches it on (new in the rewrite, Lars 2026-12-14).
+  After the server started again, a saved screen that showed a session is not taken for offline because it has not
+  connected yet: it stays bound and listed as online, and its 15 s count from the first report of the session's
+  owner. A screen that report does not list, switched off meanwhile, is unbound at once and does not come back (new
+  in the rewrite, issue 71, 2026-12-30). The exception, with or without a
+  restart: a screen whose page the running server itself saw close, and stay away for the 15 s before the owner that
+  was without the server reported again, is bound again as above when it is back within the 5 minutes, also when the
+  owner switched it off meanwhile, since the server cannot tell that from an owner that has not heard yet. One not
+  heard from since the restart is no such screen.
   `RemoteDisplayState.cs:169-182`, `:205-219`, `:233-241`; `Display.razor:241-245`
 - **LIVE-R25** When a session stops (any cause) the operator host closes all its live windows (also
   ones it did not open, via a session-wide close message) and Presentation-API connections, without
@@ -632,7 +640,10 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   the owner is still connected is undone by the owner's next report. A device that starts the app again and
   last owned a session that is now frozen asks "Fortsätta presentationen?"; yes reopens the presentation under the
   same session, at its slide and with its outputs (no "Ta över", LIVE-R23), no leaves it frozen as before. Nothing
-  happens without an answer (new in the rewrite, Lars 2026-12-14). The server logs an owner lost while it shows a
+  happens without an answer (new in the rewrite, Lars 2026-12-14). A presentation stopped while the server was away is
+  ended as its window reaches the server again and the server knows that its owner is gone, unless the window presents
+  anew by then; the window must be open until then. One that another window has gone on with meanwhile is that
+  window's, and is never ended so (new in the rewrite, issue 71, 2026-12-30). The server logs an owner lost while it shows a
   presentation and, when it reports again, how long it was away; never whose it was or what it showed (new in the
   rewrite, issue 67, 2026-12-30).
   `LiveSessionHub.cs:70-82`; `GospelPresenter/GospelPresenter.Web/Live/AbandonedSessionReaper.cs:33-48`;
