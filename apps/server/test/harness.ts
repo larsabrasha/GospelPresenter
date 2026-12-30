@@ -37,6 +37,8 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 export const POKE_WINDOW_MS = 500;
 
 export interface AdapterOptions {
+  /** Where the databases are, for a test that opens them between two servers; it removes the folder. Default: a folder of the server's own. */
+  dataDir?: string;
   /** Sessions unused for this long are refused (the expiry tests shorten it). */
   sessionIdleMs?: number;
   setupToken?: string;
@@ -71,9 +73,9 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
   }
   if (name === 'node' || name === 'node-sqlite') {
     // 'node-sqlite' is the driver the Electron build uses (see apps/desktop).
-    const dataDir = mkdtempSync(join(tmpdir(), 'gp-sync-'));
+    const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), 'gp-sync-'));
     const driver = name === 'node' ? 'better-sqlite3' : 'node:sqlite';
-    const { google, deployBuild: _, ...rest } = opts;
+    const { google, deployBuild: _, dataDir: kept, ...rest } = opts;
     const media = memoryStorage();
     const start = (port?: number) =>
       startNodeServer({
@@ -102,7 +104,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       },
       async close() {
         await s.close();
-        rmSync(dataDir, { recursive: true, force: true });
+        if (!kept) rmSync(dataDir, { recursive: true, force: true });
       },
     };
   }
@@ -162,6 +164,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       : {}),
     host: '127.0.0.1',
     port: 0,
+    ...(opts.dataDir ? { defaultPersistRoot: opts.dataDir, d1Persist: true, durableObjectsPersist: true } : {}),
     ...(opts.log || opts.line
       ? {
           handleRuntimeStdio: (...streams: Readable[]) => {

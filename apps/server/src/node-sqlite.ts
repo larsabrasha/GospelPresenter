@@ -6,6 +6,8 @@ import { serverChangeBackfill, serverChangeTriggers, serverSyncDdl } from '@gp/c
 import { Core } from '@gp/core/core';
 import type { OrgStore } from '@gp/sync/server';
 import type { GlobalSql } from './global/index.ts';
+import { openedGlobal, openedOrg } from './migration-log.ts';
+import type { Log } from './server-log.ts';
 
 const require = createRequire(import.meta.url);
 
@@ -70,8 +72,39 @@ function openNodeSqlite(file: string): SqliteFile {
 
 export function openSqlite(file: string, driver: NodeDriver): SqliteFile {
   const f = driver === 'node:sqlite' ? openNodeSqlite(file) : openBetterSqlite3(file);
-  f.exec('PRAGMA journal_mode = WAL');
+  try {
+    f.exec('PRAGMA journal_mode = WAL'); // the first thing read of it: a file that is no database is found here
+  } catch (e) {
+    f.close();
+    throw e;
+  }
   return f;
+}
+
+/** An organisation's file and its store. One that will not open is logged and closed again: every request tries anew. */
+export function openOrgFile(log: Log, orgId: string, path: string, driver: NodeDriver): { file: SqliteFile; store: OrgStore } {
+  let file: SqliteFile | undefined;
+  try {
+    return openedOrg(log, orgId, (sql) => file?.query(sql)[0]?.version, () => {
+      file = openSqlite(path, driver);
+      return { file, store: nodeOrgStore(file) };
+    });
+  } catch (e) {
+    file?.close();
+    throw e;
+  }
+}
+
+/** The global file and its tables' SQL, the same way. */
+export async function openGlobalFile(log: Log, path: string, driver: NodeDriver): Promise<{ file: SqliteFile; sql: GlobalSql }> {
+  let file: SqliteFile | undefined;
+  try {
+    const sql = await openedGlobal(log, () => nodeGlobalSql((file = openSqlite(path, driver))));
+    return { file: file!, sql };
+  } catch (e) {
+    file?.close();
+    throw e;
+  }
 }
 
 /** An organisation's SQLite file as an OrgStore. */

@@ -6,7 +6,7 @@ import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, credentials, isApiPath, SOCKET_PATHS, WS_PROTOCOL } from './auth/index.ts';
 import { mailConfigFrom } from './mail.ts';
 import { TEST_ISSUER_BUILD } from './google.ts';
-import { addressPrefix, migrateGlobal, tooManyAttempts, type Accounts } from './global/index.ts';
+import { addressPrefix, tooManyAttempts, type Accounts } from './global/index.ts';
 import { LiveHub } from './live-hub.ts';
 import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mcp.ts';
 import { capBodies } from './body-cap.ts';
@@ -14,6 +14,7 @@ import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
 import { logServerErrors, serverError } from './server-error.ts';
 import { cappedLog, plainError } from './server-log.ts';
+import { openedGlobal, openedOrg } from './migration-log.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
 import { answerCode, armLiveCheck, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
@@ -62,7 +63,7 @@ export class OrgDurableObject extends DurableObject<Env> {
       const msg = JSON.stringify({ type: 'poke', seq } satisfies Poke);
       for (const ws of ctx.getWebSockets('poke')) if (ctx.getTags(ws)[1] !== exclude) ws.send(msg);
     }, Number(env.POKE_WINDOW_MS ?? 500));
-    const store = durableSqliteStore(ctx.storage);
+    const store = openedOrg(log, this.orgId, (sql) => ctx.storage.sql.exec(sql).one().version, () => durableSqliteStore(ctx.storage));
     // Which socket owns which session lives on the socket, so it survives hibernation.
     const screens = new ScreenRegistry(d1Sql(env.DB));
     const queue = new SerialQueue();
@@ -260,8 +261,7 @@ const log = cappedLog((e) => console.warn(JSON.stringify(e)));
 let ready: Promise<{ accounts: Accounts; auth: Hono }> | undefined;
 function globals(env: Env) {
   ready ??= (async () => {
-    const sql = d1Sql(env.DB);
-    await migrateGlobal(sql);
+    await openedGlobal(log, () => d1Sql(env.DB));
     const accounts = accountsOf(env);
     const auth = authRoutes({
       accounts,

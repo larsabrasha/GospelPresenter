@@ -246,6 +246,7 @@ on Node, stderr), each with `event` and, where there is one, `orgId`, the organi
 | --- | --- | --- |
 | `server-error` | an error nothing caught on the server (`apps/server/src/server-error.ts`), an MCP call's too | `method`, `path`, for MCP `rpc`; `error`, `code`, `at` |
 | `client-error` | an error a client caught nothing for | `message`, `stack`, `where`, `version`, `numbers`, `paired`, `browser` |
+| `migration-failed` | a database that would not open (`apps/server/src/migration-log.ts`): an organisation's (`scope` `org`) or the global one | `scope`, `from`, `to`, `error`, `code`, `at` |
 | `socket-failed`, `alarm-failed`, `hourly-failed`, `background-failed` | a socket's event, the organisation's timer, the hourly run or work after an answer failed | `error`, `code`, `at` |
 | `passkey-refused`, `google-refused` | a sign-in refused | `reason`, a code |
 | `mail-failed` | an e-mail that could not be sent | `error`, `code` (`mail-422`: Resend's status), `at` |
@@ -269,6 +270,14 @@ them in the lines; `packages/architecture/test/logging.test.ts` refuses an error
 *The cap* (`cappedLog`, `apps/server/src/server-log.ts`): ten lines of an event, code and organisation in ten minutes;
 the first line after that is followed by `log-capped` with how many were left out. It counts in the process's memory,
 and Cloudflare may run several, so the real cap is a few times higher.
+
+*A migration that failed.* `from` is the version the database stands at and `to` the one this server makes: `from`
+above `to` is an older server on a newer database, below it a migration that was rolled back, the two alike something
+after the migration (the change triggers, the first labels), and null a database that cannot say. The organisation is
+not served meanwhile, and each request tries again; the error goes on with its code alone. Tested in
+`apps/server/test/migration-log.test.ts` on Node and in local workerd, where the count of the cap outlives an object
+whose constructor threw; whether Cloudflare keeps an isolate then as workerd does here is not shown. A device whose own
+database does not open sends a `client-error` as it shows "Appen startar inte" (`apps/desktop/e2e/client-errors.spec.ts`).
 
 *Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
 the dashboard under the Worker's Observability. Cloudflare's own line for each request holds its whole address, so

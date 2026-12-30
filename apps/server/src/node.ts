@@ -19,7 +19,7 @@ import { calendarImportRoutes } from './calendar-import.ts';
 import { calendarSubscriptionRoutes, refreshEveryHour } from './calendar-subscriptions.ts';
 import { guestEntryRoutes, withGuestGate } from './guest-routes.ts';
 import { threadPictureMaker } from './picture-thread.ts';
-import { Accounts, addressPrefix, migrateGlobal, tooManyAttempts } from './global/index.ts';
+import { Accounts, addressPrefix, tooManyAttempts } from './global/index.ts';
 import { LiveHub } from './live-hub.ts';
 import type { LiveSocket } from './live-socket.ts';
 import { authenticateMcp, mcpRoutes } from './mcp.ts';
@@ -42,7 +42,7 @@ import { Passkeys, type PasskeyConfig } from './webauthn.ts';
 import { lookupThrottled, WatchRegistry } from './watch.ts';
 import { PokeCoalescer, SerialQueue } from '@gp/sync/server';
 import { appCors } from './cors.ts';
-import { nodeGlobalSql, nodeOrgStore, openSqlite, type NodeDriver, type SqliteFile } from './node-sqlite.ts';
+import { openGlobalFile, openOrgFile, type NodeDriver, type SqliteFile } from './node-sqlite.ts';
 
 export { mailConfigFrom, type MailConfig } from './mail.ts';
 export { signInFromEnv } from './node-env.ts';
@@ -135,9 +135,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   const driver = opts.driver ?? 'better-sqlite3';
   mkdirSync(opts.dataDir, { recursive: true });
   const log = cappedLog(opts.log ?? ((e) => void process.stderr.write(JSON.stringify(e) + '\n')));
-  const globalFile = openSqlite(join(opts.dataDir, 'global.sqlite'), driver);
-  const globalSql = nodeGlobalSql(globalFile);
-  await migrateGlobal(globalSql);
+  const { file: globalFile, sql: globalSql } = await openGlobalFile(log, join(opts.dataDir, 'global.sqlite'), driver);
   const accounts = new Accounts(globalSql, { sessionIdleMs: opts.sessionIdleMs, superAdmins: opts.superAdmins });
   const watch = new WatchRegistry(globalSql);
   const screens = new ScreenRegistry(globalSql);
@@ -149,13 +147,12 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   function openOrg(orgId: string) {
     let org = orgs.get(orgId);
     if (!org) {
-      const file = openSqlite(orgFile(orgId), driver);
+      const { file, store } = openOrgFile(log, orgId, orgFile(orgId), driver);
       const sockets = new Map<WebSocket, string>();
       const poke = new PokeCoalescer((exclude, seq) => {
         const msg = JSON.stringify({ type: 'poke', seq } satisfies Poke);
         for (const [ws, clientId] of sockets) if (clientId !== exclude) ws.send(msg);
       }, opts.pokeWindowMs);
-      const store = nodeOrgStore(file);
       const liveSockets = new Map<WebSocket, LiveSocket>();
       const queue = new SerialQueue();
       const live = new LiveHub(

@@ -6,6 +6,7 @@ import { authRoutes } from '../src/auth/index.ts';
 import { fetchedAndRead, refreshEveryHour } from '../src/calendar-subscriptions.ts';
 import { Accounts, migrateGlobal } from '../src/global/index.ts';
 import { resendMailer } from '../src/mail.ts';
+import { openedGlobal, openedOrg } from '../src/migration-log.ts';
 import { nodeGlobalSql, openSqlite } from '../src/node.ts';
 import { hourly } from '../src/worker-hourly.ts';
 import { startFakeGoogle, TestBrowser, type FakeGoogle } from './fake-google.ts';
@@ -159,5 +160,28 @@ describe('the log of what goes on without a request, given markers', () => {
 
     expect(events(logged)).toEqual(['backup', 'backup-failed', 'subscription-unreadable', 'subscriptions', 'subscriptions-failed']);
     expect(leaks(logged)).toEqual([]);
+  });
+
+  it('a database that will not open, and what is thrown on for the platform to write', async () => {
+    const logged: Line[] = [];
+    const log = (e: Line) => void logged.push(e);
+    const thrown = (e: unknown) => [String(e), (e as Error).stack];
+
+    const org = await failing().catch((cause: Error) => {
+      try {
+        return openedOrg(log, 'org-1', () => TEXT, () => {
+          throw cause;
+        });
+      } catch (e) {
+        return thrown(e);
+      }
+    });
+    const global = await openedGlobal(log, () => ({ all: failing, run: failing, batch: failing })).catch(thrown);
+
+    expect(logged).toMatchObject([
+      { event: 'migration-failed', scope: 'org', from: null, code: 'other' },
+      { event: 'migration-failed', scope: 'global', from: null, code: 'other' },
+    ]);
+    expect(leaks([...logged, org, global])).toEqual([]);
   });
 });
