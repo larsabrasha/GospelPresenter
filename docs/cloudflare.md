@@ -245,7 +245,7 @@ on Node, stderr), each with `event` and, where there is one, `orgId`, the organi
 | `event` | When | Fields besides |
 | --- | --- | --- |
 | `server-error` | an error nothing caught on the server (`apps/server/src/server-error.ts`), an MCP call's too | `method`, `path`, for MCP `rpc`; `error`, `code`, `at` |
-| `client-error` | an error a client caught nothing for | `message`, `stack`, `where`, `version`, `numbers`, `paired`, `browser` |
+| `client-error` | an error a client caught nothing for | `message`, `stack`, `where`, `version`, `numbers`, `ageMs`, `paired`, `browser` |
 | `migration-failed` | a database that would not open (`apps/server/src/migration-log.ts`): an organisation's (`scope` `org`) or the global one | `scope`, `from`, `to`, `error`, `code`, `at` |
 | `live-owner-lost` | the window or kiosk that shows a presentation lost its socket (`apps/server/src/live-owner-log.ts`) | `sessionId`, `kiosk`, `closeCode` |
 | `live-owner-back` | it reports again | `sessionId`, `kiosk`, `awayMs`, `by` |
@@ -299,5 +299,6 @@ IP as it comes: read the kept logs to help someone, not `tail`.
 bar shows or a page crashes: `POST /api/client-errors` with the report already made of the same fixed words, and the
 build's commit, within `CLIENT_ERROR_LIMITS`. The server makes it safe once more (`safeReport`), since an older app
 sends the text as it is, and stores nothing. Only a signed-in device sends (the route asks for a session), each error
-once and at most five in a page's life. Tested in `apps/server/test/client-errors.test.ts` and
+once and at most five in a page's life. One made without the network is sent later (docs/bug-reports.md, "Errors sent
+later"): the log's time less `ageMs` is when it happened. Tested in `apps/server/test/client-errors.test.ts` and
 `apps/web/test/clientErrors.test.ts`.

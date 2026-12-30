@@ -32,6 +32,8 @@ export const clientErrorReportSchema = z.object({
   /** The commit the app was built from, when the build knows it. */
   version: z.string().max(CLIENT_ERROR_LIMITS.version).nullable(),
   numbers: numbersSchema.optional().catch(undefined),
+  /** How long ago it happened as it was sent, for one that waited for the network: the log's time less this is when. */
+  ageMs: z.number().int().min(0).max(8 * 24 * 60 * 60_000).optional().catch(undefined),
 });
 
 export type ClientErrorReport = z.infer<typeof clientErrorReportSchema>;

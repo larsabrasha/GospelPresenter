@@ -51,6 +51,15 @@ app starts and when it comes back into view, never on a timer (`apps/web/src/rep
 one who reported (`POST /api/my-reports/{id}/messages`) shows in Felrapporter as new answers, and opens a report
 marked done again.
 
+**Errors sent later (2026-12-30, issue 67).** An error nothing caught is sent to the server's log without anyone
+reporting it (docs/cloudflare.md, "Logs"). One that cannot be sent waits on the device (`apps/web/src/errorQueue.ts`,
+`gp.errorQueue` in localStorage), with the organisation it happened in and when, and goes up to 30 seconds after the
+server is reached again, one at a time, with how old it is (`ageMs`). Ten at most, the oldest staying, and seven days.
+It stays when the network, the session, the limit of reports or the server was at fault, and is let go when the server
+refuses it otherwise, when another organisation is signed in to, and when the user signs out. What waits is already
+without the error's text. The demo keeps and sends nothing. Tested in `apps/web/test/errorQueue.test.ts` and
+`apps/desktop/e2e/client-errors.spec.ts`.
+
 **Only signed in.** Every route asks for a session; nothing takes a report without one. A church's own desktop host
 keeps its reports, for its own Superadmin, and sends nothing on (Lars, 2026-11-05: first "Vidare till molnet", then
 "only those signed in may send", and few churches will run their own host). A key per host, made by the cloud's

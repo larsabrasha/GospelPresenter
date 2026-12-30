@@ -6,6 +6,7 @@ import { Boot, REPAIR_KEY } from './Boot.tsx';
 import { CrashGuard, errorMessage, Stopped } from './Stopped.tsx';
 import { Starting } from './pages/AuthCard.tsx';
 import { reportClientError } from './clientErrors.ts';
+import { sendKeptOnContact } from './errorQueue.ts';
 import { keepApp } from './keepApp.ts';
 import { installNewBuild } from './newBuild.ts';
 import { installAppUpdate } from './appUpdate.ts';
@@ -135,6 +136,8 @@ else if (route.page === 'watch') {
   const db = new Db();
   const waiting = setTimeout(() => root.render(<Starting />), 1000);
   const slow = setTimeout(() => root.render(<Stopped why={{ kind: 'slow' }} />), 10_000);
+  const contact = sendKeptOnContact();
+  db.onStatus((s) => contact(s.connected));
   try {
     if (DEMO) await dropOldDemos();
     await db.open(session);

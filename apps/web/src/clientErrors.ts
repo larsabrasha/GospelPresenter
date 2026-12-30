@@ -1,12 +1,13 @@
 import { CLIENT_ERROR_LIMITS, reportText, safeError, safePath, type ClientErrorReport, type ReportNumbers } from '@gp/core';
-import { api } from './auth/api.ts';
 import { storedSession } from './auth/session.ts';
+import { sendReport } from './errorQueue.ts';
 import { appCommit } from './version.ts';
 import { note } from './report/trail.ts';
 
 // An error nothing caught, sent to the server's log so it can be seen later (docs/cloudflare.md, "Logs"), and not
 // only in the device's console. Only while signed in (the server asks for a session); each error once, and at
-// most a few in a page's life, so a loop of errors does not flood the log. Its sending fails quietly. An error's own
+// most a few in a page's life, so a loop of errors does not flood the log. One that cannot be sent waits for the
+// network (errorQueue.ts), and its sending fails quietly. An error's own
 // text may quote a song or a name, so it never leaves the device: what is sent is what kind of error it was and where
 // in the code (safe-error.ts).
 
@@ -34,5 +35,5 @@ export function reportClientError(error: unknown, numbers?: ReportNumbers) {
   const once = `${report.message}\n${report.stack}`;
   if (sent.has(once) || sent.size >= CLIENT_ERROR_LIMITS.perLoad) return;
   sent.add(once);
-  void api('POST', '/api/client-errors', report).catch(() => undefined);
+  sendReport(report);
 }

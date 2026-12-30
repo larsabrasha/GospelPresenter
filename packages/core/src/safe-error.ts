@@ -141,6 +141,7 @@ export function safeReport(r: ClientErrorReport): ClientErrorReport {
     where: safePath(r.where),
     version: r.version && /^[0-9a-f]{7,40}$/.test(r.version) ? r.version : null,
     ...(r.numbers && { numbers: r.numbers }),
+    ...(r.ageMs !== undefined && { ageMs: r.ageMs }),
   };
 }
 

@@ -3,13 +3,16 @@
 import { chromium, expect, test, type Browser, type Page, type Request } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { pair, setUpHost } from './flows.ts';
+import { link, type Link } from './network.ts';
 
 let host: Desktop | undefined;
 let browser: Browser | undefined;
+let net: Link | undefined;
 test.afterEach(async () => {
   await browser?.close();
   await host?.app.close();
-  host = browser = undefined;
+  await net?.close();
+  host = browser = net = undefined;
 });
 
 /** A browser's page signed in at `base`, the host's own address unless told, in step with it. */
@@ -24,6 +27,34 @@ async function phone(base = host!.base): Promise<Page> {
 }
 
 const isReport = (r: Request) => r.method() === 'POST' && r.url().endsWith('/api/client-errors');
+
+/** An error nothing caught, whose text quotes a song. */
+const fail = (page: Page) => page.evaluate(() => void setTimeout(() => Promise.reject(new TypeError('Härlig är jorden is not a function'))));
+
+test('an error while the network is away is sent once it is back, with how old it is and without its text', async () => {
+  test.setTimeout(120_000); // a reconnect may wait 30 s (LIVE-R51), and the report half a minute more
+  host = await launch();
+  await setUpHost(host);
+  net = await link(host.base);
+  const page = await phone(net.base);
+  net.cut();
+  await expect(page.getByTestId('status')).toContainText('Offline', { timeout: 10_000 });
+  const failed = page.waitForEvent('requestfailed', isReport);
+  await fail(page);
+  await failed;
+  await page.waitForTimeout(2_000); // the age the report has to tell
+
+  const answered = page.waitForResponse((r) => isReport(r.request()), { timeout: 90_000 });
+  net.restore();
+  const response = await answered;
+
+  const sent = response.request().postData()!;
+  expect(response.status()).toBe(200);
+  expect(JSON.parse(sent)).toMatchObject({ message: 'TypeError: not-a-function', where: '/' });
+  expect((JSON.parse(sent) as { ageMs: number }).ageMs).toBeGreaterThan(2_000);
+  expect(sent).not.toContain('jorden');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('gp.errorQueue'))).toBeNull();
+});
 
 test('a device whose database does not open says so to the server, as what stopped it is shown', async () => {
   host = await launch();
