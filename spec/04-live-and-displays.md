@@ -519,6 +519,10 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   (`SCREEN_REJOIN_MS`), while that session still exists and no other session has taken the screen meanwhile; the
   owner hears `rejoined` and switches it on again (up to two reports sent before it heard do not drop it). A
   screen deleted or given a new code meanwhile comes back to no session. Later than that, it shows its name and the operator switches it on (new in the rewrite, Lars 2026-12-14).
+  After the server started again, a saved screen that showed a session is not taken for offline because it has not
+  connected yet: it stays bound and listed as online, and its 15 s count from the first report of the session's
+  owner. A screen that report does not list, switched off meanwhile, is unbound at once and does not come back (new
+  in the rewrite, issue 71, 2026-12-30).
   `RemoteDisplayState.cs:169-182`, `:205-219`, `:233-241`; `Display.razor:241-245`
 - **LIVE-R25** When a session stops (any cause) the operator host closes all its live windows (also
   ones it did not open, via a session-wide close message) and Presentation-API connections, without

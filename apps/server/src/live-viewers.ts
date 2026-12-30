@@ -1,7 +1,7 @@
 import { MAX_VIEWERS, type WatchEvent } from '@gp/core';
 
 // The streams that follow an organisation's outputs (spec 04 §5, §6): public viewers and paired screens. In memory: a
-// viewer reconnects if the process restarts.
+// viewer reconnects if the process restarts, and a saved screen that showed something is awaited until it has.
 
 /** One public viewer's stream (LIVE-R35): it only ever needs the newest event. */
 export interface Viewer {
@@ -38,6 +38,11 @@ export class OutputViewers {
    * back and dropped again) does nothing.
    */
   private dropped = new Map<string, { timer: unknown }>();
+  /**
+   * Saved screens bound to a session as the server started, not heard from yet (LIVE-R24): who was connected went with
+   * the process, so they count as online until the session's owner is back (`ownerBack`), which starts their grace.
+   */
+  private awaited: Set<string>;
   private countTimer: ReturnType<typeof setTimeout> | null = null;
   private countDue = false;
 
@@ -48,7 +53,11 @@ export class OutputViewers {
     private onScreenGone: (displayId: string) => void,
     /** Runs `fn` after `ms`, in the organisation's queue (LiveHub's `later`). */
     private later: (fn: () => void, ms: number) => unknown,
-  ) {}
+    /** The saved screens bound to a session now, and which (live-bind.ts `boundScreens`). */
+    private bound: () => { displayId: string; sessionId: string }[],
+  ) {
+    this.awaited = new Set(bound().map((b) => b.displayId));
+  }
 
   /**
    * Adds a stream (LIVE-R36): at most MAX_VIEWERS per output, but one already known (a reload, a reconnect) replaces
@@ -79,6 +88,7 @@ export class OutputViewers {
     const pending = this.dropped.get(displayId);
     if (pending) clearTimeout(pending.timer as ReturnType<typeof setTimeout>); // back within the grace
     this.dropped.delete(displayId);
+    this.awaited.delete(displayId);
     old?.viewer.close();
     return true;
   }
@@ -91,6 +101,24 @@ export class OutputViewers {
     let set = this.byOutput.get(displayId);
     if (!set) this.byOutput.set(displayId, (set = new Map()));
     set.set(viewerId, w);
+    this.awaited.delete(displayId);
+  }
+
+  /**
+   * The owner of `sessionId` reported, and what it switched off is unbound: the screens still awaited for it get
+   * SCREEN_GRACE_MS to come. Not from the start: a timer would keep a Durable Object awake, and a screen switched
+   * off while the server was away must not be let go and bound again (`rejoinScreen`) before its owner has said so.
+   */
+  ownerBack(sessionId: string): void {
+    for (const b of this.stillAwaited().filter((x) => x.sessionId === sessionId)) {
+      this.awaited.delete(b.displayId);
+      this.startGrace(b.displayId);
+    }
+  }
+
+  /** Those awaited that a session still shows on: one let go meanwhile (its session ended, it was deleted) is not. */
+  private stillAwaited() {
+    return this.awaited.size ? this.bound().filter((b) => this.awaited.has(b.displayId)) : [];
   }
 
   /**
@@ -101,16 +129,19 @@ export class OutputViewers {
     const set = this.byOutput.get(displayId);
     if (set?.get(viewerId)?.viewer !== viewer) return false;
     set.delete(viewerId);
-    if (!set.size && !this.dropped.has(displayId) && isSavedScreen()) {
-      const mark: { timer: unknown } = { timer: null };
-      this.dropped.set(displayId, mark);
-      mark.timer = this.later(() => {
-        if (this.dropped.get(displayId) !== mark) return;
-        this.dropped.delete(displayId);
-        if (this.count(displayId) === 0) this.onScreenGone(displayId);
-      }, SCREEN_GRACE_MS);
-    }
+    if (!set.size && !this.dropped.has(displayId) && isSavedScreen()) this.startGrace(displayId);
     return true;
+  }
+
+  /** Switches a saved screen with no stream off (`onScreenGone`), unless one comes within SCREEN_GRACE_MS. */
+  private startGrace(displayId: string): void {
+    const mark: { timer: unknown } = { timer: null };
+    this.dropped.set(displayId, mark);
+    mark.timer = this.later(() => {
+      if (this.dropped.get(displayId) !== mark) return;
+      this.dropped.delete(displayId);
+      if (this.count(displayId) === 0) this.onScreenGone(displayId);
+    }, SCREEN_GRACE_MS);
   }
 
   /** The streams on an output. */
@@ -122,14 +153,15 @@ export class OutputViewers {
     return this.byOutput.get(displayId)?.size ?? 0;
   }
 
-  /** A saved screen is online while a page follows it, and for SCREEN_GRACE_MS after the last one dropped. */
+  /** A saved screen is online while a page follows it, for SCREEN_GRACE_MS after the last one dropped, and while it is awaited. */
   online(displayId: string): boolean {
-    return this.count(displayId) > 0 || this.dropped.has(displayId);
+    return this.count(displayId) > 0 || this.dropped.has(displayId) || this.stillAwaited().some((b) => b.displayId === displayId);
   }
 
   /** Every output that is online, by id. */
   onlineIds(): string[] {
-    return [...new Set([...this.byOutput].filter(([, set]) => set.size > 0).map(([id]) => id).concat([...this.dropped.keys()]))].toSorted();
+    const followed = [...this.byOutput].filter(([, set]) => set.size > 0).map(([id]) => id);
+    return [...new Set([...followed, ...this.dropped.keys(), ...this.stillAwaited().map((b) => b.displayId)])].toSorted();
   }
 
   /** Ends every stream on an output, each told `last` first (a temporary screen let go). */

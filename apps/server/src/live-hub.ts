@@ -8,17 +8,15 @@ import {
   SESSION_IDLE_MS,
   remoteControlAllowed,
   remoteControlPolicy,
-  type Canvas,
   type LiveOwnState,
   type LiveScreen,
   type LiveServerMessage,
   type LiveSessionInfo,
-  type PublicSlide,
   type WatchEvent,
 } from '@gp/core';
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
 import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
-import { bindOutputs, firstScreenActive, idleScreenBindings } from './live-bind.ts';
+import { bindOutputs, boundScreens, firstScreenActive, idleScreenBindings } from './live-bind.ts';
 import { GuestDesk } from './live-guest.ts';
 import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentationOpenable, restartSockets } from './live-kiosk.ts';
 import { commandFor, relay } from './live-relay.ts';
@@ -73,6 +71,7 @@ export class LiveHub {
         this.broadcast();
       },
       later,
+      () => boundScreens(this.store),
     );
   }
 
@@ -174,6 +173,7 @@ export class LiveHub {
     if (kiosk) for (const old of otherKioskSessions(this.store, s.userId, state.sessionId)) if (!this.ownerOnline(old)) this.endSession(old);
     if (!s.owns.includes(state.sessionId)) s.owns = [...s.owns, state.sessionId];
     const touched = this.bind(s, state);
+    this.viewers.ownerBack(state.sessionId);
     if (changed) this.store.query('UPDATE live_bindings SET active_at = ? WHERE session_id = ?', [this.now(), state.sessionId]);
     this.broadcast();
     for (const displayId of touched) this.pushTo(displayId);
@@ -306,24 +306,10 @@ export class LiveHub {
   // ------------------------------------------------------------ public outputs (spec 04 §6)
 
   /**
-   * What an output shows now (LIVE-R32): the slide of the session it is
-   * bound to, while that session exists, frozen or not; else the waiting
-   * screen. A black screen or nothing selected is the waiting screen (LIVE-R14).
+   * The event an output's viewer gets for what it shows now: what the session it is bound to shows, while that session
+   * exists, frozen or not; else the waiting screen. A public output gets the public slide (LIVE-R32), the waiting screen
+   * for black or nothing selected (LIVE-R14); a paired screen the canvas (spec 04 §5), null for black.
    */
-  current(displayId: string): PublicSlide | null {
-    return slideOf(this.boundRow(displayId));
-  }
-
-  /**
-   * What a paired screen draws now (spec 04 §5): the canvas of the session it
-   * is bound to; from an owner that reports none (an older build), the public
-   * slide's. Null: black.
-   */
-  canvas(displayId: string): Canvas | null {
-    return canvasOf(this.boundRow(displayId));
-  }
-
-  /** The event an output's viewer gets for what it shows now: a public output the public slide, a paired screen the canvas. */
   private shown(displayId: string, screen: boolean): WatchEvent {
     // A screen bound to a session draws its canvas, black included, as Display.razor; unbound, it waits.
     const row = this.boundRow(displayId);

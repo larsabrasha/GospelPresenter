@@ -150,7 +150,14 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   2026-10-27 that a blink should not count as a closed page. Back within 5 minutes of dropping
   (`SCREEN_REJOIN_MS`, Lars 2026-12-14), it is bound to its session again, if that session goes on and no other took
   the screen meanwhile (`apps/server/src/live-rejoin.ts`); its owner hears `rejoined` and switches it on. Unbound, it
-  shows its name. A screen's stream is never
+  shows its name. **When the server starts again** the bindings are in its database but who is connected is not, so
+  the screens bound then are awaited (`OutputViewers`, `ownerBack`; issue 71, 2026-12-30): they count as online, and
+  the 15 s start only once their session's owner has reported. Either may be back first: the TV gets its slide as it
+  connects, and one the owner switched off meanwhile is missing from its report and let go. Not from the start: the
+  clock would run out before an owner that waits 30 s between its tries (LIVE-R51), and a timer in every woken
+  organisation's object keeps it awake. Until its owner is back, such a screen shows Online also when it is off. An
+  object that wakes from hibernation puts its open screens back from their sockets, and awaits none of those. A
+  screen's stream is never
   refused as `full`: it does not count toward the 500, and one address (its /64 for IPv6) holds at most 10 streams on
   a screen's output (`SCREEN_STREAMS_PER_ADDRESS`), a newer one taking the oldest's place. A page told `full` asks
   again after 20 s, then 40 s, 80 s, 160 s and every 5 minutes, rather than stopping as `/watch` does.
@@ -200,7 +207,9 @@ screen online and off, another organisation; the canvas to a screen and the publ
 same session, an older owner, black, the overlay's picture to a screen and never to `/watch`, and a custom slide's
 picture only if the slide is in the presentation) and
 `apps/desktop/e2e/screens.spec.ts` (LIVE-A17 to A21, a TV played by Playwright's Chromium; the canvas, its theme,
-black, and a picture item's picture); the QR codes in `watch.spec.ts`, `remote.spec.ts` and, through `pair()`,
+black, and a picture item's picture); the server started again in `apps/server/test/live-restart.test.ts` (who is back
+first, how late, on the test's clock), `apps/server/test/screens-restart.test.ts` (three adapters) and
+`apps/desktop/e2e/server-restart.spec.ts` (the whole app, the presenter back first); the QR codes in `watch.spec.ts`, `remote.spec.ts` and, through `pair()`,
 `https.spec.ts`.
 
 ## Remote control

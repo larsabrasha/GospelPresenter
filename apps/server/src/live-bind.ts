@@ -63,6 +63,13 @@ export function bindOutputs(store: LiveStore, state: LiveOwnState, ctx: BindCont
   return touched;
 }
 
+/** The saved screens bound to a session, and which: as the server starts, those that showed something when it stopped (LIVE-R24). */
+export function boundScreens(store: LiveStore) {
+  return store.query(
+    `SELECT b.display_id AS displayId, b.session_id AS sessionId FROM live_bindings b JOIN displays d ON d.id = b.display_id WHERE d.kind = 'screen'`,
+  ) as { displayId: string; sessionId: string }[];
+}
+
 /** The screens, saved and temporary, whose session has not changed slide since `before` (LIVE-R43). */
 export function idleScreenBindings(store: LiveStore, before: number) {
   return store.query(
