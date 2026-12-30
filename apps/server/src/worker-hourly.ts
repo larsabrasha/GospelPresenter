@@ -1,4 +1,6 @@
-import type { LegacyUser } from '@gp/core';
+import { safeError, type LegacyUser } from '@gp/core';
+import type { OrgBackupReport } from './backup-r2.ts';
+import type { Log } from './server-log.ts';
 
 // The Worker's hourly trigger (wrangler's `crons`): for each organisation, its object makes the nightly backup
 // (backup-r2.ts), when the Worker has the buckets for it, and fetches the subscribed calendars that are due
@@ -11,7 +13,7 @@ export interface Hourly {
   /** The users a backup names, or null where the Worker makes no backups. */
   backupUsers: ((orgId: string) => Promise<LegacyUser[]>) | null;
   budget: number;
-  log: (e: Record<string, unknown>) => void;
+  log: Log;
 }
 
 export async function hourly(h: Hourly) {
@@ -21,16 +23,17 @@ export async function hourly(h: Hourly) {
     if (h.backupUsers)
       try {
         const body = JSON.stringify({ orgId, orgName: String(org.name), users: await h.backupUsers(orgId), budget: h.budget });
-        const report = (await (await object.fetch('https://org/internal/backup', { method: 'POST', body })).json()) as Record<string, unknown>;
-        if (report.made || report.copied || (report.gone as unknown[]).length) h.log({ event: 'backup', orgId, ...report });
+        const report = (await (await object.fetch('https://org/internal/backup', { method: 'POST', body })).json()) as OrgBackupReport;
+        const { day, made, removed, copied, waiting, gone } = report;
+        if (made || copied || gone.length) h.log({ event: 'backup', orgId, day, made, removed, copied, waiting, gone: gone.length });
       } catch (e) {
-        h.log({ event: 'backup-failed', orgId, error: String(e) });
+        h.log({ event: 'backup-failed', orgId, ...safeError(e) });
       }
     try {
-      const report = (await (await object.fetch('https://org/internal/subscriptions', { method: 'POST' })).json()) as { fetched: number };
-      if (report.fetched) h.log({ event: 'subscriptions', orgId, ...report });
+      const { fetched } = (await (await object.fetch('https://org/internal/subscriptions', { method: 'POST' })).json()) as { fetched: number };
+      if (fetched) h.log({ event: 'subscriptions', orgId, fetched });
     } catch (e) {
-      h.log({ event: 'subscriptions-failed', orgId, error: String(e) });
+      h.log({ event: 'subscriptions-failed', orgId, ...safeError(e) });
     }
   }
 }

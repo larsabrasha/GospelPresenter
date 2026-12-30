@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
@@ -52,8 +54,10 @@ export interface AdapterOptions {
   deployBuild?: boolean;
   /** A built web app to serve beside the API (Node's `webRoot`, the Worker's static assets). */
   webRoot?: string;
-  /** Node only: where the server's log events go (none by default). */
+  /** Where the server's log events go (none by default); from workerd, a moment after they are written. */
   log?: (event: Record<string, unknown>) => void;
+  /** Workers only: every line workerd writes, the runtime's own about an error nothing caught among them. */
+  line?: (line: string) => void;
   /** Node only: a PowerPoint deck's renderer, as the desktop host gives one (apps/desktop/src/pptx.ts). */
   pptx?: PptxPages;
 }
@@ -158,6 +162,17 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       : {}),
     host: '127.0.0.1',
     port: 0,
+    ...(opts.log || opts.line
+      ? {
+          handleRuntimeStdio: (...streams: Readable[]) => {
+            for (const input of streams)
+              createInterface({ input }).on('line', (line) => {
+                opts.line?.(line);
+                if (line.startsWith('{')) opts.log?.(JSON.parse(line) as Record<string, unknown>);
+              });
+          },
+        }
+      : {}),
   });
   const url = (await mf.ready).toString().replace(/\/$/, '');
   const bucket = await mf.getR2Bucket('MEDIA');

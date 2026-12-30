@@ -7,12 +7,20 @@ describe('the path an error is logged with', () => {
   it.each([
     ['/cal/kyrkan-AbCdEfGh12345678.ics', '/cal/*'],
     ['/api/calendar/gpcal_0123456789012345678901234567890123456789abc.ics', '/api/calendar/*'],
-    ['/api/play/gppt_secret/3f2a9c', '/api/play/*/3f2a9c'],
+    ['/api/play/gppt_secret/3f2a9c', '/api/play/*/*'],
     ['/api/screen/scr_secret/state', '/api/screen/*/state'],
     ['/api/live/screens/token/tok_secret', '/api/live/screens/token/*'],
     ['/api/watch/ABC123/events', '/api/watch/*/events'],
-    ['/api/display/XYZ789/state', '/api/display/*/state'],
+    ['/api/display/XYZ789/exists', '/api/display/*/exists'],
+    ['/api/watch/sync/socket', '/api/watch/*/socket'],
   ])('masks the secret of %s', (path, masked) => {
+    expect(maskedPath(path)).toBe(masked);
+  });
+
+  it.each([
+    ['/api/users/user-1/logins/google/123', '/api/users/*/logins/google/*'],
+    ['/api/nowhere/markor@example.org', '/api/*/*'],
+  ])('masks every id and what is no address of the server in %s', (path, masked) => {
     expect(maskedPath(path)).toBe(masked);
   });
 

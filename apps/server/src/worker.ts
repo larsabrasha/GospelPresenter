@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
-import { LIVE_PING, LIVE_PONG, mediaKey, type LegacyUser, type Poke, type Role } from '@gp/core';
+import { LIVE_PING, LIVE_PONG, mediaKey, safeError, type LegacyUser, type Poke, type Role } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import { playRoutes } from './video-routes.ts';
 import { authenticate, authRoutes, credentials, isApiPath, SOCKET_PATHS, WS_PROTOCOL } from './auth/index.ts';
@@ -12,7 +12,8 @@ import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mc
 import { capBodies } from './body-cap.ts';
 import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
 import type { CalendarFeedTarget } from './global/calendar-feeds.ts';
-import { logServerErrors } from './server-error.ts';
+import { logServerErrors, serverError } from './server-error.ts';
+import { cappedLog, plainError } from './server-log.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
 import { answerCode, armLiveCheck, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
@@ -49,9 +50,12 @@ export class OrgDurableObject extends DurableObject<Env> {
   private liveSessionCheckMs: number;
   private fetchCalendar: WebFetch;
   private viewers: WorkerViewers;
+  /** The organisation, for the log: the object's name, null where the runtime does not tell it. */
+  private orgId: string | null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.orgId = ctx.id.name ?? null;
     // A live socket's ping, or an output's, is answered by the runtime: the object is not woken for it, so it can sleep.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LIVE_PING, LIVE_PONG));
     const poke = new PokeCoalescer((exclude, seq) => {
@@ -89,7 +93,7 @@ export class OrgDurableObject extends DurableObject<Env> {
       playTokens: new PlayTokens(d1Sql(env.DB)),
     });
     // The organisation's routes log what they throw too; the Worker's own are in `globals`.
-    logServerErrors(this.app, log);
+    logServerErrors(this.app, log, this.orgId);
     const media = env.MEDIA ? r2Storage(env.MEDIA as unknown as R2Like) : null;
     // A video's stream: the Worker checked the token in D1 and names its organisation (only it reaches this object).
     this.app.route(
@@ -142,7 +146,16 @@ export class OrgDurableObject extends DurableObject<Env> {
     });
   }
 
+  /** A request, and what nothing caught of it logged here: Cloudflare logs an error that leaves the object with its own text, so only its code does. */
   override async fetch(request: Request): Promise<Response> {
+    try {
+      return await this.answer(request);
+    } catch (e) {
+      log(serverError({ method: request.method, path: new URL(request.url).pathname }, e, this.orgId));
+      throw plainError(e);
+    }
+  }
+  private async answer(request: Request): Promise<Response> {
     if (isUpgrade(request)) {
       const url = new URL(request.url);
       // An output's socket: the Worker found its code (`x-code`), and the output's route opens it (worker-viewers.ts).
@@ -161,7 +174,7 @@ export class OrgDurableObject extends DurableObject<Env> {
           checkedAt: Date.now(),
         } satisfies LiveAttachment);
         const s = liveSocket(pair[1]);
-        void this.org.queue.run(() => this.live.opened(s));
+        void this.caught(() => this.org.queue.run(() => this.live.opened(s)));
         await this.arm();
       } else this.ctx.acceptWebSocket(pair[1], pokeTags(url.searchParams.get('clientId') ?? '', request.headers.get('x-user')!, request.headers.get('x-role')!, request.headers.get('x-role') === 'kiosk' ? await liveTokenHash(credentials(request).token) : null));
       // The client offered credentials as subprotocols too; the answer names only this one.
@@ -190,7 +203,18 @@ export class OrgDurableObject extends DurableObject<Env> {
     return this.app.fetch(request);
   }
 
-  override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+  /** What a socket's event starts, a failure logged and no more, as on Node: the socket goes on. */
+  private async caught(fn: () => Promise<unknown>) {
+    try {
+      await fn();
+    } catch (e) {
+      log({ event: 'socket-failed', orgId: this.orgId, ...safeError(e) });
+    }
+  }
+  override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    return this.caught(() => this.heard(ws, message));
+  }
+  private async heard(ws: WebSocket, message: string | ArrayBuffer) {
     const text = typeof message === 'string' ? message : new TextDecoder().decode(message);
     if (this.ctx.getTags(ws)[0] === 'viewer') return this.viewers.message(ws, text);
     if (this.ctx.getTags(ws)[0] !== 'live') return;
@@ -205,22 +229,24 @@ export class OrgDurableObject extends DurableObject<Env> {
       .then(() => this.viewers.sweep())
       .then(() => ((this.live.idleDue() ?? Infinity) <= Date.now() ? this.org.queue.run(() => this.live.checkIdle()) : undefined))
       .finally(() => this.arm())
-      .catch((e: unknown) => log({ event: 'alarm-failed', message: String(e) })); // logged, not retried: the next is set
+      .catch((e: unknown) => log({ event: 'alarm-failed', orgId: this.orgId, ...safeError(e) })); // logged, not retried: the next is set
   }
   private arm() {
     return armLiveCheck(this.ctx, this.liveSessionCheckMs, [this.viewers.due(), this.live.idleDue(), kioskPokeDue(this.ctx, this.liveSessionCheckMs)]);
   }
   override async webSocketClose(ws: WebSocket, code: number) {
     await this.gone(ws);
-    ws.close(answerCode(code), 'closing');
+    await this.caught(async () => ws.close(answerCode(code), 'closing'));
   }
   /** A socket that failed is gone as surely as one that closed: what it owned freezes, an output's viewer is let go. */
   override async webSocketError(ws: WebSocket) {
     await this.gone(ws);
   }
-  private async gone(ws: WebSocket) {
-    if (this.ctx.getTags(ws)[0] === 'viewer') this.viewers.closed(ws);
-    if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
+  private gone(ws: WebSocket) {
+    return this.caught(async () => {
+      if (this.ctx.getTags(ws)[0] === 'viewer') this.viewers.closed(ws);
+      if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws)));
+    });
   }
 }
 
@@ -228,7 +254,7 @@ export class OrgDurableObject extends DurableObject<Env> {
 const isUpgrade = (request: Request) => request.headers.get('upgrade')?.toLowerCase() === 'websocket';
 
 /** The server's events as JSON lines, kept in Workers Logs (docs/cloudflare.md, "Logs"). */
-const log = (e: Record<string, unknown>) => console.warn(JSON.stringify(e));
+const log = cappedLog((e) => console.warn(JSON.stringify(e)));
 
 /** The global tables and the auth routes, made once per isolate (and again if the migration failed). */
 let ready: Promise<{ accounts: Accounts; auth: Hono }> | undefined;
@@ -287,6 +313,8 @@ async function toOrg(c: Context<{ Bindings: Env }>, orgId: string, trusted: Reco
 const orgPaths = ['/api/sync/', '/api/bibles/', '/api/media/', '/api/live/', '/api/import/legacy', '/api/debug/dump', '/api/calendar-subscriptions/'];
 
 const worker = new Hono<{ Bindings: Env }>();
+// What nothing below caught, an organisation's object that failed among it: without this, Hono writes it with its text.
+logServerErrors(worker, log);
 
 // The phone app's calls, before everything else: a preflight carries no credentials (cors.ts).
 worker.use('/api/*', appCors());
@@ -427,4 +455,4 @@ async function hourlyRun(env: Env) {
   await hourly({ orgs, object: (id) => env.ORG.get(env.ORG.idFromName(id)), backupUsers: env.BACKUPS && env.MEDIA ? users : null, budget: Number(env.BACKUP_BUDGET ?? 15), log });
 }
 
-export default { fetch: worker.fetch, scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(hourlyRun(env)) } satisfies ExportedHandler<Env>;
+export default { fetch: worker.fetch, scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(hourlyRun(env).catch((e: unknown) => log({ event: 'hourly-failed', ...safeError(e) }))) } satisfies ExportedHandler<Env>;

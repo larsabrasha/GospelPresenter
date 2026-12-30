@@ -21,7 +21,8 @@ opened (path only), a press on a button, link, menu row, tab or option (its name
 it), an app command (a key or the menu bar), a change saved (the mutator's name, never its arguments), what went live,
 and an error nothing caught. The same step again in a row counts up (`times`) rather than taking another place, so a
 field saved as it is typed in is one step. Mouse moves and keystrokes are not steps. Nothing is kept on disk or sent
-until a report is.
+until a report is. An error's step has its own text, as the user sees it before sending; the server's log gets only
+its code and place (docs/cloudflare.md, "Logs").
 
 **What is never sent**: what is typed in a field (only presses count, and `data-private` hides a part of a page from
 them), a search, the session or device token, an invite's token (the fragment is never read), a setup or pairing

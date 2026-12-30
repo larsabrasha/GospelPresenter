@@ -4,6 +4,7 @@ import {
   fitWithin,
   IMAGE_VARIANTS,
   MEDIA_LIMITS,
+  MutationError,
   probeVideo,
   Sha256,
   VIDEO_LIMITS,
@@ -98,7 +99,7 @@ type VideoStill = Pick<VideoImport, 'duration' | 'width' | 'height' | 'stillType
  */
 async function videoStill(file: Blob): Promise<VideoStill> {
   const decoded = await decodedFrame(file, stillTime).catch((e: unknown) => {
-    reportClientError(new Error(`video frame not decoded: ${e instanceof Error ? e.message : String(e)}, ${Math.round(file.size / 1e6)} MB`));
+    reportClientError(new MutationError('video-frame-not-decoded', `video frame not decoded: ${e instanceof Error ? e.message : String(e)}`), { mb: Math.round(file.size / 1e6) });
     return null;
   });
   if (decoded) return encodeStill(decoded.frame, decoded.width, decoded.height, decoded.duration);
@@ -140,17 +141,20 @@ async function playedStill(file: Blob): Promise<VideoStill> {
   /** Whether it had to be played, muted, before it loaded (for the log). */
   let kicked = false;
   /**
-   * A refusal because this device could not decode the video, written to the server's log with why (which step, the
-   * MediaError, how far it loaded) and the file's size, never its name: the error text is the same for each.
+   * A refusal because this device could not decode the video, written to the server's log in numbers (the MediaError,
+   * how far it loaded, its size and length), never its name; which step it was stays in this page's own steps.
    */
   const refused = (step: string) => {
     const e = video.error;
-    reportClientError(
-      new Error(
-        `video not decoded at ${step}${kicked ? ' (played)' : ''}: error ${e ? `${e.code} ${e.message}` : 'none'}, readyState ${video.readyState}, networkState ${video.networkState}, ` +
-          `${video.videoWidth}x${video.videoHeight}, duration ${video.duration}, ${Math.round(file.size / 1e6)} MB, ${file.type || 'no type'}`,
-      ),
-    );
+    reportClientError(new MutationError('video-not-decoded', `video not decoded at ${step}${kicked ? ' (played)' : ''}: ${e?.message || 'no error'}`), {
+      mediaError: e?.code ?? 0,
+      readyState: video.readyState,
+      networkState: video.networkState,
+      width: video.videoWidth,
+      height: video.videoHeight,
+      seconds: Math.round(video.duration),
+      mb: Math.round(file.size / 1e6),
+    });
     return new VideoRefused('decode');
   };
   try {

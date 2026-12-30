@@ -1,7 +1,7 @@
 // Errors a signed-in client caught nothing for, written to the server's log beside its own events (docs/cloudflare.md,
 // "Logs"): on Cloudflare its Workers Logs, on Node stderr. Nothing is stored.
 import type { Hono } from 'hono';
-import { clientErrorReportSchema } from '@gp/core';
+import { clientErrorReportSchema, safeBrowser, safeReport } from '@gp/core';
 import { THROTTLE } from '../global/index.ts';
 import { body, fail, type AuthKit } from './kit.ts';
 
@@ -14,7 +14,8 @@ export function clientErrorRoutes(app: Hono, kit: AuthKit) {
       if (!report) return fail(c, 400, 'invalid-request');
       const locked = await accounts.throttle.count([`client-error:${caller.ctx.userId}`], THROTTLE.clientError);
       if (locked) return tooMany(locked);
-      log({ event: 'client-error', orgId: caller.orgId, userId: caller.ctx.userId, paired: caller.paired, userAgent: c.req.header('user-agent') ?? null, ...report });
+      // Cleaned here too: an older device sends the error's own text. Never which user, only their organisation.
+      log({ event: 'client-error', orgId: caller.orgId, paired: caller.paired, browser: safeBrowser(c.req.header('user-agent')), ...safeReport(report) });
       return c.json({ ok: true });
     }),
   );

@@ -29,6 +29,7 @@ import { authenticateMcp, mcpRoutes } from './mcp.ts';
 import { calendarFeedServeRoutes } from './calendar-feed.ts';
 import { capBodies } from './body-cap.ts';
 import { logServerErrors } from './server-error.ts';
+import { cappedLog, type Log } from './server-log.ts';
 import { LIVE_SESSION_CHECK_MS } from './live-session.ts';
 import { nodeSockets } from './node-sockets.ts';
 import { nodeViewerAccept } from './node-viewers.ts';
@@ -237,7 +238,7 @@ export interface NodeServerOptions {
    */
   trustedProxies?: string[];
   /** Where refused sign-ins are reported (JSON on stderr by default). */
-  log?: (event: Record<string, unknown>) => void;
+  log?: Log;
 }
 
 export interface RunningServer {
@@ -258,6 +259,7 @@ export interface RunningServer {
 export async function startNodeServer(opts: NodeServerOptions): Promise<RunningServer> {
   const driver = opts.driver ?? 'better-sqlite3';
   mkdirSync(opts.dataDir, { recursive: true });
+  const log = cappedLog(opts.log ?? ((e) => void process.stderr.write(JSON.stringify(e) + '\n')));
   const globalFile = openSqlite(join(opts.dataDir, 'global.sqlite'), driver);
   const globalSql = nodeGlobalSql(globalFile);
   await migrateGlobal(globalSql);
@@ -318,7 +320,6 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   // As counted (an IPv6 address's /64); the pairing guard alone asks the address itself, whether it is loopback.
   const clientAddress = (c: Context) => addressPrefix(peerAddress(c));
   const app = new Hono<{ Bindings: HttpBindings }>();
-  const log = opts.log ?? ((e: Record<string, unknown>) => void process.stderr.write(JSON.stringify(e) + '\n'));
   logServerErrors(app, log);
   // The phone app's calls, before any guard: a preflight carries no credentials (cors.ts).
   app.use('/api/*', appCors());

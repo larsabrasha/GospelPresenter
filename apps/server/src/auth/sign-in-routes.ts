@@ -2,12 +2,18 @@
 // system browser (which may also run a passkey), and the web handover.
 import type { Hono } from 'hono';
 import { deleteCookie, getCookie } from 'hono/cookie';
-import { ACCOUNT_LIMITS, googleBeginRequest, googleFinishRequest, hostWindowRequest, isCallbackScheme, setupRequest, type AuthError, type AuthState, type SetupResponse } from '@gp/core';
+import { ACCOUNT_LIMITS, googleBeginRequest, googleFinishRequest, hostWindowRequest, isCallbackScheme, safeError, setupRequest, type AuthError, type AuthState, type SetupResponse } from '@gp/core';
 import { constantTimeEqual, newSecret, sha256 } from '../crypto.ts';
 import { LOGIN_FLOW, PASSKEY_FLOW, THROTTLE } from '../global/index.ts';
 import { body, fail, FLOW_COOKIE, HANDOFF_COOKIE, type AuthKit } from './kit.ts';
 import { APP_CALLBACK_JS, callbackLink, escapeHtml, joinPage, page, passkeyPage, signInFailed } from './pages.ts';
 import { deviceOf } from './pairing-guard.ts';
+
+/** What Google may answer a sign-in with instead of a code (RFC 6749 4.1.2.1, OpenID Connect 3.1.2.6, and its own). */
+const OAUTH_ERRORS = [
+  'access_denied', 'invalid_request', 'unauthorized_client', 'unsupported_response_type', 'invalid_scope', 'server_error', 'temporarily_unavailable',
+  'interaction_required', 'login_required', 'account_selection_required', 'consent_required', 'admin_policy_enforced', 'disallowed_useragent', 'org_internal',
+];
 
 /** The answer "Gå med" carries: bound to the browser's flow cookie (never shown itself) and to the flow. */
 const joinProof = (browser: string, state: string) => sha256(`join:${browser}:${state}`);
@@ -174,12 +180,13 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
       return isApp ? signInFailed(c, error, true) : c.redirect(`/signin?error=${error}`, 302);
     };
     const code = c.req.query('code');
-    if (!code) return refused('google-failed', `provider: ${c.req.query('error') ?? 'no code'}`);
+    // Google's own word for it only when it is one of OAuth's: the address is the browser's, and may say anything.
+    if (!code) return refused('google-failed', `provider: ${c.req.query('error') === undefined ? 'no code' : (OAUTH_ERRORS.find((e) => e === c.req.query('error')) ?? 'other')}`);
     let idToken: string;
     try {
       idToken = await google.exchange(code, flow.verifier, google.redirectUri(c.req.url));
     } catch (e) {
-      return refused('google-failed', String(e));
+      return refused('google-failed', `exchange: ${safeError(e).code}`);
     }
     const identity = await google.verify(idToken, flow.nonce);
     if ('problem' in identity) return refused('google-failed', `id token: ${identity.problem}`);

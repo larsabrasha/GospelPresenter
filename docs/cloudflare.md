@@ -239,15 +239,45 @@ a calendar app fetches a feed every hour or so. Without the binding (Node, a con
 The binding counts per Cloudflare location and roughly, which is enough here. Tested in
 `apps/server/test/watch.test.ts` and `calendar-feeds.test.ts` (local workerd).
 
-**Logs (2026-11-04).** The Worker writes its events as JSON lines (`console.warn`; on Node, stderr): a refused
-sign-in (`passkey-refused`), an error a client caught nothing for (`client-error`), and since 2026-11-09 one the server
-caught nothing for (`server-error`, its method and path; `apps/server/src/server-error.ts`). The path's secret is
-written as `*` (`maskedPath`, since 2026-12-05): a calendar feed's file, a play token, a temporary screen's id, a
-screen token and an output's code. `[observability] enabled`
-in every wrangler config keeps them in Workers Logs, searchable in the dashboard under the Worker's Observability,
-or followed live with `wrangler tail --config wrangler.apptest.toml`. A client error is sent by the app itself
-(`apps/web/src/clientErrors.ts`) when the yellow "Ett oväntat fel har inträffat." bar shows or a page crashes:
-`POST /api/client-errors` with the message, the stack, the page's path (never its query or fragment) and the build's
-commit, cut to `CLIENT_ERROR_LIMITS`; the server adds the organisation, the user, whether the device is paired and the
-browser, and stores nothing. Only a signed-in device sends (the route asks for a session), each message once and at
-most five in a page's life. Tested in `apps/server/test/client-errors.test.ts` and `apps/web/test/clientErrors.test.ts`.
+**Logs (2026-11-04, made again 2026-12-30, issue 67).** The server writes its events as lines of JSON (`console.warn`;
+on Node, stderr), each with `event` and, where there is one, `orgId`, the organisation's random id.
+
+| `event` | When | Fields besides |
+| --- | --- | --- |
+| `server-error` | an error nothing caught on the server (`apps/server/src/server-error.ts`), an MCP call's too | `method`, `path`, for MCP `rpc`; `error`, `code`, `at` |
+| `client-error` | an error a client caught nothing for | `message`, `stack`, `where`, `version`, `numbers`, `paired`, `browser` |
+| `socket-failed`, `alarm-failed`, `hourly-failed`, `background-failed` | a socket's event, the organisation's timer, the hourly run or work after an answer failed | `error`, `code`, `at` |
+| `passkey-refused`, `google-refused` | a sign-in refused | `reason`, a code |
+| `mail-failed` | an e-mail that could not be sent | `error`, `code` (`mail-422`: Resend's status), `at` |
+| `bug-report` | someone sent a report (docs/bug-reports.md) | its id |
+| `backup`, `backup-made`, `backup-failed` | the nightly backup | counts; a failure's `error`, `code`, `at` |
+| `subscriptions`, `subscriptions-failed`, `subscription-unreadable` | the subscribed calendars' fetch | counts, the subscription's id; `error`, `code`, `at` |
+| `log-capped` | lines left out by the cap | `of`, `code`, `dropped` |
+
+*What an error says.* `error`, `code` and `at` come from `safeError` (`packages/core/src/safe-error.ts`): the error's
+name and a code, both picked from tables, and at most ten places as `file.js:line:column`. The error's own text is only
+looked at, never copied, since a text may quote what it was about. An error no table knows is `other`, with its place;
+one that comes often gets its own code in the table. The places are the built files'; `version` says which commit to
+build to read them.
+
+*What is never logged*: a name, an e-mail address, an IP address, a user's id, any content of an organisation, a
+token, a code or a secret address. A path keeps the words of the app's own addresses and has `*` for the rest
+(`maskedPath` on the server, `safePath` for a page), a browser is `Safari 27 iOS` (`safeBrowser`), a count is a number.
+`apps/server/test/log-privacy.test.ts` makes the events happen with made-up personal details everywhere and looks for
+them in the lines; `packages/architecture/test/logging.test.ts` refuses an error's text in a log line.
+
+*The cap* (`cappedLog`, `apps/server/src/server-log.ts`): ten lines of an event, code and organisation in ten minutes;
+the first line after that is followed by `log-capped` with how many were left out. It counts in the process's memory,
+and Cloudflare may run several, so the real cap is a few times higher.
+
+*Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
+the dashboard under the Worker's Observability. Cloudflare's own line for each request holds its whole address, so
+`[observability.logs] invocation_logs = false` turns it off. `wrangler tail` still shows each request's address and
+IP as it comes: read the kept logs to help someone, not `tail`.
+
+*A client's error* is sent by the app (`apps/web/src/clientErrors.ts`) when the yellow "Ett oväntat fel har inträffat."
+bar shows or a page crashes: `POST /api/client-errors` with the report already made of the same fixed words, and the
+build's commit, within `CLIENT_ERROR_LIMITS`. The server makes it safe once more (`safeReport`), since an older app
+sends the text as it is, and stores nothing. Only a signed-in device sends (the route asks for a session), each error
+once and at most five in a page's life. Tested in `apps/server/test/client-errors.test.ts` and
+`apps/web/test/clientErrors.test.ts`.

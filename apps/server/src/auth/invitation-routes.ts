@@ -1,7 +1,7 @@
 // Invitations (docs/accounts-and-roles.md): Användare → Bjud in, the list of those not yet accepted, withdrawing one,
 // and the users a 1.x import brings, who are invited rather than given accounts.
 import type { Hono } from 'hono';
-import { ACCOUNT_LIMITS, inviteRequest, legacyUsersSchema, type InvitationResponse } from '@gp/core';
+import { ACCOUNT_LIMITS, inviteRequest, legacyUsersSchema, safeError, type InvitationResponse } from '@gp/core';
 import type { LegacyUserOutcome } from '../global/legacy-users.ts';
 import { inviteLink, inviteMail } from '../mail.ts';
 import { body, fail, type AuthKit } from './kit.ts';
@@ -36,7 +36,7 @@ export function invitationRoutes(app: Hono, kit: AuthKit) {
       try {
         await mail.mailer.send(inviteMail('invite', { to: a.email, name: '', orgName: me?.orgName ?? '', link: inviteLink(mail.appUrl, r.token) }, a.language));
       } catch (e) {
-        log({ event: 'mail-failed', reason: String(e) });
+        log({ event: 'mail-failed', orgId: caller.orgId, ...safeError(e) });
         await accounts.invitations.remove(caller.orgId, r.id);
         return fail(c, 503, 'mail-failed');
       }

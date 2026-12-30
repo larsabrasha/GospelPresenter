@@ -63,8 +63,8 @@ describe('ID token', () => {
 
   it('the token endpoint refuses a wrong PKCE verifier and a code used twice', async () => {
     const c = await code('n4', verifier);
-    await expect(oidc.exchange(c, 'w'.repeat(43), REDIRECT)).rejects.toThrow(/400/);
-    await expect(oidc.exchange(c, verifier, REDIRECT)).rejects.toThrow(/400/); // the fake, like Google, burns the code
+    await expect(oidc.exchange(c, 'w'.repeat(43), REDIRECT)).rejects.toMatchObject({ code: 'token-400' });
+    await expect(oidc.exchange(c, verifier, REDIRECT)).rejects.toMatchObject({ code: 'token-400' }); // the fake, like Google, burns the code
   });
 
   it('the authorization request asks for PKCE S256, a nonce, state and select_account (spec 01)', async () => {

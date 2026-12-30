@@ -1,15 +1,21 @@
 // An error a client caught nothing for, sent to the server's log (docs/cloudflare.md, "Logs"), on every adapter.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ClientErrorReport } from '@gp/core';
-import { api, setRole, startAdapter, tokenOf, type AdapterName, type Harness } from './harness.ts';
+import { api, setRole, startAdapter, tokenOf, waitFor, type AdapterName, type Harness } from './harness.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',') as AdapterName[];
 
-const report: ClientErrorReport = { message: "TypeError: Cannot read properties of undefined (reading 'id')", stack: 'at Presentations (Presentations.tsx:12:3)', where: '/', version: 'f88d45a' };
+const report: ClientErrorReport = { message: 'TypeError: null-property', stack: 'Presentations.tsx:12:3', where: '/presentations/*', version: 'f88d45a' };
+const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1';
 
 describe.each(adapters)('%s adapter: client errors', (adapterName) => {
   let h: Harness;
   const logged: Record<string, unknown>[] = [];
+  /** The event `match` finds, once it is written: workerd's lines come a moment after the answer. */
+  const event = async (match: (e: Record<string, unknown>) => boolean) => {
+    await waitFor(async () => logged.some(match), 5000);
+    return logged.find(match);
+  };
 
   beforeAll(async () => {
     h = await startAdapter(adapterName, { log: (e) => logged.push(e) });
@@ -26,10 +32,18 @@ describe.each(adapters)('%s adapter: client errors', (adapterName) => {
     expect(r.status).toBe(200);
   });
 
-  it.runIf(adapterName !== 'workers')('writes the report to the log with who sent it', async () => {
-    await api(h, 'POST', '/api/client-errors', { user: 'alice', org: 'org-1', body: report });
+  it('writes the report to the log with the organisation and the browser, never who sent it', async () => {
+    const where = '/admin/songs/*';
 
-    expect(logged.at(-1)).toMatchObject({ event: 'client-error', orgId: 'org-1', userId: 'alice', ...report });
+    await api(h, 'POST', '/api/client-errors', { user: 'alice', org: 'org-1', body: { ...report, where }, headers: { 'user-agent': SAFARI } });
+
+    expect(await event((e) => e.where === where)).toEqual({ event: 'client-error', orgId: 'org-1', paired: false, browser: 'Safari 27 iOS', ...report, where });
+  });
+
+  it('takes a report with fields it does not know, as a newer client sends', async () => {
+    const r = await api(h, 'POST', '/api/client-errors', { user: 'alice', org: 'org-1', body: { ...report, something: 'new', numbers: { mb: 3, more: 'new' } } });
+
+    expect(r.status).toBe(200);
   });
 
   it('refuses a report from no session', async () => {
@@ -51,22 +65,11 @@ describe.each(adapters)('%s adapter: client errors', (adapterName) => {
 
     expect(r.status).toBe(400);
   });
-});
 
-describe.each(adapters.filter((a) => a !== 'workers'))('%s adapter: an error nothing caught on the server', (adapterName) => {
-  let h: Harness;
-  const logged: Record<string, unknown>[] = [];
-  beforeAll(async () => {
-    h = await startAdapter(adapterName, { log: (e) => logged.push(e) });
-    await setRole(h, 'alice', 'org-1', 'user');
-  }, 60_000);
-  afterAll(async () => {
-    await h?.close();
-  });
-
-  it('is written to the log with where it happened, and answered as an error of the server', async () => {
+  it('writes an error nothing caught on the server with where it happened, and answers it as an error of the server', async () => {
     const r = await fetch(`${h.url}/api/sync/push`, { method: 'POST', headers: { authorization: `Bearer ${tokenOf(h, 'org-1', 'alice')}`, 'content-type': 'application/json' }, body: '{not json' });
 
-    expect([r.status, logged.find((e) => e.event === 'server-error')]).toMatchObject([500, { event: 'server-error', method: 'POST', path: '/api/sync/push' }]);
+    expect([r.status, await r.json()]).toEqual([500, { error: 'internal' }]);
+    expect(await event((e) => e.event === 'server-error')).toMatchObject({ method: 'POST', path: '/api/sync/push', error: 'SyntaxError', code: 'invalid-json' });
   });
 });

@@ -1,10 +1,11 @@
 import { Hono, type Context } from 'hono';
-import { can, dueSubscriptions, MutationError, readSubscription, storeSubscriptionFetch, subscriptionDay, type SubscriptionDue, type SubscriptionError, type SubscriptionRead } from '@gp/core';
+import { can, dueSubscriptions, MutationError, readSubscription, safeError, storeSubscriptionFetch, subscriptionDay, type SubscriptionDue, type SubscriptionError, type SubscriptionRead } from '@gp/core';
 import { currentSeq } from '@gp/sync/server';
 import type { Org } from './app.ts';
 import type { Caller } from './auth/index.ts';
 import { fetchCalendarText } from './calendar-import.ts';
 import type { WebFetch } from './picture-fetch.ts';
+import type { Log } from './server-log.ts';
 
 // Subscribed calendars (docs/calendars.md, "Subscriptions"; Lars, 2026-12-13): the server fetches each once a day for
 // every device of the church, so no device asks the other site itself (Google's holidays, a school's terms). Looked for
@@ -13,9 +14,6 @@ import type { WebFetch } from './picture-fetch.ts';
 // network, 20 s), but at most 1 MB (Google's Swedish holidays are 130 kB), outside the organisation's queue; what it
 // gave is written inside it, in one transaction. Reading the calendar is work on the thread, not waiting: the queue is
 // free meanwhile, but the thread is not, and the 1 MB keeps that short (a year of repeats, at most 2000 events).
-
-/** The server's log: what could not be read, for whoever looks into a subscription that fails. */
-type Log = (e: Record<string, unknown>) => void;
 
 /** The most a subscribed calendar may be, fetched. */
 const MAX_BYTES = 1024 * 1024;
@@ -38,7 +36,7 @@ export async function fetchedAndRead(get: WebFetch, due: SubscriptionDue, day: {
   try {
     return read(text, day);
   } catch (e) {
-    log({ event: 'subscription-unreadable', subscriptionId: due.id, error: String(e) });
+    log({ event: 'subscription-unreadable', subscriptionId: due.id, ...safeError(e) });
     return { error: 'unreadable' };
   }
 }
@@ -92,13 +90,13 @@ export function refreshEveryHour(orgIds: () => Promise<string[]>, openOrg: (id: 
     try {
       ids = await orgIds();
     } catch (e) {
-      return log({ event: 'subscriptions-failed', error: String(e) });
+      return log({ event: 'subscriptions-failed', ...safeError(e) });
     }
     for (const id of ids)
       try {
         await refreshSubscriptions(openOrg(id), get, Date.now(), log);
       } catch (e) {
-        log({ event: 'subscriptions-failed', orgId: id, error: String(e) });
+        log({ event: 'subscriptions-failed', orgId: id, ...safeError(e) });
       }
   };
   const refreshAll = () => (refreshing ??= once().finally(() => (refreshing = null)));

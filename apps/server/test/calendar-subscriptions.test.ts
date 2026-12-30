@@ -146,6 +146,6 @@ describe('a subscription fetch, read', () => {
 
     await fetchedAndRead(answering, due, day, (e) => logged.push(e), broken);
 
-    expect(logged).toEqual([{ event: 'subscription-unreadable', subscriptionId: 's1', error: 'TypeError: a fault' }]);
+    expect(logged).toEqual([{ event: 'subscription-unreadable', subscriptionId: 's1', error: 'TypeError', code: 'other', at: expect.any(Array) as string[] }]);
   });
 });

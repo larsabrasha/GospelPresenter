@@ -52,6 +52,13 @@ migrate on their first request after an update. A version that changed a schema 
 refuses a database newer than itself (docs/cloudflare.md, "Deploys and restores"). So update on a weekday, never
 between Saturday evening and Sunday's service.
 
+## The log
+
+`docker compose logs app` shows what the server writes: how it started, the setup token until setup is done, and a line
+of JSON for each thing that went wrong, on the server or in a signed-in device. The lines hold codes, counts and random
+ids, never names, addresses, songs or codes to a screen (docs/cloudflare.md, "Logs", lists them). They stay on your
+server: nothing is sent to anyone else.
+
 ## Backups
 
 All a church has is in the volume `data`: a SQLite file per organisation, a global one, and the files (pictures,
