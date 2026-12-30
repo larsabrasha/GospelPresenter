@@ -153,9 +153,11 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   shows its name. **When the server starts again** the bindings are in its database but who is connected is not, so
   the screens bound then are awaited (`OutputViewers`, `ownerBack`; issue 71, 2026-12-30): they count as online, and
   the 15 s start only once their session's owner has reported. Either may be back first: the TV gets its slide as it
-  connects, and one the owner switched off meanwhile is missing from its report and let go. (Not one that was itself
-  away longer than the 15 s while its owner was without the server, restart or not: back again, it is taken for one
-  whose owner has not heard yet, and is switched on though it was switched off meanwhile.) Not from the start: the
+  connects, and one the owner switched off meanwhile is missing from its report and let go. (The
+  exception, with or without a restart, is a screen whose page the running server itself saw close, and stay away for
+  the 15 s before the owner that was without the server reported again: back within the 5 minutes, it is taken for one
+  whose owner has not heard yet, and is switched on though it was switched off meanwhile. One still awaited since the
+  restart is no such screen.) Not from the start: the
   clock would run out before an owner that waits 30 s between its tries (LIVE-R51), and a timer in every woken
   organisation's object keeps it awake. Until its owner is back, such a screen shows Online also when it is off. An
   object that wakes from hibernation puts its open screens back from their sockets, and awaits none of those. A

@@ -522,9 +522,11 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   After the server started again, a saved screen that showed a session is not taken for offline because it has not
   connected yet: it stays bound and listed as online, and its 15 s count from the first report of the session's
   owner. A screen that report does not list, switched off meanwhile, is unbound at once and does not come back (new
-  in the rewrite, issue 71, 2026-12-30). Except one that was itself away longer than the 15 s while its owner was
-  without the server, restart or not: it is bound again as above, also when the owner switched it off meanwhile,
-  since the server cannot tell that from an owner that has not heard yet.
+  in the rewrite, issue 71, 2026-12-30). The exception, with or without a
+  restart: a screen whose page the running server itself saw close, and stay away for the 15 s before the owner that
+  was without the server reported again, is bound again as above when it is back within the 5 minutes, also when the
+  owner switched it off meanwhile, since the server cannot tell that from an owner that has not heard yet. One not
+  heard from since the restart is no such screen.
   `RemoteDisplayState.cs:169-182`, `:205-219`, `:233-241`; `Display.razor:241-245`
 - **LIVE-R25** When a session stops (any cause) the operator host closes all its live windows (also
   ones it did not open, via a session-wide close message) and Presentation-API connections, without
