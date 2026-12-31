@@ -174,6 +174,7 @@ export class OrgDurableObject extends DurableObject<Env> {
           owns: [],
           tokenHash: await liveTokenHash(credentials(request).token),
           checkedAt: Date.now(),
+          closed: false,
         } satisfies LiveAttachment);
         const s = liveSocket(pair[1]);
         void this.caught(() => this.org.queue.run(() => this.live.opened(s)));

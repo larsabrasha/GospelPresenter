@@ -15,27 +15,46 @@ export interface LiveAttachment {
   userId: string;
   role: Role;
   owns: string[];
-  /** The hash of the session token it was let in with (live-session.ts), never the token. */
-  tokenHash: string | null;
+  /** The hash of the session token it was let in with (live-session.ts), never the token; none once the server closed it. */
+  tokenHash?: string | null;
   checkedAt: number;
-  /** The server closed it (`endLive`). */
-  closed?: true;
+  /** Whether the server closed it (`endLive`): there from the start, so the mark takes no more room. */
+  closed: boolean;
 }
 
 const attachment = (ws: WebSocket) => ws.deserializeAttachment() as LiveAttachment;
 
 /**
- * Closes a live socket from the server's side, marked first, so that nothing more is taken on it (`isEnded`). The mark
- * is on the socket, so it holds through hibernation. It is the server's close alone: what a window sent just before it
- * closed itself is still taken.
+ * Saves `kept` on `ws` if the runtime takes it (it throws on more than 16 kB): never in the way of what its caller does
+ * next, a check or a close. What a client can have saved is bounded (`OWNED_MAX`, live-hub.ts), so it fits.
  */
-export function endLive(ws: WebSocket, code: number, reason: string): void {
-  ws.serializeAttachment({ ...attachment(ws), closed: true } satisfies LiveAttachment);
+function keep(ws: WebSocket, kept: object): void {
+  try {
+    ws.serializeAttachment(kept);
+  } catch {
+    // Its caller goes on without it.
+  }
+}
+
+/** Closes `ws` from the server's side with `kept`, which says so, saved on it first; it is closed also when that fails. */
+export function closeWith(ws: WebSocket, kept: { closed: true }, code: number, reason: string): void {
+  keep(ws, kept);
   ws.close(code, reason);
 }
 
+/**
+ * Closes a live socket from the server's side, marked first, so that nothing more is taken on it (`isEnded`). The mark
+ * is on the socket, so it holds through hibernation. It is the server's close alone: what a window sent just before it
+ * closed itself is still taken. Its session goes as the mark comes: a closed socket is not checked again, and one let in
+ * before the mark had its place has room for it.
+ */
+export function endLive(ws: WebSocket, code: number, reason: string): void {
+  const kept: LiveAttachment & { closed: true } = { ...attachment(ws), tokenHash: undefined, closed: true };
+  closeWith(ws, kept, code, reason);
+}
+
 /** Whether the server has closed the live socket `ws`: the runtime hands over what comes until the other end answers. */
-export const isEnded = (ws: WebSocket) => attachment(ws).closed === true;
+export const isEnded = (ws: WebSocket) => attachment(ws).closed;
 
 /**
  * The code a closing socket is answered with: its own, but for those no endpoint may send (1005 no status, 1006 gone
@@ -72,9 +91,9 @@ export type Gone = (ws: WebSocket, code: number) => Promise<void>;
  */
 export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number, gone: Gone, force = false): Promise<void> {
   const a = attachment(ws);
-  // A socket let in before sockets kept their session has none to check: it goes on until it reconnects.
+  // One the server closed has none to check, nor one let in before sockets kept their session: that goes on until it reconnects.
   if (a.tokenHash === undefined || (!force && !recheckDue(a.checkedAt, ms))) return;
-  ws.serializeAttachment({ ...a, checkedAt: Date.now() } satisfies LiveAttachment);
+  keep(ws, { ...a, checkedAt: Date.now() } satisfies LiveAttachment);
   let told: Promise<void> | undefined;
   await endIfGone(accounts, a.tokenHash, a, (code, reason) => {
     endLive(ws, code, reason);

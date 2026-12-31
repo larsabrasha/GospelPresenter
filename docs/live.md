@@ -268,8 +268,9 @@ object's alarm in the Worker for a socket that sends nothing or only pings, whic
 without waking the object. Signing out, removing a member and changing their role check that user's live sockets at
 once. A session that no longer holds closes the socket with 4401 (`session-ended`), and the page's reconnect is
 refused. The server takes nothing more on a socket it has closed, also before the other end has answered the close,
-and what that socket owned freezes at once (LIVE-R50), as when a window closes. On Node a message over three times
-`LIVE_MESSAGE_MAX` closes the socket (1009) before it is read whole.
+and what that socket owned freezes at once (LIVE-R50), as when a window closes. A socket owns at most 16 sessions
+(a window has one), so what the Worker saves on it always fits, and it is closed also if saving fails. On Node a
+message over three times `LIVE_MESSAGE_MAX` closes the socket (1009) before it is read whole.
 
 **In the app.** An admin sets the policy under Församlingen (`/admin/settings`, "Fjärrstyrning av
 presentationer"). On the live page, "Tillåt fjärrstyrning" (it stays on for the window, LIVE-R39) has a QR code

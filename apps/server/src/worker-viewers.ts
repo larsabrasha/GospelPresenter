@@ -3,6 +3,7 @@ import { STREAM_SILENT_MS } from '@gp/core';
 import type { SerialQueue } from '@gp/sync/server';
 import type { LiveHub } from './live-hub.ts';
 import { viewerSocket, type ViewerAccept, type ViewerEvents, type ViewerInfo, type ViewerSocketLike } from './viewer-socket.ts';
+import { closeWith } from './worker-live.ts';
 
 // Outputs' sockets in an organisation's Durable Object (LIVE-R35): hibernatable, so the object sleeps between slides
 // and is not billed while a TV waits. Who each socket is lives on it (ViewerInfo). The hub's list of viewers is in
@@ -27,10 +28,7 @@ const infoOf = (ws: WebSocket) => ws.deserializeAttachment() as ViewerInfo & { c
 const isKept = (ws: WebSocket) => !infoOf(ws).closed;
 const sockOf = (ws: WebSocket): ViewerSocketLike => ({
   send: (text) => ws.send(text),
-  close: () => {
-    ws.serializeAttachment({ ...infoOf(ws), closed: true });
-    ws.close(1000, 'closing');
-  },
+  close: () => closeWith(ws, { ...infoOf(ws), closed: true }, 1000, 'closing'),
 });
 
 export class WorkerViewers {
