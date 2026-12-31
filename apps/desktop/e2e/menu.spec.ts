@@ -14,8 +14,7 @@ async function choose(app: Desktop['app'], id: string) {
   await app.evaluate(({ Menu }, menuId) => Menu.getApplicationMenu()?.getMenuItemById(menuId)?.click(), id);
 }
 
-test('the menu bar steps through the slides and blacks the output as the keys do, and opens Inställningar', async () => {
-  test.skip(process.platform === 'linux', 'Inställningar… is only in the Mac menu (src/menu.ts)');
+test('the menu bar steps through the slides and blacks the output as the keys do', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
@@ -37,7 +36,14 @@ test('the menu bar steps through the slides and blacks the output as the keys do
   await expect(output.getByTestId('slide-text')).toHaveText('A ett');
   await choose(host.app, 'black');
   await expect(output.getByTestId('slide-text')).toHaveCount(0);
+});
+
+test('Inställningar… in the Mac’s menu opens the dialog', async () => {
+  test.skip(process.platform !== 'darwin', 'Inställningar… is only in the Mac menu, src/menu.ts (#107)');
+  host = await launch();
+  await setUpHost(host);
 
   await choose(host.app, 'settings');
-  await expect(adminDialog(page)).toBeVisible();
+
+  await expect(adminDialog(host.page)).toBeVisible();
 });

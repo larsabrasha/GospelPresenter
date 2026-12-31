@@ -3,6 +3,8 @@ name: End-to-end tests
 # The e2e suite (apps/desktop/e2e) on every pull request that changes the app (AGENTS.md, "Which e2e specs"), split by
 # Playwright over ten machines at once, whole files each; not the specs that measure time (playwright.config.ts). On
 # Linux, with xvfb as the screen. No secrets, and only a read token: the tests play Google and the cloud themselves.
+# They are not free of the internet: demo.spec.ts builds the demo, which first fetches its two Bibles from their own
+# sites (apps/web/scripts/demo-bibles.mjs), so it can fail with nothing wrong in the change (#105).
 
 on:
   pull_request:
@@ -69,7 +71,9 @@ jobs:
           pnpm --filter @gp/desktop exec playwright test
           --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       # Only failed tries leave files here (playwright.config.ts), also those of a test that then passed: nothing failed,
-      # nothing uploaded. The tests' own made-up churches are all there is in them.
+      # nothing uploaded. They hold what the test saw: its made-up church, error texts, the test's source and paths on
+      # the machine, and whatever a page outside answered, if the test reached one. Anyone signed in to GitHub can
+      # download them, so nothing real may be put into a test.
       - name: Upload traces and screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

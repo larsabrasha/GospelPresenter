@@ -370,7 +370,7 @@ test('Markera alla under Lokaler unticks every room, so one ticked then shows al
 });
 
 test('the filters wrap on a narrow computer, so Rensa after them is whole', async () => {
-  test.skip(process.platform === 'linux', 'the 720 px column is wider than the window from 640 to 719 px; with narrower letters than a Mac’s, Rensa fits in it, past the window’s edge');
+  test.skip(process.platform === 'linux', 'the 720 px column is wider than the window from 640 to 719 px; with narrower letters than a Mac’s, Rensa fits in it, past the window’s edge (#104)');
   // Arrange: Lista, with Datum, a room's long name in the chip, and Rensa after it.
   host = await launch();
   const page = host.page;

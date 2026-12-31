@@ -55,9 +55,9 @@ timing specs go flaky under load).
 - A test that failed there is written on the run's page; its trace and screenshots are the run's artifacts
   `e2e-failures-…`, kept for 7 days (`pnpm --filter @gp/desktop exec playwright show-trace <trace.zip>`). GitHub tries a
   failed test once more: one that then passes leaves the run green, but is written there all the same and counted as
-  "flaky". It gets an issue of its own.
+  "flaky".
 - GitHub runs on Linux, with Electron's sandbox off (Playwright's default there), so what is particular to a Mac is
-  tried only locally, and so are the few tests skipped there: `grep -rn "=== 'linux'" apps/desktop/e2e` lists them.
+  tried only locally, and so are the few tests skipped there: `grep -rn "skip(process.platform" apps/desktop/e2e` lists them.
 - The answer says which specs ran, and which were left out.
 
 ## UI rules
