@@ -8,6 +8,7 @@ const items = ['I1', 'I2', 'I3', 'I4', 'I5'];
 const presentations = ['P', 'Q'];
 const songs = ['S1', 'S2', 'S3', 'S4'];
 const parts = ['SP1', 'SP2', 'SP3', 'SP4'];
+const langs = ['uk', 'am'];
 const events = ['E1', 'E2'];
 const fields = ['F1', 'F2', 'F3'];
 
@@ -45,6 +46,13 @@ const edit: fc.Arbitrary<Edit> = fc.oneof(
   fc.record({ id: pick(parts), content: text }).map((args) => ({ name: 'updateSongPart' as const, args })),
   fc.record({ id: pick(parts) }).map((args) => ({ name: 'removeSongPart' as const, args })),
   fc.record({ id: pick(parts), toIndex: fc.nat(3) }).map((args) => ({ name: 'moveSongPart' as const, args })),
+  fc.record({ partId: pick(parts), lang: pick(langs), content: text, sourceText: text }).map((args) => ({ name: 'setPartTranslation' as const, args })),
+  fc.record({ partId: pick(parts), lang: pick(langs), sourceText: text }).map((args) => ({ name: 'confirmPartTranslation' as const, args })),
+  fc
+    .record({ songId: pick(songs), lang: pick(langs), parts: fc.array(fc.record({ partId: pick(parts), content: text, sourceText: text }), { minLength: 1, maxLength: 3 }) })
+    .map((args) => ({ name: 'pasteTranslation' as const, args })),
+  fc.record({ lang: pick(langs) }).map((args) => ({ name: 'addTranslationLanguage' as const, args })),
+  fc.record({ lang: pick(langs) }).map((args) => ({ name: 'removeTranslationLanguage' as const, args })),
   fc.record({ text: fc.constantFrom('Jul', 'jul', 'Påsk'), color: fc.constantFrom('#ff0000', '#00ff00') }).map((args) => ({ name: 'createLabel' as const, args })),
   fc.record({ id: pick(events), title: text, date: fc.constantFrom('2026-12-20', '2026-12-24'), at }).map((args) => ({ name: 'createEvent' as const, args })),
   fc.record({ id: pick(events), title: text, at }).map((args) => ({ name: 'updateEvent' as const, args })),

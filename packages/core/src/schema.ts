@@ -1,9 +1,9 @@
 import { blob, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { calendars, calendarSubscriptions, eventFields, eventRooms, events, eventVersions, rooms, subscribedEvents } from './schema-events.ts';
-import { labels, songArrangements, songMaterials, songParts, songs, songVersions } from './schema-songs.ts';
+import { labels, songArrangements, songMaterials, songPartTranslations, songParts, songs, songVersions } from './schema-songs.ts';
 
 export { calendars, calendarSubscriptions, eventFields, eventRooms, events, eventVersions, rooms, subscribedEvents };
-export { labels, songArrangements, songMaterials, songParts, songs, songVersions };
+export { labels, songArrangements, songMaterials, songPartTranslations, songParts, songs, songVersions };
 
 // An organisation's synced tables (spec 02 and 03, milestone 1 subset). Every
 // synced table has a single text primary key `id`, so the change log and the
@@ -345,6 +345,7 @@ export const schema = {
   labels,
   songs,
   songParts,
+  songPartTranslations,
   songArrangements,
   songVersions,
   songMaterials,
@@ -377,11 +378,12 @@ export const schema = {
 };
 
 /** Synced tables in parent-before-child order. */
-export const syncedTables = [labels, songs, songParts, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, themes, calendars, events, eventFields, rooms, eventRooms, eventVersions, presentationVersions, calendarSubscriptions, subscribedEvents];
+export const syncedTables = [labels, songs, songParts, songPartTranslations, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, themes, calendars, events, eventFields, rooms, eventRooms, eventVersions, presentationVersions, calendarSubscriptions, subscribedEvents];
 
 export type Label = typeof labels.$inferSelect;
 export type Song = typeof songs.$inferSelect;
 export type SongPart = typeof songParts.$inferSelect;
+export type SongPartTranslation = typeof songPartTranslations.$inferSelect;
 export type SongArrangement = typeof songArrangements.$inferSelect;
 export type SongVersion = typeof songVersions.$inferSelect;
 export type SongMaterial = typeof songMaterials.$inferSelect;

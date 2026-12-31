@@ -38,6 +38,25 @@ export const songParts = sqliteTable('song_parts', {
 });
 
 /**
+ * A part's text in another language (spec 02 "Translation"), its id `{part_id}:{lang}` (`translationId`), so two devices
+ * that write the same one meet in one row. `sourceText` is the part's text it was made from: where the part's text is
+ * another now, the translation is to be looked over (`translationState`). Never blank: a blank one is no row.
+ */
+export const songPartTranslations = sqliteTable('song_part_translations', {
+  id: text('id').primaryKey(),
+  songId: text('song_id')
+    .notNull()
+    .references(() => songs.id),
+  partId: text('part_id')
+    .notNull()
+    .references(() => songParts.id),
+  /** One of LANGUAGES' codes (translations.ts). */
+  lang: text('lang').notNull(),
+  content: text('content').notNull(),
+  sourceText: text('source_text').notNull(),
+});
+
+/**
  * A named order of a song's parts (spec 02 "Arrangement"). `partIds` is a JSON
  * array of part ids; a part may appear several times. `sort` orders a song's
  * arrangements, so "the first arrangement" (the default) is the same on every

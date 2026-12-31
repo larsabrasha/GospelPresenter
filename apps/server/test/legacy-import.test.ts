@@ -2,7 +2,7 @@
 // has, and its users brought along, on each server adapter.
 import { describe, expect, it } from 'vitest';
 import { CLASSIC, DISPLAY_CODE, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
-import { api, setRole } from './harness.ts';
+import { api, serverDump, setRole } from './harness.ts';
 import { put, webp } from './media-fixtures.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
 
@@ -91,6 +91,52 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
     expect([again.status, (await fx.server()).tables.presentation_items]).toEqual([200, []]);
   });
 
+  describe("the songs' translations", () => {
+    const uk = { id: 'p-1:uk', song_id: 'song-1', part_id: 'p-1', lang: 'uk', content: 'Розправ свої крила', source_text: 'Bred dina vida vingar' };
+    const zip = rows({ labels: [label], songs: [song], song_parts: [part], song_part_translations: [uk], org_settings: [{ id: 'songLanguage', value: 'sv' }, { id: 'translationLanguages', value: '["uk"]' }] });
+
+    it('are as they were, with the languages, in an organisation that imports what another exports', async () => {
+      await send(zip);
+      const { tables } = await fx.server();
+      const other = `org-${crypto.randomUUID()}`;
+      await setRole(fx.h, 'alice', other, 'admin');
+
+      const r = await api(fx.h, 'POST', '/api/import/legacy', { user: 'alice', org: other, body: tables });
+
+      const there = (await serverDump(fx.h, other, 'alice')).tables;
+      expect([r.status, there.song_part_translations, there.org_settings]).toEqual([200, [uk], [{ id: 'songLanguage', value: 'sv' }, { id: 'translationLanguages', value: '["uk"]' }]]);
+    });
+
+    it('of a part removed here since an earlier import, translated since, stay out, and the rest of the zip comes in', async () => {
+      await send({ ...zip, song_part_translations: [] });
+      await fx.alice.client.sync();
+      await fx.alice.client.mutate('removeSongPart', { id: part.id });
+      await fx.alice.client.sync();
+
+      const again = await send({ ...zip, songs: [song, { ...song, id: 'song-2' }] });
+
+      const { tables } = await fx.server();
+      expect([again.status, tables.song_part_translations, tables.songs.map((s) => s.id)]).toEqual([200, [], ['song-1', 'song-2']]);
+    });
+
+    it('keep the text they have here when the zip is imported again', async () => {
+      await send(zip);
+      await fx.alice.client.sync();
+      await fx.alice.client.mutate('setPartTranslation', { partId: part.id, lang: 'uk', content: 'Ändrad här', sourceText: part.content });
+      await fx.alice.client.sync();
+
+      await send(zip);
+
+      expect((await fx.server()).tables.song_part_translations.map((t) => t.content)).toEqual(['Ändrad här']);
+    });
+
+    it('are refused, and named, in a language there is not', async () => {
+      const r = await send({ ...zip, song_part_translations: [{ ...uk, id: 'p-1:xx', lang: 'xx' }] });
+
+      expect(r).toEqual({ status: 400, body: { error: 'invalid-rows', detail: 'song_part_translations p-1:xx: a translation that does not read' } });
+    });
+  });
+
   it('refuses a picture whose blobs were not uploaded', async () => {
     const image = { id: 'img', file_name: 'a.webp', content_type: 'image/webp', full_hash: 'a'.repeat(64), thumb_hash: 'b'.repeat(64), width: 10, height: 10, created_at: 1, deleted_at: null, ...UNEDITED };
 
@@ -161,6 +207,8 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
       { id: 'defaultThemeId', value: 'no-such-theme' },
       { id: 'ccliCollection', value: 'maybe' },
       { id: 'remoteControl', value: 'sometimes' },
+      { id: 'songLanguage', value: 'xx' },
+      { id: 'translationLanguages', value: '["uk","uk"]' },
     ];
 
     await send(rows({ org_settings: settings }));

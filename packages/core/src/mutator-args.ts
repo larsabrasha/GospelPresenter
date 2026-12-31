@@ -10,6 +10,7 @@ import type { ThemeDefinition } from './themes.ts';
 /** Each mutator's version, which a push carries. The server takes from this version up: none has a second yet. */
 export const MUTATOR_VERSIONS = {
   createSong: 1, publishSong: 1, updateSong: 1, trashSong: 1, restoreSong: 1, purgeSong: 1, addSongPart: 1, importSongs: 1, restoreSongVersion: 1,
+  setPartTranslation: 1, confirmPartTranslation: 1, pasteTranslation: 1, setSongLanguage: 1, addTranslationLanguage: 1, removeTranslationLanguage: 1,
   addSongFile: 1, addSongLink: 1, renameSongMaterial: 1, removeSongMaterial: 1, setCcliCollection: 1, recordCcliUse: 1, setCcliReported: 1,
   createLabel: 1, updateLabel: 1, deleteLabel: 1, moveLabel: 1, updateSongPart: 1, removeSongPart: 1, moveSongPart: 1,
   createArrangement: 1, updateArrangement: 1, removeArrangement: 1, appendArrangementPart: 1, removeArrangementPart: 1, moveArrangementPart: 1,
@@ -68,6 +69,12 @@ interface AllMutatorArgs {
   addSongPart: { id: string; songId: string; labelText: string | null; content: string };
   importSongs: { songs: ImportedSongArgs[] };
   restoreSongVersion: { songId: string; versionId: string };
+  setPartTranslation: { partId: string; lang: string; content: string; sourceText: string };
+  confirmPartTranslation: { partId: string; lang: string; sourceText: string };
+  pasteTranslation: { songId: string; lang: string; parts: { partId: string; content: string; sourceText: string }[] };
+  setSongLanguage: { lang: string };
+  addTranslationLanguage: { lang: string };
+  removeTranslationLanguage: { lang: string };
   addSongFile: { id: string; songId: string; title: string; hash: string; contentType: 'application/pdf' | AudioType; size: number; createdAt: number };
   addSongLink: { id: string; songId: string; title: string; url: string; createdAt: number };
   renameSongMaterial: { id: string; title: string };

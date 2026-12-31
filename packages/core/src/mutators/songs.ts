@@ -1,6 +1,6 @@
 import { and, asc, count, eq, isNull, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
-import { songArrangements, songMaterials, songParts, songs, songVersions } from '../schema.ts';
+import { songArrangements, songMaterials, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
 import { keepSongVersion, keepVersionOfPart } from './history.ts';
 import { ensureLabel } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
@@ -59,11 +59,12 @@ export async function restoreSong(tx: Tx, a: z.output<typeof restoreSongArgs>, c
   await tx.update(songs).set({ deletedAt: null }).where(eq(songs.id, a.id));
 }
 
-/** Deletes a song with its parts, arrangements and history. Presentation items that use it stay, and say the song is gone. */
+/** Deletes a song with its parts, their translations, its arrangements and history. Presentation items that use it stay, and say the song is gone. */
 export async function deleteSongRows(tx: Tx, songId: string) {
   await tx.delete(songMaterials).where(eq(songMaterials.songId, songId));
   await tx.delete(songVersions).where(eq(songVersions.songId, songId));
   await tx.delete(songArrangements).where(eq(songArrangements.songId, songId));
+  await tx.delete(songPartTranslations).where(eq(songPartTranslations.songId, songId));
   await tx.delete(songParts).where(eq(songParts.songId, songId));
   await tx.delete(songs).where(eq(songs.id, songId));
 }
@@ -135,7 +136,7 @@ export async function updateSongPart(tx: Tx, a: z.output<typeof updateSongPartAr
 
 export const removeSongPartArgs = z.object({ id });
 /**
- * Deletes exactly the named part, closes the gap, and takes every occurrence
+ * Deletes exactly the named part and its translations, closes the gap, and takes every occurrence
  * of it out of the song's arrangements (SONG-R14; all of them, 02 Q7). A
  * no-op if it is already gone.
  */
@@ -144,6 +145,7 @@ export async function removeSongPart(tx: Tx, a: z.output<typeof removeSongPartAr
   const [p] = await tx.select({ songId: songParts.songId }).from(songParts).where(eq(songParts.id, a.id));
   if (!p) return;
   await keepSongVersion(tx, p.songId, ctx);
+  await tx.delete(songPartTranslations).where(eq(songPartTranslations.partId, a.id));
   await tx.delete(songParts).where(eq(songParts.id, a.id));
   await renumberParts(tx, await partIdsInOrder(tx, p.songId));
   const arrangements = await tx
@@ -208,6 +210,7 @@ export async function importSongs(tx: Tx, a: z.output<typeof importSongsArgs>, c
       await keepSongVersion(tx, songId, ctx, true); // D9: the replaced song can be restored
       await tx.update(songs).set({ author: s.author, publisher: s.publisher, year: null, ccli: s.ccli }).where(eq(songs.id, songId));
       await tx.delete(songArrangements).where(eq(songArrangements.songId, songId));
+      await tx.delete(songPartTranslations).where(eq(songPartTranslations.songId, songId)); // the file has none; the version kept has them
       await tx.delete(songParts).where(eq(songParts.songId, songId));
     } else {
       limit(live >= LIMITS.songs, 'songs');

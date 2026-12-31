@@ -1,8 +1,9 @@
 import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
 import { SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, parseSongSnapshot, type SongSnapshot } from '../mutation.ts';
 import { z } from 'zod';
-import { labels, songArrangements, songParts, songs, songVersions } from '../schema.ts';
+import { labels, songArrangements, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
 import { parsePartIds } from '../slides.ts';
+import { translationId, translationSchema } from '../translations.ts';
 import { id, MutationError, requirePermission, type MutatorCtx, type Tx, isNewArrangement, keepOriginal } from './base.ts';
 import { ensureLabel } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
@@ -10,7 +11,7 @@ import { keepVersion, type VersionRows } from './versions.ts';
 
 // Song history (spec 02 SONG-R20–R23 as decided in D9 and on 2026-10-31). Before the server runs a
 // change to a song, it keeps the song as it was: the whole song, so a restore brings back its fields,
-// its parts with their ids and its arrangements, which then still name those parts. Changes by one
+// its parts with their ids and translations and its arrangements, which then still name those parts. Changes by one
 // person within 30 minutes of the song's newest version make no new one; a change by someone else
 // does, so an edit from a device that was offline never hides another's text (SONG-R24). Clients do
 // not write versions: they come with the sync.
@@ -31,6 +32,8 @@ async function snapshotOf(tx: Tx, songId: string): Promise<SongSnapshot | null> 
     .where(eq(songParts.songId, songId))
     .orderBy(asc(songParts.sort), asc(songParts.id));
   const arrangements = await tx.select().from(songArrangements).where(eq(songArrangements.songId, songId)).orderBy(asc(songArrangements.sort), asc(songArrangements.id));
+  const translations = await tx.select().from(songPartTranslations).where(eq(songPartTranslations.songId, songId)).orderBy(asc(songPartTranslations.id));
+  const textOf = new Map(parts.map((p) => [p.id, p.content]));
   return {
     name: s.name,
     author: s.author,
@@ -39,6 +42,7 @@ async function snapshotOf(tx: Tx, songId: string): Promise<SongSnapshot | null> 
     ccli: s.ccli,
     parts: parts.map((p) => ({ id: p.id, labelId: p.labelId, labelText: p.labelText ?? null, labelColor: p.labelColor ?? null, content: p.content })),
     arrangements: arrangements.map((a) => ({ id: a.id, name: a.name, partIds: parsePartIds(a.partIds) })),
+    translations: translations.map((t) => ({ partId: t.partId, lang: t.lang, content: t.content, sourceText: t.sourceText === textOf.get(t.partId) ? null : t.sourceText })),
   };
 }
 
@@ -92,7 +96,8 @@ export const restoreSongVersionArgs = z.object({ songId: id, versionId: z.string
  * "Återställ version" (SONG-R22 as decided in D9): keeps the song as it is now, then gives it the version's
  * fields, parts (with their ids, so presentations and arrangements find them) and arrangements. Parts and
  * arrangements the version does not have are deleted; items that chose such an arrangement fall back to all
- * parts (SONG-R18).
+ * parts (SONG-R18). The translations are the version's; one kept before versions had them says nothing of them, so the
+ * parts that stay keep theirs (SONG-R63).
  */
 export async function restoreSongVersion(tx: Tx, a: z.output<typeof restoreSongVersionArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageSongs');
@@ -111,6 +116,8 @@ export async function restoreSongVersion(tx: Tx, a: z.output<typeof restoreSongV
   const partIds = snap.parts.map((p) => p.id);
   const arrangementIds = snap.arrangements.map((x) => x.id);
   await tx.delete(songArrangements).where(and(eq(songArrangements.songId, a.songId), notInArray(songArrangements.id, arrangementIds)));
+  const translated = eq(songPartTranslations.songId, a.songId);
+  await tx.delete(songPartTranslations).where(snap.translations ? translated : and(translated, notInArray(songPartTranslations.partId, partIds)));
   await tx.delete(songParts).where(and(eq(songParts.songId, a.songId), notInArray(songParts.id, partIds)));
   for (const [sort, p] of snap.parts.entries()) {
     const labelId = await labelFor(tx, p);
@@ -120,6 +127,14 @@ export async function restoreSongVersion(tx: Tx, a: z.output<typeof restoreSongV
       .onConflictDoUpdate({ target: songParts.id, set: { songId: a.songId, sort, labelId, content: p.content } });
   }
   const own = new Set(partIds);
+  const textOf = new Map(snap.parts.map((p) => [p.id, p.content]));
+  for (const { partId, ...t } of snap.translations ?? []) {
+    // A version may have come with an import, so its translations are checked as any other's.
+    const checked = translationSchema.safeParse({ ...t, sourceText: t.sourceText ?? textOf.get(partId) });
+    if (!own.has(partId) || !checked.success) continue;
+    const row = { songId: a.songId, partId, ...checked.data };
+    await tx.insert(songPartTranslations).values({ id: translationId(partId, t.lang), ...row }).onConflictDoUpdate({ target: songPartTranslations.id, set: row });
+  }
   for (const [sort, x] of snap.arrangements.entries()) {
     const ids = JSON.stringify(x.partIds.filter((p) => own.has(p)));
     const isNew = await isNewArrangement(tx, x.id);

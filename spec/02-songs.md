@@ -82,6 +82,15 @@ Purging the song removes them. A device fetches a file when it is opened, never 
 (`packages/core/src/schema.ts`), mutators `addSongFile`, `addSongLink`, `renameSongMaterial`, `removeSongMaterial`
 (`packages/core/src/mutators/song-materials.ts`).
 
+**Translation** (2.0, issue 68, Lars 2026-12-31; not in the old app): a part's text in another language, so a visitor
+can read the song in Följ med in a language of their own. Table `song_part_translations`
+(`packages/core/src/schema-songs.ts`), one row a part and language: `content`, and `source_text`, the part's text it was
+made from. The languages are the core's list (`LANGUAGES`, `packages/core/src/translations.ts`); which of them the
+organisation uses, and which one its songs are written in, are two settings. Mutators `setPartTranslation`,
+`confirmPartTranslation`, `pasteTranslation`, `setSongLanguage`, `addTranslationLanguage` and
+`removeTranslationLanguage` (`packages/core/src/mutators/translations.ts`). Rules: SONG-R59 to R65. The data is there
+first, on its own; no page shows or writes it yet, and nothing of it is sent to Följ med.
+
 Lifecycle of a song: created (manual / import / sync push) → edited (each edit may add a history
 version) → trashed (`DeletedAt` set) → restored, or purged permanently (manually, "empty trash", or
 automatically after 30 days) → gone (parts, arrangements, versions cascade).
@@ -443,6 +452,30 @@ Propagation
   devices pull it and conflicts are detected on the whole song. `SongService.cs:788-793`; `GospelPresenter/CLAUDE.md` ("Offline sync tracking")
 - **SONG-R57** Library list and label list reload when another user or device changes organisation
   data; the open song editor does not. `Songs.razor:20`; `Labels.razor:16`
+
+Translations (2.0, issue 68, Lars 2026-12-31)
+- **SONG-R59** An Admin says which language the songs are written in (`songLanguage`; Swedish without the row) and
+  which they are translated to (`translationLanguages`: codes as JSON, in the order they were added, at most 10). They
+  are added and removed one at a time, so two Admins' changes both hold.
+- **SONG-R60** A part has at most one translation a language, its row's id made of the two, so two devices that write
+  the same one offline meet in one row. Its text is at most a part's 5 000 characters and never blank: a blank one
+  removes it. Whoever may edit songs (ManageSongs) writes it. An arrangement names parts, so it has their translations.
+- **SONG-R61** A translation keeps the original it was made from, as the writer saw it on their screen, never what the
+  server has then: one written offline must not pass for a translation of a text nobody compared it with. It is taken when a
+  part gets its first text, when "Översättningen stämmer" is pressed and when a whole text is pasted in; not when the
+  text is changed otherwise.
+- **SONG-R62** A translation is missing, to be looked over (its original is another than the part's text now) or
+  ready, worked out each time and never stored, so an original changed back makes it ready again. Compared line by
+  line: white space at a line's end, blank lines and Windows' line ends do not count; everything else does.
+  `translationState`.
+- **SONG-R63** A version of the song (SONG-R20) has its translations, and restoring it makes them as they were then. A
+  version kept before there were any says nothing of them: the parts that stay keep theirs. Pasting a whole text in
+  always keeps a version first, even within the 30 minutes, so what it replaces is in the history.
+- **SONG-R64** A language taken out of the list keeps its translations; added again, they are there. A language is never
+  taken out of the app's own list, as rows, versions, backups and exports name it by its code.
+- **SONG-R65** A translation goes when its part or its song is deleted for good, and when an import replaces the song
+  (SONG-R42; the version kept has it). The export, the import and the nightly backup have them and the two settings
+  (docs/import-from-1x.md). A guest at a kiosk does not get them (PERM-R12).
 
 ## Edge cases
 
