@@ -1,6 +1,8 @@
+import { useSyncExternalStore } from 'react';
 import { t } from '../../i18n.ts';
 import type { LiveControl, LiveLink } from '../../live/remote.ts';
 import { KioskOutputRows } from './KioskOutputs.tsx';
+import type { OutputsOwner } from './NoOutputLine.tsx';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { CloseIcon, DesktopIcon, PlusIcon, QrCodeIcon } from '../../ui/icons.tsx';
 import { ToggleRow } from '../../ui/Toggle.tsx';
@@ -35,8 +37,9 @@ function ConnectRow({ onClick }: { onClick: () => void }) {
  * (LIVE-R23). Under this computer's own, Ljud: where the sound goes (SoundOutputRow), on a computer. Last the
  * organisation's kiosks, to hand the presentation over to (KioskOutputRows, LIVE-R62).
  */
-export function OutputsPanel({ link, live, sessionId, sheet, onPairScreen }: { link: LiveLink; live: LiveControl; sessionId: string; sheet?: boolean; onPairScreen?: () => void }) {
-  const { dialog, own, rows, temporary, askScreens, empty } = useOutputs(link, sessionId);
+export function OutputsPanel({ link, live, owner, sheet, onPairScreen }: { link: LiveLink; live: LiveControl; owner: OutputsOwner; sheet?: boolean; onPairScreen?: () => void }) {
+  const { dialog, own, rows, temporary, askScreens, empty } = useOutputs(link, owner.sessionId);
+  const windowOpen = useSyncExternalStore(owner.outputWindows.subscribe, owner.outputWindows.anyOpen);
   // A window of its own: where it goes, and once it is open what to do with it.
   const windowHint = (on: boolean) => t(window.gpDesktop ? 'live.noOtherScreen' : on ? 'live.moveWindow' : 'live.opensWindow');
   return (
@@ -45,7 +48,8 @@ export function OutputsPanel({ link, live, sessionId, sheet, onPairScreen }: { l
       <PanelGroup title={t('live.outputs')} hint={t('live.outputsHint')} sheet={sheet}>
         {own.map((x) => {
           // Chrome can put the output on a screen by name, once it may see them: asked first, in place of the switch.
-          const ask = x.id === OUTPUT_WINDOW && !x.on ? askScreens : undefined;
+          // Not while a window is open, as one is after a reload, which only the switch finds again.
+          const ask = x.id === OUTPUT_WINDOW && !x.on && !windowOpen ? askScreens : undefined;
           return (
             <ToggleRow
               key={x.id}

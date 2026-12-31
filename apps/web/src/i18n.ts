@@ -2115,7 +2115,7 @@ const en: Record<TextKey, string> = {
   'trash.restoredMany': '{n} restored',
   'trash.purgeConfirmMany': 'Do you want to permanently delete {n} items? This cannot be undone.',
   'live.noOutputOn': 'No output is on',
-  'live.chooseOutput': 'Choose output',
+  'live.chooseOutput': 'Pick output',
   'live.outputsOn': '{n} outputs',
   'live.outputsOffline': '{n} offline',
   'live.otherScreen': 'Other display',

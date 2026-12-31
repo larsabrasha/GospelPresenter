@@ -21,6 +21,8 @@ const outputWindow = (page: Page) => page.getByRole('checkbox', { name: 'Annan s
 const visning = (page: Page) => page.getByRole('toolbar', { name: 'Utgångar' }).getByRole('button', { name: /^Visning/ });
 const visningIcon = (page: Page) => visning(page).locator('svg');
 const PHONE = { width: 390, height: 844 };
+/** The smallest phone and a usual one, upright and lying down. */
+const PHONES = [{ width: 320, height: 568 }, PHONE, { width: 844, height: 390 }, { width: 568, height: 320 }];
 const start = (page: Page) => page.getByRole('button', { name: 'Starta presentation' }).click();
 
 /** Longer than the page waits before it says it (SETTLED_MS in NoOutputLine.tsx): said by then, or not at all. */
@@ -170,15 +172,30 @@ test('on a phone the button under Släck asks for an output in orange, as wide a
   expect([await item.boundingBox(), await visning(page).boundingBox()]).toEqual(before);
   // Said by the button, so the line is a screen reader's alone.
   await expect(page.getByRole('status').filter({ hasText: TEXT })).toHaveClass('sr-only');
-  for (const size of [{ width: 320, height: 568 }, PHONE, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
+  for (const size of PHONES) {
     await page.setViewportSize(size);
     const [slack, outputs] = [(await clear.boundingBox())!, (await visning(page).boundingBox())!];
     expect(outputs.width).toBeCloseTo(slack.width, 0);
     expect(outputs.height).toBeGreaterThanOrEqual(44);
     await expect(visning(page)).toBeInViewport({ ratio: 1 });
-    expect(await words.evaluate((e) => e.scrollWidth <= e.clientWidth), `the words are whole at ${size.width} px`).toBe(true);
   }
 });
+
+for (const [language, text] of [['sv', 'Välj utgång'], ['en', 'Pick output']] as const)
+  test(`on every phone the button's words are whole: ${text}`, async () => {
+    const { page } = await prepared();
+    await start(page);
+    await page.evaluate((x) => localStorage.setItem('language', x), language);
+    await page.reload();
+
+    for (const size of PHONES) {
+      await page.setViewportSize(size);
+
+      const words = page.getByText(text, { exact: true });
+      await expect(words).toBeVisible();
+      expect(await words.evaluate((e) => e.scrollWidth <= e.clientWidth), `whole at ${size.width} px`).toBe(true);
+    }
+  });
 
 test('on a phone the button says what the picture shows on: one by name, several by number, Följ med alone as itself', async () => {
   const { page } = await prepared({ screen: 'Församlingshemmets stora sal' });
@@ -355,6 +372,32 @@ test('in Chrome with another screen the row first asks which, then has that scre
   await expect(tab.getByRole('checkbox', { name: 'EPSON PJ' })).not.toBeChecked();
   await expect(tab.getByRole('button', { name: 'Välj skärm' })).toHaveCount(0);
   await expect(tab.getByText('Annan skärm', { exact: true })).toHaveCount(0);
+});
+
+test('in Chrome with another screen a window still open after a reload keeps the switch, which finds that window again', async () => {
+  const { page } = await prepared();
+  browser = await chromium.launch({ args: MUTED });
+  const context = await browser.newContext({ locale: 'sv-SE' });
+  const tab = await context.newPage();
+  await tab.goto(host!.base);
+  await pair(page, tab, 'Datorn');
+  await openPresentations(tab);
+  await (await startRow(tab, /Söndag/)).click();
+  await start(tab);
+  const [output] = await Promise.all([tab.waitForEvent('popup'), outputWindow(tab).check()]);
+  await output.getByTestId('output').waitFor();
+
+  // Another screen is plugged in, as the page sees from here on.
+  await tab.addInitScript(() => Object.defineProperty(Screen.prototype, 'isExtended', { get: () => true }));
+  await tab.reload();
+  await expect(outputWindow(tab)).toBeVisible();
+  await expect(tab.getByRole('button', { name: 'Välj skärm' })).toHaveCount(0);
+  await outputWindow(tab).check();
+  await expect(tab.getByText('Flytta fönstret till skärmen')).toBeVisible();
+  expect(context.pages()).toHaveLength(2);
+
+  await output.close();
+  await expect(tab.getByRole('button', { name: 'Välj skärm' })).toBeVisible();
 });
 
 test('in a browser with no other screen the row opens a window, and says the next step once it is open', async () => {

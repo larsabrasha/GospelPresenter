@@ -828,9 +828,10 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
 - **LIVE-R78** This computer's own output where no display is named: a row "Annan skärm" (issue 115). In a browser its
   switch opens a window: "Öppnar ett fönster att flytta dit", and once it is open "Flytta fönstret till skärmen". In
   Chrome or Edge on a computer with another screen, not asked yet, the row has "Välj skärm" in place of the switch; after
-  yes, a row for each screen by its name with its switch, after no the row with the switch. In the desktop app with one
+  yes, a row for each screen by its name with its switch, after no the row with the switch. While an output window is
+  open, as after a reload, the row keeps its switch, which finds that window again. In the desktop app with one
   display it says "Ingen ansluten" and still opens a window. A browser on a phone has no such row, as it cannot
-  put a window on another screen; the phone app has its AirPlay screen or none. With no output at all to list, a
+  put a window on another screen; one on an iPad has. The phone app has its AirPlay screen or none. With no output at all to list, a
   phone's Visning has "Anslut tillfällig utgång" instead.
 
 ### Propagation, latency and robustness expectations

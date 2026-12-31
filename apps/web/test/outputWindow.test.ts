@@ -92,6 +92,14 @@ describe('a window of its own for the output', () => {
     expect(output.hasWindow()).toBe(false);
   });
 
+  it('can be had on an iPad whose browser says so, and Mobile too', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' });
+
+    const output = new OutputWindow(browserHost(fakePopup));
+
+    expect(output.hasWindow()).toBe(true);
+  });
+
   it('cannot be had in the phone app', () => {
     const output = new OutputWindow(phoneHost(fakeScreens().plugin));
 

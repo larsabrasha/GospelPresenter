@@ -195,8 +195,8 @@ export function browserHost(openPopup: (name: string, features: string) => Popup
   };
   return {
     kind: 'browser',
-    // As MDN says to tell a phone; an iPad and a narrow window on a computer are none.
-    window: !/Mobi/.test(navigator.userAgent),
+    // As MDN says to tell a phone. An iPad is none, whether its browser says Macintosh or "iPad … Mobile".
+    window: !/Mobi/.test(navigator.userAgent) || /iPad/.test(navigator.userAgent),
     open(target) {
       const screen = target === OUTPUT_WINDOW ? null : others().find((x) => screenId(x) === target);
       if (target !== OUTPUT_WINDOW && !screen) return false;
