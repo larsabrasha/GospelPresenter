@@ -17,6 +17,9 @@ const tile = (page: Page, n: number) => page.getByRole('button', { name: `Sång 
 /** The slide shown, by its number. */
 const expectShown = (page: Page, n: number) => expect(page.locator('[data-current="true"]')).toHaveAttribute('data-slide', new RegExp(`/${n - 1}$`));
 
+/** The focus on nothing, as the page opens. */
+const expectNoFocus = (page: Page) => expect(page.locator('body')).toBeFocused();
+
 /** The blue of a list's focused row (sky-500), as the browser writes it in a shadow. */
 const ringOf = (slide: Locator) =>
   slide.evaluate((el) => {
@@ -127,21 +130,6 @@ test('Enter presses a button reached by Tab, though a slide is made ready', asyn
   await expect(page.locator('[data-rested]')).toHaveAttribute('data-slide', /\/3$/);
 });
 
-test('Starta by the mouse puts the focus on Avsluta, unseen, and Enter still shows the first slide', async () => {
-  const page = await song();
-
-  await start(page).click();
-
-  await expect(end(page)).toBeFocused();
-  await page.keyboard.press('Shift');
-  await expect(end(page)).toHaveCSS('outline-style', 'none');
-  await page.keyboard.press('Enter');
-  await expectShown(page, 1);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.keyboard.press('ArrowRight');
-  await expect(end(page)).toHaveCSS('outline-style', 'none');
-});
-
 test('Starta by the keyboard puts the focus on Avsluta, and once ended it is on Starta', async () => {
   const page = await song();
   await pickItem(page, 'Sång A');
@@ -164,15 +152,126 @@ test('Starta by the keyboard puts the focus on Avsluta, and once ended it is on 
   await expect(start(page)).toBeFocused();
 });
 
-test('on a phone Starta and Avsluta hand the focus over, and no text field has it', async () => {
+test('Starta and Avsluta pressed on a phone move no focus', async () => {
   const page = await song();
   await page.setViewportSize({ width: 390, height: 844 });
 
   await start(page).click();
-  await expect(end(page)).toBeFocused();
+  await expect(end(page)).toBeVisible();
+  await expectNoFocus(page);
   await endPresentation(page);
 
-  await expect(start(page)).toBeFocused();
+  await expect(start(page)).toBeVisible();
+  await expectNoFocus(page);
+});
+
+/** What `key` held down does: the press, and its repeats as a Mac sends them. */
+async function hold(page: Page, key: string) {
+  for (let i = 0; i <= 8; i++) {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(90); // between two repeats, as a Mac's keyboard sends them
+  }
+  await page.keyboard.up(key);
+}
+
+/** Presented still, and no question asked. */
+async function expectGoesOn(page: Page) {
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(end(page)).toBeVisible();
+}
+
+const startBy = {
+  mouse: (page: Page) => start(page).click(),
+  keyboard: (page: Page) => start(page).press('Enter'),
+};
+
+for (const by of ['mouse', 'keyboard'] as const) {
+  for (const key of ['Enter', 'Space']) {
+    test(`${key} held after Starta by the ${by} shows one slide, and the presentation goes on`, async () => {
+      const page = await song();
+      await startBy[by](page);
+      await expect(end(page)).toBeVisible();
+
+      await hold(page, key);
+
+      await expectGoesOn(page);
+      await expectShown(page, 1);
+    });
+  }
+
+  for (const [dialog, key, button] of [['Kortkommandon', '?', 'Stäng'], ['Avsluta presentation', 'ControlOrMeta+.', 'Avbryt']] as const) {
+    test(`after Starta by the ${by}, the dialog ${dialog} closed by a click on ${button} and Enter twice show two slides`, async () => {
+      const page = await song();
+      await startBy[by](page);
+      await expect(end(page)).toBeVisible();
+      await page.keyboard.press(key);
+      await page.getByRole('dialog', { name: dialog }).getByRole('button', { name: button, exact: true }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+
+      await expectGoesOn(page);
+      await expectShown(page, 2);
+    });
+  }
+}
+
+test('Enter held on Starta starts the presentation, and does nothing more', async () => {
+  const page = await song();
+  await start(page).focus();
+
+  await hold(page, 'Enter');
+
+  await expectGoesOn(page);
+  await expect(page.locator('[data-current="true"]')).toHaveCount(0);
+});
+
+test('Enter held on Avsluta asks, and held in the question ends the presentation and does not start it again', async () => {
+  const page = await song();
+  await start(page).click();
+  await tile(page, 1).click();
+  await end(page).focus();
+
+  await hold(page, 'Enter');
+  const asked = page.getByRole('dialog', { name: 'Avsluta presentation' });
+  await expect(asked).toBeVisible();
+  await expectShown(page, 1);
+  await hold(page, 'Enter');
+
+  await expect(asked).toHaveCount(0);
+  await expect(start(page)).toBeVisible();
+});
+
+test('after Avsluta by the mouse, Enter and Space start nothing', async () => {
+  const page = await song();
+  await start(page).click();
+  await endPresentation(page);
+  await expect(start(page)).toBeVisible();
+  await expectNoFocus(page);
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+
+  // An arrow comes after them, and still only makes a slide ready.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-picked="true"]')).toHaveCount(1);
+  await expect(start(page)).toBeVisible();
+});
+
+test('Avsluta by the mouse and its question answered by Enter: one Enter more starts nothing', async () => {
+  const page = await song();
+  await start(page).click();
+  await end(page).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Avsluta presentation' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(start(page)).toBeVisible();
+
+  await page.keyboard.press('Enter');
+
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-picked="true"]')).toHaveCount(1);
+  await expect(start(page)).toBeVisible();
 });
 
 test('a new event has the focus on its heading, not in a text field, and Tab goes on to its title', async () => {

@@ -32,13 +32,15 @@ export function useEditorKeys(o: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new number typed starts the wait again; `page` is new every render
   }, [typed]);
   usePageKeys((e) => {
+    // Avsluta, where the app put the focus as a key pressed Starta: ↵ and Space are never its own there (PLAT-R26).
+    if (page.state.presenting && (e.key === 'Enter' || e.key === ' ') && handedFocus(e.target)) e.preventDefault();
     if (o.ticking) return;
     // The core's answer: its command done, and the key kept from the browser only when it was the page's.
     const send = (event: PageEvent) => {
       const { command, handled } = page.send(event);
       if (command) o.onCommand(command);
       if (handled) e.preventDefault();
-      if (handled && page.state.presenting && MOVES.has(event.type) && e.target instanceof Element) leaveTab(e.target);
+      if (handled && page.state.presenting && MOVES.has(event.type)) leaveTab(e.target);
     };
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
     const command = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;

@@ -68,7 +68,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Keep a PDF as a slideshow in the library, put it in a presentation, and replace it with a new PDF that the presentation then shows | `slides.spec.ts`: "a PDF imported into the library" |
 | Put the sermon's PowerPoint (.pptx) in the presentation on the church computer: every click a slide, a chart noted | `powerpoint.spec.ts`: "a PowerPoint deck becomes a slideshow item" |
 | Make a slideshow of its own (a welcome, the collection) with texts, pictures and shapes, and show it in a presentation | `custom-slides.spec.ts`: "a custom slide is made" |
-| Present by the keyboard alone: Tab to a slide, seen by its ring, and ↵ shows it; Starta and Avsluta hand the focus to each other | `focus.spec.ts`: "a slide reached by Tab", `focus.spec.ts`: "Starta by the keyboard" |
+| Present by the keyboard alone: Tab to a slide, seen by its ring, and ↵ shows it; Starta and Avsluta hand the focus to each other, and ↵ held never ends it | `focus.spec.ts`: "a slide reached by Tab", "Starta by the keyboard", "Enter held on Starta" |
 | Do it all by the keyboard: ⌘K to add a song or go anywhere, the menus, the lists and the slides' editors | `keyboard.spec.ts`: "⌘K searches everything", "the app's keys", "an item's … menu is used by the keyboard" |
 | Reach a shape or text covered by another on a slide, and change which lies in front | `custom-slides.spec.ts`: "an element covered by another" |
 | Make a theme of its own (its type, capitals, a picture behind), make it the default, see the output show it, and delete it | `themes.spec.ts`: "an own theme, made and changed" |
