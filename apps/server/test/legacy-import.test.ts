@@ -1,7 +1,7 @@
 // The import from 1.x (docs/import-from-1x.md): the rows of an export zip written into an organisation beside what it
 // has, and its users brought along, on each server adapter.
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, DISPLAY_CODE, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
+import { CLASSIC, DISPLAY_CODE, LANGUAGES, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
 import { api, serverDump, setRole } from './harness.ts';
 import { put, webp } from './media-fixtures.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
@@ -105,6 +105,29 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
 
       const there = (await serverDump(fx.h, other, 'alice')).tables;
       expect([r.status, there.song_part_translations, there.org_settings]).toEqual([200, [uk], [{ id: 'songLanguage', value: 'sv' }, { id: 'translationLanguages', value: '["uk"]' }]]);
+    });
+
+    it('fill a song as far as they may, and it can still be changed, and imported in another organisation', async () => {
+      const long = 'አ'.repeat(5000);
+      const parts = Array.from({ length: 20 }, (_, i) => `L${i}`);
+      await fx.seed();
+      for (const id of parts) await fx.bob.client.mutate('addSongPart', { id, songId: 'S1', labelText: null, content: 'Kort' });
+      const fill = async () => {
+        for (const { code: lang } of LANGUAGES) for (const partId of parts) await fx.bob.client.mutate('setPartTranslation', { partId, lang, content: long, sourceText: long });
+      };
+      await expect(fill()).rejects.toMatchObject({ code: 'limit' });
+      await fx.syncAll(fx.bob, fx.alice);
+      await fx.expectConverged(fx.bob, fx.alice);
+
+      await fx.alice.client.mutate('updateSong', { id: 'S1', author: 'Ny' });
+      await fx.alice.client.sync();
+      const other = `org-${crypto.randomUUID()}`;
+      await setRole(fx.h, 'alice', other, 'admin');
+      const { tables } = await fx.server();
+      const r = await api(fx.h, 'POST', '/api/import/legacy', { user: 'alice', org: other, body: tables });
+
+      expect([fx.bob.client.rejected, fx.alice.client.rejected, r.status]).toEqual([[], [], 200]);
+      expect(tables.songs.find((s) => s.id === 'S1')!.author).toBe('Ny');
     });
 
     it('of a part removed here since an earlier import, translated since, stay out, and the rest of the zip comes in', async () => {

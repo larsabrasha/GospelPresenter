@@ -47,7 +47,7 @@ const edit: fc.Arbitrary<Edit> = fc.oneof(
   fc.record({ id: pick(parts) }).map((args) => ({ name: 'removeSongPart' as const, args })),
   fc.record({ id: pick(parts), toIndex: fc.nat(3) }).map((args) => ({ name: 'moveSongPart' as const, args })),
   fc.record({ partId: pick(parts), lang: pick(langs), content: text, sourceText: text }).map((args) => ({ name: 'setPartTranslation' as const, args })),
-  fc.record({ partId: pick(parts), lang: pick(langs), sourceText: text }).map((args) => ({ name: 'confirmPartTranslation' as const, args })),
+  fc.record({ partId: pick(parts), lang: pick(langs), content: text, sourceText: text }).map((args) => ({ name: 'confirmPartTranslation' as const, args })),
   fc
     .record({ songId: pick(songs), lang: pick(langs), parts: fc.array(fc.record({ partId: pick(parts), content: text, sourceText: text }), { minLength: 1, maxLength: 3 }) })
     .map((args) => ({ name: 'pasteTranslation' as const, args })),

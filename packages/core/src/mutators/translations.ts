@@ -1,12 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { FIELD_RULES } from '../mutation.ts';
+import { FIELD_RULES, MutationError } from '../mutation.ts';
 import { orgSettings, songPartTranslations, songParts } from '../schema.ts';
-import { languageSchema, SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_MAX, TRANSLATION_LANGUAGES_SETTING, translationId, translationLanguages } from '../translations.ts';
+import { languageSchema, SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_MAX, TRANSLATION_LANGUAGES_SETTING, translationId, translationLanguages, translationsFit, translationState } from '../translations.ts';
 import { id, limit, LIMITS, requirePermission, type MutatorCtx, type Tx } from './base.ts';
-import { keepSongVersion, keepVersionOfPart } from './history.ts';
+import { keepSongVersion, songTranslations } from './history.ts';
 
-// ------------------------------------------------------------------ a song's translations (spec 02 SONG-R59 to R65)
+// ------------------------------------------------------------------ a song's translations (spec 02 SONG-R59 to R66)
 
 // `sourceText` is the original as the writer saw it, never what the part holds where this runs: a translation written
 // offline is not to pass for one of a text nobody compared it with (SONG-R61).
@@ -26,25 +26,40 @@ async function write(tx: Tx, songId: string, t: { partId: string; lang: string; 
     .onConflictDoUpdate({ target: songPartTranslations.id, set: { content: t.content, ...(renew ? { sourceText: t.sourceText } : {}) } });
 }
 
-export const setPartTranslationArgs = z.object({ partId: id, lang: languageSchema, content: text, sourceText: text });
-/** The text of a part in `lang`, as it is typed: one there already keeps the original it was made from. */
-export async function setPartTranslation(tx: Tx, a: z.output<typeof setPartTranslationArgs>, ctx: MutatorCtx) {
-  requirePermission(ctx, 'ManageSongs');
-  const [p] = await tx.select({ songId: songParts.songId }).from(songParts).where(eq(songParts.id, a.partId));
-  if (!p) return; // the part is gone: nothing to translate
-  await keepSongVersion(tx, p.songId, ctx);
-  await write(tx, p.songId, a, false);
+/** Refuses a change that leaves the song with more translated text than it may have (SONG-R66), once it is written. */
+async function requireRoom(tx: Tx, songId: string) {
+  if (!translationsFit(await songTranslations(tx, songId))) throw new MutationError('limit', 'the song has as much translated text as it may');
 }
 
-export const confirmPartTranslationArgs = z.object({ partId: id, lang: languageSchema, sourceText: text });
-/** "Översättningen stämmer": the translation goes with `sourceText`, the original the person saw. */
+const partOf = async (tx: Tx, partId: string) => (await tx.select({ songId: songParts.songId, content: songParts.content }).from(songParts).where(eq(songParts.id, partId)))[0];
+
+export const setPartTranslationArgs = z.object({ partId: id, lang: languageSchema, content: text, sourceText: text });
+/**
+ * The text of a part in `lang`, as it is typed: one there already keeps the original it was made from, so a change of it
+ * confirms nothing. Where the writer saw another text than the part has here, it is of that one: a translation written
+ * offline takes no other's original.
+ */
+export async function setPartTranslation(tx: Tx, a: z.output<typeof setPartTranslationArgs>, ctx: MutatorCtx) {
+  requirePermission(ctx, 'ManageSongs');
+  const p = await partOf(tx, a.partId);
+  if (!p) return; // the part is gone: nothing to translate
+  await keepSongVersion(tx, p.songId, ctx, { anyones: true });
+  await write(tx, p.songId, a, translationState(p.content, a) === 'review');
+  if (a.content.trim() !== '') await requireRoom(tx, p.songId);
+}
+
+export const confirmPartTranslationArgs = z.object({ partId: id, lang: languageSchema, content: text, sourceText: text });
+/** "Översättningen stämmer": `content` goes with `sourceText`, both as the person saw them; a translation that is another by now is not confirmed. */
 export async function confirmPartTranslation(tx: Tx, a: z.output<typeof confirmPartTranslationArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageSongs');
-  await keepVersionOfPart(tx, a.partId, ctx);
+  const p = await partOf(tx, a.partId);
+  if (!p) return;
+  await keepSongVersion(tx, p.songId, ctx, { anyones: true });
   await tx
     .update(songPartTranslations)
     .set({ sourceText: a.sourceText })
-    .where(eq(songPartTranslations.id, translationId(a.partId, a.lang)));
+    .where(and(eq(songPartTranslations.id, translationId(a.partId, a.lang)), eq(songPartTranslations.content, a.content)));
+  await requireRoom(tx, p.songId);
 }
 
 export const pasteTranslationArgs = z.object({
@@ -64,8 +79,9 @@ export async function pasteTranslation(tx: Tx, a: z.output<typeof pasteTranslati
   const own = new Set((await tx.select({ id: songParts.id }).from(songParts).where(eq(songParts.songId, a.songId))).map((p) => p.id));
   const parts = a.parts.filter((p) => own.has(p.partId));
   if (!parts.length) return;
-  await keepSongVersion(tx, a.songId, ctx, true);
+  await keepSongVersion(tx, a.songId, ctx, { always: true });
   for (const p of parts) await write(tx, a.songId, { ...p, lang: a.lang }, true);
+  if (parts.some((p) => p.content.trim() !== '')) await requireRoom(tx, a.songId);
 }
 
 // ------------------------------------------------------------------ the languages

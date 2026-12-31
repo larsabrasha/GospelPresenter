@@ -1,7 +1,7 @@
 // Songs through sync (spec 02): labels, arrangements, a presentation's items, the trash and imports, on every
 // server adapter (`sync-fixture.ts`).
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LABELS, labelId } from '@gp/core';
+import { DEFAULT_LABELS, labelId, translationState } from '@gp/core';
 import { device, serverDump, setRole, type Device } from './harness.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
 
@@ -99,6 +99,51 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     expect(await translations(fx.alice)).toEqual([['PA:uk', 'Перший', 'Första']]);
   });
 
+  /** PA's Ukrainian text on the server, and whether it goes with PA's text there. */
+  async function ukrainian() {
+    const { tables } = await fx.server();
+    const t = tables.song_part_translations.find((r) => r.id === 'PA:uk')!;
+    return [t.content, translationState(String(tables.song_parts.find((p) => p.id === 'PA')!.content), { sourceText: String(t.source_text) })];
+  }
+
+  it('SONG-R61: a translation written offline of the old text is to be looked over, though another of the new text came first', async () => {
+    await withPart();
+    await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Bobs, av Första', sourceText: 'Första' });
+    await fx.alice.client.mutate('updateSongPart', { id: 'PA', content: 'Ny text' });
+    await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Alices, av Ny text', sourceText: 'Ny text' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    expect(await ukrainian()).toEqual(['Bobs, av Första', 'review']);
+    await fx.expectConverged(fx.alice, fx.bob);
+  });
+
+  it('SONG-R61: a translation changed offline is to be looked over, though the one before it was confirmed for the new text', async () => {
+    await withPart();
+    await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första' });
+    await fx.syncAll(fx.alice, fx.bob);
+    await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший!', sourceText: 'Första' });
+    await fx.alice.client.mutate('updateSongPart', { id: 'PA', content: 'Ny text' });
+    await fx.alice.client.mutate('confirmPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Ny text' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    expect(await ukrainian()).toEqual(['Перший!', 'review']);
+  });
+
+  it('SONG-R61: a translation confirmed is the one the person saw, not one written offline of the old text that came first', async () => {
+    await withPart();
+    await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första' });
+    await fx.syncAll(fx.alice, fx.bob);
+    await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший!', sourceText: 'Första' });
+    await fx.alice.client.mutate('updateSongPart', { id: 'PA', content: 'Ny text' });
+    await fx.alice.client.mutate('confirmPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Ny text' });
+
+    await fx.syncAll(fx.bob, fx.alice);
+
+    expect(await ukrainian()).toEqual(['Перший!', 'review']);
+  });
+
   it('a translation written offline of a part removed meanwhile is no row anywhere', async () => {
     await withPart();
     await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första' });
@@ -133,7 +178,7 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
 
     for (const [name, args] of [
       ['setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Eriks', sourceText: 'Första' }],
-      ['confirmPartTranslation', { partId: 'PA', lang: 'uk', sourceText: 'Eriks' }],
+      ['confirmPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Eriks' }],
       ['pasteTranslation', { songId: 'S1', lang: 'uk', parts: [{ partId: 'PA', content: 'Eriks', sourceText: 'Första' }] }],
     ] as const)
       await erik.client.mutate(name, args as never);

@@ -3,12 +3,14 @@
 // `song_part_translations` (schema-songs.ts), written by mutators/translations.ts.
 import { z } from 'zod';
 import { FIELD_RULES } from './mutation.ts';
+import { utf8Encode } from './platform.ts';
 import { readStoredJson } from './stored-json.ts';
 
 /**
  * The languages a song may be written in or translated to: the code (as a browser names it, without its region), and its
  * name in Swedish, in English and in the language itself. More may be added; none is taken out, as its translations are
- * kept, exported and imported by its code (SONG-R64).
+ * kept, exported and imported by its code (SONG-R64). A longer list is a new LEGACY_FORMAT, so an older app says that a zip
+ * is too new for it, not that a translation in it does not read.
  */
 export const LANGUAGES = [
   { code: 'sq', sv: 'Albanska', en: 'Albanian', own: 'Shqip' },
@@ -97,6 +99,24 @@ export const translationSchema = z.object({
     .refine((s) => s.trim() !== ''),
   sourceText: z.string().max(FIELD_RULES.partContent.max),
 });
+
+/** A song's translation as its versions hold it, its original written out. */
+export interface TranslationRow {
+  partId: string;
+  lang: string;
+  content: string;
+  sourceText: string;
+}
+
+/**
+ * The most a song's translations may take, originals included, as UTF-8 of the JSON a version keeps them in (SONG-R66). A
+ * version is one value, and a Durable Object and an import take 2 MB: this leaves the other half to the song itself,
+ * whose 50 parts of 5 000 characters and 10 arrangements take at most that.
+ */
+export const TRANSLATIONS_MAX_BYTES = 1_000_000;
+
+/** Whether a song's translations keep to TRANSLATIONS_MAX_BYTES. */
+export const translationsFit = (rows: readonly TranslationRow[]) => utf8Encode(JSON.stringify(rows)).length <= TRANSLATIONS_MAX_BYTES;
 
 /** A text's lines as `translationState` compares them: without white space at their ends, and without the blank ones. */
 const linesOf = (text: string) =>

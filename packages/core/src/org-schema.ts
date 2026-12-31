@@ -239,8 +239,7 @@ export const PRESENTATION_EVENTS_SQL = `INSERT OR IGNORE INTO events (id, title,
        AND NOT EXISTS (SELECT 1 FROM events e WHERE e.presentation_id = p.id AND e.deleted_at IS NULL)`;
 
 /**
- * The statements that take a database to version `n` from the one before it, for the `n`s above SCHEMA_BASELINE. A number
- * may be missing: its version was never released from here, and a database marked with it goes on with the next.
+ * The statements that take a database from version `n - 1` to `n`, for every `n` above SCHEMA_BASELINE.
  */
 export const orgMigrations: Record<number, string[]> = {
   // A presentation's description (spec 03) and when it was last changed; when an output was made; the indexes (`orgIndexes`).
@@ -330,8 +329,9 @@ export const orgMigrations: Record<number, string[]> = {
   36: [...eventVersionsDdl, ...presentationVersionsDdl],
   // Subscribed calendars, such as the public holidays, fetched by the server once a day (Lars, 2026-12-13).
   37: subscriptionsDdl,
-  // Songs' translations (Lars, 2026-12-31). 38 is left out: a branch not merged yet has it for something else, and a
-  // database marked 38 by it must get this table too.
+  // Nothing: a branch not merged yet has the number for something else, and a database it marked 38 goes on with 39.
+  38: [],
+  // Songs' translations (Lars, 2026-12-31).
   39: songPartTranslationsDdl,
 };
 
@@ -351,7 +351,7 @@ export function orgSchemaPlan(version: number | null, hasTables: boolean): strin
   if (version > SCHEMA_VERSION) throw new MutationError('schema-too-new');
   if (version === SCHEMA_VERSION) return [];
   const steps: string[] = [];
-  for (let v = version + 1; v <= SCHEMA_VERSION; v++) steps.push(...(orgMigrations[v] ?? []));
+  for (let v = version + 1; v <= SCHEMA_VERSION; v++) steps.push(...orgMigrations[v]!);
   steps.push(versionRow);
   return steps;
 }

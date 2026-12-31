@@ -88,7 +88,7 @@ can read the song in Följ med in a language of their own. Table `song_part_tran
 made from. The languages are the core's list (`LANGUAGES`, `packages/core/src/translations.ts`); which of them the
 organisation uses, and which one its songs are written in, are two settings. Mutators `setPartTranslation`,
 `confirmPartTranslation`, `pasteTranslation`, `setSongLanguage`, `addTranslationLanguage` and
-`removeTranslationLanguage` (`packages/core/src/mutators/translations.ts`). Rules: SONG-R59 to R65. The data is there
+`removeTranslationLanguage` (`packages/core/src/mutators/translations.ts`). Rules: SONG-R59 to R66. The data is there
 first, on its own; no page shows or writes it yet, and nothing of it is sent to Följ med.
 
 Lifecycle of a song: created (manual / import / sync push) → edited (each edit may add a history
@@ -463,19 +463,28 @@ Translations (2.0, issue 68, Lars 2026-12-31)
 - **SONG-R61** A translation keeps the original it was made from, as the writer saw it on their screen, never what the
   server has then: one written offline must not pass for a translation of a text nobody compared it with. It is taken when a
   part gets its first text, when "Översättningen stämmer" is pressed and when a whole text is pasted in; not when the
-  text is changed otherwise.
+  text is changed otherwise, but for one case: a change whose writer saw another text than the part has where it runs
+  takes the one they saw, so it is to be looked over whatever the translation it replaces went with. "Översättningen
+  stämmer" names the translation the person saw too, and confirms nothing where it is another by then.
 - **SONG-R62** A translation is missing, to be looked over (its original is another than the part's text now) or
   ready, worked out each time and never stored, so an original changed back makes it ready again. Compared line by
   line: white space at a line's end, blank lines and Windows' line ends do not count; everything else does.
   `translationState`.
 - **SONG-R63** A version of the song (SONG-R20) has its translations, and restoring it makes them as they were then. A
   version kept before there were any says nothing of them: the parts that stay keep theirs. Pasting a whole text in
-  always keeps a version first, even within the 30 minutes, so what it replaces is in the history.
+  always keeps a version first, even within the 30 minutes, so what it replaces is in the history. A change of one
+  translation (`setPartTranslation`, `confirmPartTranslation`) keeps one only when the newest is over 30 minutes old,
+  whoever made it, so several people who translate a song at once do not push the older versions out. Every other change
+  of the song keeps to SONG-R20.
 - **SONG-R64** A language taken out of the list keeps its translations; added again, they are there. A language is never
   taken out of the app's own list, as rows, versions, backups and exports name it by its code.
 - **SONG-R65** A translation goes when its part or its song is deleted for good, and when an import replaces the song
   (SONG-R42; the version kept has it). The export, the import and the nightly backup have them and the two settings
   (docs/import-from-1x.md). A guest at a kiosk does not get them (PERM-R12).
+- **SONG-R66** A song's translations, with their originals, take at most 1 MB (`TRANSLATIONS_MAX_BYTES`), so that a
+  version of the song always fits in the 2 MB a database takes in one value. Writing, confirming or pasting past it is
+  refused (`limit`); removing a translation and every change of the song itself are not. An import may bring more than
+  that and is taken; the song's versions then leave the translations out, as one from before there were any does.
 
 ## Edge cases
 

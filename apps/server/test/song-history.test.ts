@@ -1,7 +1,7 @@
 // Song history (spec 02 SONG-R20–R24 as decided in D9 and on 2026-10-31): the mutators run on a
 // server database with a clock the test sets, as the sync engine runs them (`ctx.now`).
 import { describe, expect, it } from 'vitest';
-import { parseSongSnapshot, SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, type MutatorName } from '@gp/core';
+import { LANGUAGES, LEGACY_LIMITS, LIMITS, parseSongSnapshot, SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, type MutatorName } from '@gp/core';
 import { runMutation } from '@gp/core/core';
 import { nodeOrgStore, openSqlite } from '../src/node.ts';
 
@@ -271,7 +271,7 @@ describe("a song's translations in its history (SONG-R63)", () => {
   it.each([
     ['a removed part', 'removeSongPart', { id: 'P2' }],
     ['a translation typed over', 'setPartTranslation', { partId: 'P1', lang: 'uk', content: 'Інший', sourceText: 'Första' }],
-    ['a translation confirmed', 'confirmPartTranslation', { partId: 'P2', lang: 'uk', sourceText: 'Andra' }],
+    ['a translation confirmed', 'confirmPartTranslation', { partId: 'P2', lang: 'uk', content: 'Другий', sourceText: 'Andra' }],
     ['one language more', 'setPartTranslation', { partId: 'P1', lang: 'en', content: 'First', sourceText: 'Första' }],
     ['an import over the song', 'importSongs', { songs: [{ id: 'N', name: 'Ett', author: null, publisher: null, ccli: null, parts: [{ id: 'N1', labelText: null, content: 'Ny' }], arrangements: [], replaces: 'S' }] }],
   ] as const)('are as they were again once the version before %s is restored', async (_what, name, args) => {
@@ -303,6 +303,40 @@ describe("a song's translations in its history (SONG-R63)", () => {
     await o.run('pasteTranslation', { songId: 'S', lang: 'uk', parts: [{ partId: 'P1', content: 'Вставлено', sourceText: 'Första' }] });
 
     expect(parseSongSnapshot(o.versions().at(-1)!.data).translations?.map((t) => t.content)).toEqual(['Щойно написано', 'Другий']);
+  });
+
+  it('are kept once per half hour however many translate the song, so what was before them stays in the history', async () => {
+    const o = await translated();
+    await o.run('updateSong', { id: 'S', author: 'B' });
+    const before = o.versions().map((v) => v.id);
+
+    for (let i = 0; i < SONG_VERSION_LIMIT; i++) {
+      o.clock.now += 5000;
+      const [user, lang] = i % 2 ? ['alice', 'uk'] : ['bob', 'am'];
+      await o.run('setPartTranslation', { partId: 'P1', lang, content: `Text ${i}`, sourceText: 'Första' }, user);
+      await o.run('confirmPartTranslation', { partId: 'P1', lang, content: `Text ${i}`, sourceText: 'Första' }, user);
+    }
+
+    expect(o.versions().map((v) => v.id)).toEqual(before);
+  });
+
+  it('are kept before a translation changed half an hour after the newest version, whoever changes it', async () => {
+    const o = await translated();
+    const count = o.versions().length;
+
+    await o.run('setPartTranslation', { partId: 'P1', lang: 'uk', content: 'Інший', sourceText: 'Första' }, 'bob');
+
+    expect(o.versions().length).toBe(count + 1);
+  });
+
+  it("are kept before someone else's change of the song itself, even within half an hour", async () => {
+    const o = await translated();
+    await o.run('setPartTranslation', { partId: 'P1', lang: 'uk', content: 'Інший', sourceText: 'Första' });
+    o.clock.now += MIN;
+
+    await o.run('updateSongPart', { id: 'P2', content: 'Bobs text' }, 'bob');
+
+    expect(parseSongSnapshot(o.versions().at(-1)!.data).translations?.[0]).toMatchObject({ content: 'Інший' });
   });
 
   it("leave out one of an imported version that no mutator would write", async () => {
@@ -379,5 +413,80 @@ describe("a renamed song's items (PRES-R36)", () => {
       ['I', 'Två'],
       ['J', 'Två'],
     ]);
+  });
+});
+
+describe('a song with as much translated as it may have (SONG-R66)', () => {
+  const long = 'አ'.repeat(5000);
+
+  it('has a version the database and an import take, though it is as long as a song may be and its originals are changed', async () => {
+    const o = org();
+    const ids = Array.from({ length: LIMITS.partsPerSong }, () => crypto.randomUUID());
+    await o.run('createSong', { id: 'S', name: 'Ett' });
+    for (const id of ids) await o.run('addSongPart', { id, songId: 'S', labelText: null, content: long });
+    for (let i = 0; i < LIMITS.arrangementsPerSong; i++) await o.run('createArrangement', { id: `A${i}`, songId: 'S', name: null, partIds: Array.from({ length: 500 }, (_, n) => ids[n % ids.length]) });
+    const full = async () => {
+      for (const { code: lang } of LANGUAGES) for (const partId of ids) await o.run('setPartTranslation', { partId, lang, content: long, sourceText: long });
+    };
+    await expect(full()).rejects.toMatchObject({ code: 'limit' });
+    for (const id of ids) await o.run('updateSongPart', { id, content: long.replace('አ', 'ኣ') });
+    o.clock.now += 31 * MIN;
+
+    await o.run('updateSong', { id: 'S', author: 'B' });
+
+    const { data } = o.versions().at(-1)!;
+    expect(parseSongSnapshot(data).translations!.every((t) => t.sourceText === long)).toBe(true);
+    expect(Buffer.byteLength(data)).toBeLessThanOrEqual(LEGACY_LIMITS.value);
+  });
+
+  it('is changed as before with more than that from an import, its versions saying nothing of the translations', async () => {
+    const o = await withSong();
+    for (const { code } of LANGUAGES) o.store.query('INSERT INTO song_part_translations (id, song_id, part_id, lang, content, source_text) VALUES (?, ?, ?, ?, ?, ?)', [`P1:${code}`, 'S', 'P1', code, long, long]);
+    o.clock.now += 31 * MIN;
+
+    await o.run('updateSong', { id: 'S', author: 'B' });
+    await o.run('restoreSongVersion', { songId: 'S', versionId: o.versions().at(-1)!.id });
+
+    expect(parseSongSnapshot(o.versions().at(-1)!.data).translations).toBeUndefined();
+    expect(o.store.query('SELECT count(*) AS n FROM song_part_translations')).toEqual([{ n: LANGUAGES.length }]);
+  });
+});
+
+describe("a version from a zip that names another song's part", () => {
+  /** T's part Q1, in Ukrainian, brought into S by a version restored. */
+  async function moved() {
+    const o = await withSong();
+    await o.run('createSong', { id: 'T', name: 'Två' });
+    await o.run('addSongPart', { id: 'Q1', songId: 'T', labelText: null, content: 'Tredje' });
+    await o.run('setPartTranslation', { partId: 'Q1', lang: 'uk', content: 'Третій', sourceText: 'Tredje' });
+    const version = { name: 'Ett', author: 'A', publisher: null, year: null, ccli: null, parts: [{ id: 'Q1', labelId: null, labelText: null, labelColor: null, content: 'Tredje' }], arrangements: [] };
+    o.store.query('INSERT INTO song_versions (id, song_id, user_id, created_at, name, data) VALUES (?, ?, ?, ?, ?, ?)', ['ZIP', 'S', 'alice', 1, 'Ett', JSON.stringify(version)]);
+    const before = o.versions().at(-1)!.id;
+    await o.run('restoreSongVersion', { songId: 'S', versionId: 'ZIP' });
+    return { ...o, before };
+  }
+  const songs = (o: Awaited<ReturnType<typeof moved>>) => o.store.query('SELECT id FROM songs ORDER BY id').map((r) => r.id);
+
+  it.each([
+    ['S', ['T']],
+    ['T', ['S']],
+  ])('leaves %s to be deleted for good', async (id, left) => {
+    const o = await moved();
+    await o.run('trashSong', { id, at: 1 });
+
+    await o.run('emptyTrash', {});
+
+    expect(songs(o)).toEqual(left);
+  });
+
+  it.each([
+    ['an import over the song', 'importSongs', { songs: [{ id: 'N', name: 'Ett', author: null, publisher: null, ccli: null, parts: [{ id: 'N1', labelText: null, content: 'Ny' }], arrangements: [], replaces: 'S' }] }, ['N1']],
+    ['another version restored', 'restoreSongVersion', undefined, ['P1']],
+  ] as const)('leaves the part to be taken out by %s', async (_what, name, args, parts) => {
+    const o = await moved();
+
+    await o.run(name, args ?? { songId: 'S', versionId: o.before });
+
+    expect(o.parts().map((p) => p.id)).toEqual(parts);
   });
 });

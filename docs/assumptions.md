@@ -175,11 +175,11 @@ The labels page (spec 02 `/admin/labels`, SONG-R45–R47; built 2026-10-31):
 Song history (spec 02 `/admin/songs/{id}/history`, SONG-R20–R24, D9; built 2026-10-31):
 
 - **A version is the whole song** (D9; Lars chose "Hela sången"): name, author, publisher, year, CCLI, the parts
-  with their ids and labels, and the arrangements (`song_versions.data`, `SongSnapshot`). Restoring gives all of
-  it back, the parts with their old ids, so arrangements and presentation items still find them; parts and
-  arrangements the version lacks are deleted. The current app kept name, author and parts only, and gave the
-  parts new ids, which emptied the arrangements. A part's label is the one it had if that is still there
-  (renamed or not), else one with its text.
+  with their ids and labels, the parts' translations (issue 68), and the arrangements (`song_versions.data`,
+  `SongSnapshot`). Restoring gives all of it back, the parts with their old ids, so arrangements and presentation items
+  still find them; parts and arrangements the version lacks are deleted. The current app kept name, author and parts
+  only, and gave the parts new ids, which emptied the arrangements. A part's label is the one it had if that is still
+  there (renamed or not), else one with its text.
 - **Only the server keeps versions** (when it runs a change, `ctx.now`), and they sync to every device like a
   song does, so the history reads offline and on the desktop host. A restore runs on the device at once.
 - **30 minutes per person** (Lars chose "Per person"): a change keeps no new version when the same person made
@@ -188,6 +188,13 @@ Song history (spec 02 `/admin/songs/{id}/history`, SONG-R20–R24, D9; built 202
   push. The window runs from the newest version, not from the last change, so a long session keeps one version
   per half hour; the current app moved the newest version's time on with each change, which would send the
   whole version over the sync with every save.
+- **30 minutes for everyone, for translations** (issue 68, 2026-12-31): a change of one translation, or its confirmation,
+  keeps no version when anyone made the newest under 30 minutes ago. Several people translate a song at once, each to
+  a language of their own, and a version at each turn between them would push the older history out within minutes. So
+  what one person writes over another's translation within the half hour is in no version; pasting a whole text in
+  always keeps one first, and every other change of the song keeps to the rule above.
+- **At most 1 MB of translations a song** (issue 68, SONG-R66), which is no limit anyone should meet: 12 parts in 10
+  languages take about 0.1 MB. It is there so that a version, one value in the database, always has room.
 - **No version of a song without parts** (a new song being written), and **none that equals the newest**.
   An import that replaces a song keeps one first (D9), as a restore does, whatever the window.
 - **At most 50 per song**; purging a song deletes its history with it. The list shows the name and "Idag 14:05",

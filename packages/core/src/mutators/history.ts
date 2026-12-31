@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray, or } from 'drizzle-orm';
 import { SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, parseSongSnapshot, type SongSnapshot } from '../mutation.ts';
 import { z } from 'zod';
 import { labels, songArrangements, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
 import { parsePartIds } from '../slides.ts';
-import { translationId, translationSchema } from '../translations.ts';
+import { translationId, translationSchema, translationsFit, type TranslationRow } from '../translations.ts';
 import { id, MutationError, requirePermission, type MutatorCtx, type Tx, isNewArrangement, keepOriginal } from './base.ts';
 import { ensureLabel } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
@@ -13,13 +13,27 @@ import { keepVersion, type VersionRows } from './versions.ts';
 // change to a song, it keeps the song as it was: the whole song, so a restore brings back its fields,
 // its parts with their ids and translations and its arrangements, which then still name those parts. Changes by one
 // person within 30 minutes of the song's newest version make no new one; a change by someone else
-// does, so an edit from a device that was offline never hides another's text (SONG-R24). Clients do
-// not write versions: they come with the sync.
+// does, so an edit from a device that was offline never hides another's text (SONG-R24). A change of a translation
+// makes none within the 30 minutes whoever made the newest (SONG-R63). Clients do not write versions: they come
+// with the sync.
 
 /** At most this many versions per song; the oldest go (SONG-R21). */
 
 /** A person's changes within this long of the newest version add none (SONG-R20). */
 
+
+/** The song's translations, as a version keeps them. */
+export function songTranslations(tx: Tx, songId: string): Promise<TranslationRow[]> {
+  const { partId, lang, content, sourceText } = songPartTranslations;
+  return tx.select({ partId, lang, content, sourceText }).from(songPartTranslations).where(eq(songPartTranslations.songId, songId)).orderBy(asc(songPartTranslations.id));
+}
+
+/**
+ * The translations to delete with the song's parts: those of the song, and those of its parts, which a version from a zip
+ * may have taken from another song. One left would keep the part, and so the trash, from being deleted.
+ */
+export const translationsOf = (tx: Tx, songId: string) =>
+  or(eq(songPartTranslations.songId, songId), inArray(songPartTranslations.partId, tx.select({ id: songParts.id }).from(songParts).where(eq(songParts.songId, songId))));
 
 /** The song as it is where this runs, or null if it is gone. Keys in a fixed order, so equal songs give equal JSON. */
 async function snapshotOf(tx: Tx, songId: string): Promise<SongSnapshot | null> {
@@ -32,7 +46,7 @@ async function snapshotOf(tx: Tx, songId: string): Promise<SongSnapshot | null> 
     .where(eq(songParts.songId, songId))
     .orderBy(asc(songParts.sort), asc(songParts.id));
   const arrangements = await tx.select().from(songArrangements).where(eq(songArrangements.songId, songId)).orderBy(asc(songArrangements.sort), asc(songArrangements.id));
-  const translations = await tx.select().from(songPartTranslations).where(eq(songPartTranslations.songId, songId)).orderBy(asc(songPartTranslations.id));
+  const translations = await songTranslations(tx, songId);
   const textOf = new Map(parts.map((p) => [p.id, p.content]));
   return {
     name: s.name,
@@ -42,16 +56,17 @@ async function snapshotOf(tx: Tx, songId: string): Promise<SongSnapshot | null> 
     ccli: s.ccli,
     parts: parts.map((p) => ({ id: p.id, labelId: p.labelId, labelText: p.labelText ?? null, labelColor: p.labelColor ?? null, content: p.content })),
     arrangements: arrangements.map((a) => ({ id: a.id, name: a.name, partIds: parsePartIds(a.partIds) })),
-    translations: translations.map((t) => ({ partId: t.partId, lang: t.lang, content: t.content, sourceText: t.sourceText === textOf.get(t.partId) ? null : t.sourceText })),
+    // More than a song may have, from an import, is left out, so that the version always has room (SONG-R66).
+    translations: !translationsFit(translations) ? undefined : translations.map((t) => ({ partId: t.partId, lang: t.lang, content: t.content, sourceText: t.sourceText === textOf.get(t.partId) ? null : t.sourceText })),
   };
 }
 
 /**
  * Keeps the song as it is now, before a change to it: on the server only (`ctx.now`). None is kept of a
  * song with no parts, nor when the newest version is the same song, or, unless `always`, when the same person made it under
- * SONG_VERSION_WINDOW_MS ago. A restore and an import's replacement always keep one.
+ * SONG_VERSION_WINDOW_MS ago; with `anyones`, whoever made it. A restore and an import's replacement always keep one.
  */
-export async function keepSongVersion(tx: Tx, songId: string, ctx: MutatorCtx, always = false) {
+export async function keepSongVersion(tx: Tx, songId: string, ctx: MutatorCtx, when: { always?: boolean; anyones?: boolean } = {}) {
   if (ctx.now === undefined) return;
   const snapshot = await snapshotOf(tx, songId);
   // A song with no parts yet is a new one being written: nothing in it to go back to.
@@ -65,7 +80,7 @@ export async function keepSongVersion(tx: Tx, songId: string, ctx: MutatorCtx, a
     insert: async (v) => void (await tx.insert(songVersions).values({ ...v, songId, name: snapshot.name })),
     remove: async (versionId) => void (await tx.delete(songVersions).where(eq(songVersions.id, versionId))),
   };
-  await keepVersion(rows, songId, JSON.stringify(snapshot), ctx, { limit: SONG_VERSION_LIMIT, windowMs: SONG_VERSION_WINDOW_MS, always });
+  await keepVersion(rows, songId, JSON.stringify(snapshot), ctx, { limit: SONG_VERSION_LIMIT, windowMs: SONG_VERSION_WINDOW_MS, ...when });
 }
 
 /** `keepSongVersion` for a change that names a part. */
@@ -108,7 +123,7 @@ export async function restoreSongVersion(tx: Tx, a: z.output<typeof restoreSongV
   if (!v) throw new MutationError('not-found', 'version not found');
   const [s] = await tx.select({ id: songs.id }).from(songs).where(eq(songs.id, a.songId));
   if (!s) throw new MutationError('not-found', 'song not found');
-  await keepSongVersion(tx, a.songId, ctx, true);
+  await keepSongVersion(tx, a.songId, ctx, { always: true });
   const snap = parseSongSnapshot(v.data);
   await tx.update(songs).set({ name: snap.name, author: snap.author, publisher: snap.publisher, year: snap.year, ccli: snap.ccli }).where(eq(songs.id, a.songId));
   await renameSongItems(tx, a.songId, snap.name);
@@ -116,7 +131,7 @@ export async function restoreSongVersion(tx: Tx, a: z.output<typeof restoreSongV
   const partIds = snap.parts.map((p) => p.id);
   const arrangementIds = snap.arrangements.map((x) => x.id);
   await tx.delete(songArrangements).where(and(eq(songArrangements.songId, a.songId), notInArray(songArrangements.id, arrangementIds)));
-  const translated = eq(songPartTranslations.songId, a.songId);
+  const translated = translationsOf(tx, a.songId);
   await tx.delete(songPartTranslations).where(snap.translations ? translated : and(translated, notInArray(songPartTranslations.partId, partIds)));
   await tx.delete(songParts).where(and(eq(songParts.songId, a.songId), notInArray(songParts.id, partIds)));
   for (const [sort, p] of snap.parts.entries()) {

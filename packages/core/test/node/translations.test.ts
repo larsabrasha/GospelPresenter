@@ -88,15 +88,23 @@ describe('writing a translation (SONG-R60, R61)', () => {
   it('goes with the original the person saw once confirmed, its text as it was', async () => {
     const o = await translated();
 
-    await o.run('confirmPartTranslation', { partId: 'P2', lang: 'uk', sourceText: 'Ny text' });
+    await o.run('confirmPartTranslation', { partId: 'P2', lang: 'uk', content: 'Другий', sourceText: 'Ny text' });
 
     expect(o.translations()).toContainEqual(['P2:uk', 'Другий', 'Ny text']);
+  });
+
+  it('is not confirmed when its text is another than the person saw', async () => {
+    const o = await translated();
+
+    await o.run('confirmPartTranslation', { partId: 'P2', lang: 'uk', content: 'Інший', sourceText: 'Ny text' });
+
+    expect(o.translations()).toContainEqual(['P2:uk', 'Другий', 'Andra']);
   });
 
   it('makes no translation when a missing one is confirmed', async () => {
     const o = await org();
 
-    await o.run('confirmPartTranslation', { partId: 'P1', lang: 'uk', sourceText: 'Första' });
+    await o.run('confirmPartTranslation', { partId: 'P1', lang: 'uk', content: 'Перший', sourceText: 'Första' });
 
     expect(o.translations()).toEqual([]);
   });
@@ -122,6 +130,42 @@ describe('pasting a whole translation in (SONG-R63)', () => {
     await o.run('pasteTranslation', { songId: 'S', lang: 'uk', parts: [part('Q1'), part('X'), part('P1')] });
 
     expect(o.translations()).toEqual([['P1:uk', 'Текст', 'Text']]);
+  });
+});
+
+describe('how much translated text a song may have (SONG-R66)', () => {
+  const long = 'አ'.repeat(FIELD_RULES.partContent.max);
+  /** S with P1 in every language there is room for, and the next one. */
+  async function full() {
+    const o = await org();
+    for (const { code: lang } of LANGUAGES) {
+      const refused = await o.run('setPartTranslation', { partId: 'P1', lang, content: long, sourceText: long }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      if (refused) return { ...o, refused, lang };
+    }
+    throw new Error('never full');
+  }
+
+  it('is refused past TRANSLATIONS_MAX_BYTES, typed or pasted', async () => {
+    const o = await full();
+
+    const pasted = o.run('pasteTranslation', { songId: 'S', lang: o.lang, parts: [{ partId: 'P1', content: long, sourceText: long }] });
+
+    expect(o.refused).toMatchObject({ code: 'limit' });
+    await expect(pasted).rejects.toMatchObject({ code: 'limit' });
+  });
+
+  it("does not stop the song's own changes, a translation removed, or another song's", async () => {
+    const o = await full();
+
+    await o.run('updateSongPart', { id: 'P1', content: 'Ny text' });
+    await o.run('addSongPart', { id: 'P3', songId: 'S', labelText: null, content: long });
+    await o.run('setPartTranslation', { partId: 'P1', lang: LANGUAGES[0].code, content: '', sourceText: 'Ny text' });
+    await o.run('setPartTranslation', { partId: 'Q1', lang: 'uk', content: long, sourceText: 'Tredje' });
+
+    expect(o.translations().map(([id]) => id)).toEqual(expect.arrayContaining(['Q1:uk']));
   });
 });
 
