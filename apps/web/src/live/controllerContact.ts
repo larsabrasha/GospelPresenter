@@ -7,15 +7,21 @@ const SLOW_MS = 4_000;
  * found within 9 s though nobody presses.
  */
 const WATCH_MS = 5_000;
-/** How long a socket may leave a question unanswered, or take to open, before a controller's page takes a new one. */
+/** How long a socket may leave a question unanswered, or at first take to open, before a controller's page takes a new one. */
 export const DEAD_MS = 10_000;
+
+/**
+ * Why the server is tried again: the page has `waited` without a socket, the one it had is `silent`, someone `pressed`, or
+ * the network or the page is `back`.
+ */
+export type RenewReason = 'waited' | 'silent' | 'pressed' | 'back';
 
 /** What the contact needs of the live socket (`LiveLink`). */
 interface Socket {
   /** Asks the server for a sign of life; false on a socket that is not open. */
   ping(): boolean;
-  /** Tries the server again on a new socket: `soon` as soon as it may, otherwise within a second. */
-  renew(soon: boolean): void;
+  /** Tries the server again on a new socket. */
+  renew(why: RenewReason): void;
   /** Whether this window presents a session of its own: its socket is then left as any other window's. */
   owns(): boolean;
   /** The contact was lost. */
@@ -45,7 +51,7 @@ export class ControllerContact {
   watch(): () => void {
     this.pages++;
     const ask = () => {
-      if (this.watching() && !this.ask(SLOW_MS)) this.socket.renew(false);
+      if (this.watching() && !this.ask(SLOW_MS)) this.socket.renew('waited');
     };
     const timer = setInterval(ask, WATCH_MS);
     const look = () => this.look();
@@ -69,7 +75,7 @@ export class ControllerContact {
   private look() {
     if (!this.watching()) return;
     if (this.socket.ping()) this.wait(HEARD_MS, Date.now() + HEARD_MS);
-    else this.socket.renew(true);
+    else this.socket.renew('back');
   }
 
   /** Asks the server, which has `within` to answer; a question already out keeps its time, or gets this one if it is shorter. */
@@ -94,15 +100,15 @@ export class ControllerContact {
     if (!this.watching()) return;
     this.waiting = setTimeout(() => {
       this.waiting = null;
-      if (this.watching()) this.socket.renew(true);
-    }, this.leaveAt - Date.now());
+      if (this.watching()) this.socket.renew('silent');
+    },this.leaveAt - Date.now());
   }
 
   /** After each of a controller's commands: one that could not be sent tries the server again, and is not sent then either. */
   pressed(sent: boolean) {
     const open = this.ask(HEARD_MS);
     if (!sent) this.lose();
-    if (!open && this.watching()) this.socket.renew(true);
+    if (!open && this.watching()) this.socket.renew('pressed');
   }
 
   /** The socket was closed from here for its silence; the browser may take a minute to say so. */

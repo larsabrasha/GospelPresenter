@@ -7,6 +7,8 @@ export class FakeSocket extends EventTarget {
   static made: FakeSocket[] = [];
   /** The network is cut: each new one closes at once. */
   static cut = false;
+  /** How long each new one takes to open; null: until the test opens it. */
+  static opensAfter: number | null = null;
   readyState = 0;
   sent: unknown[] = [];
   /** Answers each ping at once, as a server that is there does. */
@@ -19,6 +21,7 @@ export class FakeSocket extends EventTarget {
     super();
     FakeSocket.made.push(this);
     if (FakeSocket.cut) queueMicrotask(() => this.close());
+    else if (FakeSocket.opensAfter !== null) setTimeout(() => this.readyState === 0 && this.open(), FakeSocket.opensAfter);
   }
   open() {
     this.readyState = 1;

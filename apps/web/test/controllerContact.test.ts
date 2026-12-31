@@ -54,6 +54,7 @@ afterEach(() => {
   link?.close();
   FakeSocket.made = [];
   FakeSocket.cut = false;
+  FakeSocket.opensAfter = null;
   vi.restoreAllMocks();
   page.visibilityState = 'visible';
   vi.useRealTimers();
@@ -148,6 +149,50 @@ describe('a try to reach the server that neither opens nor fails', () => {
     expect([before, FakeSocket.made.length, link.contact]).toEqual([2, 3, true]);
   });
 
+  /** Silent for 5 minutes, and the try on its way `ago` seconds old. */
+  async function hangingForLong(ago: number) {
+    await hanging(300);
+    const count = FakeSocket.made.length;
+    while (FakeSocket.made.length === count) await seconds(0.1);
+    await seconds(ago);
+  }
+
+  it.each(['nobody presses', 'someone presses every second'])('is replaced within 36 s however long the network was silent, while %s', async (who) => {
+    await hangingForLong(0);
+    const before = FakeSocket.made.length;
+
+    for (let s = 0; s < 36; s++) {
+      if (who !== 'nobody presses') press(link);
+      await seconds(1);
+    }
+
+    expect(FakeSocket.made.length - before).toBe(1);
+  });
+
+  it('is not replaced sooner because someone presses', async () => {
+    await hanging(9.9);
+    const before = FakeSocket.made.length;
+
+    await seconds(0.2);
+    press(link);
+    await seconds(0);
+
+    expect(FakeSocket.made.length - before).toBe(0);
+  });
+
+  it.each([
+    ['the browser says that the network is back', () => online()],
+    ['the page is shown again', () => show('visible')],
+  ])('is replaced at once when it is 10 s old and %s, however long the network was silent', async (_, happens) => {
+    await hangingForLong(10);
+    const before = FakeSocket.made.length;
+
+    happens();
+    await seconds(0);
+
+    expect(FakeSocket.made.length - before).toBe(1);
+  });
+
   it('is left as it is while the page is hidden', async () => {
     await hanging(1);
     show('hidden');
@@ -155,6 +200,30 @@ describe('a try to reach the server that neither opens nor fails', () => {
     await seconds(60);
 
     expect(FakeSocket.made.length).toBe(2);
+  });
+});
+
+describe('a network on which each new socket takes long to open', () => {
+  it.each([
+    [8, 'nobody presses', 12],
+    [11, 'nobody presses', 15],
+    [15, 'nobody presses', 34],
+    [30, 'nobody presses', 76],
+    [8, 'someone presses every second', 12],
+    [11, 'someone presses every second', 15],
+    [15, 'someone presses every second', 34],
+    [30, 'someone presses every second', 76],
+  ])('of %i s: a controller’s page is in contact in the end, while %s', async (opens, who, within) => {
+    controller();
+    await cutFor(1);
+    FakeSocket.opensAfter = opens * 1000;
+
+    for (let s = 0; s < within && !link.contact; s++) {
+      if (who !== 'nobody presses') press(link);
+      await seconds(1);
+    }
+
+    expect(link.contact).toBe(true);
   });
 });
 

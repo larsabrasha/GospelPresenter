@@ -669,10 +669,12 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   that shows tries every 5 s instead of the longer waits, spread at random over a second so that not all come at the
   same moment. It also tries at once, and again after 2 s, when the browser says that the network is back, when the page
   is shown again, and when someone presses without contact (the press is not sent, LIVE-R48). At most one try a second,
-  and none while one less than 10 s old is on its way; an older one that has neither opened nor failed is given up for
-  the next. It leaves a connection that has not answered for 10 s for a new one; after the network is back or the page
-  is shown again, for 2 s. None of this on a hidden page, in a window that presents a session of its own, or on any
-  other device (new in the rewrite, issue 73, 2026-12-31).
+  and none while another is on its way that has not had its time to open: 10 s for the first, 20 s for the one after it
+  and 30 s from then on, until a connection opens, so that a slow one gets through and a dead one is given up for the
+  next. As the page looks every 5 s, each gets up to 5 s more. A press never gives one up; the network back or the page
+  shown again gives up one that is 10 s old. It leaves a connection that has not answered for 10 s
+  for a new one; after the network is back or the page is shown again, for 2 s. None of this on a hidden page, in a
+  window that presents a session of its own, or on any other device (new in the rewrite, issue 73, 2026-12-31).
   `LiveSessionClient.cs:384-394`
 - **LIVE-R52** Host capabilities: web = remote control, public outputs, paired screens; desktop = remote
   control + public outputs (via mirroring), no paired screens; MAUI = none. Hidden, never disabled.
@@ -1030,8 +1032,8 @@ P's event in that room at 11:00 to 12:00 today.
   the usual one within 6 s and the outputs still show part 1; When part 2 is pressed, Then they show it.
 - **LIVE-A70** Given a phone controlling P at part 1, When its network goes silent without a connection closing, and the
   computer goes on to part 2, Then within 9 s the amber banner says "Ingen kontakt – ändringar når inte skärmen" though
-  nobody presses; When the network is back, Then within 16 s, also when a try begun in the silence goes on hanging, the
-  banner is the usual one and the phone shows part 2.
+  nobody presses; When the network is back, Then within 16 s, also when the first try begun in the silence goes on
+  hanging, the banner is the usual one and the phone shows part 2.
 - **LIVE-A71** Given a phone controlling P on Kyrksal, its network silent, When Avsluta is the first thing pressed, and
   confirmed, Then after 2 s the phone says "Datorn som presenterar har inte bekräftat ändringen…" and stays; When the
   network is back and Avsluta is pressed, Then Kyrksal goes free and the phone goes to the start page.

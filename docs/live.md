@@ -241,11 +241,19 @@ socket is closed, there is no contact: the amber line at the top says "Ingen kon
 a press is not sent, only told ("Ändringen nådde inte skärmen."), with nothing changed on the page. Whatever is heard
 next, or a new socket, is contact again. The socket is kept at first, as the network may only be slow; silent for 10 s
 it is left for a new one, without waiting for the browser to say that it closed, which can take a minute more. Without
-a socket the page tries the server every 5 to 6 s, and gives up a try that has hung for 10 s for the next; it tries at
-once when the browser says that the network is back, when it is shown again and at a press without contact, at most
-once a second (LIVE-R51). A network so slow that a socket takes more than 10 s to open thus gets none while the page
-shows. While the presenting computer is the one gone silent, and the server has not noticed, the server still answers:
-the line is the usual one, and each press gives the warning after 2 s.
+a socket the page tries the server every 5 to 6 s; it tries at once when the browser says that the network is back, when
+it is shown again and at a press without contact, at most once a second (LIVE-R51). While the presenting computer is the
+one gone silent, and the server has not noticed, the server still answers: the line is the usual one, and each press
+gives the warning after 2 s.
+
+A try on its way may be dead or only slow to open, and the browser does not tell which. So the first has 10 s, the next
+20 s and those after it 30 s, until a socket opens (`patience` in `remote.ts`): a dead one is found soon at first, and a
+slow one gets through in the end. The page looks every 5 s, so in practice they get 14 to 15, 24 to 25 and 34 to 35 s.
+With the first time for each, a network whose sockets take 15 s to open never gave contact. A press leaves a try on its
+way alone, as someone who goes on pressing would not let a slow one open; the browser saying that the network is back,
+and the page shown again, give up one that is 10 s old. The price: a try that is dead for good, begun after half a minute
+or more of silence, stands for up to 35 s. A socket that takes longer than that to open gives no contact while the page
+shows.
 
 A window that presents is left out of all this, also with a controller's page open: it pings every 20 s, closes a socket
 silent for 30 s and tries again after the usual waits, and its reports and its end (`own`, `endStopped`) are sent

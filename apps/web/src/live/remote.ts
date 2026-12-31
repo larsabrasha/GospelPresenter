@@ -14,7 +14,7 @@ import {
 } from '@gp/core';
 import { newId } from '../ids.ts';
 import { socketUrl } from '../server.ts';
-import { ControllerContact, DEAD_MS } from './controllerContact.ts';
+import { ControllerContact, DEAD_MS, type RenewReason } from './controllerContact.ts';
 
 // Remote control on the client (spec 04 §2, ADR 0004). One socket per
 // operator window to `/api/live/socket`: the window reports the session it
@@ -99,6 +99,8 @@ const LIVE_PONG_MS = 10_000;
 const RENEW_MS = 1_000;
 /** The tries it makes by itself are spread over this, so that not every phone comes at the same moment. */
 const SPREAD_MS = 1_000;
+/** The longest it lets a try take to open: `DEAD_MS` for the first, doubled up to this for each given up, until a socket opens. */
+const PATIENCE_MAX_MS = 30_000;
 
 /** The server's messages to a kiosk alone. */
 export type KioskMessage = Extract<LiveServerMessage, { type: 'open-command' | 'free' | 'restart' | 'take-digits' }>;
@@ -120,9 +122,11 @@ export class LiveLink {
   /** When the last try to reach the server began, and the timer of the next. */
   private tried = 0;
   private trying: ReturnType<typeof setTimeout> | undefined;
+  /** How long a controller's page lets a try take to open (`renew`). */
+  private patience = DEAD_MS;
   private controller = new ControllerContact({
     ping: () => this.ping(),
-    renew: (soon) => this.renew(soon),
+    renew: (why) => this.renew(why),
     owns: () => this.owned !== null,
     changed: () => this.notify(),
   });
@@ -158,6 +162,7 @@ export class LiveLink {
     ws.addEventListener('open', () => {
       if (this.ws !== ws) return;
       this.attempt = 0;
+      this.patience = DEAD_MS;
       this.connected = true;
       this.stopPinging();
       this.controller.hear();
@@ -238,20 +243,26 @@ export class LiveLink {
 
   /**
    * For a controller's page only (`ControllerContact`): leaves the socket for a new one, without waiting for the browser
-   * to say that it closed, at most once every `RENEW_MS`. One on its way gets its time first, as a slow network needs
-   * it. `soon`: there is reason to think that the server can be reached, so at once, and again 2 s later when that fails;
-   * otherwise within `SPREAD_MS`, and the usual waits are where they were for a page that is hidden meanwhile (LIVE-R51).
+   * to say that it closed, at most once every `RENEW_MS`: at once, and again 2 s later when that fails. When it only `waited`
+   * it is within `SPREAD_MS`, and the usual waits are where they were for a page that is hidden meanwhile (LIVE-R51).
+   *
+   * One on its way may be dead or only slow, and nothing tells which: it gets its time first (`patience`), and the next
+   * one more. A press never gives one up, or someone who goes on pressing would not let a slow one open.
    */
-  private renew(soon: boolean) {
+  private renew(why: RenewReason) {
     if (!this.protocols) return;
     const since = Date.now() - this.tried;
     const old = this.ws;
-    if (old?.readyState === WebSocket.CONNECTING && since < DEAD_MS) return;
+    if (old?.readyState === WebSocket.CONNECTING) {
+      if (why === 'back') this.patience = DEAD_MS;
+      if (why === 'pressed' || since < this.patience) return;
+      this.patience = Math.min(this.patience * 2, PATIENCE_MAX_MS);
+    }
     this.ws = null;
     old?.close();
     this.lost();
-    if (soon) this.attempt = 1;
-    this.tryIn(Math.max(soon ? 0 : Math.random() * SPREAD_MS, RENEW_MS - since));
+    if (why !== 'waited') this.attempt = 1;
+    this.tryIn(Math.max(why === 'waited' ? Math.random() * SPREAD_MS : 0, RENEW_MS - since));
   }
 
   /** Nothing heard for longer than a ping and its answer take. */
