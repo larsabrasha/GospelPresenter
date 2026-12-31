@@ -18,9 +18,24 @@ export interface LiveAttachment {
   /** The hash of the session token it was let in with (live-session.ts), never the token. */
   tokenHash: string | null;
   checkedAt: number;
+  /** The server closed it (`endLive`). */
+  closed?: true;
 }
 
 const attachment = (ws: WebSocket) => ws.deserializeAttachment() as LiveAttachment;
+
+/**
+ * Closes a live socket from the server's side, marked first, so that nothing more is taken on it (`isEnded`). The mark
+ * is on the socket, so it holds through hibernation. It is the server's close alone: what a window sent just before it
+ * closed itself is still taken.
+ */
+export function endLive(ws: WebSocket, code: number, reason: string): void {
+  ws.serializeAttachment({ ...attachment(ws), closed: true } satisfies LiveAttachment);
+  ws.close(code, reason);
+}
+
+/** Whether the server has closed the live socket `ws`: the runtime hands over what comes until the other end answers. */
+export const isEnded = (ws: WebSocket) => attachment(ws).closed === true;
 
 /**
  * The code a closing socket is answered with: its own, but for those no endpoint may send (1005 no status, 1006 gone
@@ -54,7 +69,7 @@ export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number,
   // A socket let in before sockets kept their session has none to check: it goes on until it reconnects.
   if (a.tokenHash === undefined || (!force && !recheckDue(a.checkedAt, ms))) return;
   ws.serializeAttachment({ ...a, checkedAt: Date.now() } satisfies LiveAttachment);
-  await endIfGone(accounts, a.tokenHash, a, (code, reason) => ws.close(code, reason));
+  await endIfGone(accounts, a.tokenHash, a, (code, reason) => endLive(ws, code, reason));
 }
 
 /** A poke socket's tags: `poke`, its client, and for a kiosk its id, role and token's hash, to check it as a live one. */

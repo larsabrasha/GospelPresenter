@@ -16,7 +16,7 @@ import { inOrg, logServerErrors, serverError } from './server-error.ts';
 import { cappedLog, plainError } from './server-log.ts';
 import { openedGlobal, openedOrg } from './migration-log.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
-import { answerCode, armLiveCheck, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, type LiveAttachment } from './worker-live.ts';
+import { answerCode, armLiveCheck, endLive, isEnded, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
 import { webFetch, webFetchPicture, type WebFetch } from './picture-fetch.ts';
 import { calendarImportRoutes } from './calendar-import.ts';
@@ -184,7 +184,8 @@ export class OrgDurableObject extends DurableObject<Env> {
     }
     // The organisation was deleted (`DELETE /api/orgs/{id}`): only the Worker reaches this path, through the stub.
     if (new URL(request.url).pathname === '/internal/drop' && request.method === 'POST') {
-      for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'organisation deleted');
+      for (const ws of this.ctx.getWebSockets('live')) endLive(ws, 1000, 'organisation deleted');
+      for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'organisation deleted'); // the others: a second close does nothing
       this.live.dispose();
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
@@ -220,7 +221,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     const text = typeof message === 'string' ? message : new TextDecoder().decode(message);
     if (this.ctx.getTags(ws)[0] === 'viewer') return this.viewers.message(ws, text);
     if (this.ctx.getTags(ws)[0] !== 'live') return;
-    await this.org.queue.run(() => this.live.message(liveSocket(ws), text));
+    await this.org.queue.run(() => (isEnded(ws) ? undefined : this.live.message(liveSocket(ws), text)));
     // After the message, never before it (live-session.ts): the session is checked again now and then.
     await recheckLive(ws, this.accounts, this.liveSessionCheckMs);
   }

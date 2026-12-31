@@ -31,6 +31,8 @@ interface LiveSession {
   tokenHash: string | null;
   who: { userId: string; role: Role };
   checkedAt: number;
+  /** The server closed it: nothing more is taken on it, though `ws` hands over what comes until the other end answers. */
+  closed?: true;
 }
 
 /**
@@ -48,7 +50,10 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
   const sessions = new Map<WebSocket, LiveSession>();
   const recheck = (ws: WebSocket, s: LiveSession) => {
     s.checkedAt = Date.now();
-    return endIfGone(accounts, s.tokenHash, s.who, (code, reason) => ws.close(code, reason));
+    return endIfGone(accounts, s.tokenHash, s.who, (code, reason) => {
+      s.closed = true;
+      ws.close(code, reason);
+    });
   };
   // A socket that sends nothing is checked too: every half interval, those due.
   const sweep = setInterval(() => {
@@ -90,7 +95,7 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
         const run = (fn: () => void) => void org.queue.run(fn).catch(() => undefined);
         run(() => org.live.opened(s));
         ws.on('message', (data) => {
-          run(() => org.live.message(s, String(data)));
+          run(() => (session.closed ? undefined : org.live.message(s, String(data))));
           if (recheckDue(session.checkedAt, checkMs)) void recheck(ws, session);
         });
         ws.on('close', (code) => {
