@@ -356,6 +356,15 @@ longer exists. On a desktop host, `/api/watch/` answers unpaired devices too (it
 
 The page (`apps/web/src/pages/Watch.tsx`) opens no database. It uses the theme's colours, fonts and
 background, and sizes the text from the viewport, never larger than the theme's size (LIVE-R31):
-`clamp(18px, min(size/1920·160 vw, size/1080·100 vh), size px)`, credits at least 11 px. It is `noindex`, and its
-title is the organisation's name. Tested in `apps/server/test/watch.test.ts` (three adapters) and
-`apps/desktop/e2e/watch.spec.ts` (a phone played by Playwright's Chromium).
+`clamp(18px, min(size/1920·160 vw, size/1080·100 vh), size px)`, credits at least 11 px. As the size follows the
+window, the browser's zoom hardly changes it on a computer, so Aa in the foot (`WatchFoot.tsx`) makes the text 1.5 and 2
+times as large and then as it was; the choice is kept on the device (`watchTextSize.ts`). The foot stands still under the
+text that scrolls and is measured in px: 68 high, 52 where the page is under 500 high. There the text has no margin above
+and below either, so eight lines fit on an iPhone lying down; an overlay then covers more of the first of them (about 27 px,
+14 before). Above a text made larger the overlay has a place of its own, so the text moves as it comes and goes. The waiting screen has the
+organisation's name and "Texten visas här när den är på", true before the start and while it is black. One element
+with `aria-live` says the slides' texts and the waiting screen's, and is never replaced, so a screen reader reads each new
+text once (LIVE-R76); two slides in a row with the very same text are one to it, and to the scrolling. It is `noindex`,
+and its title is the organisation's name. Tested in `apps/server/test/watch.test.ts` (three adapters),
+`apps/desktop/e2e/watch.spec.ts` (a phone played by Playwright's Chromium) and `watch-text.spec.ts` beside it (the
+sizes, the scrolling and what is read aloud, on slides the test sends). Not tried with a screen reader.
