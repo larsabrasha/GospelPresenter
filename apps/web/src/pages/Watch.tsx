@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
-import { FONT_STACKS, themeOfReport, type Css, type PublicSlide } from '@gp/core';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { FONT_STACKS, themeOfReport, type Css, type PublicSlide, type Theme } from '@gp/core';
 import { followStream } from '../live/watchStream.ts';
 import { socketUrl } from '../server.ts';
 import { t } from '../i18n.ts';
 import { creditsCss, mainCss, stageCss } from '../themes.ts';
+import { getTextSize, nextTextSize, setTextSize } from '../watchTextSize.ts';
+import { TextSizeButton, WatchFoot } from './WatchFoot.tsx';
 
 type State = { kind: 'waiting' } | { kind: 'slide'; slide: PublicSlide } | { kind: 'full' } | { kind: 'not-found' };
 
@@ -21,75 +23,119 @@ export function viewerId(): string {
   }
 }
 
-/** LIVE-R31: sized from the viewport, never larger than the theme's own size. */
-function fluid(size: number, min: number): string {
-  return `clamp(${min}px, min(${((size / 1920) * 100 * 1.6).toFixed(3)}vw, ${((size / 1080) * 100).toFixed(3)}vh), ${size}px)`;
+/** LIVE-R31: sized from the viewport, never larger than the theme's own size, times what the visitor chose with Aa. */
+function fluid(size: number, min: number, times = 1): string {
+  return `calc(${times} * clamp(${min}px, min(${((size / 1920) * 100 * 1.6).toFixed(3)}vw, ${((size / 1080) * 100).toFixed(3)}vh), ${size}px))`;
+}
+
+/** What the page says in the middle, read aloud when it changes: the slide's text, or why there is none. */
+function said(state: State): ReactNode {
+  if (state.kind === 'waiting') return t('watch.waiting');
+  if (state.kind === 'full') return t('watch.full');
+  if (state.kind === 'not-found') return t('watch.notFound');
+  const { kind, verses, text } = state.slide;
+  if (kind === 'media') return null;
+  return verses
+    ? verses.map((v, i) => (
+        <span key={i}>
+          {i > 0 && ' '}
+          {v.n !== null && <sup className="verse-number">{v.n}</sup>}
+          {v.n !== null && ' '}
+          {v.t}
+        </span>
+      ))
+    : text;
 }
 
 /** The overlay's text style, outside the theme: the default text style at 40 px (PublicSlideView.razor's OverlayStyle). */
 const OVERLAY: Css = { fontFamily: FONT_STACKS.tahoma, fontWeight: 400, lineHeight: 1.4, textAlign: 'center', color: 'rgba(255, 255, 255, 0.6)', textShadow: '0 1px 4px rgba(0,0,0,0.6)' };
 
-/** An overlay (spec 04 §6): its picture over the whole page, contained; its text centred near the top, 60 % white, sized like the credits. */
-function PublicOverlay({ text }: { text: string | null }) {
-  return text ? (
-    <div className="absolute inset-0 pointer-events-none z-50">
-      <div className="absolute top-[4vh] left-0 right-0 px-[5vw] text-center text-white/60 whitespace-pre-line" data-testid="watch-overlay" style={{ ...OVERLAY, fontSize: fluid(40, 11) }}>
-        {text}
-      </div>
+/**
+ * An overlay (spec 04 §6): its text centred near the top, 60 % white, sized like the credits. There without a text too,
+ * as it is read aloud on its own (LIVE-R76): a screen reader tells of a change only in an element it already knows.
+ * Over the page, or `above` the text in a place of its own.
+ */
+function PublicOverlay({ text, above }: { text: string | null; above: boolean }) {
+  return (
+    <div aria-live="polite" aria-atomic="true" className={`${above ? 'shrink-0 pt-[4vh]' : 'absolute top-[4vh] left-0 right-0'} px-[5vw] pointer-events-none z-50 whitespace-pre-line`} data-testid="watch-overlay" style={{ ...OVERLAY, fontSize: fluid(40, 11) }}>
+      {text}
     </div>
-  ) : null;
+  );
 }
 
 /**
- * A slide sent as data (spec 04 §6), as PublicSlideView.razor: the text
- * reflows in the middle and scrolls when it is taller than the screen, the
- * credits below it; its picture is under
- * `imageBase`, the output's own API path.
+ * The page (spec 04 §6): a slide sent as data, as PublicSlideView.razor, or the waiting screen. The text reflows in the
+ * middle and scrolls when it is taller than the screen, the foot below it; a picture is under `imageBase`, the output's
+ * own API path. One element says both the slides' texts and what is waited for, and only its text changes: that is what
+ * a screen reader reads aloud, once (LIVE-R76), so the church's name, the foot and the button are outside it.
  */
-function PublicSlideView({ imageBase, slide }: { imageBase: string; slide: PublicSlide }) {
-  const theme = themeOfReport(slide);
-  if (slide.kind === 'media') {
-    return (
-      <div className="fixed inset-0 flex flex-col overflow-hidden p-safe" style={stageCss(theme, 'media')}>
-        <div className="flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden">
-          {slide.image && <img className="w-full h-full object-contain select-none" src={`${imageBase}/image/${slide.image}`} alt="" data-testid="watch-image" />}
-        </div>
-        <PublicOverlay text={slide.overlay} />
-      </div>
-    );
-  }
-  const main = mainCss(theme, slide.kind);
-  const credits = creditsCss(theme, slide.kind);
+function WatchPage({ imageBase, state, name }: { imageBase: string; state: State; name: string | undefined }) {
+  const [size, setSize] = useState(getTextSize);
+  const area = useRef<HTMLDivElement>(null);
+  const slide = state.kind === 'slide' ? state.slide : null;
+  const theme = slide && themeOfReport(slide);
+  const media = slide?.kind === 'media';
+  const kind = slide && slide.kind !== 'media' ? slide.kind : null;
+  const main = theme && kind && mainCss(theme, kind);
+  const words = slide ? (slide.verses?.map((v) => v.t).join(' ') ?? slide.text) : '';
+
+  // Each text from its top, however far down the one before it was read; the same one told again stays where it is.
+  useLayoutEffect(() => {
+    area.current!.scrollTop = 0;
+  }, [words]);
+
+  const larger = () => {
+    const next = nextTextSize(size);
+    setTextSize(next);
+    setSize(next);
+  };
+
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden p-safe" style={stageCss(theme, slide.kind)} data-testid="watch-slide" data-theme={theme.id}>
-      {/* Text taller than the screen scrolls, as PublicSlideView.razor; "safe" keeps its top reachable. */}
-      <div className="flex-1 min-w-0 min-h-0 flex items-center-safe justify-center overflow-y-auto" data-testid="watch-text-area">
-        {/* A song keeps its lines; Bible text flows (PublicSlideView.razor). */}
+    <div
+      className="fixed inset-0 flex flex-col overflow-hidden p-safe"
+      style={theme ? stageCss(theme, slide!.kind) : { backgroundColor: '#000' }}
+      data-testid={slide ? 'watch-slide' : 'watch-waiting'}
+      data-theme={theme?.id}
+    >
+      {/* A text made larger mostly fills the page: the overlay would cover its first line. */}
+      <PublicOverlay text={slide?.overlay ?? null} above={size > 1 && !!words && !!slide?.overlay} />
+      {/* "safe" keeps the top of a text taller than the screen reachable; the tabstop lets the keyboard scroll it. */}
+      <div ref={area} tabIndex={words ? 0 : -1} className={`flex-1 min-w-0 min-h-0 flex flex-col items-center justify-center-safe ${media ? 'overflow-hidden' : 'overflow-y-auto'} ${slide ? '' : 'gap-3 p-8'}`} data-testid="watch-text-area">
+        {state.kind === 'waiting' && (
+          <>
+            {/* Three pulsing dots, not a signal: that would read as a network to join (PublicWatchPage.razor). */}
+            <div className="flex items-center gap-2" aria-hidden="true">
+              <span className="size-2 rounded-full bg-white/30 animate-pulse" />
+              <span className="size-2 rounded-full bg-white/30 animate-pulse [animation-delay:300ms]" />
+              <span className="size-2 rounded-full bg-white/30 animate-pulse [animation-delay:600ms]" />
+            </div>
+            {name && <div className="max-w-full break-words text-balance text-center text-2xl font-semibold text-white">{name}</div>}
+          </>
+        )}
+        {media && slide.image && <img className="w-full h-full object-contain select-none" src={`${imageBase}/image/${slide.image}`} alt="" data-testid="watch-image" />}
+        {/* A song keeps its lines; Bible text flows (PublicSlideView.razor). On a phone lying down eight lines need all the height. */}
         <div
-          className={`w-full px-[5vw] py-[4vh] break-words${slide.verses ? '' : ' whitespace-pre-wrap'}`}
+          aria-live="polite"
+          aria-atomic="true"
+          className={main ? `w-full px-[5vw] py-[4vh] [@media(height<500px)]:py-0 break-words${slide!.verses ? '' : ' whitespace-pre-wrap'}` : 'text-balance text-center text-lg text-white/75'}
           data-testid="watch-text"
-          style={{ ...main, fontSize: fluid(Number.parseFloat(String(main.fontSize)), 18) }}
+          style={main ? { ...main, fontSize: fluid(Number.parseFloat(String(main.fontSize)), 18, size) } : undefined}
         >
-          {slide.verses
-            ? slide.verses.map((v, i) => (
-                <span key={i}>
-                  {i > 0 && ' '}
-                  {v.n !== null && <sup className="verse-number">{v.n}</sup>}
-                  {v.n !== null && ' '}
-                  {v.t}
-                </span>
-              ))
-            : slide.text}
+          {said(state)}
         </div>
       </div>
-      {slide.credits && (
-        <div className="shrink-0 px-[5vw] pb-[3vh]" style={{ ...credits, fontSize: fluid(Number.parseFloat(String(credits.fontSize)), 11) }}>
-          {slide.credits}
-        </div>
+      {main && (slide!.credits || words) && (
+        <WatchFoot credits={slide!.credits} style={footCss(theme, kind)}>
+          {words && <TextSizeButton size={size} text={main} onClick={larger} />}
+        </WatchFoot>
       )}
-      <PublicOverlay text={slide.overlay} />
     </div>
   );
+}
+
+function footCss(theme: Theme, kind: 'song' | 'bible'): Css {
+  const credits = creditsCss(theme, kind);
+  return { ...credits, fontSize: fluid(Number.parseFloat(String(credits.fontSize)), 11) };
 }
 
 /**
@@ -144,23 +190,5 @@ export function Watch({ code }: { code: string }) {
     };
   }, [code]);
 
-  if (state.kind === 'slide') return <PublicSlideView imageBase={`/api/watch/${encodeURIComponent(code)}`} slide={state.slide} />;
-  return (
-    <div className="fixed inset-0 bg-black flex flex-col items-center justify-center gap-3 p-safe-8 text-center" data-testid="watch-waiting">
-      {state.kind === 'waiting' && (
-        <>
-          {/* Three pulsing dots, not a signal: that would read as a network to join (PublicWatchPage.razor). */}
-          <div className="flex items-center gap-2" aria-hidden="true">
-            <span className="size-2 rounded-full bg-white/30 animate-pulse" />
-            <span className="size-2 rounded-full bg-white/30 animate-pulse [animation-delay:300ms]" />
-            <span className="size-2 rounded-full bg-white/30 animate-pulse [animation-delay:600ms]" />
-          </div>
-          {(names?.outputName || names?.orgName) && <div className="text-white/50 text-lg font-medium">{names?.outputName || names?.orgName}</div>}
-          <div className="text-white/30 text-sm">{t('watch.waiting')}</div>
-        </>
-      )}
-      {state.kind === 'full' && <div className="text-white/50 text-sm">{t('watch.full')}</div>}
-      {state.kind === 'not-found' && <div className="text-white/50 text-sm">{t('watch.notFound')}</div>}
-    </div>
-  );
+  return <WatchPage imageBase={`/api/watch/${encodeURIComponent(code)}`} state={state} name={names?.orgName || names?.outputName} />;
 }

@@ -205,7 +205,8 @@ with the most elements any one run found; more fails, and a rule no longer found
 only shrinks. The rest (moderate, minor) are the test's annotations, and every finding with its element's html is
 attached to the test. Called at the end of a test that has the page open: the start page (start-page.spec.ts, Lista),
 an event and its presentation (calendar.spec.ts, Ny händelse), live (live-order.spec.ts), a song (milestone2.spec.ts,
-Sparad) and Inställningar with Mina inställningar open (settings.spec.ts). About 3 s a page.
+Sparad), Inställningar with Mina inställningar open (settings.spec.ts) and Följ med, waiting and with a song
+(watch-text.spec.ts, 2026-12-31: the credits' colour is the one finding). About 3 s a page.
 
 The first run, serious only, nothing critical (most elements in one run; light, unless dark is said):
 
