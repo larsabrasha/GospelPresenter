@@ -1,0 +1,43 @@
+name: Demo build probe
+
+# Temporary (#105): builds the demo on many machines at once, with what the build says. It has failed only on machines
+# in Amazon's regions, of which GitHub gives one in ten or so; the region is in the log of "Set up job".
+
+on:
+  push:
+    branches: [larsabrasha/demotest-105]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the demo
+        run: pnpm --filter @gp/web build:demo
+      # Only where it failed, so the two sites get no more requests than the build's own: their answer's headers.
+      - name: What the two sites answer
+        if: ${{ failure() }}
+        run: |
+          curl -sS -I --max-time 60 https://ebible.org/Scriptures/eng-web_usfm.zip || true
+          curl -sS -I --max-time 60 https://sprakbanken.se/nedladdningar/bibel1917.xml.bz2 || true

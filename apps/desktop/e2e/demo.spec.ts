@@ -31,7 +31,8 @@ function assets(): Server {
 
 test.beforeAll(async () => {
   // The demo is not part of turbo's build: built here, a second or two (its Bible is fetched once, then kept).
-  execFileSync('pnpm', ['--filter', '@gp/web', 'build:demo'], { cwd: ROOT, stdio: 'ignore' });
+  // Piped, so that what the build wrote on stderr is in the error of a test that fails on it.
+  execFileSync('pnpm', ['--filter', '@gp/web', 'build:demo'], { cwd: ROOT, stdio: 'pipe' });
   const port = testPort();
   server = assets();
   await new Promise<void>((resolve) => server!.listen(port, '127.0.0.1', resolve));
@@ -41,7 +42,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await browser?.close();
-  await new Promise((resolve) => server?.close(resolve));
+  // No server when the build failed: nothing to wait for.
+  if (server) await new Promise((resolve) => server!.close(resolve));
 });
 
 /** A new visitor (a browser profile of its own, so an empty OPFS) in Swedish, and every address the page asks for. */
