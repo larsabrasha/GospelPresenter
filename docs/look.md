@@ -97,7 +97,8 @@ The app's keys (`ui/appKeys.ts`), on every page and in Inställningar, outside a
 dialog or an open menu: `g` and a letter goes to a section ("go to", as Gmail's and GitHub's: `a`, `b` and `n` were
 taken), `g p` Presentationer, `g s` Sånger, `g b` Biblar, `g i` Bilder, `g l` Ljud, `g v` Videor, `g e` Bildspel, and
 not while presenting, where a slip of `g` must not turn B (black) into Biblar; `,` opens Inställningar; `/` puts the
-focus in the page's search; `n` in Inställningar presses the list's +. A library (`ui/libraryKeys.ts`) is walked by
+focus in the page's search; `n` in Inställningar presses the list's +, Importera's file picker too, as its + is a
+button (`ui/FileButton.tsx`, issue 77; `e2e/import-button.spec.ts`). A library (`ui/libraryKeys.ts`) is walked by
 ↑ ↓ (← → too in a grid; ↓ in its search goes to the first), ↵ opens the focused item and Delete removes it, asked
 first. In a presentation F5, as PowerPoint's, or ⌥⌘P, as Keynote's Spela upp, starts presenting, and F5 never reloads
 the page there. A browser keeps ⌘1–⌘9, ⌘F, ⌘N and ⌘, for itself, so the desktop app's menu bar (`apps/desktop/src/menu.ts`)
