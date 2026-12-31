@@ -3,7 +3,7 @@ import { STREAM_SILENT_MS } from '@gp/core';
 import type { SerialQueue } from '@gp/sync/server';
 import type { LiveHub } from './live-hub.ts';
 import { viewerSocket, type ViewerAccept, type ViewerEvents, type ViewerInfo, type ViewerSocketLike } from './viewer-socket.ts';
-import { closeWith } from './worker-live.ts';
+import { closeWith, socketsOf } from './worker-live.ts';
 
 // Outputs' sockets in an organisation's Durable Object (LIVE-R35): hibernatable, so the object sleeps between slides
 // and is not billed while a TV waits. Who each socket is lives on it (ViewerInfo). The hub's list of viewers is in
@@ -42,7 +42,7 @@ export class WorkerViewers {
     private arm: () => Promise<void>,
   ) {
     // The list as it was before the object slept, oldest first (OutputViewers.add gives way to the oldest).
-    for (const ws of ctx.getWebSockets('viewer').filter(isKept).toSorted((a, b) => infoOf(a).at - infoOf(b).at)) {
+    for (const ws of socketsOf(ctx, 'viewer').filter(isKept).toSorted((a, b) => infoOf(a).at - infoOf(b).at)) {
       const info = infoOf(ws);
       const { viewer, events } = viewerSocket(live, queue, info, sockOf(ws));
       live.restoreViewer(info.displayId, info.viewerId, { viewer, code: info.code, screen: info.screen, address: info.address });
@@ -72,7 +72,7 @@ export class WorkerViewers {
 
   /** Lets go of the sockets whose page has not pinged for STREAM_SILENT_MS: its network is gone without a word. */
   sweep(now = Date.now()): void {
-    for (const ws of this.ctx.getWebSockets('viewer').filter(isKept)) {
+    for (const ws of socketsOf(this.ctx, 'viewer').filter(isKept)) {
       const last = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, infoOf(ws).at);
       if (now - last <= STREAM_SILENT_MS) continue;
       this.events.get(ws)?.drop();
@@ -82,6 +82,6 @@ export class WorkerViewers {
 
   /** When the alarm should look again; null while no output's socket is open. */
   due(): number | null {
-    return this.ctx.getWebSockets('viewer').some(isKept) ? Date.now() + VIEWER_SWEEP_MS : null;
+    return socketsOf(this.ctx, 'viewer').some(isKept) ? Date.now() + VIEWER_SWEEP_MS : null;
   }
 }

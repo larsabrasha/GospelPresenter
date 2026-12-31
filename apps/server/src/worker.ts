@@ -17,7 +17,7 @@ import { inOrg, logServerErrors, serverError } from './server-error.ts';
 import { cappedLog, plainError } from './server-log.ts';
 import { openedGlobal, openedOrg } from './migration-log.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
-import { answerCode, armLiveCheck, endLive, isEnded, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, type LiveAttachment } from './worker-live.ts';
+import { answerCode, armLiveCheck, clientOf, endLive, isEnded, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, socketsOf, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
 import { webFetch, webFetchPicture, type WebFetch } from './picture-fetch.ts';
 import { calendarImportRoutes } from './calendar-import.ts';
@@ -61,7 +61,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     // A live socket's ping, or an output's, is answered by the runtime: the object is not woken for it, so it can sleep.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LIVE_PING, LIVE_PONG));
     const poke = new PokeCoalescer((exclude, seq) => {
-      relay(ctx.getWebSockets('poke').filter((ws) => ctx.getTags(ws)[1] !== exclude), JSON.stringify({ type: 'poke', seq } satisfies Poke));
+      relay(socketsOf(ctx, 'poke').filter((ws) => clientOf(ctx, ws) !== exclude), JSON.stringify({ type: 'poke', seq } satisfies Poke));
     }, Number(env.POKE_WINDOW_MS ?? 500));
     const store = openedOrg(log, this.orgId, (sql) => ctx.storage.sql.exec(sql).one().version, () => durableSqliteStore(ctx.storage));
     // Which socket owns which session lives on the socket, so it survives hibernation.
@@ -69,7 +69,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     const queue = new SerialQueue();
     this.live = new LiveHub(
       store,
-      () => ctx.getWebSockets('live').map(liveSocket),
+      () => socketsOf(ctx, 'live').map(liveSocket),
       Date.now,
       (ids) => void screens.release(ids).catch(() => undefined),
       (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
@@ -185,7 +185,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     }
     // The organisation was deleted (`DELETE /api/orgs/{id}`): only the Worker reaches this path, through the stub.
     if (new URL(request.url).pathname === '/internal/drop' && request.method === 'POST') {
-      for (const ws of this.ctx.getWebSockets('live')) endLive(ws, 1000, 'organisation deleted');
+      for (const ws of socketsOf(this.ctx, 'live')) endLive(ws, 1000, 'organisation deleted');
       for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'organisation deleted'); // the others: a second close does nothing
       this.live.dispose();
       await this.ctx.storage.deleteAlarm();
@@ -228,7 +228,7 @@ export class OrgDurableObject extends DurableObject<Env> {
   }
   /** Live sockets due a check (worker-live.ts), outputs' sockets gone silent, idle screens; then, whatever failed, the next alarm. */
   override async alarm() {
-    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs), this.gone)))
+    await Promise.all(socketsOf(this.ctx, 'live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs), this.gone)))
       .then(() => recheckKioskPokes(this.ctx, this.accounts))
       .then(() => this.viewers.sweep())
       .then(() => ((this.live.idleDue() ?? Infinity) <= Date.now() ? this.org.queue.run(() => this.live.checkIdle()) : undefined))

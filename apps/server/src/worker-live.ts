@@ -102,8 +102,22 @@ export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number,
   await told;
 }
 
-/** A poke socket's tags: `poke`, its client, and for a kiosk its id, role and token's hash, to check it as a live one. */
-export const pokeTags = (clientId: string, userId: string, role: string, tokenHash: string | null) => ['poke', clientId, userId, role, tokenHash ?? ''];
+const CLIENT_TAG = 'client:';
+
+/**
+ * A poke socket's tags: `poke`, its client, and for a kiosk its id, role and token's hash, to check it as a live one. A
+ * client names itself, so its name has a prefix: the runtime keeps one of two equal tags, and those after would move.
+ */
+export const pokeTags = (clientId: string, userId: string, role: string, tokenHash: string | null) => ['poke', CLIENT_TAG + clientId, userId, role, tokenHash ?? ''];
+
+/** The client a poke socket is for, as it named itself; one let in before the prefix has the name alone. */
+export function clientOf(ctx: DurableObjectState, ws: WebSocket): string {
+  const tag = ctx.getTags(ws)[1]!;
+  return tag.startsWith(CLIENT_TAG) ? tag.slice(CLIENT_TAG.length) : tag;
+}
+
+/** The object's sockets of `kind`, which a socket's first tag says: the runtime finds a tag wherever it is among them. */
+export const socketsOf = (ctx: DurableObjectState, kind: 'live' | 'poke' | 'viewer') => ctx.getWebSockets(kind).filter((ws) => ctx.getTags(ws)[0] === kind);
 
 /**
  * The Worker's `liveSessionsChanged` in the object: `userId` was signed out, removed or given another role, or a kiosk
@@ -113,7 +127,7 @@ export const pokeTags = (clientId: string, userId: string, role: string, tokenHa
 export async function liveRecheck(ctx: DurableObjectState, o: { accounts: Accounts; ms: number; live: LiveHub; queue: SerialQueue; gone: Gone }, body: { userId: string; restart?: boolean }): Promise<Response> {
   const { userId } = body;
   if (body.restart) return Response.json({ heard: await o.queue.run(() => o.live.restartKiosk(userId)) });
-  const theirs = ctx.getWebSockets('live').filter((ws) => liveSocket(ws).userId === userId);
+  const theirs = socketsOf(ctx, 'live').filter((ws) => liveSocket(ws).userId === userId);
   await Promise.all(theirs.map((ws) => recheckLive(ws, o.accounts, o.ms, o.gone, true)));
   await recheckKioskPokes(ctx, o.accounts, userId);
   return Response.json({ heard: false });
@@ -121,7 +135,7 @@ export async function liveRecheck(ctx: DurableObjectState, o: { accounts: Accoun
 
 /** The kiosks' poke sockets, `userId`'s only if given: each closed once its kiosk is disconnected (AUTH-R21). */
 export async function recheckKioskPokes(ctx: DurableObjectState, accounts: Accounts, userId?: string): Promise<void> {
-  for (const ws of ctx.getWebSockets('poke')) {
+  for (const ws of socketsOf(ctx, 'poke')) {
     const [, , user, role, hash] = ctx.getTags(ws);
     if (user && role === 'kiosk' && (!userId || user === userId)) await endIfGone(accounts, hash || null, { userId: user, role }, (code, reason) => ws.close(code, reason));
   }
@@ -133,7 +147,7 @@ export async function recheckKioskPokes(ctx: DurableObjectState, accounts: Accou
  * as the kiosk's live socket wakes the object about as often anyway.
  */
 export function kioskPokeDue(ctx: DurableObjectState, ms: number): number | null {
-  return ctx.getWebSockets('poke').some((ws) => ctx.getTags(ws)[3] === 'kiosk') ? Date.now() + ms : null;
+  return socketsOf(ctx, 'poke').some((ws) => ctx.getTags(ws)[3] === 'kiosk') ? Date.now() + ms : null;
 }
 
 /**
@@ -143,7 +157,7 @@ export function kioskPokeDue(ctx: DurableObjectState, ms: number): number | null
  * object at most twice an interval, not once each.
  */
 export async function armLiveCheck(ctx: DurableObjectState, ms: number, others: (number | null)[]): Promise<void> {
-  const due = ctx.getWebSockets('live').map((ws) => attachment(ws)).filter((a) => a.tokenHash !== undefined).map((a) => a.checkedAt + ms);
+  const due = socketsOf(ctx, 'live').map((ws) => attachment(ws)).filter((a) => a.tokenHash !== undefined).map((a) => a.checkedAt + ms);
   const at = [...(due.length ? [Math.max(Math.min(...due), Date.now() + sweepMs(ms))] : []), ...others.filter((t) => t !== null)];
   if (at.length) await ctx.storage.setAlarm(Math.min(...at));
 }
