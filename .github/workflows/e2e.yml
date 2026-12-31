@@ -53,6 +53,9 @@ jobs:
       # The browser that plays the system browser and the phones, with the system libraries it and Electron need.
       - name: Install Chromium
         run: pnpm --filter @gp/desktop exec playwright install --with-deps chromium
+      # Electron otherwise downloads itself the first time it is started, which two tests at once then do over each other.
+      - name: Install Electron
+        run: pnpm --filter @gp/desktop exec install-electron
       - name: Build
         run: pnpm turbo run build --filter=@gp/desktop...
       # Playwright directly, not `pnpm e2e`: turbo would keep GitHub's variables from it, which its report needs.
