@@ -231,10 +231,8 @@ QR/link from §9.
 - Amber banner "Fjärrstyrningsläge – du styr en aktiv presentation". While the controller has no contact with the
   server it says "Ingen kontakt – ändringar når inte skärmen" instead, in the same form and colour, and goes back by
   itself (new in the rewrite, issue 73, 2026-12-30). No contact: the connection is down, or the
-  server has been silent after it was asked for a sign of life. The page asks with every command, and waits 2 s for the
-  answer; while it shows it also asks every 5 s, and waits 4 s, so that the banner does not blink on a slow network.
-  Silence is thus told within 9 s though nobody presses. A page shown again asks at once, and waits 2 s. A hidden page,
-  and one in a window that presents a session of its own, does not ask by itself. Not before there is a session to control.
+  server has been silent for 4 s after it was asked for a sign of life. The page asks with every command and, while it
+  shows, every 5 s, so silence is told within 9 s though nobody presses. Not before there is a session to control.
 - Session resolution (`Presentation.razor:566-578`): candidates = active sessions of this presentation in
   the user's active org (sorted by session id). `session` from the URL wins if it is a candidate;
   else a single candidate is taken; else (several) a picker "Den här presentationen visas på flera
@@ -666,15 +664,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   `MirroredSessionProjector.cs:178-191`; `GospelPresenter/GospelPresenter.Web/Program.cs:247-255`;
   `GospelPresenter/GospelPresenter.IntegrationTests/Live/LiveSessionHubIntegrationTests.cs:121`
 - **LIVE-R51** Device reconnect policy: retry after 0, 2, 5, 10 s, then every 30 s, forever. A controller's page (§2)
-  that shows tries every 5 s instead of the longer waits, spread at random over a second so that not all come at the
-  same moment. It also tries at once, and again after 2 s, when the browser says that the network is back, when the page
-  is shown again, and when someone presses without contact (the press is not sent, LIVE-R48). At most one try a second,
-  and none while another is on its way that has not had its time to open: 10 s for the first, 20 s for the one after it
-  and 30 s from then on, until a connection opens, so that a slow one gets through and a dead one is given up for the
-  next. As the page looks every 5 s, each gets up to 5 s more. A press never gives one up; the network back or the page
-  shown again gives up one that is 10 s old. It leaves a connection that has not answered for 10 s
-  for a new one; after the network is back or the page is shown again, for 2 s. None of this on a hidden page, in a
-  window that presents a session of its own, or on any other device (new in the rewrite, issue 73, 2026-12-31).
+  waits at most 5 s while it shows, unless its window presents a session of its own (new in the rewrite, issue 73,
+  2026-12-31). A try on its way is left to finish.
   `LiveSessionClient.cs:384-394`
 - **LIVE-R52** Host capabilities: web = remote control, public outputs, paired screens; desktop = remote
   control + public outputs (via mirroring), no paired screens; MAUI = none. Hidden, never disabled.
@@ -1032,8 +1023,8 @@ P's event in that room at 11:00 to 12:00 today.
   the usual one within 6 s and the outputs still show part 1; When part 2 is pressed, Then they show it.
 - **LIVE-A70** Given a phone controlling P at part 1, When its network goes silent without a connection closing, and the
   computer goes on to part 2, Then within 9 s the amber banner says "Ingen kontakt – ändringar når inte skärmen" though
-  nobody presses; When the network is back, Then within 16 s, also when the first try begun in the silence goes on
-  hanging, the banner is the usual one and the phone shows part 2.
+  nobody presses; When the network is back, Then the banner is the usual one and the phone shows part 2, after a
+  minute or more if the connection was lost for good.
 - **LIVE-A71** Given a phone controlling P on Kyrksal, its network silent, When Avsluta is the first thing pressed, and
   confirmed, Then after 2 s the phone says "Datorn som presenterar har inte bekräftat ändringen…" and stays; When the
   network is back and Avsluta is pressed, Then Kyrksal goes free and the phone goes to the start page.

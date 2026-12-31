@@ -14,7 +14,6 @@ import {
 } from '@gp/core';
 import { newId } from '../ids.ts';
 import { socketUrl } from '../server.ts';
-import { ControllerContact, DEAD_MS, type RenewReason } from './controllerContact.ts';
 
 // Remote control on the client (spec 04 §2, ADR 0004). One socket per
 // operator window to `/api/live/socket`: the window reports the session it
@@ -95,12 +94,10 @@ export function remoteAllowed(): boolean {
  */
 export const LIVE_PING_MS = 20_000;
 const LIVE_PONG_MS = 10_000;
-/** A controller's page tries the server again no more often than this, however often it is asked to (LIVE-R51). */
-const RENEW_MS = 1_000;
-/** The tries it makes by itself are spread over this, so that not every phone comes at the same moment. */
-const SPREAD_MS = 1_000;
-/** The longest it lets a try take to open: `DEAD_MS` for the first, doubled up to this for each given up, until a socket opens. */
-const PATIENCE_MAX_MS = 30_000;
+/** How often a controller's page that shows asks the server for a sign of life, or tries it again (issue 73, LIVE-R51). */
+const WATCH_MS = 5_000;
+/** How long the server may be silent after a controller asked before the contact counts as lost: a slow network answers within it. */
+const HEARD_MS = 4_000;
 
 /** The server's messages to a kiosk alone. */
 export type KioskMessage = Extract<LiveServerMessage, { type: 'open-command' | 'free' | 'restart' | 'take-digits' }>;
@@ -119,17 +116,12 @@ export class LiveLink {
   private heard = 0;
   /** A ping is out: the next message answers it. */
   private pinged = false;
-  /** When the last try to reach the server began, and the timer of the next. */
-  private tried = 0;
+  /** Nothing heard since a controller asked, on a socket that has not closed (`ask`). */
+  private quiet = false;
+  /** Runs from a controller's first question that nothing was heard after. */
+  private unheard: ReturnType<typeof setTimeout> | null = null;
+  /** The next try to reach the server. */
   private trying: ReturnType<typeof setTimeout> | undefined;
-  /** How long a controller's page lets a try take to open (`renew`). */
-  private patience = DEAD_MS;
-  private controller = new ControllerContact({
-    ping: () => this.ping(),
-    renew: (why) => this.renew(why),
-    owns: () => this.owned !== null,
-    changed: () => this.notify(),
-  });
   private owned: LiveOwnState | null = null;
   /** The session this window stopped, and the `rev` the server last had from it, until the server has ended it (LIVE-R50, `endStopped`). */
   private stopped: { id: string; rev: number; endSentOn: WebSocket | null } | null = null;
@@ -155,24 +147,22 @@ export class LiveLink {
   }
 
   private connect() {
+    clearTimeout(this.trying);
     if (this.closed || !this.protocols) return;
     const ws = new WebSocket(socketUrl('/api/live/socket'), this.protocols);
     this.ws = ws;
-    this.tried = Date.now();
+    let opened = false;
     ws.addEventListener('open', () => {
-      if (this.ws !== ws) return;
+      opened = true;
       this.attempt = 0;
-      this.patience = DEAD_MS;
       this.connected = true;
       this.stopPinging();
-      this.controller.hear();
+      this.hear();
       this.heard = Date.now();
       this.pinging = setInterval(() => {
         if (this.ws !== ws) return;
-        if (this.silent()) {
-          ws.close();
-          this.controller.closing();
-        } else if (!this.controller.watching()) this.ping(); // a controller's page asks more often already
+        if (this.silent()) return ws.close();
+        this.ping();
       }, LIVE_PING_MS);
       // The whole state again on every reconnect (LIVE-R47).
       this.lastSent = '';
@@ -180,11 +170,10 @@ export class LiveLink {
       this.notify();
     });
     ws.addEventListener('message', (e) => {
-      if (this.ws !== ws) return; // one a controller's page has left (`renew`): what it says is old
       const answered = this.pinged;
       this.pinged = false;
       this.heard = Date.now();
-      if (this.controller.hear()) this.notify();
+      if (this.hear()) this.notify();
       let m: LiveServerMessage;
       try {
         m = JSON.parse(String(e.data)) as LiveServerMessage;
@@ -220,49 +209,15 @@ export class LiveLink {
     });
     ws.addEventListener('close', () => {
       if (this.ws !== ws) return;
-      this.lost();
-      this.tryIn(liveReconnectDelay(this.attempt++)); // LIVE-R51
+      this.stopPinging();
+      this.hear(); // nothing more to wait for on this one
+      this.connected = false;
+      // Lost here only if this one was open: a try that never opened moves nothing, nor does it lose a session begun since.
+      // A computer that slept learns of it as it wakes, so one that had heard nothing for long was lost since then.
+      if (opened && this.owned?.presentationId) this.away = { sessionId: this.owned.sessionId, at: this.silent() ? this.heard : Date.now() };
+      this.notify();
+      this.trying = setTimeout(() => this.connect(), liveReconnectDelay(this.attempt++)); // LIVE-R51
     });
-  }
-
-  /** The socket is no more, closed or left. */
-  private lost() {
-    this.stopPinging();
-    this.controller.hear(); // nothing more to wait for on this one
-    // Lost here only if this one was open: a try that never opened moves nothing, nor does it lose a session begun since.
-    // A computer that slept learns of it as it wakes, so one that had heard nothing for long was lost since then.
-    if (this.connected && this.owned?.presentationId) this.away = { sessionId: this.owned.sessionId, at: this.silent() ? this.heard : Date.now() };
-    this.connected = false;
-    this.notify();
-  }
-
-  private tryIn(ms: number) {
-    clearTimeout(this.trying);
-    this.trying = setTimeout(() => this.connect(), ms);
-  }
-
-  /**
-   * For a controller's page only (`ControllerContact`): leaves the socket for a new one, without waiting for the browser
-   * to say that it closed, at most once every `RENEW_MS`: at once, and again 2 s later when that fails. When it only `waited`
-   * it is within `SPREAD_MS`, and the usual waits are where they were for a page that is hidden meanwhile (LIVE-R51).
-   *
-   * One on its way may be dead or only slow, and nothing tells which: it gets its time first (`patience`), and the next
-   * one more. A press never gives one up, or someone who goes on pressing would not let a slow one open.
-   */
-  private renew(why: RenewReason) {
-    if (!this.protocols) return;
-    const since = Date.now() - this.tried;
-    const old = this.ws;
-    if (old?.readyState === WebSocket.CONNECTING) {
-      if (why === 'back') this.patience = DEAD_MS;
-      if (why === 'pressed' || since < this.patience) return;
-      this.patience = Math.min(this.patience * 2, PATIENCE_MAX_MS);
-    }
-    this.ws = null;
-    old?.close();
-    this.lost();
-    if (why !== 'waited') this.attempt = 1;
-    this.tryIn(Math.max(why === 'waited' ? Math.random() * SPREAD_MS : 0, RENEW_MS - since));
   }
 
   /** Nothing heard for longer than a ping and its answer take. */
@@ -292,25 +247,55 @@ export class LiveLink {
 
   /**
    * Whether a controller's commands reach the server, as far as this window knows: false while the socket is down, and
-   * while the server is silent though asked (`ControllerContact`). What this window presents itself never asks for it.
+   * while it is silent though a controller asked. What this window presents itself never asks for it.
    */
   get contact(): boolean {
-    return this.connected && !this.controller.lost;
-  }
-
-  /** While a controller's page is open, until the function it returns is called: the contact is watched. */
-  watch(): () => void {
-    return this.controller.watch();
+    return this.connected && !this.quiet;
   }
 
   /**
-   * A controller's command: sent only with contact, and never later (LIVE-R48); false when it was not sent. Each asks
-   * the server for a sign of life.
+   * While a controller's page is open, until the function it returns is called: as long as it shows, silence is found
+   * without a press, and no more than `WATCH_MS` passes between two tries to reach the server (LIVE-R51). A try on its
+   * way is left alone, and so are the waits of a window that presents.
    */
+  watch(): () => void {
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (this.ws?.readyState === WebSocket.CLOSED && !this.owned) this.connect();
+      else this.ask();
+    }, WATCH_MS);
+    return () => clearInterval(timer);
+  }
+
+  /**
+   * Asks the server for a sign of life: nothing heard in `HEARD_MS`, and the contact is lost until something is heard
+   * again. The socket stays, as the network may only be slow: the ping every `LIVE_PING_MS` closes one that is dead.
+   */
+  private ask() {
+    if (this.ping()) this.unheard ??= setTimeout(() => this.lose(), HEARD_MS);
+    else if (this.connected) this.lose(); // a socket on its way to close
+  }
+
+  /** A controller's command: sent only with contact, and never later (LIVE-R48); false when it was not sent. */
   private control(m: unknown): boolean {
     const sent = this.contact && this.send(m);
-    this.controller.pressed(sent);
+    this.ask();
     return sent;
+  }
+
+  private lose() {
+    if (this.quiet) return;
+    this.quiet = true;
+    this.notify();
+  }
+
+  /** The server was heard, or the socket is another: true when the contact had counted as lost. */
+  private hear(): boolean {
+    if (this.unheard) clearTimeout(this.unheard);
+    this.unheard = null;
+    const was = this.quiet;
+    this.quiet = false;
+    return was;
   }
 
   private sendOwned() {
@@ -458,8 +443,7 @@ export class LiveLink {
   close() {
     this.closed = true;
     this.stopPinging();
-    this.controller.hear();
-    clearTimeout(this.trying);
+    this.hear();
     this.ws?.close();
   }
 

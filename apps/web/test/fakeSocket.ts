@@ -2,8 +2,8 @@ import { vi } from 'vitest';
 
 /** The organisation's live socket (live/remote.ts), made here: a test opens, answers and closes it. Imported before remote.ts. */
 export class FakeSocket extends EventTarget {
-  static CONNECTING = 0;
   static OPEN = 1;
+  static CLOSED = 3;
   static made: FakeSocket[] = [];
   /** The network is cut: each new one closes at once. */
   static cut = false;

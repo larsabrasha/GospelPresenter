@@ -145,11 +145,11 @@ it('presses closer than 2 s are not told of while the computer answers each late
 });
 
 describe('a network gone silent, its socket never closed', () => {
-  it('is no contact 2 s after a press', async () => {
+  it('is no contact 4 s after a press', async () => {
     const { link, control } = controlling();
 
     control.set({ partIndex: 1 });
-    await vi.advanceTimersByTimeAsync(1_999);
+    await vi.advanceTimersByTimeAsync(3_999);
     const before = link.contact;
     await vi.advanceTimersByTimeAsync(1);
 
@@ -159,7 +159,7 @@ describe('a network gone silent, its socket never closed', () => {
   it('is contact again as soon as the server is heard, and the page is told', async () => {
     const { link, control } = controlling();
     control.set({ partIndex: 1 });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     const seen: boolean[] = [];
     link.subscribe(() => seen.push(link.contact));
 
@@ -171,7 +171,7 @@ describe('a network gone silent, its socket never closed', () => {
   it('takes no press, only asks whether the server is there', async () => {
     const { control, told } = controlling();
     control.set({ partIndex: 1 });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     socket().sent = [];
 
     control.set({ partIndex: 2 });
@@ -192,7 +192,7 @@ describe('a network gone silent, its socket never closed', () => {
   it('is contact again on a new socket', async () => {
     const { link, control } = controlling();
     control.set({ partIndex: 1 });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     socket().close();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -310,7 +310,7 @@ describe('the session this window presents itself', () => {
   it('is reported and ended though a press found the network silent', async () => {
     const { link, control } = controlling();
     control.set({ partIndex: 1 });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     socket().sent = [];
 
     link.own(own(1));

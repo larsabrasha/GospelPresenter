@@ -170,20 +170,17 @@ async function phoneControls() {
 }
 
 test('a phone on a network gone silent says so within seconds though nobody presses, and shows the right slide once it is back (LIVE-A70)', async () => {
-  const { page, phone, output, net, slide, usual, noContact } = await phoneControls();
+  const { page, output, net, slide, usual, noContact } = await phoneControls();
 
   // The computer goes on to the next slide, which the phone never hears of.
   net.silence();
-  const tried = phone.waitForEvent('websocket', (ws) => ws.url().includes('/api/live/socket'));
   await page.getByRole('button', { name: 'Sång A 2' }).click();
   await expect(output.getByTestId('slide-text')).toHaveText('A två');
   await expect(noContact).toBeVisible({ timeout: 11_000 }); // 9 s at most: a ping every 5 s, and 4 s for its answer
   await expect(slide(1)).toContainText('VISAS');
 
-  // Its new try, begun in the silence, goes on hanging as the network is back: another takes its place within 16 s.
-  await tried;
   net.restore();
-  await expect(usual).toBeVisible({ timeout: 20_000 });
+  await expect(usual).toBeVisible({ timeout: 10_000 });
   await expect(slide(2)).toContainText('VISAS');
 });
 
@@ -195,7 +192,7 @@ test('a phone whose network was gone for 20 s is back within seconds though nobo
   await phone.waitForTimeout(20_000); // past the tries after 0, 2, 7 and 17 s, the next of any other page being at 47 s
   net.restore();
 
-  await expect(usual).toBeVisible({ timeout: 8_000 }); // 6 s at most, and the time to connect
+  await expect(usual).toBeVisible({ timeout: 8_000 }); // 5 s at most, and the time to connect
   await expect(noContact).toHaveCount(0);
 });
 

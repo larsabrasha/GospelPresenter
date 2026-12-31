@@ -234,35 +234,27 @@ LIVE-R49), whichever page is open (`apps/web/src/live/owner.ts`), and its next r
 A controller's own click shows at once; each that the owner has not confirmed within 2 s gives a warning, and the page
 shows the owner's last report again (`apps/web/src/live/remoteControl.ts`).
 
-A controller knows whether its commands reach the server (`LiveLink.contact`, `live/controllerContact.ts`; issue 73,
-2026-12-30). It pings with each command and, while its page shows, every 5 s. When nothing at all is heard for 2 s after
-a command, or for 4 s after the page's own ping (longer, so that the line does not blink on a slow network), or the
+A controller knows whether its commands reach the server (`LiveLink.contact`; issue 73, 2026-12-30). It pings with each
+command and, while its page shows, every 5 s (`LiveLink.watch`). When nothing at all is heard for 4 s after one, or the
 socket is closed, there is no contact: the amber line at the top says "Ingen kontakt – ändringar når inte skärmen" and
 a press is not sent, only told ("Ändringen nådde inte skärmen."), with nothing changed on the page. Whatever is heard
-next, or a new socket, is contact again. The socket is kept at first, as the network may only be slow; silent for 10 s
-it is left for a new one, without waiting for the browser to say that it closed, which can take a minute more. Without
-a socket the page tries the server every 5 to 6 s; it tries at once when the browser says that the network is back, when
-it is shown again and at a press without contact, at most once a second (LIVE-R51). While the presenting computer is the
-one gone silent, and the server has not noticed, the server still answers: the line is the usual one, and each press
-gives the warning after 2 s.
+next, or a new socket, is contact again. While the presenting computer is the one gone silent, and the server has not
+noticed, the server still answers: the line is the usual one, and each press gives the warning after 2 s.
 
-A try on its way may be dead or only slow to open, and the browser does not tell which. So the first has 10 s, the next
-20 s and those after it 30 s, until a socket opens (`patience` in `remote.ts`): a dead one is found soon at first, and a
-slow one gets through in the end. The page looks every 5 s, so in practice they get 14 to 15, 24 to 25 and 34 to 35 s.
-With the first time for each, a network whose sockets take 15 s to open never gave contact. A press leaves a try on its
-way alone, as someone who goes on pressing would not let a slow one open; the browser saying that the network is back,
-and the page shown again, give up one that is 10 s old. The price: a try that is dead for good, begun after half a minute
-or more of silence, stands for up to 35 s. A socket that takes longer than that to open gives no contact while the page
-shows.
+The way back is any window's, but for one thing: no more than 5 s pass between two tries while a controller's page shows,
+in a window that presents nothing (LIVE-R51). A socket is not closed for the lost contact, as the network may only be
+slow, and a try on its way is left to finish. The price is that a network gone silent, or a try that hangs, can take a
+minute or more to get out of: the ping every 20 s closes a socket silent for 30 s, and the browser may wait a while
+before it says that it closed. The line is true all that time. A shorter way was built and taken out again (2026-12-31):
+it needed a time for each case, and kept slow sockets from ever opening.
 
-A window that presents is left out of all this, also with a controller's page open: it pings every 20 s, closes a socket
-silent for 30 s and tries again after the usual waits, and its reports and its end (`own`, `endStopped`) are sent
-whenever the socket is open.
+A window's own session asks for none of this: its reports and its end (`own`, `endStopped`) are sent whenever the socket
+is open.
 
 Avsluta at a kiosk, and of an abandoned session, is done when the sessions list says so (`endSession` in
 `remoteControl.ts`): the page is left first then, and warns when nothing has come within 2 s. An Avsluta, as any press,
-from the first seconds of a silence is with the network already and may still arrive late: on the socket the page has
-left, so also after a newer one sent on the next (LIVE-R48).
+from the first seconds of a silence is with the network already and may still arrive late, also
+after a newer one sent on the next socket (LIVE-R48).
 
 **On the server** (`apps/server/src/live-hub.ts`) the same code runs in process on Node and in the
 organisation's Durable Object. Sessions are rows in a server-only table, `live_sessions`, and which socket owns
@@ -312,7 +304,7 @@ window of the organisation sees "Visas just nu · {name}" with "Ta kontroll" for
 no switches for this computer's own outputs, and "Bara datorn som presenterar kan stoppa presentationen." instead of Avsluta. With
 several candidates it asks which; otherwise it says "Ingen aktiv presentation just nu", "Fjärrstyrning är inte
 aktiverad av presentatören" or that the presenting computer lost contact. Tested in `apps/server/test/live.test.ts`
-(three adapters), `remoteControl.test.ts` and `controllerContact.test.ts` in `apps/web/test`, and
+(three adapters), `remoteControl.test.ts` and `controllerWatch.test.ts` in `apps/web/test`, and
 `apps/desktop/e2e/remote.spec.ts` (two desktops).
 
 ## Public outputs
