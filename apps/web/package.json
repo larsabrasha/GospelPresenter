@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@capacitor/core": "8.6.0",
+    "@capacitor/core": "9.2.1",
     "@gp/core": "workspace:*",
     "@gp/sync": "workspace:*",
     "@journeyapps/wa-sqlite": "2.0.11",
