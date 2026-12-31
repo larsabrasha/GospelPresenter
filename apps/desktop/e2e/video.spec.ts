@@ -187,6 +187,7 @@ test('live: the output window plays the video with its sound, the next video buf
 });
 
 test('live: a paired screen that cannot play HEVC shows the still, while the output window plays it', async () => {
+  test.skip(process.platform === 'linux', 'Electron plays no HEVC on Linux, so the app refuses the import');
   host = await launch();
   const page = host.page;
   await setUpHost(host);

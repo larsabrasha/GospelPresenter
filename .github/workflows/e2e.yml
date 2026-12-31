@@ -1,0 +1,84 @@
+name: End-to-end tests
+
+# The e2e suite (apps/desktop/e2e) on every pull request that changes the app (AGENTS.md, "Which e2e specs"), split by
+# Playwright over ten machines at once, whole files each; not the specs that measure time (playwright.config.ts). On
+# Linux, with xvfb as the screen. No secrets, and only a read token: the tests play Google and the cloud themselves.
+# They are not free of the internet: demo.spec.ts builds the demo, which first fetches its two Bibles from their own
+# sites (apps/web/scripts/demo-bibles.mjs), so it can fail with nothing wrong in the change (#105).
+
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'crates/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/e2e.yml'
+      # Text alone runs nothing; it stays last, as a later pattern wins.
+      - '!**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every failing test shows in one run, not only the first machine's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # The browser that plays the system browser and the phones, with the system libraries it and Electron need.
+      - name: Install Chromium
+        run: pnpm --filter @gp/desktop exec playwright install --with-deps chromium
+      # Electron otherwise downloads itself the first time it is started, which two tests at once then do over each other.
+      - name: Install Electron
+        run: pnpm --filter @gp/desktop exec install-electron
+      - name: Build
+        run: pnpm turbo run build --filter=@gp/desktop...
+      # Playwright directly, not `pnpm e2e`: turbo would keep GitHub's variables from it, which its report needs.
+      # The app's windows are shown, on the virtual screen: hidden ones made the desktop app's tests here five to eight
+      # times slower than on a Mac.
+      - name: Test
+        env:
+          GP_E2E_VISIBLE: '1'
+        run: >-
+          xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24'
+          pnpm --filter @gp/desktop exec playwright test
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # Only failed tries leave files here (playwright.config.ts), also those of a test that then passed: nothing failed,
+      # nothing uploaded. They hold what the test saw: its made-up church, error texts, the test's source and paths on
+      # the machine, and whatever a page outside answered, if the test reached one. Anyone signed in to GitHub can
+      # download them, so nothing real may be put into a test.
+      - name: Upload traces and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failures-${{ matrix.shard }}
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7

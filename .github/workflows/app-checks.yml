@@ -2,7 +2,7 @@ name: Check the app
 
 # The app's checks on every pull request and push that touches it (the review, 2026-11-09: nothing gated a merge):
 # typecheck, lint and the unit and server tests, as `pnpm typecheck && pnpm lint && pnpm test` runs them before a commit
-# (AGENTS.md). Minutes, with no Electron; the e2e suite stays a local run. Branch protection on main can require it.
+# (AGENTS.md). Minutes, with no Electron; the e2e suite is e2e.yml's. Branch protection on main can require it.
 # The audit job checks the dependencies for known vulnerabilities, on those events and on Mondays.
 
 on:
