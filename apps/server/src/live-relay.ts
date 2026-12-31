@@ -20,8 +20,8 @@ export function commandFor(sessionId: string, command: Command): string {
   );
 }
 
-/** Sends `message` to each of `sockets`; one closing drops it, never queued (LIVE-R48). */
-export function relay(sockets: LiveSocket[], message: string): void {
+/** Sends `message` to each of `sockets`; one closing drops it, never queued (LIVE-R48), and the others get it all the same. */
+export function relay(sockets: Pick<LiveSocket, 'send'>[], message: string): void {
   for (const o of sockets) {
     try {
       o.send(message);
