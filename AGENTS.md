@@ -49,8 +49,15 @@ timing specs go flaky under load).
 - `performance.spec.ts` only when a change can change speed: long lists, search, sync, the database, startup;
   `start-performance.spec.ts` the same for the start page's Lista, Tabell and Vecka, `library-performance.spec.ts` for
   the libraries (ui/Library.tsx).
-- The whole suite only for a change every page shares: `ui/` building blocks, the router, the db schema, sync,
-  the desktop host.
+- The whole suite runs on GitHub (`.github/workflows/e2e.yml`): on every pull request that changes more than text, and
+  on each push to it, split over ten machines. Locally only before there is a pull request, and only for a change every
+  page shares: `ui/` building blocks, the router, the db schema, sync, the desktop host.
+- A test that failed there is written on the run's page; its trace and screenshots are the run's artifacts
+  `e2e-failures-…`, kept for 7 days (`pnpm --filter @gp/desktop exec playwright show-trace <trace.zip>`). GitHub tries a
+  failed test once more: one that then passes leaves the run green, but is written there all the same and counted as
+  "flaky". It gets an issue of its own.
+- GitHub runs on Linux, with Electron's sandbox off (Playwright's default there), so what is particular to a Mac is
+  tried only locally.
 - The answer says which specs ran, and which were left out.
 
 ## UI rules

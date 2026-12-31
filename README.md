@@ -158,6 +158,8 @@ Google itself (`apps/server/test/fake-google.ts`), so it needs no internet and n
 passkey tests play the system browser with Playwright's Chromium and its virtual authenticator, so
 that browser must be installed once (`pnpm --filter @gp/desktop exec playwright install chromium`). `?storage=memory` in the page URL
 (`GP_STORAGE=memory` for the desktop app) keeps the database in memory, as where OPFS is missing.
+GitHub runs the whole e2e suite on every pull request that changes the app (`.github/workflows/e2e.yml`); which specs to
+run on your own machine, and where a failed test's trace is: `AGENTS.md`, "Which e2e specs".
 
 ### Docs
 

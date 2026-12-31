@@ -1,8 +1,8 @@
 name: End-to-end tests
 
-# A few of the e2e tests (apps/desktop/e2e) on every pull request that changes the app, to see that they run on GitHub's
-# machines (issue 95, step 1): the demo in a browser alone, and three specs that start the desktop app. On Linux, with
-# xvfb as the screen. No secrets, and only a read token: the tests play Google and the cloud themselves.
+# The whole e2e suite (apps/desktop/e2e) on every pull request that changes the app (AGENTS.md, "Which e2e specs"),
+# split by Playwright over ten machines at once, whole files each. On Linux, with xvfb as the screen. No secrets, and
+# only a read token: the tests play Google and the cloud themselves.
 
 on:
   pull_request:
@@ -30,6 +30,11 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # Every failing test shows in one run, not only the first machine's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -55,14 +60,14 @@ jobs:
         run: >-
           xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24'
           pnpm --filter @gp/desktop exec playwright test
-          e2e/demo.spec.ts e2e/language.spec.ts e2e/passkeys.spec.ts e2e/powerpoint.spec.ts
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       # Only failed tries leave files here (playwright.config.ts), also those of a test that then passed: nothing failed,
       # nothing uploaded. The tests' own made-up churches are all there is in them.
       - name: Upload traces and screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-failures
+          name: e2e-failures-${{ matrix.shard }}
           path: apps/desktop/test-results
           if-no-files-found: ignore
           retention-days: 7
