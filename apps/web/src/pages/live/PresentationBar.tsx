@@ -69,8 +69,11 @@ export function PresentationBar({
     }
     const ok = await ask({ title: funPick(t('live.end'), [t('fun.endTitle1'), t('fun.endTitle2'), t('fun.endTitle3')]), text: t('live.endText'), confirm: fun(t('live.end'), t('fun.endConfirm')), compact: true });
     if (!ok) return;
-    // The picture fades and its area closes first (liveMotion.ts), then the presentation ends.
+    // The picture fades and its area closes first (liveMotion.ts), then the presentation ends; at once if the page is
+    // left or out of sight meanwhile. Not what another tab has started since, while this one was suspended.
     await playLiveLeaving();
+    const shown = live.pointer.presentationId;
+    if (shown && shown !== presentation.id) return;
     live.set({ presentationId: null, itemId: null, partIndex: 0, black: false });
     // The output window closes with the presentation (Live.razor, Lars 2026-10-29); the page stays, editing.
     outputWindow().turn(false);
