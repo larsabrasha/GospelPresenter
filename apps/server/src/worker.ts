@@ -193,7 +193,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     }
     // A user signed out, removed or given another role, a kiosk disconnected or restarted (`liveSessionsChanged`).
     if (new URL(request.url).pathname === '/internal/live-recheck' && request.method === 'POST') {
-      return liveRecheck(this.ctx, { accounts: this.accounts, ms: this.liveSessionCheckMs, live: this.live, queue: this.org.queue }, (await request.json()) as { userId: string; restart?: boolean });
+      return liveRecheck(this.ctx, { accounts: this.accounts, ms: this.liveSessionCheckMs, live: this.live, queue: this.org.queue, gone: this.gone }, (await request.json()) as { userId: string; restart?: boolean });
     }
     // The nightly backup (backup-r2.ts), started by the Worker's hourly trigger with the organisation's name and users.
     if (new URL(request.url).pathname === '/internal/backup' && request.method === 'POST' && this.env.MEDIA && this.env.BACKUPS) {
@@ -223,11 +223,11 @@ export class OrgDurableObject extends DurableObject<Env> {
     if (this.ctx.getTags(ws)[0] !== 'live') return;
     await this.org.queue.run(() => (isEnded(ws) ? undefined : this.live.message(liveSocket(ws), text)));
     // After the message, never before it (live-session.ts): the session is checked again now and then.
-    await recheckLive(ws, this.accounts, this.liveSessionCheckMs);
+    await recheckLive(ws, this.accounts, this.liveSessionCheckMs, this.gone);
   }
   /** Live sockets due a check (worker-live.ts), outputs' sockets gone silent, idle screens; then, whatever failed, the next alarm. */
   override async alarm() {
-    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs))))
+    await Promise.all(this.ctx.getWebSockets('live').map((ws) => recheckLive(ws, this.accounts, sweepMs(this.liveSessionCheckMs), this.gone)))
       .then(() => recheckKioskPokes(this.ctx, this.accounts))
       .then(() => this.viewers.sweep())
       .then(() => ((this.live.idleDue() ?? Infinity) <= Date.now() ? this.org.queue.run(() => this.live.checkIdle()) : undefined))
@@ -245,12 +245,11 @@ export class OrgDurableObject extends DurableObject<Env> {
   override async webSocketError(ws: WebSocket) {
     await this.gone(ws, 1006); // as a socket's own close event has for one that broke
   }
-  private gone(ws: WebSocket, code: number) {
-    return this.caught(async () => {
+  private gone = (ws: WebSocket, code: number) =>
+    this.caught(async () => {
       if (this.ctx.getTags(ws)[0] === 'viewer') this.viewers.closed(ws);
       if (this.ctx.getTags(ws)[0] === 'live') await this.org.queue.run(() => this.live.closed(liveSocket(ws), code));
     });
-  }
 }
 
 /** Whether `request` asks for a websocket (the header's value is case-insensitive). */

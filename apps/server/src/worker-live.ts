@@ -63,13 +63,24 @@ export function liveSocket(ws: WebSocket): LiveSocket {
   };
 }
 
-/** Checks `ws`'s session again when it is due, or at once with `force`; closes it when the session no longer holds. */
-export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number, force = false): Promise<void> {
+/** Tells the hub that `ws` is gone, closed with `code`: what it owned freezes (LIVE-R50). It owns nothing the second time, as the connection itself ends. */
+export type Gone = (ws: WebSocket, code: number) => Promise<void>;
+
+/**
+ * Checks `ws`'s session again when it is due, or at once with `force`; closes it when the session no longer holds, and
+ * it is `gone` from then on, not first when the other end answers.
+ */
+export async function recheckLive(ws: WebSocket, accounts: Accounts, ms: number, gone: Gone, force = false): Promise<void> {
   const a = attachment(ws);
   // A socket let in before sockets kept their session has none to check: it goes on until it reconnects.
   if (a.tokenHash === undefined || (!force && !recheckDue(a.checkedAt, ms))) return;
   ws.serializeAttachment({ ...a, checkedAt: Date.now() } satisfies LiveAttachment);
-  await endIfGone(accounts, a.tokenHash, a, (code, reason) => endLive(ws, code, reason));
+  let told: Promise<void> | undefined;
+  await endIfGone(accounts, a.tokenHash, a, (code, reason) => {
+    endLive(ws, code, reason);
+    told = gone(ws, code);
+  });
+  await told;
 }
 
 /** A poke socket's tags: `poke`, its client, and for a kiosk its id, role and token's hash, to check it as a live one. */
@@ -80,11 +91,11 @@ export const pokeTags = (clientId: string, userId: string, role: string, tokenHa
  * was disconnected, so their live sockets, and a kiosk's poke sockets (AUTH-R21), are checked now; or with `restart`,
  * a kiosk's Starta om (LIVE-R59), answered with whether one of its sockets heard it.
  */
-export async function liveRecheck(ctx: DurableObjectState, o: { accounts: Accounts; ms: number; live: LiveHub; queue: SerialQueue }, body: { userId: string; restart?: boolean }): Promise<Response> {
+export async function liveRecheck(ctx: DurableObjectState, o: { accounts: Accounts; ms: number; live: LiveHub; queue: SerialQueue; gone: Gone }, body: { userId: string; restart?: boolean }): Promise<Response> {
   const { userId } = body;
   if (body.restart) return Response.json({ heard: await o.queue.run(() => o.live.restartKiosk(userId)) });
   const theirs = ctx.getWebSockets('live').filter((ws) => liveSocket(ws).userId === userId);
-  await Promise.all(theirs.map((ws) => recheckLive(ws, o.accounts, o.ms, true)));
+  await Promise.all(theirs.map((ws) => recheckLive(ws, o.accounts, o.ms, o.gone, true)));
   await recheckKioskPokes(ctx, o.accounts, userId);
   return Response.json({ heard: false });
 }

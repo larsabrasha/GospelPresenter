@@ -33,6 +33,8 @@ interface LiveSession {
   checkedAt: number;
   /** The server closed it: nothing more is taken on it, though `ws` hands over what comes until the other end answers. */
   closed?: true;
+  /** A live socket's: tells the hub it is gone, closed with `code`, so what it owned freezes (LIVE-R50). It owns nothing the second time. */
+  gone?: (code: number) => void;
 }
 
 /**
@@ -53,6 +55,7 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
     return endIfGone(accounts, s.tokenHash, s.who, (code, reason) => {
       s.closed = true;
       ws.close(code, reason);
+      s.gone?.(code); // now, not first when the other end answers
     });
   };
   // A socket that sends nothing is checked too: every half interval, those due.
@@ -88,11 +91,12 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
       const tokenHash = await liveTokenHash(credentials(request).token);
       return void accept(req, socket, head, (ws) => {
         const s: LiveSocket = { id: crypto.randomUUID(), userId: caller.ctx.userId, role: caller.ctx.role, tokenHash, owns: [], send: (m) => ws.send(m) };
-        const session: LiveSession = { orgId: caller.orgId, tokenHash, who: caller.ctx, checkedAt: Date.now() };
-        org.liveSockets.set(ws, s);
-        sessions.set(ws, session);
         // A failure here is a closing server: the socket is going with it.
         const run = (fn: () => void) => void org.queue.run(fn).catch(() => undefined);
+        const gone = (code: number) => run(() => org.live.closed(s, code));
+        const session: LiveSession = { orgId: caller.orgId, tokenHash, who: caller.ctx, checkedAt: Date.now(), gone };
+        org.liveSockets.set(ws, s);
+        sessions.set(ws, session);
         run(() => org.live.opened(s));
         ws.on('message', (data) => {
           run(() => (session.closed ? undefined : org.live.message(s, String(data))));
@@ -101,7 +105,7 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
         ws.on('close', (code) => {
           org.liveSockets.delete(ws);
           sessions.delete(ws);
-          run(() => org.live.closed(s, code));
+          gone(code);
         });
       });
     }
