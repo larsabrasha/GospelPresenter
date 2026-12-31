@@ -1,10 +1,10 @@
 // How the sync stands, in words, and whether the bar should show it (docs/layout-2-0.md, "The start page and the bar"):
 // the core's `syncStatus`; the words are the web's.
-import { useEffect, useState } from 'react';
 import { syncStatus as coreSyncStatus, type SyncStatus } from '@gp/core/core';
 import type { DbStatus } from '../db/protocol.ts';
 import { t } from '../i18n.ts';
 import { fun, funPick } from './playful.ts';
+import { useHeldFor } from './useHeldFor.ts';
 
 /** A text of the core's, by its code. */
 type StatusText = SyncStatus['texts'][number];
@@ -60,16 +60,7 @@ export const syncNotice = (s: DbStatus | null) => (s ? syncStatus(s, false).noti
  * not shown as a problem, and so does not flash by.
  */
 export function useWaitedLong(waiting: boolean): boolean {
-  const [long, setLong] = useState(false);
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => setLong(true), syncStatus(null, false).graceMs);
-    return () => {
-      clearTimeout(timer);
-      setLong(false);
-    };
-  }, [waiting]);
-  return waiting && long;
+  return useHeldFor(waiting, syncStatus(null, false).graceMs);
 }
 
 /** A user's initials for their picture until there are pictures: "Anna Andersson" is "AA". */

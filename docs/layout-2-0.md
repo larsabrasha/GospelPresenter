@@ -117,6 +117,10 @@ tapped shows nothing, and ▶ starts it.
   Meanwhile no part is marked as shown, not VISAS, nor the item's dot; only the bar's LIVE stays. The part last
   shown keeps a thin grey border, no words: → (or a pedal) shows the one after it (Lars, 2026-11-01). An audio or video slide shown has its controls on the picture (see "Audio and video while
   presenting" below).
+- **"Ingen utgång är på"** stands under the picture and Släck while none is, in orange (issue 74, spec 04 LIVE-R74;
+  `pages/live/NoOutputLine.tsx`). Its room is there all the while this window presents, so nothing moves under a finger
+  as it comes and goes. The orange is the one an output without contact has under Utgångar (`WARNING_TEXT`,
+  `ui/Toggle.tsx`), orange-700 on light since then, as orange-500 on white was too faint to read (2.9:1).
 - **The running order** fills the rest, with no heading row; Lägg till is a round glass + floating at the bottom right, as iOS 27's Notes and Reminders put
   "new" (no Redigera, as iOS 27's lists have none; Klar takes the +'s place while moving). + first asks which
   kind, a menu with Sång first, Bildspel last and under a line Programpunkt (spec 03 2f), then opens that kind's dialog alone,

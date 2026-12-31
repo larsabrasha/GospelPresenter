@@ -18,6 +18,8 @@ const KNOWN: Record<string, Record<string, number>> = {
   live: { 'color-contrast': 6, 'label-content-name-mismatch': 1 },
   song: { 'color-contrast': 7, 'label-content-name-mismatch': 1 },
   Inställningar: { 'color-contrast': 10, 'label-content-name-mismatch': 1 },
+  // The credits, in the theme's own colour.
+  'Följ med, a song': { 'color-contrast': 1 },
 };
 
 type Finding = { impact: string; help: string; nodes: number; runs: Set<string>; targets: Set<string> };

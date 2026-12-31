@@ -20,6 +20,7 @@ import { ItemSheet } from './ItemSheet.tsx';
 import { MenuGroup, MenuRow } from './MenuRows.tsx';
 import { PresentationBar } from '../PresentationBar.tsx';
 import { useLiveMotion } from '../liveMotion.ts';
+import { NoOutputLine } from '../NoOutputLine.tsx';
 import { SyncLine } from '../../../TopBar.tsx';
 import { RunningOrder } from '../RunningOrder.tsx';
 import { SlideList } from '../SlideList.tsx';
@@ -148,28 +149,32 @@ export function PhoneLive({
       <div ref={pictureArea} className="relative z-[2] px-4 pt-3 shrink-0 landscape:w-[45%] landscape:pt-3">
         {/* Upright, small at the left with its buttons at the right, so the running order keeps room to scroll (Lars,
             2026-11-08); lying down, as wide as its column. */}
-        <LivePicture
-          beside
-          slide={current}
-          theme={theme}
-          overlay={overlay}
-          black={pointer.black}
-          onClear={() => live.set({ black: true })}
-          testId="phone-live-picture"
-          // Under Släck upright, at the end of its row lying down (LivePicture). The description is in the info sheet.
-          trailing={
-            (owner || !!overlays.length) && <DisplayGlyph link={owner ? presenting.link : null} sessionId={owner?.sessionId ?? ''} pointer={pointer} onClick={() => setOpen('display')} />
-          }
-          players={presenting}
-          itemId={pointer.itemId}
-        />
+        <div className="relative">
+          <LivePicture
+            beside
+            slide={current}
+            theme={theme}
+            overlay={overlay}
+            black={pointer.black}
+            onClear={() => live.set({ black: true })}
+            testId="phone-live-picture"
+            // Under Släck upright, at the end of its row lying down (LivePicture). The description is in the info sheet.
+            trailing={
+              (owner || !!overlays.length) && <DisplayGlyph link={owner ? presenting.link : null} sessionId={owner?.sessionId ?? ''} pointer={pointer} onClick={() => setOpen('display')} />
+            }
+            players={presenting}
+            itemId={pointer.itemId}
+          />
+          {owner && <NoOutputLine link={presenting.link} owner={owner} className="landscape:text-center" />}
+        </div>
       </div>
       )}
 
       {/* No heading over the running order; Lägg till floats at the bottom right as a round glass +, as iOS 27's
           Notes and Reminders put "new", far enough from the edges that its shadow is not cut. Moving is reached from an
           item's … (Ändra ordning); Klar takes the +'s place. */}
-      <div className="h-3 shrink-0 landscape:hidden" />
+      {/* While this window presents, high enough for the picture's line (NoOutputLine), there or not. */}
+      <div className={`${owner ? 'h-6' : 'h-3'} shrink-0 landscape:hidden`} />
       {/* In select mode its own Klar and removal take the foot (RunningOrder). Lying down while presenting, left of the
           picture's column; before, there is no such column, so at the right edge (Lars, 2026-12-15). */}
       {!editing && (

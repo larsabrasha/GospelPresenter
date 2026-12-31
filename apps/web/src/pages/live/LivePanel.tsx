@@ -5,6 +5,7 @@ import type { LiveControl } from '../../live/remote.ts';
 import type { Presenting } from '../presentation-editor/PresentationEditor.tsx';
 import { LivePicture } from './LivePicture.tsx';
 import { useLiveMotion } from './liveMotion.ts';
+import { NoOutputLine } from './NoOutputLine.tsx';
 import { OutputsPanel } from './OutputsPanel.tsx';
 import { OverlaysPanel } from './OverlaysPanel.tsx';
 
@@ -38,7 +39,11 @@ export function LivePanel({
   // As wide at the right as at the left whatever the scrollbar, as the left column (app.css `--beside-scrollbar`).
   return (
     <aside ref={column} className="flex w-[340px] shrink-0 overflow-y-auto flex-col gap-5 pl-5 pr-(--beside-scrollbar) pb-safe-4 pt-5 bg-surface border-l-[0.5px] border-separator" data-testid="live-panel">
-      <LivePicture slide={current} theme={theme} overlay={overlay} black={pointer.black} onClear={() => live.set({ black: true })} players={presenting} itemId={pointer.itemId} />
+      {/* A little more room under it while this window presents, for its line (NoOutputLine), there or not. */}
+      <div className={`relative ${owner ? 'mb-4' : ''}`}>
+        <LivePicture slide={current} theme={theme} overlay={overlay} black={pointer.black} onClear={() => live.set({ black: true })} players={presenting} itemId={pointer.itemId} />
+        {owner && <NoOutputLine link={link} owner={owner} className="mt-0.5 text-center" />}
+      </div>
       {/* Utgångar first: whether anything shows is what matters most while presenting (Lars, 2026-11-02). */}
       {/* A kiosk's controller ends it from the bar (LIVE-R56): no line that only the computer can. */}
       {owner ? <OutputsPanel link={link} live={live} sessionId={owner.sessionId} /> : !presenting.kioskEnd && <p className="text-xs text-stone-500 dark:text-stone-400 text-center">{t('remote.onlyOwnerStops')}</p>}

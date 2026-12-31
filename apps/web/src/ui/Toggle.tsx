@@ -23,6 +23,9 @@ const IOS_SWITCH =
  */
 export const SheetRows = createContext(false);
 
+/** What should show the picture and does not, in orange: an output without contact, or none on. Darker on white, to be read there. */
+export const WARNING_TEXT = 'text-orange-700 dark:text-orange-500';
+
 /** The row a switch sits in, ringed in sky while on; a `cell` of a group (PanelGroup) plain, its switch saying it. */
 function rowClass(on: boolean, disabled = false, cell = false, big = false): string {
   const look = big
@@ -74,7 +77,7 @@ export function ToggleRow({
         {big && icon ? <span className="shrink-0 flex [&>svg]:size-5">{icon}</span> : icon}
         <span className="min-w-0 text-left">
           <span className="block truncate">{label}</span>
-          {sub && <span className={`block ${big ? 'text-[13px]' : 'text-[11px]'} truncate ${warn ? 'text-orange-500' : 'text-stone-400 dark:text-stone-500'}`}>{sub}</span>}
+          {sub && <span className={`block ${big ? 'text-[13px]' : 'text-[11px]'} truncate ${warn ? WARNING_TEXT : 'text-stone-400 dark:text-stone-500'}`}>{sub}</span>}
         </span>
       </span>
       <span className="flex items-center gap-2 shrink-0">

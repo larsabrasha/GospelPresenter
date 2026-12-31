@@ -82,6 +82,12 @@ export interface PlaybackVideo extends VideoControl {
   next(): VideoRef | null;
 }
 
+/** Whether any output window is open, and its changes (useSyncExternalStore). */
+export interface OutputWindowsOpen {
+  subscribe(fn: () => void): () => void;
+  anyOpen(): boolean;
+}
+
 /**
  * The presenting window's side: picks the primary output, plays here while there is none, and is the audio and
  * video the live page drives and the owner reports, wherever they play.
@@ -89,6 +95,8 @@ export interface PlaybackVideo extends VideoControl {
 export class Playback {
   readonly video: PlaybackVideo;
   readonly audio: AudioControl;
+  /** Whether an output window is open on this machine, opened by this window or not: a browser that reloaded has lost its switch's. */
+  readonly outputWindows: OutputWindowsOpen = { subscribe: (fn) => this.subscribe(fn), anyOpen: () => this.outputs.size > 0 };
   /** The output windows open, when each was heard from last, in the order they opened. */
   private outputs = new Map<string, number>();
   private primary: string | null = null;
@@ -207,7 +215,9 @@ export class Playback {
   }
 
   private heard(id: string) {
+    const known = this.outputs.has(id);
     this.outputs.set(id, Date.now());
+    if (!known) this.notify();
   }
 
   private sweep() {

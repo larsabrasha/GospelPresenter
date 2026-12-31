@@ -249,6 +249,34 @@ describe('driving what plays in the primary output', () => {
   });
 });
 
+describe('whether an output window is open', () => {
+  it('a presenting window that reloads finds the output still open, and tells who listens', async () => {
+    const hub = new Hub();
+    presenting(hub).playback.close();
+    output(hub, 'A');
+    const { playback } = presenting(hub);
+    const told = vi.fn();
+    playback.outputWindows.subscribe(told);
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(playback.outputWindows.anyOpen()).toBe(true);
+    expect(told).toHaveBeenCalled();
+  });
+
+  it('none is once the only one has closed', async () => {
+    const hub = new Hub();
+    const { playback } = presenting(hub);
+    const first = output(hub, 'A');
+    await vi.advanceTimersByTimeAsync(ALIVE_MS);
+
+    first.playback.close();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(playback.outputWindows.anyOpen()).toBe(false);
+  });
+});
+
 describe('a second presenting window on the machine', () => {
   it('plays nothing while another window presents: the sound is not heard twice', async () => {
     vi.useFakeTimers();
