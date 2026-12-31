@@ -30,10 +30,11 @@ export function markLiveStarting() {
 
 /**
  * Plays the leaving of the picture and its area, if they are on screen; resolves once they are gone, or at once when
- * the page is left before that (gone back from, reloaded, closed), so what follows is done all the same (issue 75).
+ * the page is left before that (gone back from, reloaded, closed) or out of sight (a phone locked, another app opened),
+ * where animations stand still, so what follows is done all the same (issue 75).
  */
 export async function playLiveLeaving() {
-  await leaving?.().catch(() => undefined); // cancelled: the page was left
+  await leaving?.().catch(() => undefined); // cancelled: the page was left, or is out of sight
 }
 
 /** What moves with a phone's block: what follows it in its column, not what floats over it (the +). */
@@ -105,10 +106,13 @@ export function useLiveMotion(area: RefObject<HTMLElement | null>, { side = fals
       p?.getAnimations().forEach((x) => x.cancel());
       moving.forEach((x) => x.cancel());
     };
+    const cutHidden = () => document.visibilityState === 'hidden' && cut();
     addEventListener('pagehide', cut);
+    document.addEventListener('visibilitychange', cutHidden);
     return () => {
       leaving = null;
       removeEventListener('pagehide', cut);
+      document.removeEventListener('visibilitychange', cutHidden);
       // The area goes in this same frame: what followed it stands where it now rests, without the lift.
       cut();
     };
