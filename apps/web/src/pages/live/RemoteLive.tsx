@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LiveSessionInfo, Role } from '@gp/core';
 import { t } from '../../i18n.ts';
 import { RemoteAudio } from '../../live/audio.ts';
 import { RemoteVideo } from '../../live/video.ts';
 import { useLiveSessions, type LiveLink } from '../../live/remote.ts';
-import { RemoteControl } from '../../live/remoteControl.ts';
+import { endSession, RemoteControl } from '../../live/remoteControl.ts';
+import { pressWarnings, type PressWarnings } from '../../live/pressWarnings.ts';
 import { BackToPresentations } from '../../TopBar.tsx';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { TOAST_SHOW_MS, useToast } from '../../ui/Toast.tsx';
+import { useToast } from '../../ui/Toast.tsx';
 import { PresentationEditor } from '../presentation-editor/PresentationEditor.tsx';
 import { RemoteBanner } from './RemoteBanner.tsx';
 import { holdNewBuild } from '../../newBuild.ts';
@@ -21,7 +22,17 @@ import { CloudOffIcon } from '../../ui/icons.tsx';
  */
 export function RemoteLive({ id, role, link, ownSessionId, wanted }: { id: string; role: Role; link: LiveLink; ownSessionId: string; wanted: string | null }) {
   const { sessions, connected, contact } = useLiveSessions(link);
-  const warn = usePressWarnings();
+  const toast = useToast();
+  const warn = useMemo(() => pressWarnings(toast), [toast]);
+  useEffect(() => link.watch(), [link]);
+  // Avsluta, until the server's list says that it is ended or 2 s have passed. Kept here, as the page it was pressed on
+  // goes with the session; left before that, nothing more is said.
+  const ending = useRef<() => void>(undefined);
+  useEffect(() => () => ending.current?.(), []);
+  const end = (sessionId: string, ended: () => void) => {
+    ending.current?.();
+    ending.current = endSession(link, sessionId, { ended, ...warn });
+  };
   const [picked, setPicked] = useState<string | null>(wanted);
   const candidates = sessions.filter((s) => s.presentationId === id && s.id !== ownSessionId);
   const chosen: LiveSessionInfo | undefined = candidates.find((s) => s.id === picked) ?? (candidates.length === 1 ? candidates[0] : undefined);
@@ -67,7 +78,7 @@ export function RemoteLive({ id, role, link, ownSessionId, wanted }: { id: strin
       t('remote.ownerOffline'),
       <>
         <p className="-mt-1 text-[15px] text-stone-500 dark:text-stone-400 text-balance">{t('remote.endAbandonedHint')}</p>
-        <AppButton variant="danger" filled onClick={() => link.endControlled(chosen.id) || warn.notSent()} className="mt-2">
+        <AppButton variant="danger" filled onClick={() => end(chosen.id, () => undefined)} className="mt-2">
           {t('remote.endAbandoned')}
         </AppButton>
       </>,
@@ -75,34 +86,10 @@ export function RemoteLive({ id, role, link, ownSessionId, wanted }: { id: strin
     );
   }
   if (!chosen.remote) return notReady(t('remote.off'));
-  return <ControlledLive key={chosen.id} id={id} role={role} link={link} sessionId={chosen.id} kiosk={!!chosen.kiosk} noContact={!contact} warn={warn} />;
-}
-
-interface PressWarnings {
-  /** The presenting computer has not confirmed a press within 2 s. */
-  unconfirmed: () => void;
-  /** A press was not sent: there is no contact. */
-  notSent: () => void;
-}
-
-/** What a press that may not have reached the screen says (issue 73). */
-function usePressWarnings(): PressWarnings {
-  const toast = useToast();
-  return useMemo(() => {
-    let notSentAt = -Infinity;
-    return {
-      unconfirmed: () => {
-        notSentAt = -Infinity; // its toast takes the other's place
-        toast(t('remote.unconfirmed'), 'warning');
-      },
-      notSent: () => {
-        // One calm toast for quick presses: it is not started over while it shows.
-        if (Date.now() - notSentAt < TOAST_SHOW_MS) return;
-        notSentAt = Date.now();
-        toast(t('remote.notSent'), 'warning');
-      },
-    };
-  }, [toast]);
+  // A kiosk's session ends from here (LIVE-R56): the kiosk goes free, and then the phone to the start page. Until the
+  // kiosk has, it goes on showing, so the phone stays.
+  const kioskEnd = chosen.kiosk ? () => end(chosen.id, () => navigate({ page: 'presentations' })) : undefined;
+  return <ControlledLive key={chosen.id} id={id} role={role} link={link} sessionId={chosen.id} kioskEnd={kioskEnd} noContact={!contact} warn={warn} />;
 }
 
 /** Nothing to control yet: the presentation's bar is not there, so this page has its own way back. */
@@ -118,19 +105,11 @@ function Waiting({ noContact, children }: { noContact: boolean; children: ReactN
   );
 }
 
-function ControlledLive({ id, role, link, sessionId, kiosk, noContact, warn }: { id: string; role: Role; link: LiveLink; sessionId: string; kiosk: boolean; noContact: boolean; warn: PressWarnings }) {
+function ControlledLive({ id, role, link, sessionId, kioskEnd, noContact, warn }: { id: string; role: Role; link: LiveLink; sessionId: string; kioskEnd?: () => void; noContact: boolean; warn: PressWarnings }) {
   const control = useMemo(() => new RemoteControl(link, sessionId, warn.unconfirmed, warn.notSent), [link, sessionId, warn]);
   const audio = useMemo(() => new RemoteAudio(link, sessionId, warn.notSent), [link, sessionId, warn]);
   const video = useMemo(() => new RemoteVideo(link, sessionId, warn.notSent), [link, sessionId, warn]);
   useEffect(() => () => control.dispose(), [control]);
   useEffect(holdNewBuild, []); // a reload would drop the session this window drives
-  // A kiosk's session ends from here (LIVE-R56): the kiosk goes free, and the phone to the start page. Without contact
-  // the kiosk goes on showing, so the phone stays.
-  const kioskEnd = kiosk
-    ? () => {
-        if (!link.endControlled(sessionId)) return warn.notSent();
-        navigate({ page: 'presentations' });
-      }
-    : undefined;
   return <PresentationEditor id={id} role={role} live={control} presenting={{ audio, video, owner: null, link, kioskEnd, noContact }} />;
 }

@@ -14,6 +14,7 @@ import {
 } from '@gp/core';
 import { newId } from '../ids.ts';
 import { socketUrl } from '../server.ts';
+import { ControllerContact, DEAD_MS } from './controllerContact.ts';
 
 // Remote control on the client (spec 04 §2, ADR 0004). One socket per
 // operator window to `/api/live/socket`: the window reports the session it
@@ -94,8 +95,8 @@ export function remoteAllowed(): boolean {
  */
 export const LIVE_PING_MS = 20_000;
 const LIVE_PONG_MS = 10_000;
-/** How long after a controller's command the server may be silent before the contact counts as lost (issue 73). */
-const COMMAND_HEARD_MS = 2_000;
+/** A controller's page tries the server again no more often than this, however often it is asked to (LIVE-R51). */
+const RENEW_MS = 1_000;
 
 /** The server's messages to a kiosk alone. */
 export type KioskMessage = Extract<LiveServerMessage, { type: 'open-command' | 'free' | 'restart' | 'take-digits' }>;
@@ -114,10 +115,15 @@ export class LiveLink {
   private heard = 0;
   /** A ping is out: the next message answers it. */
   private pinged = false;
-  /** Nothing heard since a controller's command, on a socket that has not closed (`control`). */
-  private quiet = false;
-  /** Runs from a controller's first command that nothing was heard after. */
-  private unheard: ReturnType<typeof setTimeout> | null = null;
+  /** When the last try to reach the server began, and the timer of the next. */
+  private tried = 0;
+  private trying: ReturnType<typeof setTimeout> | undefined;
+  private controller = new ControllerContact({
+    ping: () => this.ping(),
+    renew: () => this.renew(),
+    owns: () => this.owned !== null,
+    changed: () => this.notify(),
+  });
   private owned: LiveOwnState | null = null;
   /** The session this window stopped, and the `rev` the server last had from it, until the server has ended it (LIVE-R50, `endStopped`). */
   private stopped: { id: string; rev: number; endSentOn: WebSocket | null } | null = null;
@@ -146,18 +152,20 @@ export class LiveLink {
     if (this.closed || !this.protocols) return;
     const ws = new WebSocket(socketUrl('/api/live/socket'), this.protocols);
     this.ws = ws;
-    let opened = false;
+    this.tried = Date.now();
     ws.addEventListener('open', () => {
-      opened = true;
+      if (this.ws !== ws) return;
       this.attempt = 0;
       this.connected = true;
       this.stopPinging();
-      this.hear();
+      this.controller.hear();
       this.heard = Date.now();
       this.pinging = setInterval(() => {
         if (this.ws !== ws) return;
-        if (this.silent()) return ws.close();
-        this.ping();
+        if (this.silent()) {
+          ws.close();
+          this.controller.closing();
+        } else if (!this.controller.watching()) this.ping(); // a controller's page asks more often already
       }, LIVE_PING_MS);
       // The whole state again on every reconnect (LIVE-R47).
       this.lastSent = '';
@@ -165,10 +173,11 @@ export class LiveLink {
       this.notify();
     });
     ws.addEventListener('message', (e) => {
+      if (this.ws !== ws) return; // one a controller's page has left (`renew`): what it says is old
       const answered = this.pinged;
       this.pinged = false;
       this.heard = Date.now();
-      if (this.hear()) this.notify();
+      if (this.controller.hear()) this.notify();
       let m: LiveServerMessage;
       try {
         m = JSON.parse(String(e.data)) as LiveServerMessage;
@@ -204,15 +213,41 @@ export class LiveLink {
     });
     ws.addEventListener('close', () => {
       if (this.ws !== ws) return;
-      this.stopPinging();
-      this.hear(); // nothing more to wait for on this one
-      this.connected = false;
-      // Lost here only if this one was open: a try that never opened moves nothing, nor does it lose a session begun since.
-      // A computer that slept learns of it as it wakes, so one that had heard nothing for long was lost since then.
-      if (opened && this.owned?.presentationId) this.away = { sessionId: this.owned.sessionId, at: this.silent() ? this.heard : Date.now() };
-      this.notify();
-      setTimeout(() => this.connect(), liveReconnectDelay(this.attempt++)); // LIVE-R51
+      this.lost();
+      this.tryIn(liveReconnectDelay(this.attempt++)); // LIVE-R51
     });
+  }
+
+  /** The socket is no more, closed or left. */
+  private lost() {
+    this.stopPinging();
+    this.controller.hear(); // nothing more to wait for on this one
+    // Lost here only if this one was open: a try that never opened moves nothing, nor does it lose a session begun since.
+    // A computer that slept learns of it as it wakes, so one that had heard nothing for long was lost since then.
+    if (this.connected && this.owned?.presentationId) this.away = { sessionId: this.owned.sessionId, at: this.silent() ? this.heard : Date.now() };
+    this.connected = false;
+    this.notify();
+  }
+
+  private tryIn(ms: number) {
+    clearTimeout(this.trying);
+    this.trying = setTimeout(() => this.connect(), ms);
+  }
+
+  /**
+   * For a controller's page only (`ControllerContact`): leaves the socket for a new one, without waiting for the browser
+   * to say that it closed, at most once every `RENEW_MS`. One on its way gets its time first, as a slow network needs
+   * it. When it fails, the usual waits go on from there (LIVE-R51).
+   */
+  private renew() {
+    const since = Date.now() - this.tried;
+    const old = this.ws;
+    if (old?.readyState === WebSocket.CONNECTING && since < DEAD_MS) return;
+    this.ws = null;
+    old?.close();
+    this.lost();
+    this.attempt = 1;
+    this.tryIn(Math.max(0, RENEW_MS - since));
   }
 
   /** Nothing heard for longer than a ping and its answer take. */
@@ -242,38 +277,25 @@ export class LiveLink {
 
   /**
    * Whether a controller's commands reach the server, as far as this window knows: false while the socket is down, and
-   * while it is silent after a command. What this window presents itself never asks for it.
+   * while the server is silent though asked (`ControllerContact`). What this window presents itself never asks for it.
    */
   get contact(): boolean {
-    return this.connected && !this.quiet;
+    return this.connected && !this.controller.lost;
+  }
+
+  /** While a controller's page is open, until the function it returns is called: the contact is watched. */
+  watch(): () => void {
+    return this.controller.watch();
   }
 
   /**
    * A controller's command: sent only with contact, and never later (LIVE-R48); false when it was not sent. Each asks
-   * the server for a sign of life, and one that nothing is heard after in `COMMAND_HEARD_MS` means that the contact is
-   * lost until something is heard again. The socket stays, as the network may only be slow: the ping every
-   * `LIVE_PING_MS` closes one that is dead.
+   * the server for a sign of life.
    */
   private control(m: unknown): boolean {
     const sent = this.contact && this.send(m);
-    if (this.ping()) this.unheard ??= setTimeout(() => this.lose(), COMMAND_HEARD_MS);
-    if (!sent && this.connected) this.lose(); // a socket on its way to close takes nothing either
+    this.controller.pressed(sent);
     return sent;
-  }
-
-  private lose() {
-    if (this.quiet) return;
-    this.quiet = true;
-    this.notify();
-  }
-
-  /** The server was heard, or the socket is another: true when the contact had counted as lost. */
-  private hear(): boolean {
-    if (this.unheard) clearTimeout(this.unheard);
-    this.unheard = null;
-    const was = this.quiet;
-    this.quiet = false;
-    return was;
   }
 
   private sendOwned() {
@@ -421,7 +443,8 @@ export class LiveLink {
   close() {
     this.closed = true;
     this.stopPinging();
-    this.hear();
+    this.controller.hear();
+    clearTimeout(this.trying);
     this.ws?.close();
   }
 

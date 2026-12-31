@@ -136,8 +136,8 @@ test('when the presenting computer drops out, the session freezes and someone el
   await expect(hostApp.page.getByTestId('remote-state')).toHaveText('Ingen aktiv presentation just nu', { timeout: 5_000 });
 });
 
-test('a phone that loses its network says so for as long as it lasts, and a press meanwhile is told and never sent (LIVE-A69)', async () => {
-  // Arrange: Bo's phone reaches the host through a network of its own, and controls what it presents.
+/** Bo's phone, reaching the host through a network of its own, controls what the host presents: Sång A, its first slide. */
+async function phoneControls() {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
@@ -164,15 +164,36 @@ test('a phone that loses its network says so for as long as it lasts, and a pres
   const slide = (n: number) => phone.getByTestId('live-order').getByRole('button', { name: `Sång A ${n}`, exact: true });
   const usual = phone.getByTestId('phone-live').getByText('Fjärrstyrningsläge – du styr en aktiv presentation');
   const noContact = phone.getByText('Ingen kontakt – ändringar når inte skärmen');
-  const notSent = phone.getByText('Ändringen nådde inte skärmen.');
   await expect(slide(1)).toContainText('VISAS', { timeout: 5_000 });
   await expect(usual).toBeVisible();
+  return { page, phone, output, net: phoneNet, slide, usual, noContact };
+}
+
+test('a phone on a network gone silent says so within seconds though nobody presses, and shows the right slide once it is back (LIVE-A70)', async () => {
+  const { page, output, net, slide, usual, noContact } = await phoneControls();
+
+  // The computer goes on to the next slide, which the phone never hears of.
+  net.silence();
+  await page.getByRole('button', { name: 'Sång A 2' }).click();
+  await expect(output.getByTestId('slide-text')).toHaveText('A två');
+  await expect(noContact).toBeVisible({ timeout: 9_000 }); // 7 s at most: a ping every 5 s, and 2 s for its answer
+  await expect(slide(1)).toContainText('VISAS');
+
+  net.restore();
+  await expect(usual).toBeVisible({ timeout: 10_000 });
+  await expect(slide(2)).toContainText('VISAS');
+});
+
+test('a phone that loses its network says so for as long as it lasts, and a press meanwhile is told and never sent (LIVE-A69)', async () => {
+  const { phone, output, net, slide, usual, noContact } = await phoneControls();
+  const notSent = phone.getByText('Ändringen nådde inte skärmen.');
 
   // The network goes: the line at the top says so, and each press is told and changes nothing.
-  phoneNet.cut();
+  net.cut();
   await expect(noContact).toBeVisible({ timeout: 5_000 });
   await expect(usual).toHaveCount(0);
-  for (const _ of [1, 2]) {
+  // Three take about 10 s: past the tries after 0, 2 and 7 s, so the next by itself is not before 17 s.
+  for (const _ of [1, 2, 3]) {
     await slide(2).click();
     await expect(notSent).toBeVisible();
     await expect(slide(1)).toContainText('VISAS');
@@ -182,9 +203,10 @@ test('a phone that loses its network says so for as long as it lasts, and a pres
   await expect(noContact).toBeVisible();
   await expect(output.getByTestId('slide-text')).toHaveText('A ett');
 
-  // It is back: the usual line, and the presses made without it stay unsent.
-  phoneNet.restore();
-  await expect(usual).toBeVisible({ timeout: 45_000 }); // past the longest wait between two tries (LIVE-R51)
+  // It is back: the next press tries the server at once (LIVE-R51), and is not sent either, nor are those before it.
+  net.restore();
+  await slide(2).click();
+  await expect(usual).toBeVisible({ timeout: 4_000 });
   await expect(noContact).toHaveCount(0);
   await expect(output.getByTestId('slide-text')).toHaveText('A ett');
   await slide(2).click();

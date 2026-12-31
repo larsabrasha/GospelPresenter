@@ -2,10 +2,15 @@ import { vi } from 'vitest';
 
 /** The organisation's live socket (live/remote.ts), made here: a test opens, answers and closes it. Imported before remote.ts. */
 export class FakeSocket extends EventTarget {
+  static CONNECTING = 0;
   static OPEN = 1;
   static made: FakeSocket[] = [];
   readyState = 0;
   sent: unknown[] = [];
+  /** Answers each ping at once, as a server that is there does. */
+  answers = false;
+  /** Closed from here, says nothing of it, as a browser waiting for the other end. */
+  lingers = false;
   constructor() {
     super();
     FakeSocket.made.push(this);
@@ -15,9 +20,12 @@ export class FakeSocket extends EventTarget {
     this.dispatchEvent(new Event('open'));
   }
   send(data: string) {
-    this.sent.push(JSON.parse(data) as unknown);
+    const m = JSON.parse(data) as { type: string };
+    this.sent.push(m);
+    if (this.answers && m.type === 'ping') queueMicrotask(() => this.answer({ type: 'pong' }));
   }
   close() {
+    if (this.lingers) return void (this.readyState = 2);
     this.readyState = 3;
     this.dispatchEvent(new Event('close'));
   }

@@ -3,7 +3,7 @@ import type { LiveOwnState } from '@gp/core';
 import { FakeSocket } from './fakeSocket.ts';
 import { RemoteAudio } from '../src/live/audio.ts';
 import { LIVE_PING_MS, LiveLink } from '../src/live/remote.ts';
-import { RemoteControl } from '../src/live/remoteControl.ts';
+import { endSession, RemoteControl } from '../src/live/remoteControl.ts';
 import { RemoteVideo } from '../src/live/video.ts';
 
 // A controller's presses (spec 04 §2, issue 73): whether each reached the screen, told on a socket made here, under a
@@ -248,6 +248,50 @@ describe('the controller’s other commands without contact', () => {
     const ended = link.endControlled('S1');
 
     expect([ended, sent('end')]).toEqual([true, [{ type: 'end', sessionId: 'S1' }]]);
+  });
+});
+
+describe('Avsluta from the controller’s page', () => {
+  /** Avsluta pressed, and what it came to. */
+  const ending = () => {
+    const { link } = controlling();
+    const told: string[] = [];
+    const end = () => endSession(link, 'S1', { ended: () => told.push('ended'), unconfirmed: () => told.push('unconfirmed'), notSent: () => told.push('not sent') });
+    return { end, told };
+  };
+  const free = () => {
+    const list = showing(0, 2);
+    return { ...list, sessions: list.sessions.map((s) => ({ ...s, presentationId: null })) };
+  };
+
+  it('is ended first when the server’s list says so', () => {
+    const { end, told } = ending();
+
+    end();
+    socket().answer(showing(0, 1));
+    const before = [...told];
+    socket().answer(free());
+
+    expect([before, told]).toEqual([[], ['ended']]);
+  });
+
+  it('is told after 2 s when nothing came, and not ended by what comes later', async () => {
+    const { end, told } = ending();
+
+    end();
+    await vi.advanceTimersByTimeAsync(2_000);
+    socket().answer(free());
+
+    expect(told).toEqual(['unconfirmed']);
+  });
+
+  it('is told at once without contact', () => {
+    const { end, told } = ending();
+    socket().close();
+
+    end();
+
+    expect(told).toEqual(['not sent']);
   });
 });
 

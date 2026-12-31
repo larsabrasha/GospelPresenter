@@ -214,7 +214,7 @@ test("a Sunday at a kiosk: added with its six digits, today's presentation opene
   await expect(qr).toBeVisible();
 });
 
-test("Avsluta on a phone whose network has gone silent leaves it at the kiosk's presentation, and ends it once the contact is back", async () => {
+test("Avsluta on a phone whose network has gone silent leaves it at the kiosk's presentation, and ends it once the contact is back (LIVE-A71)", async () => {
   // Arrange: the kiosk shows the slide the phone chose.
   const url = await serve();
   let net!: Awaited<ReturnType<typeof liveNetwork>>;
@@ -233,26 +233,29 @@ test("Avsluta on a phone whose network has gone silent leaves it at the kiosk's 
   await admin.getByRole('button', { name: 'Sång A 1' }).click();
   await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
   const noContact = admin.getByText('Ingen kontakt – ändringar når inte skärmen');
-
-  // Silent, its socket still open: the first press is not confirmed, and the line at the top changes with it.
-  net.silence();
-  await admin.getByRole('button', { name: 'Sång A 2' }).click();
-  await expect(admin.getByText('Datorn som presenterar har inte bekräftat ändringen.', { exact: false })).toBeVisible({ timeout: 5_000 });
-  await expect(noContact).toBeVisible();
-
-  // Avsluta now cannot reach the kiosk: the page stays and says so.
+  const unconfirmed = admin.getByText('Datorn som presenterar har inte bekräftat ändringen.', { exact: false });
   const end = async () => {
     await admin.getByTestId('presentation-bar').getByRole('button', { name: 'Avsluta presentation' }).click();
     await admin.getByRole('dialog').getByRole('button', { name: 'Avsluta presentation' }).click();
   };
+
+  // Silent, its socket still open, and Avsluta the first press: the kiosk goes on showing, so the page stays and says so.
+  net.silence();
   await end();
-  await expect(admin.getByText('Ändringen nådde inte skärmen.')).toBeVisible();
+  await expect(unconfirmed).toBeVisible({ timeout: 5_000 });
+  await expect(noContact).toBeVisible();
   await expect(admin).toHaveURL(/\?remote=true/);
   await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
 
-  // Heard again, by the live socket's next ping at the latest (LIVE_PING_MS), Avsluta ends it.
+  // Pressed again, now that it is known: not sent, and told at once.
+  await expect(unconfirmed).toHaveCount(0, { timeout: 5_000 });
+  await end();
+  await expect(admin.getByText('Ändringen nådde inte skärmen.')).toBeVisible();
+  await expect(admin).toHaveURL(/\?remote=true/);
+
+  // Heard again, Avsluta ends it, and the phone goes to the start page.
   net.restore();
-  await expect(noContact).toHaveCount(0, { timeout: 25_000 });
+  await expect(noContact).toHaveCount(0, { timeout: 15_000 });
   await end();
   await expect(screen.getByTestId('kiosk-free')).toBeVisible();
   await expect(admin).not.toHaveURL(/\?remote=true/);

@@ -107,6 +107,34 @@ export class RemoteControl implements LiveControl {
   }
 }
 
+/**
+ * Ends a session from its controller's page: a kiosk's presenting (LIVE-R56), or one whose owner is gone (LIVE-R50).
+ * `ended` once the server's list no longer has it showing what it showed: until then the screen may go on. Not within
+ * 2 s: `unconfirmed`, and nothing more is said. Returns how to stop listening.
+ */
+export function endSession(link: LiveLink, sessionId: string, on: { ended: () => void; unconfirmed: () => void; notSent: () => void }): () => void {
+  const showing = () => link.sessions.find((s) => s.id === sessionId)?.presentationId ?? null;
+  const shown = showing();
+  if (!link.endControlled(sessionId)) {
+    on.notSent();
+    return () => undefined;
+  }
+  const stop = () => {
+    clearTimeout(timer);
+    off();
+  };
+  const timer = setTimeout(() => {
+    stop();
+    on.unconfirmed();
+  }, CONFIRM_MS);
+  const off = link.subscribe(() => {
+    if (showing() === shown) return;
+    stop();
+    on.ended();
+  });
+  return stop;
+}
+
 /** Whether a report shows what a command asked for; the overlay counts only when the command named one. */
 function matches(p: LiveChange, c: LiveChange): boolean {
   return p.itemId === c.itemId && p.partIndex === c.partIndex && p.black === c.black && (c.overlayId === undefined || p.overlayId === c.overlayId);
