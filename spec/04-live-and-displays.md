@@ -148,7 +148,8 @@ Not available on `/templates/{id}` (template mode never shows live controls).
   Rendered twice: a fixed 288 px right column on ≥ lg, a floating collapsible card on < lg (collapsed
   card header shows a tiny live preview). Contents, top to bottom
   (`GospelPresenter/GospelPresenter.Shared/Components/Presentations/LivePanel.razor`):
-  1. **Nu visas** — live preview (exactly what outputs show incl. overlay and black fade).
+  1. **Nu visas** — live preview (exactly what outputs show incl. overlay and black fade). 2.0: under it "Ingen
+     utgång är på" while none is (LIVE-R74).
   2. **Rensa** — blacks the screen; it does not toggle back. The button is invisible while black (LIVE-R13).
      2.0 (Lars, 2026-11-04): **Släck**, with a symbol of a black screen before the word; it works as Rensa did.
   3. **Utgångar** (hidden in remote mode) with hint text. Rows:
@@ -784,6 +785,20 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   (LIVE-R66) and Koppla från (AUTH-R22), a saved screen its name and Ta bort enhet (§7, asked first). The word
   "värd" is not used for either (Lars, 2026-12-16).
 
+### The presenter is told that nothing shows (new in 2.0)
+- **LIVE-R74** While no output is on, the window that presents says "Ingen utgång är på" under the live picture, in the
+  orange of a chosen screen that is Offline (issue 74, 2026-12-31). What counts as one is what Utgångar (§1) switches:
+  this computer's own, an output window still open after a reload included; a saved screen or a public output (Följ
+  med) switched on, unless another presentation sends to it; a temporary screen. Följ med alone counts, whether
+  anyone follows or not. A chosen screen that is offline counts too, as its row says so itself. A kiosk does not, as
+  it presents by itself what it is handed. The line comes once every output has been off for 1.5 s, so it does
+  not blink as a presentation starts or ends, or one output is switched for another within that time, and goes at once
+  as one comes on. It moves nothing on the page. Starta presentation is as without it. On a phone the screen on Visning
+  is green by the same answer. A controller (§2) never says it: it is not told of the computer's own outputs.
+  An output of another window that presents the same presentation counts as well, as long as that window is there: a
+  second tab drives the same picture. So the line also stays away when another computer shows the same presentation on
+  an output of its own, which is accepted: the server does not tell the two apart.
+
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
   every surface showing that session without polling: projector windows, paired screens, LivePanels,
@@ -1030,6 +1045,9 @@ P's event in that room at 11:00 to 12:00 today.
   network is back and Avsluta is pressed, Then Kyrksal goes free and the phone goes to the start page.
 - **LIVE-A72** Given a phone controlling P, its page showing, When its network is cut for 20 s and comes back, and nobody
   presses, Then the banner is the usual one within 6 s.
+- **LIVE-A73** Given P open and every output off, When I press "Starta presentation", Then P is live and "Ingen utgång är
+  på" comes under the live picture; When I switch an output on, Then the line goes; When a phone controls P, Then the
+  phone never shows it; When P is open in a second tab while the first shows it on a screen, Then neither tab says it.
 
 ## Implementation artefacts
 

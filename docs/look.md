@@ -175,7 +175,8 @@ that says so. "Slå på utgångar automatiskt" under Mina inställningar (the de
 on as a presentation starts and as a display is plugged in while it runs, each as it was last left by hand (by the
 display's name; one never switched comes on), and closes the output of a display unplugged (`live/autoOutputs.ts`). In the desktop app the main process reports where outputs are open
 (`outputs-changed`) and when the displays change (`displays-changed`), and a reloaded page asks (`outputs-open`); in a browser the popup is checked every 0.5 s, since a page has no event for it, and a reloaded
-page shows it off until it is switched on again, which takes the open popup back by its name. Unlike the
+page shows it off until it is switched on again, which takes the open popup back by its name (the page still hears that
+output, so it does not say "Ingen utgång är på": `Playback.outputWindows`, spec 04 LIVE-R74). Unlike the
 current app the row is always there (with one display the output is a window) and a browser opens a popup,
 not a Presentation-API receiver; there is no Esc in the output window, and Avsluta presentation closes it, as the current app's `Live.razor` does (Lars, 2026-10-29). A click in it asks for full screen, it keeps the screen awake, and it is named after the presentation.
 A blocked popup says "Live-vyn kunde inte öppnas". Tested in e2e in Electron (`milestone6.spec.ts`: on, off,

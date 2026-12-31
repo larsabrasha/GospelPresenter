@@ -88,11 +88,12 @@ test('the picture says Välj något att visa while blanked, also after another i
   await page.getByRole('button', { name: 'Starta presentation' }).click();
   // Start leaves it blacked out, as Släck does (LIVE-R5).
   const live = page.getByTestId('live-panel');
-  await expect(live.getByRole('status')).toHaveText(/Släckt/);
+  const blackedOut = live.getByRole('status').filter({ hasText: 'Släckt' });
+  await expect(blackedOut).toBeVisible();
   await expect(live.getByText('Välj något att visa', { exact: true })).toBeVisible();
   await expect(live.getByRole('button', { name: 'Släck' })).toBeDisabled();
   await page.getByRole('button', { name: 'Sång B 1' }).click();
-  await expect(live.getByRole('status')).toHaveCount(0);
+  await expect(blackedOut).toHaveCount(0);
   await live.getByRole('button', { name: 'Släck' }).click();
 
   // Act: the next item chosen in the running order.
@@ -101,5 +102,5 @@ test('the picture says Välj något att visa while blanked, also after another i
   // Assert: still said, and gone once a slide shows.
   await expect(live.getByText('Välj något att visa', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sång A 1' }).click();
-  await expect(live.getByRole('status')).toHaveCount(0);
+  await expect(blackedOut).toHaveCount(0);
 });

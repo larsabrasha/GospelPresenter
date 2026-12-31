@@ -17,6 +17,7 @@ import { runCommand, useAppCommand } from '../../ui/appKeys.ts';
 import { useShortcutGroup } from '../../ui/ShortcutHelp.tsx';
 import { KEYS, LiveKeys, PaletteTarget } from './EditorKeys.tsx';
 import type { AudioControl } from '../../live/audio.ts';
+import type { OutputWindowsOpen } from '../../live/playback.ts';
 import type { VideoControl } from '../../live/video.ts';
 import type { LiveControl, LiveLink } from '../../live/remote.ts';
 import { useLivePointer } from '../../live/useLive.ts';
@@ -59,7 +60,7 @@ export type Presenting = {
   audio: AudioControl;
   /** The session's video: the presenting window's own engine, or on a controller a mirror that sends commands. */
   video?: VideoControl;
-  owner: { sessionId: string } | null;
+  owner: { sessionId: string; outputWindows: OutputWindowsOpen } | null;
   link: LiveLink;
   /** On a controller of a kiosk's session: ends it, and the kiosk goes free (LIVE-R56). */
   kioskEnd?: () => void;
