@@ -34,6 +34,12 @@ import type { Log } from './server-log.ts';
 // owns which session is kept on the socket (an attachment in a Durable Object).
 
 /**
+ * How many sessions one socket may own: a window or a kiosk has one, so this is room to spare, and in a Durable Object,
+ * where they are saved on the socket, they always fit (an id is at most 100 characters, a socket holds 16 kB).
+ */
+const OWNED_MAX = 16;
+
+/**
  * Callers serialise every call with the organisation's other writes (its
  * queue), so a live write never lands inside a mutation's transaction.
  */
@@ -164,6 +170,10 @@ export class LiveHub {
     const existing = this.row(state.sessionId);
     // A session id is the owner's; another user cannot take it over by naming it.
     if (existing && existing.owner_user_id !== s.userId) return reply(s, { type: 'error', error: 'not-owner' });
+    // Kept before the session is saved, so a refused one leaves nothing; the ended ones make room.
+    const owns = s.owns.includes(state.sessionId) ? null : [...s.owns.filter((id) => this.row(id)), state.sessionId];
+    if (owns && owns.length > OWNED_MAX) return reply(s, { type: 'error', error: 'invalid-message' });
+    if (owns) s.owns = owns;
     const slide = state.slide ? JSON.stringify(state.slide) : null;
     // A slide change (another slide, black, an overlay, an edit to what shows) is the screens' activity (LIVE-R43).
     const changed = !existing || existing.pointer !== JSON.stringify(state.pointer) || existing.slide !== slide;
@@ -171,7 +181,6 @@ export class LiveHub {
     // A kiosk owns one session (LIVE-R53): one it reported before a restart, its socket gone, ends. One still owned by
     // another open socket of the kiosk (an old process not yet closed) stays, or the two would end each other's.
     if (kiosk) for (const old of otherKioskSessions(this.store, s.userId, state.sessionId)) if (!this.ownerOnline(old)) this.endSession(old);
-    if (!s.owns.includes(state.sessionId)) s.owns = [...s.owns, state.sessionId];
     const touched = this.bind(s, state);
     this.viewers.ownerBack(state.sessionId);
     if (changed) this.store.query('UPDATE live_bindings SET active_at = ? WHERE session_id = ?', [this.now(), state.sessionId]);

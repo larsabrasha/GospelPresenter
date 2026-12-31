@@ -7,6 +7,7 @@ import type { Accounts } from './global/index.ts';
 // new role ends the socket within this time: after its next message, or by a timer (Node) or an alarm (the Durable
 // Object) when it sends nothing or only pings, which the Worker's runtime answers without waking the object. The
 // check runs after a message, so a slide change never waits for the database; at most one more message gets through.
+// Once the server has closed a socket it takes nothing more on it, also before the other end has answered the close.
 // Signing out, removing a member and changing a role also check that user's sockets at once (`liveSessionsChanged`).
 // A kiosk's socket holds while the kiosk does: Koppla från ends it (AUTH-R21).
 
