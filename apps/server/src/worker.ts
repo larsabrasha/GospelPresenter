@@ -8,6 +8,7 @@ import { mailConfigFrom } from './mail.ts';
 import { TEST_ISSUER_BUILD } from './google.ts';
 import { addressPrefix, tooManyAttempts, type Accounts } from './global/index.ts';
 import { LiveHub } from './live-hub.ts';
+import { relay } from './live-relay.ts';
 import { answerPictureCall, authenticateMcp, mcpRoutes, pictureCall } from './mcp.ts';
 import { capBodies } from './body-cap.ts';
 import { calendarFeedServeRoutes, FEED_ROUTES } from './calendar-feed.ts';
@@ -60,8 +61,7 @@ export class OrgDurableObject extends DurableObject<Env> {
     // A live socket's ping, or an output's, is answered by the runtime: the object is not woken for it, so it can sleep.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LIVE_PING, LIVE_PONG));
     const poke = new PokeCoalescer((exclude, seq) => {
-      const msg = JSON.stringify({ type: 'poke', seq } satisfies Poke);
-      for (const ws of ctx.getWebSockets('poke')) if (ctx.getTags(ws)[1] !== exclude) ws.send(msg);
+      relay(ctx.getWebSockets('poke').filter((ws) => ctx.getTags(ws)[1] !== exclude), JSON.stringify({ type: 'poke', seq } satisfies Poke));
     }, Number(env.POKE_WINDOW_MS ?? 500));
     const store = openedOrg(log, this.orgId, (sql) => ctx.storage.sql.exec(sql).one().version, () => durableSqliteStore(ctx.storage));
     // Which socket owns which session lives on the socket, so it survives hibernation.
