@@ -15,6 +15,7 @@ async function choose(app: Desktop['app'], id: string) {
 }
 
 test('the menu bar steps through the slides and blacks the output as the keys do, and opens Inställningar', async () => {
+  test.skip(process.platform === 'linux', 'Inställningar… is only in the Mac menu (src/menu.ts)');
   host = await launch();
   const page = host.page;
   await setUpHost(host);

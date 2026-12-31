@@ -8,6 +8,10 @@ is in the DOM and laid out; paint is not counted (the test windows are hidden). 
 slowed four times (Chrome's throttling), about a tablet. The tests fail at about 2-3 times these numbers, so a
 slowdown shows and a busy machine does not.
 
+GitHub does not run these tests, nor `start-performance.spec.ts` and `library-performance.spec.ts` below (the
+limits follow Lars's Mac, and GitHub's machines missed them now and then, 2026-12-31): run them locally when a change can
+change speed (`AGENTS.md`, "Which e2e specs").
+
 ## The numbers (2026-10-30, on Lars's Mac)
 
 | Flow                                                                | Before | After | Before, 4× | After, 4× |

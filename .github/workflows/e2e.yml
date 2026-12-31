@@ -1,8 +1,8 @@
 name: End-to-end tests
 
-# The whole e2e suite (apps/desktop/e2e) on every pull request that changes the app (AGENTS.md, "Which e2e specs"),
-# split by Playwright over ten machines at once, whole files each. On Linux, with xvfb as the screen. No secrets, and
-# only a read token: the tests play Google and the cloud themselves.
+# The e2e suite (apps/desktop/e2e) on every pull request that changes the app (AGENTS.md, "Which e2e specs"), split by
+# Playwright over ten machines at once, whole files each; not the specs that measure time (playwright.config.ts). On
+# Linux, with xvfb as the screen. No secrets, and only a read token: the tests play Google and the cloud themselves.
 
 on:
   pull_request:
