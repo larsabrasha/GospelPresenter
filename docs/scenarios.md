@@ -14,6 +14,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Give the band sheet music, a recording and a Spotify link on a song, gathered under Sunday's presentation | `song-materials.spec.ts`: "a song carries sheet music and links" |
 | Present on the projector (its own switch under Utgångar), and Avsluta closes it | `milestone6.spec.ts`: "the output window is a switch" |
 | Keep presenting through a reload; only Avsluta stops | `editor.spec.ts`: "a reload while presenting" |
+| Avsluta confirmed and the page left at once, by the way back or a reload: it is ended all the same | `end-presentation.spec.ts`: "going back while Avsluta still fades", `end-presentation.spec.ts`: "a reload while Avsluta still fades" |
 | Present from a phone: the picture, Släck, each item a row opened by a tap, and a song added after what is shown | `phone.spec.ts`: "on a phone the presentation is one column before and while presenting" |
 | Change the running order while live | `editor.spec.ts`: "presenting keeps the running order" |
 | Change the running order while live on a computer: drag a row, its menu, Lägg till efter, Delete | `live-order.spec.ts`: "presenting on a computer" |

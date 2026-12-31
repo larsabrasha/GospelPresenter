@@ -28,9 +28,12 @@ export function markLiveStarting() {
   starting = true;
 }
 
-/** Plays the leaving of the picture and its area, if they are on screen; resolves once they are gone. */
+/**
+ * Plays the leaving of the picture and its area, if they are on screen; resolves once they are gone, or at once when
+ * the page is left before that (gone back from, reloaded, closed), so what follows is done all the same (issue 75).
+ */
 export async function playLiveLeaving() {
-  await leaving?.();
+  await leaving?.().catch(() => undefined); // cancelled: the page was left
 }
 
 /** What moves with a phone's block: what follows it in its column, not what floats over it (the +). */
@@ -97,10 +100,17 @@ export function useLiveMotion(area: RefObject<HTMLElement | null>, { side = fals
       moving = move(a, across, false, CLOSE_MS);
       await Promise.all(moving.map((x) => x.finished));
     };
+    // Cancelled, an animation waited for is over at once, in time for a page that is going (`pagehide`) too.
+    const cut = () => {
+      p?.getAnimations().forEach((x) => x.cancel());
+      moving.forEach((x) => x.cancel());
+    };
+    addEventListener('pagehide', cut);
     return () => {
       leaving = null;
+      removeEventListener('pagehide', cut);
       // The area goes in this same frame: what followed it stands where it now rests, without the lift.
-      moving.forEach((x) => x.cancel());
+      cut();
     };
   }, [area, side, shown]);
 }

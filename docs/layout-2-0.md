@@ -110,7 +110,7 @@ tapped shows nothing, and ▶ starts it.
   slide shows nothing but the pointer, as Keynote's.
 - **The picture** that is shown, with **Släck** right under it and no arrows beside it (a part is shown by a tap
   or a click on it, or by the keys; the arrows drew the eye: Lars, 2026-11-03 on a phone, 2026-11-08 on a computer) (Starta presentation brings it in softly: on a phone its block takes its room first, on a computer the live column
-  slides in from the right as a macOS sidebar, then the picture fades in out of a slight blur; Avsluta presentation plays it backwards before the presentation ends, all of it by transform and opacity, which
+  slides in from the right as a macOS sidebar, then the picture fades in out of a slight blur; Avsluta presentation plays it backwards before the presentation ends, or ends it at once if the page is left meanwhile, gone back from or reloaded (issue 75); all of it by transform and opacity, which
   the graphics card draws (the computer's slides narrow at once as the column starts in, and widen once it is out), "Mjuk" of the variants
   tried, Lars, 2026-11-03; none of it with less motion asked for) (Släck only blacks the outputs, and
   rests while they are black: a part tapped or a key shows one again, as ProPresenter's Clear; no "Visa igen").
