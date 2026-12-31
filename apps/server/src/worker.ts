@@ -380,7 +380,14 @@ worker.on(['GET', 'POST'], ['/api/guest/:kioskId', '/api/guest/:kioskId/:what'],
 let screenStart: Hono | undefined;
 worker.post('/api/screen', async (c) => {
   const { accounts } = await globals(c.env);
-  screenStart ??= screenStartRoutes({ screens: new ScreenRegistry(d1Sql(c.env.DB)), accounts, clientAddress: cloudflareAddress });
+  if (!screenStart) {
+    screenStart = screenStartRoutes({ screens: new ScreenRegistry(d1Sql(c.env.DB)), accounts, clientAddress: cloudflareAddress });
+    // Logged as every route's, but answered as text: a TV's page takes a JSON answer as final, and drops its QR token.
+    screenStart.onError((e, sc) => {
+      log(serverError(sc.req, e));
+      return sc.text('Internal Server Error', 500);
+    });
+  }
   return screenStart.fetch(c.req.raw);
 });
 
