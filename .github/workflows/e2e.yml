@@ -56,7 +56,11 @@ jobs:
       - name: Build
         run: pnpm turbo run build --filter=@gp/desktop...
       # Playwright directly, not `pnpm e2e`: turbo would keep GitHub's variables from it, which its report needs.
+      # The app's windows are shown, on the virtual screen: hidden ones made the desktop app's tests here five to eight
+      # times slower than on a Mac.
       - name: Test
+        env:
+          GP_E2E_VISIBLE: '1'
         run: >-
           xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24'
           pnpm --filter @gp/desktop exec playwright test
