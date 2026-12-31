@@ -5,15 +5,20 @@ export class FakeSocket extends EventTarget {
   static CONNECTING = 0;
   static OPEN = 1;
   static made: FakeSocket[] = [];
+  /** The network is cut: each new one closes at once. */
+  static cut = false;
   readyState = 0;
   sent: unknown[] = [];
   /** Answers each ping at once, as a server that is there does. */
   answers = false;
+  /** How long its answers take, on a slow network. */
+  delay = 0;
   /** Closed from here, says nothing of it, as a browser waiting for the other end. */
   lingers = false;
   constructor() {
     super();
     FakeSocket.made.push(this);
+    if (FakeSocket.cut) queueMicrotask(() => this.close());
   }
   open() {
     this.readyState = 1;
@@ -22,7 +27,10 @@ export class FakeSocket extends EventTarget {
   send(data: string) {
     const m = JSON.parse(data) as { type: string };
     this.sent.push(m);
-    if (this.answers && m.type === 'ping') queueMicrotask(() => this.answer({ type: 'pong' }));
+    if (!this.answers || m.type !== 'ping') return;
+    const pong = () => this.answer({ type: 'pong' });
+    if (this.delay) setTimeout(pong, this.delay);
+    else queueMicrotask(pong);
   }
   close() {
     if (this.lingers) return void (this.readyState = 2);

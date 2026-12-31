@@ -38,43 +38,59 @@ const silence = () => {
   socket().answers = false;
   socket().lingers = true;
 };
-/** The network is gone since long: every try failed at once, and the next is up to 30 s away (LIVE-R51). */
-async function cutForLong() {
+/** The network is gone for `n` seconds, in which every try fails at once; from then on a new socket is on its way until opened. */
+async function cutFor(n: number) {
+  FakeSocket.cut = true;
   socket().close();
-  for (const wait of [0, 2, 5, 10]) {
-    await seconds(wait);
-    socket().close();
-  }
-  await seconds(2);
+  await seconds(n);
+  FakeSocket.cut = false;
 }
+/** 62 s: the page's last try is a second old at least, and its next 3 s away. */
+const cutForLong = () => cutFor(62);
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   stop?.();
   link?.close();
   FakeSocket.made = [];
+  FakeSocket.cut = false;
+  vi.restoreAllMocks();
   page.visibilityState = 'visible';
   vi.useRealTimers();
 });
 
 describe('a network gone silent under a controller’s page', () => {
-  it('is no contact within 7 s though nobody presses', async () => {
+  it('is no contact within 9 s though nobody presses', async () => {
     controller();
-    await seconds(11);
+    await seconds(10.1);
     silence();
 
-    await seconds(7);
+    await seconds(9);
 
     expect(link.contact).toBe(false);
   });
 
-  it('is no contact within 7 s of a press though a message sent before it came after', async () => {
+  it('is no contact 2 s after a press, also while the page’s own question has longer', async () => {
+    controller();
+    await seconds(4.9);
+    silence();
+    await seconds(0.2); // the page asks at 5 s, and waits 4 s for the answer
+    press(link);
+
+    await seconds(1.9);
+    const early = link.contact;
+    await seconds(0.2);
+
+    expect([early, link.contact]).toEqual([true, false]);
+  });
+
+  it('is no contact within 9 s of a press though a message sent before it came after', async () => {
     controller();
     silence();
     press(link);
     socket().answer({ type: 'sessions', sessions: [], online: [], screens: [] });
 
-    await seconds(7);
+    await seconds(9);
 
     expect(link.contact).toBe(false);
   });
@@ -98,6 +114,91 @@ describe('a network gone silent under a controller’s page', () => {
     left.answer({ type: 'sessions', sessions: [{ id: 'old' }], online: [], screens: [] });
 
     expect([link.contact, link.sessions]).toEqual([true, []]);
+  });
+});
+
+it('a slow network, whose answers take 3.9 s, keeps its contact while nobody presses', async () => {
+  controller();
+  await seconds(1);
+  socket().delay = 3_900;
+  const seen = new Set<boolean>();
+  link.subscribe(() => seen.add(link.contact));
+
+  await seconds(300);
+
+  expect([[...seen], link.contact, FakeSocket.made.length]).toEqual([[], true, 1]);
+});
+
+describe('a try to reach the server that neither opens nor fails', () => {
+  /** The network is silent, and a new socket on its way since `ago` seconds. */
+  async function hanging(ago: number) {
+    controller();
+    silence();
+    while (FakeSocket.made.length < 2) await seconds(0.1);
+    await seconds(ago);
+  }
+
+  it('is replaced by itself once it is 10 s old, within 6 s', async () => {
+    await hanging(9.8);
+    const before = FakeSocket.made.length;
+
+    await seconds(6.2);
+    socket().open();
+
+    expect([before, FakeSocket.made.length, link.contact]).toEqual([2, 3, true]);
+  });
+
+  it('is left as it is while the page is hidden', async () => {
+    await hanging(1);
+    show('hidden');
+
+    await seconds(60);
+
+    expect(FakeSocket.made.length).toBe(2);
+  });
+});
+
+describe('while the network is cut and nobody presses (LIVE-R51)', () => {
+  it.each([20, 22, 24, 300])('a controller’s page is in contact within 6 s of its return after %i s', async (gone) => {
+    controller();
+    await cutFor(gone);
+    const before = FakeSocket.made.length;
+
+    await seconds(6);
+    if (FakeSocket.made.length > before) socket().open();
+
+    expect(link.contact).toBe(true);
+  });
+
+  it('it tries every 5 s, spread over a second', async () => {
+    let n = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() => [0.1, 0.9][n++ % 2]!);
+    controller();
+    await cutFor(10);
+    const made = FakeSocket.made.length;
+    const at: number[] = [];
+    const start = Date.now();
+    FakeSocket.cut = true;
+
+    for (let tenth = 1; tenth <= 200; tenth++) {
+      await seconds(0.1);
+      if (FakeSocket.made.length > made + at.length) at.push((Date.now() - start) / 1000);
+    }
+
+    expect([at.length, new Set(at.map((s) => (s % 5).toFixed(1)))]).toEqual([4, new Set(['0.1', '0.9'])]);
+  });
+
+  it.each([
+    ['a hidden controller’s page', () => show('hidden')],
+    ['a window that is no controller', () => stop()],
+    ['a window that presents', () => link.own(own)],
+  ])('%s keeps the waits of 0, 2, 5, 10 and 30 s', async (_, otherwise) => {
+    controller();
+    otherwise();
+
+    await cutFor(62);
+
+    expect(FakeSocket.made.length - 1).toBe(5);
   });
 });
 
@@ -190,7 +291,7 @@ describe('the server is tried again at once by a controller’s page', () => {
     expect(FakeSocket.made.length - before).toBe(0);
   });
 
-  it('and with the usual waits from then on when it fails', async () => {
+  it('and once more 2 s later when it fails', async () => {
     controller();
     await cutForLong();
     online();

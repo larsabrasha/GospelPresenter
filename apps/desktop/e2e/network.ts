@@ -9,7 +9,10 @@ export interface Link {
   base: string;
   /** The network goes: every open connection breaks, and a new one is refused, as when a Wi-Fi drops. */
   cut(): void;
-  /** Nothing gets through and nobody is told: connections stay open, and what is sent waits, as TCP's resends do. */
+  /**
+   * Nothing gets through and nobody is told: connections stay open, and what is sent waits, as TCP's resends do. A new
+   * connection hangs, also once the network is back, as the resends of its first packet are a minute apart by then.
+   */
   silence(): void;
   /** The network is back: connections go through again. */
   restore(): void;
@@ -21,9 +24,14 @@ export async function link(target: string): Promise<Link> {
   const to = new URL(target);
   const open = new Set<Socket>();
   let down = false;
+  const hanging = new Set<Socket>();
   let silent = false;
   const server = createServer((device) => {
     if (down) return device.destroy();
+    if (silent) {
+      hanging.add(device);
+      return void device.on('error', () => device.destroy()).pause();
+    }
     const host = connect(Number(to.port), to.hostname);
     open.add(device).add(host);
     const drop = () => {
@@ -37,7 +45,6 @@ export async function link(target: string): Promise<Link> {
     // Read by hand rather than piped, so `silence` can leave what comes unread.
     device.on('data', (bytes) => host.write(bytes));
     host.on('data', (bytes) => device.write(bytes));
-    if (silent) for (const s of [device, host]) s.pause();
   });
   const port = testPort();
   await new Promise<void>((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve));
@@ -58,7 +65,7 @@ export async function link(target: string): Promise<Link> {
     },
     close: () =>
       new Promise((resolve) => {
-        for (const s of open) s.destroy();
+        for (const s of [...open, ...hanging]) s.destroy();
         server.close(() => resolve());
       }),
   };

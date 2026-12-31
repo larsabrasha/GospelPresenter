@@ -97,6 +97,8 @@ export const LIVE_PING_MS = 20_000;
 const LIVE_PONG_MS = 10_000;
 /** A controller's page tries the server again no more often than this, however often it is asked to (LIVE-R51). */
 const RENEW_MS = 1_000;
+/** The tries it makes by itself are spread over this, so that not every phone comes at the same moment. */
+const SPREAD_MS = 1_000;
 
 /** The server's messages to a kiosk alone. */
 export type KioskMessage = Extract<LiveServerMessage, { type: 'open-command' | 'free' | 'restart' | 'take-digits' }>;
@@ -120,7 +122,7 @@ export class LiveLink {
   private trying: ReturnType<typeof setTimeout> | undefined;
   private controller = new ControllerContact({
     ping: () => this.ping(),
-    renew: () => this.renew(),
+    renew: (soon) => this.renew(soon),
     owns: () => this.owned !== null,
     changed: () => this.notify(),
   });
@@ -237,17 +239,19 @@ export class LiveLink {
   /**
    * For a controller's page only (`ControllerContact`): leaves the socket for a new one, without waiting for the browser
    * to say that it closed, at most once every `RENEW_MS`. One on its way gets its time first, as a slow network needs
-   * it. When it fails, the usual waits go on from there (LIVE-R51).
+   * it. `soon`: there is reason to think that the server can be reached, so at once, and again 2 s later when that fails;
+   * otherwise within `SPREAD_MS`, and the usual waits are where they were for a page that is hidden meanwhile (LIVE-R51).
    */
-  private renew() {
+  private renew(soon: boolean) {
+    if (!this.protocols) return;
     const since = Date.now() - this.tried;
     const old = this.ws;
     if (old?.readyState === WebSocket.CONNECTING && since < DEAD_MS) return;
     this.ws = null;
     old?.close();
     this.lost();
-    this.attempt = 1;
-    this.tryIn(Math.max(0, RENEW_MS - since));
+    if (soon) this.attempt = 1;
+    this.tryIn(Math.max(soon ? 0 : Math.random() * SPREAD_MS, RENEW_MS - since));
   }
 
   /** Nothing heard for longer than a ping and its answer take. */
