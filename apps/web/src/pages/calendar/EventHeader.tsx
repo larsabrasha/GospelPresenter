@@ -7,6 +7,7 @@ import { ROUND_BACK, ROUND_CLOSE } from '../../ui/glass.ts';
 import { Group } from '../../ui/Group.tsx';
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, MapPinIcon, PrinterIcon } from '../../ui/icons.tsx';
 import { useJustCreated } from '../../ui/justCreated.ts';
+import { usePageName } from '../../ui/pageTitle.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { CalendarPill } from './CalendarPill.tsx';
 import { whenLine, type EventPage } from './data.ts';
@@ -26,6 +27,7 @@ import { VisibilityPill } from './VisibilityPill.tsx';
 
 
 export function EventHeader({ page, backHref, onPrint }: { page: EventPage; backHref: string; onPrint?: () => void }) {
+  usePageName(page.title);
   const save = useEventSave(page.id);
   const [open, setOpen] = useState<'when' | 'where' | null>(null);
   const close = () => setOpen(null);
@@ -73,7 +75,7 @@ export function EventHeader({ page, backHref, onPrint }: { page: EventPage; back
           {whenLine(page)}
         </Chip>
         <span data-testid="event-place" className="contents">
-          <Chip label={t('event.whereOf', { where: page.where ?? t('event.noRooms') })} icon={<MapPinIcon className="size-4 shrink-0 text-stone-500 dark:text-stone-400" />} onClick={() => setOpen('where')}>
+          <Chip label={t('event.whereOf', { where: page.where ?? t('event.addPlace') })} icon={<MapPinIcon className="size-4 shrink-0 text-stone-500 dark:text-stone-400" />} onClick={() => setOpen('where')}>
             <span className={page.where ? '' : 'text-stone-500 dark:text-stone-400'}>{page.where ?? t('event.addPlace')}</span>
           </Chip>
         </span>

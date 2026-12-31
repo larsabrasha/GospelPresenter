@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { t } from '../i18n.ts';
 import { LogoIcon } from '../ui/icons.tsx';
+import { useDocumentTitle } from '../ui/pageTitle.ts';
 
 /** The logo and the name in two blues (Login.razor, Setup.razor). */
 function Brand({ className }: { className: string }) {
@@ -29,10 +30,12 @@ const TITLE = 'text-2xl font-semibold text-stone-800 dark:text-stone-100 mb-3 te
 /**
  * The frame of the screens before the app: sign-in, setup, invite and pairing.
  * `centered` is the sign-in page (Login.razor): in the middle of the screen,
- * over the slowly moving blue blobs; otherwise the logo sits at the top, as
- * on Setup.razor and InvitePage.razor. `titleClassName` replaces the title's look.
+ * over the blue blobs, which drift to rest; otherwise the logo sits at the top, as
+ * on Setup.razor and InvitePage.razor. `titleClassName` replaces the title's look. The title is the document's too
+ * (an invitation's, with a name in bold, is Logga in), but not `loading`'s, there for a moment.
  */
-export function AuthCard({ title, children, centered, titleClassName }: { title: ReactNode; children?: ReactNode; centered?: boolean; titleClassName?: string }) {
+export function AuthCard({ title, children, centered, titleClassName, loading }: { title: ReactNode; children?: ReactNode; centered?: boolean; titleClassName?: string; loading?: boolean }) {
+  useDocumentTitle(loading ? undefined : typeof title === 'string' ? title : t('auth.signIn'));
   return (
     <main className={`flex-1 w-full flex flex-col items-center ${centered ? 'animated-bg justify-center' : ''}`}>
       {centered && <div className="blob-3" />}
@@ -56,5 +59,5 @@ export function FormError({ text, center }: { text: string | null; center?: bool
 
 /** The app on its way: the logo and Laddar..., as long as there is nothing else to show. */
 export function Starting() {
-  return <AuthCard title={t('auth.loading')} titleClassName="text-base/6 font-normal text-stone-400" />;
+  return <AuthCard title={t('auth.loading')} titleClassName="text-base/6 font-normal text-stone-400" loading />;
 }

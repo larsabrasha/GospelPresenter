@@ -17,7 +17,7 @@ export function ConfirmEmail({ token }: { token: string }) {
       () => setState(t('auth.offline')),
     );
   }, [token]);
-  if (state === 'confirming') return <AuthCard title={t('confirmEmail.confirming')} titleClassName="loading-line text-base/6 font-normal text-stone-400" centered />;
+  if (state === 'confirming') return <AuthCard title={t('confirmEmail.confirming')} titleClassName="loading-line text-base/6 font-normal text-stone-400" loading centered />;
   return (
     <AuthCard title={state === 'done' ? t('confirmEmail.done') : t('confirmEmail.title')} centered>
       {state === 'done' ? <p className={AUTH_TEXT}>{t('confirmEmail.doneText')}</p> : <FormError text={state} center />}

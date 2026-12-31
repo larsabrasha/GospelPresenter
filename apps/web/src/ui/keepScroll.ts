@@ -18,6 +18,9 @@ const Page = createContext<string | null>(null);
  */
 export const ScrollPage = Page.Provider;
 
+/** The path of the page this is drawn in, or null outside one. */
+export const usePagePath = () => useContext(Page);
+
 /** The key a PageContainer keeps its scroll under, for the list in it (useKeptRows). */
 const Kept = createContext<string | undefined>(undefined);
 export const KeptScroll = Kept.Provider;

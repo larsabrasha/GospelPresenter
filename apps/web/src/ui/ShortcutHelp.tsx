@@ -4,6 +4,7 @@ import { Dialog } from './Dialog.tsx';
 import { CAPTION, GROUP_ROW } from './Group.tsx';
 import { SECTIONS } from './appKeys.ts';
 import { isMac, isTextEntry } from './shortcuts.ts';
+import { letterKeyOff } from './letterKeys.ts';
 
 // The keyboard help (KeyboardShortcuts.razor, ShortcutHelpDialog.razor): `?` opens a dialog that lists the
 // keys of what is on screen, one group per page or dialog, the topmost first, then "Överallt". A group
@@ -144,7 +145,7 @@ export function ShortcutHelp() {
       setOpen(false);
       return;
     }
-    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat || isTextEntry(e.target)) return;
+    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat || isTextEntry(e.target) || letterKeyOff(e)) return;
     e.preventDefault();
     e.stopPropagation();
     setOpen((o) => !o);

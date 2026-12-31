@@ -61,7 +61,9 @@ export async function adminMenu(page: Page) {
 
 /** Opens a page of Inställningar: Sånger, Bilder, Användare and the rest. */
 export async function openAdmin(page: Page, name: string) {
-  await (await adminMenu(page)).getByRole('link', { name, exact: true }).click();
+  // One's own row has the person's name in it too, first.
+  const row = name === 'Mina inställningar' ? { name: /Mina inställningar$/ } : { name, exact: true };
+  await (await adminMenu(page)).getByRole('link', row).click();
 }
 
 /** Inställningar's dialog, over the page the user was on. */
@@ -250,7 +252,7 @@ export async function createSong(page: Page, name: string, parts: [string, strin
  * link is behind it. `timeout` as a click's own, for a page that loads slowly (offline).
  */
 export async function startRow(page: Page, name: string | RegExp, timeout = 30_000): Promise<Locator> {
-  const button = page.getByRole('link', { name: typeof name === 'string' ? `Öppna presentationen ${name}` : new RegExp(`^Öppna presentationen ${name.source.replace(/^\^/, '')}`, name.flags) });
+  const button = page.getByRole('link', { name: typeof name === 'string' ? `Presentation ${name}` : new RegExp(`^Presentation ${name.source.replace(/^\^/, '')}`, name.flags) });
   const link = button.or(page.getByRole('list', { name: UNDATED }).getByRole('link', { name }));
   const fold = page.getByRole('button', { name: /utan datum/, expanded: false });
   await expect(link.or(fold).first()).toBeVisible({ timeout });

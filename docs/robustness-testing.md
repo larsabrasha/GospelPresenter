@@ -216,9 +216,10 @@ The first run, serious only, nothing critical (most elements in one run; light, 
   (3.8); Starta presentation (white on green, 2.5) and Avsluta presentation (white on red, 3.8); a selected row's white
   on `sky-500` (2.7: the running order, Inställningar's account row, its Mina inställningar 2.2).
   Start page 7, event 11, presentation 4, live 6, song 7, Inställningar 10.
-- A visible text not in the accessible name (label-content-name-mismatch): Inställningar's account row (named Mina
-  inställningar, shows the name too; `openAdmin` finds it by that exact name), the start page's Presentation button
-  (named Öppna presentationen …), and a slide tile in live (named Sång B 1, shows the slide's text).
+- A visible text not in the accessible name (label-content-name-mismatch): a slide tile in live (named Sång B 1, shows
+  the slide's text, a picture of the slide rather than what the button is called; some 120 places in the e2e tests find
+  a slide by that name). Inställningar's account row and the start page's Presentation button are done (issue 82): they
+  are named as they read, "Anna Mina inställningar" and "Presentation Söndag".
 - Moderate, listed: no `<main>` landmark, content outside landmarks, no `<h1>` on an event, a heading level skipped in live.
 
 Left: the fixes, each a change to the look or the names, for Lars to decide; the libraries, the editor of a slide, the

@@ -128,7 +128,7 @@ test('membership: a removed user is signed out on their device; a demoted Admin 
 
   // ORG-A8: the role changes at once; Dan's device sees it at its next start (or /auth/me refresh).
   await openAdmin(host.page, 'Användare');
-  await host.page.getByRole('link', { name: /Anna/ }).click();
+  await host.page.getByRole('list', { name: 'Användare' }).getByRole('link', { name: /Anna/ }).click();
   await expect(host.page.getByLabel('Roll')).toBeDisabled(); // ORG-A4
   await expect(host.page.getByText('Du kan inte ändra din egen roll')).toBeVisible();
   await host.page.getByRole('link', { name: 'Tillbaka' }).click();

@@ -34,7 +34,7 @@ export function OAuthAllow({ query }: { query: string }) {
 
   // A request no assistant could have made (no PKCE) is refused before anything is asked.
   const wrong = q.get('response_type') !== 'code' || q.get('code_challenge_method') !== 'S256' || !q.get('code_challenge');
-  if (client === null) return <AuthCard title={t('oauth.checking')} titleClassName="loading-line text-base/6 font-normal text-stone-400" centered />;
+  if (client === null) return <AuthCard title={t('oauth.checking')} titleClassName="loading-line text-base/6 font-normal text-stone-400" loading centered />;
   if (typeof client === 'string' || wrong) return <AuthCard title={t('oauth.unknownTitle')} centered><FormError text={typeof client === 'string' ? client : t('oauth.unknown')} center /></AuthCard>;
 
   const back = (params: Record<string, string>) => {

@@ -426,6 +426,8 @@ just nu". A phone signed in as a member, or any phone while Styrning utan konto 
 kiosk's page (§12), which on a free kiosk takes the six digits under its QR code in place of the link's code.
 
 ### Keyboard shortcuts during live
+A letter, a number and `.` do nothing where one-character shortcuts are turned off (PLAT-R29); the rest work always.
+
 | Where | Key | Effect | Source |
 |---|---|---|---|
 | Presentation page | `a` / `F2` / `Delete` | add item / rename / remove (with confirm) | `Presentation.razor:991-996` |

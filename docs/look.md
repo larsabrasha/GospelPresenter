@@ -106,6 +106,14 @@ has them: Arkiv → Ny (⌘N), Presentation → Starta presentation (⌥⌘P), a
 Alt+← elsewhere) and Sök (⌘F); a choice sends the page its command, so it never types into a field. Back in a
 browser is its own (⌘[ or Alt+←).
 
+"Kortkommandon med ett tecken" under Den här enheten in Mina inställningar (`ui/letterKeys.ts`, issue 82, PLAT-R29)
+turns the keys of one letter, number or sign off, for whoever controls the computer by voice or hits them by mistake;
+`?` is one, so the help is not opened then. A new such key asks `letterKeyOff`; `usePageKeys` does it for a page's.
+Tested in `e2e/letter-keys.spec.ts`.
+
+The document's title (`ui/pageTitle.ts`, PLAT-R28) is the page's name from `App.tsx`, or the name its `DetailHeader`
+shows; a page with a name but no such header says it with `usePageName`. Tested in `e2e/page-titles.spec.ts`.
+
 ⌘K (Ctrl+K elsewhere; `ui/CommandPalette.tsx`), the search of everything as today's apps have it, also from a
 field: one search, and under it, grouped as Spotlight's, the songs by title, a line or the author (the library's
 own search), the presentations by name, place or date as the start page writes it (the coming ones first), the
@@ -147,7 +155,7 @@ counterpart yet.
 
 Sign-in, setup, the invite and pairing (step 5) are `Login.razor`, `Setup.razor` and `InvitePage.razor`
 (`pages/AuthCard.tsx`): the logo and the two-blue name, the fields as floating fields and the wide sky Kom igång;
-the sign-in page in the middle of the screen over the slowly moving blue blobs (`animated-bg` in `app.css`), the
+the sign-in page in the middle of the screen over the blue blobs (`animated-bg` in `app.css`), which drift to rest in 4.8 s and stand still where less motion is asked for (issue 82; without end before), the
 Google button white with its G; an invite that cannot be used as the old envelope picture without the logo.
 Anslut till värddatorn has no counterpart and is drawn as setup. Anslut tillfällig utgång is
 `PairingCodeDialog.razor`: the QR code in its white frame, "eller", the numbered steps, the grey address field

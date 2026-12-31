@@ -13,6 +13,7 @@ import { CalendarIcon, ChevronRightIcon, CogIcon, MusicalNoteIcon, PlusIcon } fr
 import { matches } from './ListSearch.tsx';
 import { SearchField } from './Picker.tsx';
 import { Keys, keyLabel } from './ShortcutHelp.tsx';
+import { shortcutWorks } from './letterKeys.ts';
 import { href, navigate } from './router.ts';
 import { PalettePreview, type PreviewOf } from './PalettePreview.tsx';
 import { useToast } from './Toast.tsx';
@@ -132,13 +133,13 @@ function Palette({ me, host, onClose }: { me: Me; host: boolean; onClose: () => 
       icon: c.icon,
       title: c.text(),
       verb: '',
-      keys: [...c.keys, ...(window.gpDesktop && c.desktop ? [c.desktop] : [])],
+      keys: [...c.keys, ...(window.gpDesktop && c.desktop ? [c.desktop] : [])].filter(shortcutWorks),
       run: () => runCommand(c.command),
     }));
     // The page's own, likeliest first: all of them suggested with nothing typed, else those the words name.
     const actionHits: Hit[] = (adding?.actions ?? [])
       .filter((a) => blank || matches(query, a.label))
-      .map((a) => ({ key: `x:${a.key}`, icon: a.icon, title: a.label, verb: '', keys: a.keys, run: a.run }));
+      .map((a) => ({ key: `x:${a.key}`, icon: a.icon, title: a.label, verb: '', keys: a.keys?.filter(shortcutWorks), run: a.run }));
     // The kinds of +, in a presentation: "Lägg till video…" for "video", as the command they are.
     const addHits: Hit[] = (adding?.adds ?? [])
       .filter((a) => !blank && matches(query, a.label, t('palette.addKind', { kind: a.label.toLocaleLowerCase() })))
