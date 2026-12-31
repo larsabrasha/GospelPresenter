@@ -162,7 +162,7 @@ test('while presenting ↵ shows the next slide, or one the arrows or a number m
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A', 'Sång B', 'Sång C']);
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   // The middle shows the item selected at the left alone: Sång A first, then its slide.
   await pickItem(page, 'Sång A');

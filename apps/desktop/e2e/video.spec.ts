@@ -106,7 +106,7 @@ test('live: the output window plays the video with its sound, the next video buf
   await addVideo(page, 'Dop.mp4', 'h264-long.mp4');
 
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
 
   const screen = await pairedScreen(page);
@@ -195,7 +195,7 @@ test('live: a paired screen that cannot play HEVC shows the still, while the out
   // An iPhone's video ("Hög effektivitet"): this Mac's app plays HEVC; Playwright's Chromium, the TV here, does not.
   await addVideo(page, 'IMG_0001.mp4', 'hevc.mp4');
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   const screen = await pairedScreen(page);
 

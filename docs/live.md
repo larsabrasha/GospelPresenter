@@ -64,10 +64,11 @@ nobody has clicked) gets "Tryck för att starta uppspelningen" over the output; 
 buffering the next video play later too.
 
 **A browser that can place screens** (Chrome and Edge, the Window Management API; Lars, 2026-11-07, for an Apple TV
-used as a display through AirPlay, or a projector): Utgångar has "Välj skärm" on the output window's row until the user
-answers Chrome's question, then a row for each screen but the presenting window's, named as the system names it, which
+used as a display through AirPlay, or a projector): with another screen (`screen.isExtended`, known without asking)
+Utgångar has "Välj skärm" on the row Annan skärm, in place of its switch, until the user answers Chrome's question, then a row for each screen but the presenting window's, named as the system names it, which
 opens the output over the whole of that screen, as the desktop app's (`browserHost`, `apps/web/src/live/outputWindow.ts`).
-Refused, or in Safari and Firefox, the one output window stays, which the user moves; full screen still takes a click
+With one screen, refused, or in Safari and Firefox, the row has its switch, which opens the one output window the user
+moves (issue 115, spec 04 LIVE-R78); a browser on a phone, told by "Mobi" in its user agent, has no such row; full screen still takes a click
 in it. The old app used the Presentation API instead (Chrome's picker of displays), whose page showed what the server
 sent; the rewrite's output reads the presenting window's database on the same machine, which a presentation's page,
 in a session of its own, likely cannot (not tried). Tested in `apps/web/test/outputWindow.test.ts`; not tried in a

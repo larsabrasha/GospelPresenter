@@ -28,7 +28,7 @@ import type { Presenting } from '../../presentation-editor/PresentationEditor.ts
 import { RemoteBanner } from '../RemoteBanner.tsx';
 import { OverlaysPanel } from '../OverlaysPanel.tsx';
 import { OutputsPanel } from '../OutputsPanel.tsx';
-import { DisplayGlyph } from './LiveGlyphs.tsx';
+import { DisplayButton, OverlaysButton } from './DisplayButton.tsx';
 
 /** `opened` counts an item's sheet's openings: each one is its own sheet (below). */
 type Open = null | 'display' | { item: PresentationItem; opened: number } | { images: PresentationItem };
@@ -59,6 +59,7 @@ export function PhoneLive({
   canStart,
   onStart,
   onInfo,
+  onPairScreen,
 }: {
   id: string;
   presentation: Presentation;
@@ -80,6 +81,8 @@ export function PhoneLive({
   onStart: () => void;
   /** Opens the presentation's info from the bar's name (PresentationInfo). */
   onInfo: () => void;
+  /** Anslut tillfällig utgång (PresentationInfo's too). */
+  onPairScreen: () => void;
 }) {
   const db = useDb();
   const { dialog, ask } = useConfirm();
@@ -149,32 +152,33 @@ export function PhoneLive({
       <div ref={pictureArea} className="relative z-[2] px-4 pt-3 shrink-0 landscape:w-[45%] landscape:pt-3">
         {/* Upright, small at the left with its buttons at the right, so the running order keeps room to scroll (Lars,
             2026-11-08); lying down, as wide as its column. */}
-        <div className="relative">
-          <LivePicture
-            beside
-            slide={current}
-            theme={theme}
-            overlay={overlay}
-            black={pointer.black}
-            onClear={() => live.set({ black: true })}
-            testId="phone-live-picture"
-            // Under Släck upright, at the end of its row lying down (LivePicture). The description is in the info sheet.
-            trailing={
-              (owner || !!overlays.length) && <DisplayGlyph link={owner ? presenting.link : null} sessionId={owner?.sessionId ?? ''} pointer={pointer} onClick={() => setOpen('display')} />
-            }
-            players={presenting}
-            itemId={pointer.itemId}
-          />
-          {owner && <NoOutputLine link={presenting.link} owner={owner} className="landscape:text-center" />}
-        </div>
+        <LivePicture
+          beside
+          slide={current}
+          theme={theme}
+          overlay={overlay}
+          black={pointer.black}
+          onClear={() => live.set({ black: true })}
+          testId="phone-live-picture"
+          // Under Släck upright, beside it lying down (LivePicture). The description is in the info sheet.
+          trailing={
+            owner ? (
+              <DisplayButton link={presenting.link} owner={owner} overlayOn={!!pointer.overlayId} onClick={() => setOpen('display')} />
+            ) : (
+              !!overlays.length && <OverlaysButton overlayOn={!!pointer.overlayId} onClick={() => setOpen('display')} />
+            )
+          }
+          players={presenting}
+          itemId={pointer.itemId}
+        />
+        {owner && <NoOutputLine link={presenting.link} owner={owner} unseen />}
       </div>
       )}
 
       {/* No heading over the running order; Lägg till floats at the bottom right as a round glass +, as iOS 27's
           Notes and Reminders put "new", far enough from the edges that its shadow is not cut. Moving is reached from an
           item's … (Ändra ordning); Klar takes the +'s place. */}
-      {/* While this window presents, high enough for the picture's line (NoOutputLine), there or not. */}
-      <div className={`${owner ? 'h-6' : 'h-3'} shrink-0 landscape:hidden`} />
+      <div className="h-3 shrink-0 landscape:hidden" />
       {/* In select mode its own Klar and removal take the foot (RunningOrder). Lying down while presenting, left of the
           picture's column; before, there is no such column, so at the right edge (Lars, 2026-12-15). */}
       {!editing && (
@@ -238,7 +242,7 @@ export function PhoneLive({
       {/* Visning: the outputs and the overlays in one sheet, each its group (Lars, 2026-11-02). */}
       {open === 'display' && presenting && (
         <Sheet title={t('live.display')} onClose={() => setOpen(null)}>
-          {owner && <OutputsPanel link={presenting.link} live={live} sessionId={owner.sessionId} sheet />}
+          {owner && <OutputsPanel link={presenting.link} live={live} sessionId={owner.sessionId} sheet onPairScreen={onPairScreen} />}
           <OverlaysPanel overlays={overlays} pointer={pointer} live={live} sheet />
         </Sheet>
       )}

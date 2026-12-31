@@ -73,6 +73,32 @@ describe('the output window in a browser', () => {
   });
 });
 
+describe('a window of its own for the output', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('can be had in a browser on a computer', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' });
+
+    const output = new OutputWindow(browserHost(fakePopup));
+
+    expect(output.hasWindow()).toBe(true);
+  });
+
+  it('cannot be had in a browser on a phone, which has no other screen to move it to', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' });
+
+    const output = new OutputWindow(browserHost(fakePopup));
+
+    expect(output.hasWindow()).toBe(false);
+  });
+
+  it('cannot be had in the phone app', () => {
+    const output = new OutputWindow(phoneHost(fakeScreens().plugin));
+
+    expect(output.hasWindow()).toBe(false);
+  });
+});
+
 describe('the output windows in the desktop app', () => {
   it('asks the main process to open and to close the one on a display', () => {
     const { desktop, mock } = fakeDesktop();
@@ -184,11 +210,22 @@ describe('the output on an AirPlay screen in the phone app', () => {
 });
 
 /** Chrome's screens (Window Management API): the laptop's own, where the presenting window is, and an Apple TV beside it. */
-function fakeScreens2(permission: PermissionState) {
+function fakeScreens2(permission: PermissionState, { extended = true } = {}) {
+  let extendedChanged: () => void = () => {};
   const laptop = { label: 'Inbyggd skärm', availLeft: 0, availTop: 0, availWidth: 1512, availHeight: 945 };
   const tv = { label: 'Vardagsrum', availLeft: 1512, availTop: 0, availWidth: 1920, availHeight: 1080 };
   const details = { screens: [laptop, tv], currentScreen: laptop, addEventListener: () => undefined };
-  return { permission: () => Promise.resolve(permission), details: vi.fn(() => Promise.resolve(details)) };
+  return {
+    permission: () => Promise.resolve(permission),
+    details: vi.fn(() => Promise.resolve(details)),
+    extended: () => extended,
+    onExtended: (fn: () => void) => void (extendedChanged = fn),
+    /** A screen is plugged in or out. */
+    plug(on: boolean) {
+      extended = on;
+      extendedChanged();
+    },
+  };
 }
 
 describe('the outputs in a browser that can place screens (Chrome)', () => {
@@ -228,6 +265,36 @@ describe('the outputs in a browser that can place screens (Chrome)', () => {
 
     await output.displays();
 
+    expect(output.canAskScreens()).toBe(false);
+  });
+
+  it('does not offer to ask while the computer has no other screen, and does once one is plugged in', async () => {
+    const screens = fakeScreens2('prompt', { extended: false });
+    const output = new OutputWindow(browserHost(fakePopup, screens));
+    const changed = vi.fn();
+    output.watchDisplays(changed);
+    await output.displays();
+    expect(output.canAskScreens()).toBe(false);
+
+    screens.plug(true);
+
+    expect(changed).toHaveBeenCalledOnce();
+    expect(output.canAskScreens()).toBe(true);
+  });
+
+  it('does not offer to ask again after a no, or the question closed, and says that changed', async () => {
+    const screens = fakeScreens2('prompt');
+    screens.details.mockRejectedValue(new Error('NotAllowedError'));
+    const output = new OutputWindow(browserHost(fakePopup, screens));
+    const changed = vi.fn();
+    output.watchDisplays(changed);
+    await output.displays();
+
+    const seen = await output.askScreens();
+    await output.displays();
+
+    expect(seen).toBe(false);
+    expect(changed).toHaveBeenCalledOnce();
     expect(output.canAskScreens()).toBe(false);
   });
 

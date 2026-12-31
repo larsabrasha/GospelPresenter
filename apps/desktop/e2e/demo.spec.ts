@@ -115,7 +115,7 @@ test('a song of today’s service is presented live to an output window', async 
   await openDemo(page);
   await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
 
   // Act

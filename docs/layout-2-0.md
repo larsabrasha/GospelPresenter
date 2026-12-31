@@ -82,7 +82,7 @@ tapped shows nothing, and ▶ starts it.
   in `.print-root` is printed, app.css).
   The columns' feet keep only a line for what is wrong: a sync that waits or fails, a file this device lacks.
   While presenting, a phone held upright has the picture small at
-  the left, half the width, with Släck at its right and the round buttons under Släck, to keep room to scroll the
+  the left, half the width, with Släck at its right and Visning's button under Släck, as wide, to keep room to scroll the
   parts (Lars, 2026-11-08: the picture over Släck took too much).
   A phone lying down has two columns: the running order at the left, the picture and Släck at the right, the +
   at the foot of the order (Lars, 2026-11-02).
@@ -121,6 +121,10 @@ tapped shows nothing, and ▶ starts it.
   `pages/live/NoOutputLine.tsx`). Its room is there all the while this window presents, so nothing moves under a finger
   as it comes and goes. The orange is the one an output without contact has under Utgångar (`WARNING_TEXT`,
   `ui/Toggle.tsx`), orange-700 on light since then, as orange-500 on white was too faint to read (2.9:1).
+- **On a phone the button under Släck says it** instead, and what the picture shows on once an output is on (issue 115, spec
+  04 LIVE-R77; `pages/live/phone/DisplayButton.tsx`): it was a round grey screen with no words, under a line that said
+  what was wrong and not where to change it. The line is still there for a screen reader. The controller's says
+  Överlägg, as that is all there is behind it.
 - **The running order** fills the rest, with no heading row; Lägg till is a round glass + floating at the bottom right, as iOS 27's Notes and Reminders put
   "new" (no Redigera, as iOS 27's lists have none; Klar takes the +'s place while moving). + first asks which
   kind, a menu with Sång first, Bildspel last and under a line Programpunkt (spec 03 2f), then opens that kind's dialog alone,

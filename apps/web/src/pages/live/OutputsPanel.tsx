@@ -2,7 +2,7 @@ import { t } from '../../i18n.ts';
 import type { LiveControl, LiveLink } from '../../live/remote.ts';
 import { KioskOutputRows } from './KioskOutputs.tsx';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { CloseIcon, DesktopIcon, QrCodeIcon } from '../../ui/icons.tsx';
+import { CloseIcon, DesktopIcon, PlusIcon, QrCodeIcon } from '../../ui/icons.tsx';
 import { ToggleRow } from '../../ui/Toggle.tsx';
 import { viewersText } from '../Displays.tsx';
 import { GROUP_LIST, PanelGroup, SHEET_LIST } from './PanelGroup.tsx';
@@ -10,43 +10,63 @@ import { useOutputs } from './useOutputs.ts';
 import { OUTPUT_WINDOW } from '../../live/outputWindow.ts';
 import { SoundOutputRow } from './SoundOutputRow.tsx';
 import { SMALL_ACTION } from '../../ui/Group.tsx';
+import { DEMO } from '../../demo/demo.ts';
+import { NotInDemoRow } from '../../demo/NotInDemo.tsx';
+import { MenuRow } from './phone/MenuRows.tsx';
+
+/** Anslut tillfällig utgång, where there is no output to switch: the way on from "Välj utgång" (LIVE-R78). */
+function ConnectRow({ onClick }: { onClick: () => void }) {
+  if (DEMO) return <NotInDemoRow label={t('pairScreen.title')} />;
+  return (
+    <MenuRow icon={<PlusIcon className="size-5" />} onClick={onClick}>
+      <span className="block pt-2">{t('pairScreen.title')}</span>
+      <span className="block pb-2 text-[13px] text-stone-500 dark:text-stone-400">{t('pairScreen.withCode')}</span>
+    </MenuRow>
+  );
+}
 
 /**
  * Utgångar (spec 04 §1) in the live column, a group as iOS's Settings has (Lars, 2026-11-02): this computer's own, one
- * row for each display the app's window is not on, named as the operating system names it (or one for a window of its
- * own); public outputs, each with how many watch; saved screens, which can be switched on only while their page is
- * open (LIVE-A21), an output gone saying so on its row; and temporary screens paired, with ✕ to let one go (Anslut
- * tillfällig utgång is in the info sheet from the bar's name, PresentationInfo; Lars, 2026-11-29). Taking an output
- * from another presentation asks first (LIVE-R23). Under this computer's own, Ljud: where the sound goes (SoundOutputRow), on a computer.
- * Last the organisation's kiosks, to hand the presentation over to (KioskOutputRows, LIVE-R62).
+ * row for each display the app's window is not on, named as the operating system names it (or Annan skärm, a window of
+ * its own, LIVE-R78; none on a phone); public outputs, each with how many watch; saved screens, which can be switched on
+ * only while their page is open (LIVE-A21), an output gone saying so on its row; and temporary screens paired, with ✕ to
+ * let one go (Anslut tillfällig utgång is in the info sheet from the bar's name, PresentationInfo; Lars, 2026-11-29; and
+ * here on a phone with no output at all, `onPairScreen`). Taking an output from another presentation asks first
+ * (LIVE-R23). Under this computer's own, Ljud: where the sound goes (SoundOutputRow), on a computer. Last the
+ * organisation's kiosks, to hand the presentation over to (KioskOutputRows, LIVE-R62).
  */
-export function OutputsPanel({ link, live, sessionId, sheet }: { link: LiveLink; live: LiveControl; sessionId: string; sheet?: boolean }) {
-  const { dialog, own, rows, temporary, askScreens } = useOutputs(link, sessionId);
+export function OutputsPanel({ link, live, sessionId, sheet, onPairScreen }: { link: LiveLink; live: LiveControl; sessionId: string; sheet?: boolean; onPairScreen?: () => void }) {
+  const { dialog, own, rows, temporary, askScreens, empty } = useOutputs(link, sessionId);
+  // A window of its own: where it goes, and once it is open what to do with it.
+  const windowHint = (on: boolean) => t(window.gpDesktop ? 'live.noOtherScreen' : on ? 'live.moveWindow' : 'live.opensWindow');
   return (
     <>
       {dialog}
       <PanelGroup title={t('live.outputs')} hint={t('live.outputsHint')} sheet={sheet}>
-        {own.map((x) => (
-          <ToggleRow
-            key={x.id}
-            cell
-            label={x.name}
-            checked={x.on}
-            onChange={x.turn}
-            icon={<DesktopIcon className={`size-4 shrink-0 ${x.on ? 'text-green-500' : 'text-stone-500 dark:text-stone-400'}`} />}
-            // With no other display, where the window goes: a desktop has none to put it on, a browser leaves it to the user.
-            sub={x.id === OUTPUT_WINDOW ? t(window.gpDesktop ? 'live.noOtherScreen' : 'live.dragWindow') : undefined}
-            // Chrome can put the output on a screen by name, once it may see them.
-            extra={
-              x.id === OUTPUT_WINDOW &&
-              askScreens && (
-                <AppButton variant="plain" onClick={askScreens} className={SMALL_ACTION}>
-                  {t('live.chooseScreen')}
-                </AppButton>
-              )
-            }
-          />
-        ))}
+        {own.map((x) => {
+          // Chrome can put the output on a screen by name, once it may see them: asked first, in place of the switch.
+          const ask = x.id === OUTPUT_WINDOW && !x.on ? askScreens : undefined;
+          return (
+            <ToggleRow
+              key={x.id}
+              cell
+              noSwitch={!!ask}
+              label={x.name}
+              checked={x.on}
+              onChange={x.turn}
+              icon={<DesktopIcon className={`size-4 shrink-0 ${x.on ? 'text-green-500' : 'text-stone-500 dark:text-stone-400'}`} />}
+              sub={x.id === OUTPUT_WINDOW && !ask ? windowHint(x.on) : undefined}
+              extra={
+                ask && (
+                  // Its own name, as the row, a label, would name it Annan skärm.
+                  <AppButton variant="plain" aria-label={t('live.chooseScreen')} onClick={ask} className={SMALL_ACTION}>
+                    {t('live.chooseScreen')}
+                  </AppButton>
+                )
+              }
+            />
+          );
+        })}
         {!sheet && <SoundOutputRow />}
         <ul className={sheet ? SHEET_LIST : GROUP_LIST} aria-label={t('live.outputs')}>
           {rows.map(({ display: d, chosen, sending, offline, elsewhere, viewers, toggle }) => (
@@ -93,7 +113,7 @@ export function OutputsPanel({ link, live, sessionId, sheet }: { link: LiveLink;
               </AppButton>
             </li>
           ))}
-          <KioskOutputRows link={link} live={live} sheet={sheet} />
+          <KioskOutputRows link={link} live={live} sheet={sheet} otherwise={empty && onPairScreen && <li><ConnectRow onClick={onPairScreen} /></li>} />
         </ul>
       </PanelGroup>
     </>
