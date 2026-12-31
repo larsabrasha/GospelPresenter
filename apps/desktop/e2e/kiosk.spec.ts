@@ -6,6 +6,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { launch, MUTED, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
 import { addSongs, backToPresentation, closeAdmin, createPresentation, createSong, openAdmin, openEventOf, pickItem } from './flows.ts';
+import { liveNetwork } from './network.ts';
 import { solidPng } from './png.ts';
 import { catchPrint, printFrame, prints } from './printing.ts';
 import { testDir } from './temp.ts';
@@ -41,10 +42,14 @@ async function serve(): Promise<string> {
   return url;
 }
 
-/** The first Admin, set up with a passkey in a browser: signed in just now, as adding a kiosk needs (AUTH-R20). */
-async function setUpAdmin(url: string): Promise<Page> {
+/**
+ * The first Admin, set up with a passkey in a browser: signed in just now, as adding a kiosk needs (AUTH-R20). `before`
+ * the page is opened, what the test needs in place by then.
+ */
+async function setUpAdmin(url: string, before?: (page: Page) => Promise<void>): Promise<Page> {
   browser = await passkeyBrowser();
   const page = browser.page;
+  await before?.(page);
   await page.goto(`${url}/?storage=memory`);
   await page.getByLabel('Ditt namn').fill('Anna');
   await page.getByLabel('Organisationens namn').fill('Lilla Kyrkan');
@@ -207,6 +212,53 @@ test("a Sunday at a kiosk: added with its six digits, today's presentation opene
   await page.getByRole('button', { name: 'Avsluta' }).click();
   await admin.getByRole('dialog').getByRole('button', { name: 'Avsluta' }).click();
   await expect(qr).toBeVisible();
+});
+
+test("Avsluta on a phone whose network has gone silent leaves it at the kiosk's presentation, and ends it once the contact is back (LIVE-A71)", async () => {
+  // Arrange: the kiosk shows the slide the phone chose.
+  const url = await serve();
+  let net!: Awaited<ReturnType<typeof liveNetwork>>;
+  const admin = await setUpAdmin(url, async (p) => void (net = await liveNetwork(p)));
+  await createSong(admin, 'Sång A', [
+    ['Verse 1', 'A ett'],
+    ['Verse 2', 'A två'],
+  ]);
+  await createPresentation(admin, 'Gudstjänst', await today(admin), '10:00');
+  await addSongs(admin, ['Sång A']);
+  kiosk = await launch({ server: url, env: { GP_KIOSK: '1' } });
+  const screen = kiosk.page;
+  await scan(admin, await addByDigits(admin, screen));
+  await admin.getByTestId('kiosk-first').click();
+  await pickItem(admin, 'Sång A');
+  await admin.getByRole('button', { name: 'Sång A 1' }).click();
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
+  const noContact = admin.getByText('Ingen kontakt – ändringar når inte skärmen');
+  const unconfirmed = admin.getByText('Datorn som presenterar har inte bekräftat ändringen.', { exact: false });
+  const end = async () => {
+    await admin.getByTestId('presentation-bar').getByRole('button', { name: 'Avsluta presentation' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Avsluta presentation' }).click();
+  };
+
+  // Silent, its socket still open, and Avsluta the first press: the kiosk goes on showing, so the page stays and says so.
+  net.silence();
+  await end();
+  await expect(unconfirmed).toBeVisible({ timeout: 5_000 });
+  await expect(noContact).toBeVisible();
+  await expect(admin).toHaveURL(/\?remote=true/);
+  await expect(screen.getByTestId('kiosk-slide')).toContainText('A ett');
+
+  // Pressed again, now that it is known: not sent, and told at once.
+  await expect(unconfirmed).toHaveCount(0, { timeout: 5_000 });
+  await end();
+  await expect(admin.getByText('Ändringen nådde inte skärmen.')).toBeVisible();
+  await expect(admin).toHaveURL(/\?remote=true/);
+
+  // Heard again, Avsluta ends it, and the phone goes to the start page.
+  net.restore();
+  await expect(noContact).toHaveCount(0, { timeout: 15_000 });
+  await end();
+  await expect(screen.getByTestId('kiosk-free')).toBeVisible();
+  await expect(admin).not.toHaveURL(/\?remote=true/);
 });
 
 test("under the policy Aldrig a kiosk shows no QR code, and its page says remote control is off", async () => {

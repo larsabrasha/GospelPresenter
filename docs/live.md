@@ -231,7 +231,30 @@ the owner is gone. Whether it is off is the organisation's policy first (`org_se
 "Aldrig", "Presentatören väljer", the default, or "Alltid"), and the window's toggle only under "Presentatören
 väljer"; the sessions everyone gets carry that result. The owner applies it if it still makes sense (presenting, item exists, not already showing;
 LIVE-R49), whichever page is open (`apps/web/src/live/owner.ts`), and its next report is what everyone sees.
-A controller's own click shows at once; if the owner has not confirmed it within 2 s, it warns once.
+A controller's own click shows at once; each that the owner has not confirmed within 2 s gives a warning, and the page
+shows the owner's last report again (`apps/web/src/live/remoteControl.ts`).
+
+A controller knows whether its commands reach the server (`LiveLink.contact`; issue 73, 2026-12-30). It pings with each
+command and, while its page shows, every 5 s (`LiveLink.watch`). When nothing at all is heard for 4 s after one, or the
+socket is closed, there is no contact: the amber line at the top says "Ingen kontakt – ändringar når inte skärmen" and
+a press is not sent, only told ("Ändringen nådde inte skärmen."), with nothing changed on the page. Whatever is heard
+next, or a new socket, is contact again. While the presenting computer is the one gone silent, and the server has not
+noticed, the server still answers: the line is the usual one, and each press gives the warning after 2 s.
+
+The way back is any window's, but for one thing: no more than 5 s pass between two tries while a controller's page shows,
+in a window that presents nothing (LIVE-R51). A socket is not closed for the lost contact, as the network may only be
+slow, and a try on its way is left to finish. The price is that a network gone silent, or a try that hangs, can take a
+minute or more to get out of: the ping every 20 s closes a socket silent for 30 s, and the browser may wait a while
+before it says that it closed. The line is true all that time. A shorter way was built and taken out again (2026-12-31):
+it needed a time for each case, and kept slow sockets from ever opening.
+
+A window's own session asks for none of this: its reports and its end (`own`, `endStopped`) are sent whenever the socket
+is open.
+
+Avsluta at a kiosk, and of an abandoned session, is done when the sessions list says so (`endSession` in
+`remoteControl.ts`): the page is left first then, and warns when nothing has come within 2 s. An Avsluta, as any press,
+from the first seconds of a silence is with the network already and may still arrive late, also
+after a newer one sent on the next socket (LIVE-R48).
 
 **On the server** (`apps/server/src/live-hub.ts`) the same code runs in process on Node and in the
 organisation's Durable Object. Sessions are rows in a server-only table, `live_sessions`, and which socket owns
@@ -284,7 +307,8 @@ window of the organisation sees "Visas just nu · {name}" with "Ta kontroll" for
 no switches for this computer's own outputs, and "Bara datorn som presenterar kan stoppa presentationen." instead of Avsluta. With
 several candidates it asks which; otherwise it says "Ingen aktiv presentation just nu", "Fjärrstyrning är inte
 aktiverad av presentatören" or that the presenting computer lost contact. Tested in `apps/server/test/live.test.ts`
-(three adapters) and `apps/desktop/e2e/remote.spec.ts` (two desktops).
+(three adapters), `remoteControl.test.ts` and `controllerWatch.test.ts` in `apps/web/test`, and
+`apps/desktop/e2e/remote.spec.ts` (two desktops).
 
 ## Public outputs
 

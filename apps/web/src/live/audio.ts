@@ -292,6 +292,7 @@ export class RemoteAudio implements AudioControl {
   constructor(
     private link: LiveLink,
     private sessionId: string,
+    private onNotSent: () => void,
   ) {}
 
   private reported(): LiveAudio | null {
@@ -316,7 +317,7 @@ export class RemoteAudio implements AudioControl {
   }
 
   command(c: AudioCommand): void {
-    this.link.audioCommand(this.sessionId, c);
+    if (!this.link.audioCommand(this.sessionId, c)) this.onNotSent();
   }
 }
 

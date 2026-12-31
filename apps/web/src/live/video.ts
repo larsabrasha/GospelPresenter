@@ -428,6 +428,7 @@ export class RemoteVideo implements VideoControl {
   constructor(
     private link: Pick<LiveLink, 'sessions' | 'subscribe' | 'videoCommand'>,
     private sessionId: string,
+    private onNotSent: () => void,
   ) {}
 
   private reported(): LiveVideoState | null {
@@ -453,7 +454,7 @@ export class RemoteVideo implements VideoControl {
   }
 
   command(c: VideoCommand): void {
-    this.link.videoCommand(this.sessionId, c);
+    if (!this.link.videoCommand(this.sessionId, c)) this.onNotSent();
   }
 }
 

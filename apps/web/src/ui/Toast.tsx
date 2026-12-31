@@ -28,7 +28,7 @@ function toastItem(x: ToastData, leaving: boolean) {
 }
 
 /** How long a toast shows, and how long it takes to go (ToastContainer.razor). */
-const SHOW_MS = 3000;
+export const TOAST_SHOW_MS = 3000;
 const OUT_MS = 200;
 
 const ToastContext = createContext<(text: string, kind?: ToastKind) => void>(() => {});
@@ -55,8 +55,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         current.current = null;
         setShown(null);
         setLeaving(next);
-      }, SHOW_MS),
-      setTimeout(() => setLeaving(null), SHOW_MS + OUT_MS),
+      }, TOAST_SHOW_MS),
+      setTimeout(() => setLeaving(null), TOAST_SHOW_MS + OUT_MS),
     ];
   }, []);
   const onTop = !!(shown || leaving);

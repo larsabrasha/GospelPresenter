@@ -1,35 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIVE_AWAY_MAX_MS, type LiveOwnState } from '@gp/core';
+import { FakeSocket } from './fakeSocket.ts';
+import { LIVE_PING_MS, LiveLink } from '../src/live/remote.ts';
 
 // The organisation's live socket (live/remote.ts) on a socket made here, under a clock the test moves.
-class FakeSocket extends EventTarget {
-  static OPEN = 1;
-  static made: FakeSocket[] = [];
-  readyState = 0;
-  sent: unknown[] = [];
-  constructor() {
-    super();
-    FakeSocket.made.push(this);
-  }
-  open() {
-    this.readyState = 1;
-    this.dispatchEvent(new Event('open'));
-  }
-  send(data: string) {
-    this.sent.push(JSON.parse(data) as unknown);
-  }
-  close() {
-    this.readyState = 3;
-    this.dispatchEvent(new Event('close'));
-  }
-  answer(m: unknown) {
-    this.dispatchEvent(Object.assign(new Event('message'), { data: JSON.stringify(m) }));
-  }
-}
-vi.stubGlobal('WebSocket', FakeSocket);
-vi.stubGlobal('location', { origin: 'http://kyrkan.local' });
-vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
-const { LIVE_PING_MS, LiveLink } = await import('../src/live/remote.ts');
 
 afterEach(() => {
   FakeSocket.made = [];
