@@ -108,7 +108,8 @@ browser is its own (⌘[ or Alt+←).
 
 "Kortkommandon med ett tecken" under Den här enheten in Mina inställningar (`ui/letterKeys.ts`, issue 82, PLAT-R29)
 turns the keys of one letter, number or sign off, for whoever controls the computer by voice or hits them by mistake;
-`?` is one, so the help is not opened then. A new such key asks `letterKeyOff`; `usePageKeys` does it for a page's.
+`?` is one, so the help is then opened by ⌘K's Visa kortkommandon or the desktop app's menu bar, whose choices send
+commands and never a key of one character. A new such key asks `letterKeyOff`; `usePageKeys` does it for a page's.
 Tested in `e2e/letter-keys.spec.ts`.
 
 The document's title (`ui/pageTitle.ts`, PLAT-R28) is the page's name from `App.tsx`, or the name its `DetailHeader`

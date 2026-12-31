@@ -1,4 +1,4 @@
-// The menu bar (apps/desktop/src/menu.ts): its choices press the page's own keys, and Inställningar… opens the dialog.
+// The menu bar (apps/desktop/src/menu.ts): its choices do what the page's own keys do, and Inställningar… opens the dialog.
 import { expect, test } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
 import { addSongs, adminDialog, createPresentation, createSong, setUpHost } from './flows.ts';

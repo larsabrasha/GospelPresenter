@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react
 import { t } from '../i18n.ts';
 import { Dialog } from './Dialog.tsx';
 import { CAPTION, GROUP_ROW } from './Group.tsx';
-import { SECTIONS } from './appKeys.ts';
+import { SECTIONS, useAppCommand } from './appKeys.ts';
 import { isMac, isTextEntry } from './shortcuts.ts';
 import { letterKeyOff } from './letterKeys.ts';
 
@@ -127,7 +127,7 @@ export function Keys({ spec, onBlue = false }: { spec: string; onBlue?: boolean 
   );
 }
 
-/** The `?` key and the dialog it opens; mounted once, in the signed-in app. */
+/** The `?` key and the dialog it opens, as ⌘K and the desktop app's menu bar do too; mounted once, in the signed-in app. */
 export function ShortcutHelp() {
   const [open, setOpen] = useState(false);
   const registered = useSyncExternalStore(
@@ -155,6 +155,7 @@ export function ShortcutHelp() {
     addEventListener('keydown', onKey, true);
     return () => removeEventListener('keydown', onKey, true);
   }, []);
+  useAppCommand('help', () => setOpen(true));
   if (!open) return null;
   return (
     <Dialog title={t('shortcuts.title')} onClose={() => setOpen(false)} maxWidthClass="max-w-3xl" showClose>

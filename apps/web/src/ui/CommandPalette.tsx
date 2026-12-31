@@ -105,6 +105,7 @@ const COMMANDS: { text: () => string; icon: ReactNode; command: AppCommand; keys
   ...SECTIONS.map(({ letter, text }, i) => ({ text: () => t(text), icon: go, command: `go:${letter}` as const, keys: [`g ${letter}`], desktop: `Ctrl+${i + 1}` })),
   { text: () => t('songs.new'), icon: <PlusIcon className="size-4" />, command: 'newSong', keys: [] },
   { text: () => t('shortcuts.settings'), icon: <CogIcon className="size-4" />, command: 'settings', keys: [','], desktop: 'Ctrl+,' },
+  { text: () => t('shortcuts.showHelp'), icon: go, command: 'help', keys: ['?'] },
 ];
 
 /** The presentations a search finds: by name, place or date as the start page writes it, the coming ones first. */

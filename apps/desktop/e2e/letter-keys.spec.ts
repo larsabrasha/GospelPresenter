@@ -12,6 +12,9 @@ test.afterEach(async () => {
 
 const letterKeys = (page: Page) => page.getByRole('switch', { name: /^Kortkommandon med ett tecken/ });
 
+/** Clicks a choice of the app's menu bar, found by its id. */
+const choose = (id: string) => host!.app.evaluate(({ Menu }, menuId) => Menu.getApplicationMenu()?.getMenuItemById(menuId)?.click(), id);
+
 /** The switch turned off, as a user does. */
 async function turnOff(page: Page) {
   await openAdmin(page, 'Mina inställningar');
@@ -73,6 +76,36 @@ test('with one-character shortcuts off, the arrows, ↵, Space, Page Down and Es
   await expect(tile(4)).toHaveAttribute('data-current', 'true');
   await page.keyboard.press('Escape');
   await expect(ready).toHaveCount(0);
+});
+
+test('with one-character shortcuts off, the menu bar and ⌘K still open the help, and the menu’s Rensa blacks the screen', async () => {
+  // Arrange: a slide shown.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await turnOff(page);
+  await createSong(page, 'Sång A', [['Verse 1', 'A ett']]);
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Sång A']);
+  await page.getByRole('button', { name: 'Starta presentation' }).click();
+  await page.getByRole('button', { name: 'Sång A 1', exact: true }).click();
+  const shown = page.locator('[data-current="true"]');
+  await expect(shown).toHaveCount(1);
+  const help = page.getByRole('dialog', { name: 'Kortkommandon' });
+
+  // Act and assert
+  await choose('help');
+  await expect(help).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('searchbox', { name: 'Sök i allt' }).fill('Visa kortkommandon');
+  await page.getByRole('option', { name: /Visa kortkommandon/ }).click();
+  await expect(help).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await choose('black');
+  await expect(shown).toHaveCount(0);
 });
 
 test('turned on again, a letter works at once', async () => {

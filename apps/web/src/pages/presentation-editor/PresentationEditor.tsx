@@ -239,6 +239,8 @@ export function PresentationEditor({
   useShortcutGroup(KEYS);
   // Starta presentation by the desktop app's menu bar, as by F5 and ⌥⌘P.
   useAppCommand('start', start);
+  // Its Rensa, as B.
+  useAppCommand('black', () => send({ type: 'black' }));
   useEditorKeys({ ticking, page, shown: presenting && pointer.itemId ? { itemId: pointer.itemId, partIndex: pointer.partIndex } : null, onCommand });
 
   if (!data) return null;

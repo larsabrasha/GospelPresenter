@@ -66,6 +66,10 @@ describe('searchSettings', () => {
     expect(found('språk')).toEqual(['settings.language']);
   });
 
+  it('finds the switch of the one-character shortcuts by "kortkommando"', () => {
+    expect(found('kortkommando')).toEqual(['settings.letterKeys']);
+  });
+
   it('says where a result from Mina inställningar lives, and nothing for a row of the list', () => {
     const [language] = searchSettings(admin, false, 'språk', t);
     const [displays] = searchSettings(admin, false, 'projektor', t);

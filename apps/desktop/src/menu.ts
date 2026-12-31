@@ -1,6 +1,7 @@
 // The app's menu bar (Lars, 2026-11-02): macOS's own menus, with the app's keys in them. A choice the page already has
 // a key for sends that key to the window, so the menu and the keyboard can never do different things, and the
-// menu does not take the key from the page (`registerAccelerator: false`: it only shows it).
+// menu does not take the key from the page (`registerAccelerator: false`: it only shows it). Not a key of one character:
+// the page may have those turned off (PLAT-R29), so Rensa and Kortkommandon are commands.
 import { app, Menu, type BrowserWindow, type KeyboardInputEvent, type MenuItemConstructorOptions } from 'electron';
 
 /** A choice that presses one of the page's own keys in the window, with `modifiers` held. */
@@ -22,12 +23,14 @@ function pressing(id: string, label: string, key: string, accelerator: string, w
  * The page's commands (apps/web ui/appKeys.ts), each with its ⌘ key, which a browser keeps for itself: the page
  * has letter keys for them (`g p`, `,`, `/`, `n`).
  */
-type Command = 'settings' | 'search' | 'searchAll' | 'new' | 'back' | 'start' | 'report' | `go:${'p' | 's' | 'b' | 'i' | 'l' | 'v' | 'e'}`;
+type Command = 'settings' | 'search' | 'searchAll' | 'new' | 'back' | 'start' | 'black' | 'help' | 'report' | `go:${'p' | 's' | 'b' | 'i' | 'l' | 'v' | 'e'}`;
 
 /** Builds the menu bar for the main window. `send` tells the page of a choice it has no key for. */
 export function setAppMenu(win: () => BrowserWindow | null, send: (command: Command) => void) {
   const mac = process.platform === 'darwin';
   const command = (label: string, accelerator: string, c: Command): MenuItemConstructorOptions => ({ label, accelerator, click: () => send(c) });
+  /** A command whose key the page has itself: the menu only shows it. */
+  const shown = (label: string, key: string, c: Command): MenuItemConstructorOptions => ({ ...command(label, key, c), id: c, registerAccelerator: false });
   const go = (label: string, n: number, letter: 'p' | 's' | 'b' | 'i' | 'l' | 'v' | 'e') => command(label, `CmdOrCtrl+${n}`, `go:${letter}`);
   const template: MenuItemConstructorOptions[] = [
     ...(mac
@@ -74,7 +77,7 @@ export function setAppMenu(win: () => BrowserWindow | null, send: (command: Comm
         pressing('next-item', 'Nästa inslag', 'Down', 'CmdOrCtrl+Down', win, [mac ? 'meta' : 'control']),
         pressing('previous-item', 'Föregående inslag', 'Up', 'CmdOrCtrl+Up', win, [mac ? 'meta' : 'control']),
         { type: 'separator' },
-        pressing('black', 'Rensa', 'b', 'B', win),
+        shown('Rensa', 'B', 'black'),
         pressing('end', 'Avsluta presentation', '.', 'CmdOrCtrl+.', win, [mac ? 'meta' : 'control']),
       ],
     },
@@ -101,15 +104,15 @@ export function setAppMenu(win: () => BrowserWindow | null, send: (command: Comm
         { type: 'separator' },
         command('Tillbaka', mac ? 'Cmd+[' : 'Alt+Left', 'back'),
         command('Sök', 'CmdOrCtrl+F', 'search'),
-        // The page has ⌘K itself, also in a field: the menu only shows it.
-        { ...command('Sök i allt', 'CmdOrCtrl+K', 'searchAll'), registerAccelerator: false },
+        // The page has ⌘K itself, also in a field.
+        shown('Sök i allt', 'CmdOrCtrl+K', 'searchAll'),
       ],
     },
     { role: 'windowMenu', label: 'Fönster' },
     {
       role: 'help',
       label: 'Hjälp',
-      submenu: [pressing('shortcuts', 'Kortkommandon', '?', '?', win), { type: 'separator' }, { label: 'Rapportera fel…', click: () => send('report') }],
+      submenu: [shown('Kortkommandon', '?', 'help'), { type: 'separator' }, { label: 'Rapportera fel…', click: () => send('report') }],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

@@ -605,7 +605,8 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
 - **PLAT-R29** "Kortkommandon med ett tecken" under Mina inställningar (issue 82; WCAG 2.1.4), on at first and kept on
   the device as the theme is, turns off the shortcuts that are one letter, number or sign alone, a clicker's `b` and `.`
   too. The arrows, ↵, Escape, Space, Page Up and Down, Delete, F5 and every shortcut with ⌘, Ctrl or ⌥ work all the
-  same, and so do the letters in +'s menu, there only while it is open. ⌘K does not show the keys that are off.
+  same, and so do the letters in +'s menu, there only while it is open. ⌘K does not show the keys that are off. On or
+  off, ⌘K and the desktop app's menu bar open the help of `?`, and the menu bar's Rensa blacks the screen.
 
 ## Edge cases
 
