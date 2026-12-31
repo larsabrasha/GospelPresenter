@@ -1,7 +1,7 @@
 // The import from 1.x (docs/import-from-1x.md): the rows of an export zip written into an organisation beside what it
 // has, and its users brought along, on each server adapter.
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, DISPLAY_CODE, LANGUAGES, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
+import { CLASSIC, DISPLAY_CODE, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
 import { api, serverDump, setRole } from './harness.ts';
 import { put, webp } from './media-fixtures.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
@@ -113,7 +113,7 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
       await fx.seed();
       for (const id of parts) await fx.bob.client.mutate('addSongPart', { id, songId: 'S1', labelText: null, content: 'Kort' });
       const fill = async () => {
-        for (const { code: lang } of LANGUAGES) for (const partId of parts) await fx.bob.client.mutate('setPartTranslation', { partId, lang, content: long, sourceText: long });
+        for (const lang of ['uk', 'am']) for (const partId of parts) await fx.bob.client.mutate('setPartTranslation', { partId, lang, content: long, sourceText: long });
       };
       await expect(fill()).rejects.toMatchObject({ code: 'limit' });
       await fx.syncAll(fx.bob, fx.alice);

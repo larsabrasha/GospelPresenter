@@ -426,7 +426,7 @@ describe('a song with as much translated as it may have (SONG-R66)', () => {
     for (const id of ids) await o.run('addSongPart', { id, songId: 'S', labelText: null, content: long });
     for (let i = 0; i < LIMITS.arrangementsPerSong; i++) await o.run('createArrangement', { id: `A${i}`, songId: 'S', name: null, partIds: Array.from({ length: 500 }, (_, n) => ids[n % ids.length]) });
     const full = async () => {
-      for (const { code: lang } of LANGUAGES) for (const partId of ids) await o.run('setPartTranslation', { partId, lang, content: long, sourceText: long });
+      for (const partId of ids) await o.run('setPartTranslation', { partId, lang: 'uk', content: long, sourceText: long }); // one language is over 1 MB
     };
     await expect(full()).rejects.toMatchObject({ code: 'limit' });
     for (const id of ids) await o.run('updateSongPart', { id, content: long.replace('አ', 'ኣ') });
@@ -466,6 +466,15 @@ describe("a version from a zip that names another song's part", () => {
     return { ...o, before };
   }
   const songs = (o: Awaited<ReturnType<typeof moved>>) => o.store.query('SELECT id FROM songs ORDER BY id').map((r) => r.id);
+
+  it('brings its translations along, so they are in that song and its history', async () => {
+    const o = await moved();
+    o.clock.now += 31 * MIN;
+
+    await o.run('updateSong', { id: 'S', author: 'B' });
+
+    expect(parseSongSnapshot(o.versions().at(-1)!.data).translations).toEqual([{ partId: 'Q1', lang: 'uk', content: 'Третій', sourceText: null }]);
+  });
 
   it.each([
     ['S', ['T']],

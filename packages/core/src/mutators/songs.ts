@@ -1,7 +1,7 @@
 import { and, asc, count, eq, isNull, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { songArrangements, songMaterials, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
-import { keepSongVersion, keepVersionOfPart, translationsOf } from './history.ts';
+import { keepSongVersion, keepVersionOfPart } from './history.ts';
 import { ensureLabel } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
 import { parsePartIds } from '../slides.ts';
@@ -64,7 +64,7 @@ export async function deleteSongRows(tx: Tx, songId: string) {
   await tx.delete(songMaterials).where(eq(songMaterials.songId, songId));
   await tx.delete(songVersions).where(eq(songVersions.songId, songId));
   await tx.delete(songArrangements).where(eq(songArrangements.songId, songId));
-  await tx.delete(songPartTranslations).where(translationsOf(tx, songId));
+  await tx.delete(songPartTranslations).where(eq(songPartTranslations.songId, songId));
   await tx.delete(songParts).where(eq(songParts.songId, songId));
   await tx.delete(songs).where(eq(songs.id, songId));
 }
@@ -210,7 +210,7 @@ export async function importSongs(tx: Tx, a: z.output<typeof importSongsArgs>, c
       await keepSongVersion(tx, songId, ctx, { always: true }); // D9: the replaced song can be restored
       await tx.update(songs).set({ author: s.author, publisher: s.publisher, year: null, ccli: s.ccli }).where(eq(songs.id, songId));
       await tx.delete(songArrangements).where(eq(songArrangements.songId, songId));
-      await tx.delete(songPartTranslations).where(translationsOf(tx, songId)); // the file has none; the version kept has them
+      await tx.delete(songPartTranslations).where(eq(songPartTranslations.songId, songId)); // the file has none; the version kept has them
       await tx.delete(songParts).where(eq(songParts.songId, songId));
     } else {
       limit(live >= LIMITS.songs, 'songs');

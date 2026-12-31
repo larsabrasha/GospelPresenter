@@ -479,8 +479,9 @@ Translations (2.0, issue 68, Lars 2026-12-31)
 - **SONG-R64** A language taken out of the list keeps its translations; added again, they are there. A language is never
   taken out of the app's own list, as rows, versions, backups and exports name it by its code.
 - **SONG-R65** A translation goes when its part or its song is deleted for good, and when an import replaces the song
-  (SONG-R42; the version kept has it). The export, the import and the nightly backup have them and the two settings
-  (docs/import-from-1x.md). A guest at a kiosk does not get them (PERM-R12).
+  (SONG-R42; the version kept has it, unless the song had more than SONG-R66 lets it). The export, the import and the
+  nightly backup have them and the two settings (docs/import-from-1x.md). A guest at a kiosk does not get them
+  (PERM-R12).
 - **SONG-R66** A song's translations, with their originals, take at most 1 MB (`TRANSLATIONS_MAX_BYTES`), so that a
   version of the song always fits in the 2 MB a database takes in one value. Writing, confirming or pasting past it is
   refused (`limit`); removing a translation and every change of the song itself are not. An import may bring more than

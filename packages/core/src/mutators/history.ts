@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, notInArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import { SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, parseSongSnapshot, type SongSnapshot } from '../mutation.ts';
 import { z } from 'zod';
 import { labels, songArrangements, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
@@ -27,13 +27,6 @@ export function songTranslations(tx: Tx, songId: string): Promise<TranslationRow
   const { partId, lang, content, sourceText } = songPartTranslations;
   return tx.select({ partId, lang, content, sourceText }).from(songPartTranslations).where(eq(songPartTranslations.songId, songId)).orderBy(asc(songPartTranslations.id));
 }
-
-/**
- * The translations to delete with the song's parts: those of the song, and those of its parts, which a version from a zip
- * may have taken from another song. One left would keep the part, and so the trash, from being deleted.
- */
-export const translationsOf = (tx: Tx, songId: string) =>
-  or(eq(songPartTranslations.songId, songId), inArray(songPartTranslations.partId, tx.select({ id: songParts.id }).from(songParts).where(eq(songParts.songId, songId))));
 
 /** The song as it is where this runs, or null if it is gone. Keys in a fixed order, so equal songs give equal JSON. */
 async function snapshotOf(tx: Tx, songId: string): Promise<SongSnapshot | null> {
@@ -131,7 +124,9 @@ export async function restoreSongVersion(tx: Tx, a: z.output<typeof restoreSongV
   const partIds = snap.parts.map((p) => p.id);
   const arrangementIds = snap.arrangements.map((x) => x.id);
   await tx.delete(songArrangements).where(and(eq(songArrangements.songId, a.songId), notInArray(songArrangements.id, arrangementIds)));
-  const translated = translationsOf(tx, a.songId);
+  // A version from a zip may take a part from another song: its translations come with it, so none is left to keep it.
+  if (partIds.length) await tx.update(songPartTranslations).set({ songId: a.songId }).where(inArray(songPartTranslations.partId, partIds));
+  const translated = eq(songPartTranslations.songId, a.songId);
   await tx.delete(songPartTranslations).where(snap.translations ? translated : and(translated, notInArray(songPartTranslations.partId, partIds)));
   await tx.delete(songParts).where(and(eq(songParts.songId, a.songId), notInArray(songParts.id, partIds)));
   for (const [sort, p] of snap.parts.entries()) {
