@@ -39,12 +39,12 @@ test('a public output follows the presentation in a browser without signing in; 
   await expect(row.getByRole('textbox')).toHaveCount(0);
   await expect(row.getByRole('button', { name: 'Ny kod' })).toHaveCount(0);
 
-  // A phone opens it: the waiting screen, with the output's name, in the phone's language.
+  // A phone opens it: the waiting screen, with the church's name, in the phone's language.
   browser = await chromium.launch({ args: MUTED });
   const phone = await browser.newPage({ locale: 'sv-SE' });
   await phone.goto(url);
-  await expect(phone.getByTestId('watch-waiting')).toContainText('Kyrkkaffet');
-  await expect(phone.getByTestId('watch-waiting')).toContainText('Väntar på att sändningen ska börja');
+  await expect(phone.getByTestId('watch-waiting')).toContainText('Lilla Kyrkan');
+  await expect(phone.getByTestId('watch-waiting')).toContainText('Texten visas här när den är på');
   // Black under the browser's bars and as a web app on an iPhone (PublicWatchPage.razor).
   await expect(phone.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#000000');
   await expect(phone.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');

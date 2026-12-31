@@ -297,11 +297,18 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
 `GospelPresenter/GospelPresenter.Web/PublicOutputEndpoints.cs`
 - 404 if no `PublicQr` output has this code (screens' codes also 404).
 - Black page, `noindex`, zoom allowed, tab title = organisation name (fallback "Gospel Presenter").
-- Waiting screen (never a blank page): three pulsing dots, output name (fallback org name), "Väntar på
-  att sändningen ska börja". Shown when nothing is broadcasting, the slide is black, nothing is
-  selected yet, or rendering failed.
-- Slide: theme background/colours/fonts; text reflows and is sized from the viewport (LIVE-R31);
-  images `object-contain`; credits at the bottom; overlay text centred near the top at 60 % white.
+- Waiting screen (never a blank page): three pulsing dots, the organisation's name (fallback the output's),
+  "Texten visas här när den är på", in at least 4.5:1 on black, in light and dark alike. The same before the start and
+  while it is black, so the text is true of both (Lars, 2026-12-31; the old app: the output's name, "Väntar på att
+  sändningen ska börja"). Shown when nothing is broadcasting, the slide is black, nothing is selected yet, or
+  rendering failed.
+- Slide: theme background/colours/fonts; text reflows and is sized from the viewport and by the visitor (LIVE-R31);
+  images `object-contain`; overlay text centred near the top at 60 % white, over the text at its normal size and
+  in a place of its own above one made larger. Eight lines of a song are seen whole on an iPhone lying down. A text taller than the screen scrolls, by
+  the keyboard too, and each new text starts at its top.
+- The foot, still under the text that scrolls: the credits at the left, **Aa** at the right, which makes the song or the
+  Bible text larger (LIVE-R31). Aa is there only with such a text: not on the waiting screen, nor with a picture, a video's still
+  or an overlay on its own. It is drawn in the text's colour, shadow and outline, so it is seen in every theme.
 - Over the cap: "För många enheter tittar just nu. Försök igen om en liten stund." and the stream stops.
 - Localised per request (Accept-Language); slide fragments are not localised.
 
@@ -562,7 +569,11 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   `GospelPresenter/GospelPresenter.Shared/Services/RemoteDisplayService.cs:38-150`;
   `GospelPresenter/GospelPresenter.Shared/AppConstraints.cs:43`
 - **LIVE-R31** Public slide text size = `clamp(18px, min(size/1920·100·1.6 vw, size/1080·100 vh), size px)`
-  (credits and overlay min 11 px; overlay base 40 px); never larger than the theme size.
+  (credits and overlay min 11 px; overlay base 40 px); never larger than the theme size, until the visitor makes it so:
+  Aa (§6) multiplies the text's size, not the credits' or the overlay's, by 1.5, then 2, then 1 again (Lars, 2026-12-31;
+  WCAG 1.4.4, as the size follows the window and so not the browser's zoom). Aa's accessible name says the size:
+  "Textstorlek: normal", "större" or "störst". The choice is kept on the device (`localStorage['watch-text-size']`);
+  where that is refused it lasts until the page closes.
   `GospelPresenter/GospelPresenter.Shared/Components/Presentations/PublicSlideView.razor:88-116`
 - **LIVE-R32** Public output broadcasts only while bound **and** the bound session is active; otherwise
   `idle`. Image requests through `/api/watch/{code}/image/...` are served only under the same condition,
@@ -593,6 +604,11 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   `PublicWatchPage.razor:74-90`; `GospelPresenter/GospelPresenter.Shared/State/PublicOutputState.cs:32-33`, `:46`, `:61-92`, `:161-188`
 - **LIVE-R37** The slide HTML is rendered once per output per change and shared by all viewers; only
   outputs with ≥ 1 viewer are rendered. A render failure sends `idle`. `PublicOutputBroadcaster.cs:93-104`, `:148-158`
+
+- **LIVE-R76** What a screen reader reads aloud on the page: each new text once, whole, from one element
+  (`aria-live="polite"`, `aria-atomic`) that stays for as long as the page and whose text alone changes: the slide's, the waiting
+  screen's, "För många enheter…" or a code that does not exist. The same text told again (a new connection, a change of overlay or
+  size) is not read again. The organisation's name, the credits and Aa are outside it; an overlay's text has an element of its own.
 
 ### Remote control
 - **LIVE-R38** Remote control requires: same active organisation, session active, presenter's toggle
@@ -867,8 +883,8 @@ Setup unless stated: org "Församling", admin user, presentation P with items [S
 - **LIVE-A5** Given P live showing a slide, When I toggle overlay O on, Then "Välkommen" appears top-left
   on all outputs; When I change slides it stays; When I toggle O off it disappears.
 - **LIVE-A6** Given P live with a slide shown, When I press "Avsluta presentation", Then all `/live`
-  windows of the session close, the LivePanel disappears, and public viewers see "Väntar på att
-  sändningen ska börja".
+  windows of the session close, the LivePanel disappears, and public viewers see "Texten visas här när
+  den är på".
 - **LIVE-A7** Given P was stopped while part 3 was live, When I start P again, Then outputs are black and
   no tile is marked.
 - **LIVE-A8** Given P live, When I open "Lägg till utgång › Fönster" twice, Then rows "Fönster (1)" and
@@ -1030,6 +1046,9 @@ P's event in that room at 11:00 to 12:00 today.
   network is back and Avsluta is pressed, Then Kyrksal goes free and the phone goes to the start page.
 - **LIVE-A72** Given a phone controlling P, its page showing, When its network is cut for 20 s and comes back, and nobody
   presses, Then the banner is the usual one within 6 s.
+- **LIVE-A74** Given a visitor on `/watch/{Q}` with a verse of eight lines at 320 px wide, When Aa is pressed twice, Then the text is
+  twice its size, all of it is reached by scrolling down only, the foot has not moved, and the next verse starts at its top at
+  the same size; When the page is opened again on the device, Then the size is still double.
 
 ## Implementation artefacts
 

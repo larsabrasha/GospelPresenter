@@ -147,7 +147,9 @@ Anslut till värddatorn has no counterpart and is drawn as setup. Anslut tillfä
 `PairingCodeDialog.razor`: the QR code in its white frame, "eller", the numbered steps, the grey address field
 and the four large digit boxes, and the green tick when a screen is paired. `/display` is `Display.razor`'s
 black page (the code huge in mono, the logo and name at the foot); `/watch` is `PublicWatchPage.razor`'s
-three faint dots and `PublicSlideView.razor`'s slide, with the credits below the text rather than over it.
+three faint dots, with the church's name in white and its text at 75 % white (2026-12-31; both were too faint), and
+`PublicSlideView.razor`'s slide, with the credits below the text rather than over it and Aa, a round 44 px button in the
+theme's text colour, at their right.
 A paired screen draws the projector's canvas, as the output window (see [Paired screens](live.md#paired-screens)). Where the new pages do more than the
 current ones (Avbryt and Stäng in the pairing dialog), they keep what they do and only take the look.
 
