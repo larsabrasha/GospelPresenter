@@ -8,31 +8,36 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { MUTED, testPort } from './apps.ts';
+import { writeDemoSources } from './demo-sources.ts';
 import { pickItem } from './flows.ts';
+import { testDir } from './temp.ts';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
-const DIST = join(ROOT, 'apps', 'web', 'dist-demo');
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.zip': 'application/zip' };
 
 let server: Server | undefined;
 let browser: Browser | undefined;
 let base = '';
+let dist = '';
 
 /** Cloudflare's asset serving in small (`not_found_handling = "single-page-application"`): a file, else index.html. */
 function assets(): Server {
   return createServer((req, res) => {
-    const file = join(DIST, decodeURIComponent(new URL(req.url!, 'http://x').pathname));
+    const file = join(dist, decodeURIComponent(new URL(req.url!, 'http://x').pathname));
     void (async () => {
-      const at = (await stat(file).catch(() => null))?.isFile() ? file : join(DIST, 'index.html');
+      const at = (await stat(file).catch(() => null))?.isFile() ? file : join(dist, 'index.html');
       res.writeHead(200, { 'content-type': TYPES[extname(at)] ?? 'application/octet-stream' }).end(await readFile(at));
     })();
   });
 }
 
 test.beforeAll(async () => {
-  // The demo is not part of turbo's build: built here, a second or two (its Bible is fetched once, then kept).
+  // The demo is not part of turbo's build: built here, a second or two, in a directory of its own with made-up Bibles.
+  const dir = testDir('demo-');
+  writeDemoSources(dir);
   // Piped, so that what the build wrote on stderr is in the error of a test that fails on it.
-  execFileSync('pnpm', ['--filter', '@gp/web', 'build:demo'], { cwd: ROOT, stdio: 'pipe' });
+  execFileSync('pnpm', ['--filter', '@gp/web', 'build:demo'], { cwd: ROOT, env: { ...process.env, GP_DEMO_DIR: dir }, stdio: 'pipe' });
+  dist = join(dir, 'dist-demo');
   const port = testPort();
   server = assets();
   await new Promise<void>((resolve) => server!.listen(port, '127.0.0.1', resolve));
@@ -159,7 +164,7 @@ test('in English a Bible reading is named with English book names, today’s and
   await expect(items.getByRole('button', { name: /^John 3:16/ })).toBeVisible();
 });
 
-test('the demo’s Svenska 1917 reads John 1 as the reading of today’s service does', async () => {
+test('the demo’s Svenska 1917 shows the corpus’s words and marks as running text', async () => {
   // Arrange
   const { page } = await visitor();
   await openDemo(page);
@@ -173,8 +178,8 @@ test('the demo’s Svenska 1917 reads John 1 as the reading of today’s service
   await dialog.getByLabel('Sök bok, kapitel och vers (t.ex. Joh 3:16 eller Psaltaren 23)').fill('Joh 1:2-3');
 
   // Assert
-  await expect(dialog).toContainText('Detta var i begynnelsen hos Gud.');
-  await expect(dialog).toContainText('Genom det har allt blivit till, och utan det har intet blivit till, som är till.');
+  await expect(dialog).toContainText('Den här versen är påhittad, och den är kort.');
+  await expect(dialog).toContainText('Är nästa vers också påhittad? Ja, det är den.');
 });
 
 /** The demo's pages that need the server, and how many "not in the demo" lines each has. */

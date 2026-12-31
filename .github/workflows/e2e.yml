@@ -3,8 +3,6 @@ name: End-to-end tests
 # The e2e suite (apps/desktop/e2e) on every pull request that changes the app (AGENTS.md, "Which e2e specs"), split by
 # Playwright over ten machines at once, whole files each; not the specs that measure time (playwright.config.ts). On
 # Linux, with xvfb as the screen. No secrets, and only a read token: the tests play Google and the cloud themselves.
-# They are not free of the internet: demo.spec.ts builds the demo, which first fetches its two Bibles from their own
-# sites (apps/web/scripts/demo-bibles.mjs), so it can fail with nothing wrong in the change (#105).
 
 on:
   pull_request:

@@ -1,6 +1,7 @@
 // The demo's Bibles (docs/demo.md): two public-domain translations, the same seven books of each (sv1917.mjs's
 // BOOKS), made into zips the app's Bible import reads, in demo/bibles/ (kept out of git) before the demo's build, which
-// serves them as bibles/<file>. Their sources are fetched once into demo/sources/.
+// serves them as bibles/<file>. Their sources are fetched once into demo/sources/. GP_DEMO_DIR names another directory
+// than demo/, with sources of its own: the e2e test's made-up ones (e2e/demo-sources.ts), where nothing is fetched.
 // - The World English Bible from eBible.org: "The World English Bible is in the Public Domain" (its copr.htm); its
 //   name is eBible.org's trademark, and its text is imported unchanged.
 // - Svenska 1917 from Språkbanken's corpus bibel1917 (CC BY 4.0, which asks to name Språkbanken; docs/demo.md),
@@ -15,8 +16,9 @@ import { Crc32, readZip, zipEnd, zipEntry, zipEntryBytes } from '@gp/core';
 import { BOOKS, readBooks, usfm } from './sv1917.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SOURCES = join(HERE, '..', 'demo', 'sources');
-const OUT = join(HERE, '..', 'demo', 'bibles');
+const DEMO = process.env.GP_DEMO_DIR || join(HERE, '..', 'demo');
+const SOURCES = join(DEMO, 'sources');
+const OUT = join(DEMO, 'bibles');
 const CODES = [...BOOKS.values()];
 const encode = (s) => new TextEncoder().encode(s);
 
@@ -24,6 +26,7 @@ const encode = (s) => new TextEncoder().encode(s);
 async function source(url, magic) {
   const file = join(SOURCES, url.slice(url.lastIndexOf('/') + 1));
   if (!existsSync(file) || !readFileSync(file).subarray(0, magic.length).equals(Buffer.from(magic))) {
+    if (process.env.GP_DEMO_DIR) throw new Error(`${file}: missing, or not a ${magic} file`);
     const res = await fetch(url);
     const bytes = Buffer.from(await res.arrayBuffer());
     if (!res.ok || !bytes.subarray(0, magic.length).equals(Buffer.from(magic))) throw new Error(`${url}: ${res.status}, not a ${magic} file`);

@@ -46,7 +46,7 @@ function serviceWorker(): Plugin {
 
 /** The demo's Bibles (scripts/demo-bibles.mjs, docs/demo.md) as `bibles/<file>`, in the demo's build only. */
 function demoBibles(): Plugin {
-  const dir = `${import.meta.dirname}/demo/bibles`;
+  const dir = `${process.env.GP_DEMO_DIR || `${import.meta.dirname}/demo`}/bibles`;
   return {
     name: 'gp-demo-bibles',
     apply: () => process.env.VITE_GP_DEMO === '1',

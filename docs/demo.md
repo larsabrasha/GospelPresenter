@@ -99,7 +99,11 @@ to it (Prova demo).
 
 `apps/desktop/e2e/demo.spec.ts` builds the demo and serves it as Cloudflare does, from a plain file server: the band
 and today's service with no request off the site, a song live in an output window, the Bibles fetched on first use
-(Svenska 1917 first, with its line), John 1:2–3 of Svenska 1917 as the reading has it, each server page's line, the info sheet's two, Börja om, a database in memory, and a sign-in's address.
+(Svenska 1917 first, with its line), the corpus's words and marks as running text, each server page's line, the info
+sheet's two, Börja om, a database in memory, and a sign-in's address. Its build is the real one but for the Bibles'
+sources, which `e2e/demo-sources.ts` makes up in the real ones' formats, in a directory of the test's own
+(`GP_DEMO_DIR`), where the build also puts the demo: nothing is fetched, as Språkbanken's server refuses connections
+from some of GitHub's machines (4 of 20 on 2026-12-31). So no test reads the real sources; the demo's own build does.
 
 Not done: the demo's build carries `kiosk.sh` and `kiosk-preseed.cfg` from `public/`, unused; Spara offline in a
 presentation's info sheet is shown though it means nothing there.
