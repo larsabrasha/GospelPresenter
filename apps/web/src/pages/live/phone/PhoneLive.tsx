@@ -160,7 +160,7 @@ export function PhoneLive({
             testId="phone-live-picture"
             // Under Släck upright, at the end of its row lying down (LivePicture). The description is in the info sheet.
             trailing={
-              (owner || !!overlays.length) && <DisplayGlyph link={presenting.link} owner={owner} pointer={pointer} onClick={() => setOpen('display')} />
+              (owner || !!overlays.length) && <DisplayGlyph link={owner ? presenting.link : null} sessionId={owner?.sessionId ?? ''} pointer={pointer} onClick={() => setOpen('display')} />
             }
             players={presenting}
             itemId={pointer.itemId}

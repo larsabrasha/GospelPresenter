@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyOutputOn } from '../src/live/anyOutputOn.ts';
+import { anyOutputOn, shownElsewhereToo } from '../src/live/anyOutputOn.ts';
 
 const NONE = { windowOpen: false, own: [], rows: [], temporary: [], elsewhereToo: false };
 
@@ -44,5 +44,26 @@ describe('anyOutputOn', () => {
     const on = anyOutputOn({ ...NONE, elsewhereToo: true });
 
     expect(on).toBe(true);
+  });
+});
+
+describe('shownElsewhereToo', () => {
+  const MINE = { id: 'mine', presentationId: 'P', ownerOnline: true, outputs: [] };
+  const TAB = { id: 'tab', presentationId: 'P', ownerOnline: true, outputs: [{}] };
+
+  it('is true when another window shows the same presentation on an output', () => {
+    expect(shownElsewhereToo([MINE, TAB], 'mine')).toBe(true);
+  });
+
+  it('is false when that window is gone, whose screen stands still', () => {
+    expect(shownElsewhereToo([MINE, { ...TAB, ownerOnline: false }], 'mine')).toBe(false);
+  });
+
+  it('is false when that window has no output on', () => {
+    expect(shownElsewhereToo([MINE, { ...TAB, outputs: [] }], 'mine')).toBe(false);
+  });
+
+  it('is false when that window shows another presentation', () => {
+    expect(shownElsewhereToo([MINE, { ...TAB, presentationId: 'Q' }], 'mine')).toBe(false);
   });
 });

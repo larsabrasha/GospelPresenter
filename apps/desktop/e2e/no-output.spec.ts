@@ -16,6 +16,8 @@ test.afterEach(async () => {
 const TEXT = 'Ingen utgång är på';
 const line = (page: Page) => page.getByText(TEXT, { exact: true });
 const outputWindow = (page: Page) => page.getByRole('checkbox', { name: 'Utgångsfönster' });
+/** The screen on a phone's Visning, green while an output shows the picture. */
+const visningIcon = (page: Page) => page.getByRole('button', { name: 'Visning' }).locator('svg');
 const start = (page: Page) => page.getByRole('button', { name: 'Starta presentation' }).click();
 
 /** Longer than the page waits before it says it (SETTLED_MS in NoOutputLine.tsx): said by then, or not at all. */
@@ -111,7 +113,7 @@ test('a public output alone counts as one: whoever follows sees the picture', as
   await expect(line(page)).toHaveCount(0);
 });
 
-test('a chosen screen without contact has its own Offline, and not the line too', async () => {
+test('a chosen screen without contact has its own Offline, and not the line too, nor a green Visning on a phone', async () => {
   const { page, tv } = await prepared({ screen: true });
   const screen = page.getByRole('list', { name: 'Utgångar' }).getByRole('listitem').filter({ hasText: 'Skärmen' });
   await start(page);
@@ -125,8 +127,14 @@ test('a chosen screen without contact has its own Offline, and not the line too'
   await page.reload();
   await expect(screen.getByText('Offline')).toHaveClass(/text-orange/);
   await wouldHaveSaidIt(page);
-
   await expect(line(page)).toHaveCount(0);
+
+  // On a phone Offline is first in Visning's sheet: its button does not promise a picture meanwhile.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId('phone-live-picture')).toBeVisible();
+  await wouldHaveSaidIt(page);
+  await expect(line(page)).toHaveCount(0);
+  await expect(visningIcon(page)).not.toHaveClass(/text-green-500/);
 });
 
 test('on a phone the line stands under the picture and moves nothing as it comes', async () => {
@@ -221,9 +229,8 @@ test('on a phone Visning is green with a temporary screen alone, as the line is 
   await expect(tv.getByTestId('display-pin')).toHaveText(/^\d{6}$/);
   const code = (await tv.getByTestId('display-pin').textContent())!;
   await page.setViewportSize({ width: 390, height: 844 });
-  const screenOfVisning = page.getByRole('button', { name: 'Visning' }).locator('svg');
   await expect(line(page)).toBeVisible();
-  await expect(screenOfVisning).not.toHaveClass(/text-green-500/);
+  await expect(visningIcon(page)).not.toHaveClass(/text-green-500/);
 
   await fromInfo(page, 'Anslut tillfällig utgång');
   const dialog = page.getByRole('dialog', { name: 'Anslut tillfällig utgång' });
@@ -231,5 +238,5 @@ test('on a phone Visning is green with a temporary screen alone, as the line is 
   await dialog.getByRole('button', { name: 'Stäng', exact: true }).click();
 
   await expect(line(page)).toHaveCount(0);
-  await expect(screenOfVisning).toHaveClass(/text-green-500/);
+  await expect(visningIcon(page)).toHaveClass(/text-green-500/);
 });

@@ -1,9 +1,11 @@
+import { useSyncExternalStore } from 'react';
 import { t } from '../../i18n.ts';
+import { anyOutputOn } from '../../live/anyOutputOn.ts';
 import type { OutputWindowsOpen } from '../../live/playback.ts';
 import type { LiveLink } from '../../live/remote.ts';
 import { WARNING_TEXT } from '../../ui/Toggle.tsx';
 import { useHeldFor } from '../../ui/useHeldFor.ts';
-import { useAnyOutputOn } from './useOutputs.ts';
+import { useOutputs } from './useOutputs.ts';
 
 /**
  * How long every output has been off before it is said: the outputs that come on by themselves as a presentation
@@ -18,7 +20,9 @@ const SETTLED_MS = 1500;
  * screen reader says it once each time it comes.
  */
 export function NoOutputLine({ link, owner, className }: { link: LiveLink; owner: { sessionId: string; outputWindows: OutputWindowsOpen }; className: string }) {
-  const none = useHeldFor(!useAnyOutputOn(link, owner), SETTLED_MS);
+  const outputs = useOutputs(link, owner.sessionId);
+  const windowOpen = useSyncExternalStore(owner.outputWindows.subscribe, owner.outputWindows.anyOpen);
+  const none = useHeldFor(!anyOutputOn({ ...outputs, windowOpen }), SETTLED_MS);
   return (
     <p role="status" className={`absolute inset-x-0 top-full truncate text-[13px]/5 ${WARNING_TEXT} ${className}`}>
       {none && t('live.noOutputOn')}

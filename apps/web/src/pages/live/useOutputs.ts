@@ -5,10 +5,9 @@ import { listDisplays } from '../../db/queries.ts';
 import { t } from '../../i18n.ts';
 import { chosenOutputs, REMOTE_CHANGED, setOutput } from '../../live/owner.ts';
 import { useLiveSessions, type LiveLink } from '../../live/remote.ts';
-import { anyOutputOn } from '../../live/anyOutputOn.ts';
+import { shownElsewhereToo } from '../../live/anyOutputOn.ts';
 import { rememberOutput } from '../../live/autoOutputs.ts';
 import { OUTPUT_WINDOW, outputWindow, type OutputDisplay } from '../../live/outputWindow.ts';
-import type { OutputWindowsOpen } from '../../live/playback.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { useToast } from '../../ui/Toast.tsx';
 
@@ -103,15 +102,7 @@ export function useOutputs(link: LiveLink, sessionId: string) {
     /** Chrome, before the user let it see the screens: asks, so the outputs can go on them by name (Lars, 2026-11-07). */
     askScreens: !ownDisplays.length && output.canAskScreens() ? () => void output.askScreens() : undefined,
     rows,
-    /** Another window shows the same presentation on an output of its own, as a tab beside this one. One that is gone does not count: what it left stands still. */
-    elsewhereToo: sessions.some((s) => s.id !== sessionId && s.ownerOnline && s.presentationId !== null && s.presentationId === mine?.presentationId && s.outputs.length > 0),
+    elsewhereToo: shownElsewhereToo(sessions, sessionId),
     temporary: screens.filter((x) => chosen.includes(x.id)).map((x) => ({ id: x.id, n: x.n, disconnect: () => setOutput(x.id, false) })),
   };
-}
-
-/** Whether what this window presents shows on any output (LIVE-R74): one answer for the picture's line and a phone's Visning. */
-export function useAnyOutputOn(link: LiveLink, owner: { sessionId: string; outputWindows: OutputWindowsOpen }): boolean {
-  const outputs = useOutputs(link, owner.sessionId);
-  const windowOpen = useSyncExternalStore(owner.outputWindows.subscribe, owner.outputWindows.anyOpen);
-  return anyOutputOn({ ...outputs, windowOpen });
 }

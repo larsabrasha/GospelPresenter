@@ -794,7 +794,8 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   it presents by itself what it is handed. The line comes once every output has been off for 1.5 s, so it does
   not blink as a presentation starts or ends, or one output is switched for another within that time, and goes at once
   as one comes on. It moves nothing on the page. Starta presentation is as without it. On a phone the screen on Visning
-  is green by the same answer. A controller (§2) never says it: it is not told of the computer's own outputs.
+  is green only while one of this window's own switches shows the picture: a chosen screen that is offline leaves it
+  grey, though the line does not come. A controller (§2) never says it: it is not told of the computer's own outputs.
   An output of another window that presents the same presentation counts as well, as long as that window is there: a
   second tab drives the same picture. So the line also stays away when another computer shows the same presentation on
   an output of its own, which is accepted: the server does not tell the two apart.
