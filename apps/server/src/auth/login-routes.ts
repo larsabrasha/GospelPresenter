@@ -58,8 +58,8 @@ export function loginRoutes(app: Hono, kit: AuthKit) {
 
   /** What a link is: an invitation, or a reset link. */
   app.post('/api/auth/invites/lookup', async (c) => {
-    const raw = (await c.req.json().catch(() => null))?.token;
-    const token = typeof raw === 'string' ? raw : '';
+    const a = ((await c.req.json().catch(() => null)) ?? {}) as { token?: unknown };
+    const token = typeof a.token === 'string' ? a.token : '';
     return c.json((await accounts.invitations.lookup(token)) ?? (await accounts.members.invite(token)));
   });
 

@@ -1,6 +1,6 @@
 // Nothing sensitive in the server's log (Lars, 2026-12-30; docs/cloudflare.md, "Logs"): every event is brought about
-// with made-up markers in what the error says, in the addresses and in the headers, and none of them may be in a line,
-// workerd's own lines among them.
+// with made-up markers in what the error says, in the addresses and in the headers, and none of them may be in a line
+// the test gets: on Workers, the lines workerd writes that Miniflare hands on, which are not all of them.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { authRoutes } from '../src/auth/index.ts';
 import { fetchedAndRead, refreshEveryHour } from '../src/calendar-subscriptions.ts';

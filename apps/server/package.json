@@ -23,7 +23,7 @@
     "@jsquash/webp": "1.5.0",
     "@resvg/resvg-wasm": "2.6.2",
     "better-sqlite3": "13.2.0",
-    "hono": "4.13.27",
+    "hono": "5.0.6",
     "ws": "8.23.4"
   },
   "devDependencies": {
@@ -32,7 +32,7 @@
     "@types/ws": "^8.5.13",
     "esbuild": "0.28.2",
     "fast-check": "5.0.1",
-    "miniflare": "4.20260730.0",
+    "miniflare": "5.20261217.1",
     "wrangler": "4.177.0"
   }
 }

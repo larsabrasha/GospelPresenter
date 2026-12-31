@@ -182,6 +182,8 @@ On 2026-12-14 both failed on the repository's own dependencies; upgraded the sam
   once what brings it takes the patched version itself; apps/server's ws and apps/legacy's sharp moved too. No
   major step of electron-builder, wrangler, miniflare, Capacitor or Electron. tar 8 is a major step under
   electron-builder, node-gyp and @capacitor/cli, which only call `extract({ file, cwd, strip })`, unchanged in 8.
+  The line for undici went on 2026-12-30: miniflare 5 takes undici 8, and @electron/get's ^7 finds the patched 7
+  itself. miniflare 5 still pins ws 8.23.1 and sharp 0.35.5, so theirs stay.
 - cargo: serde_json 1.0.154 to 1.0.157 (`cargo update`). zip 3.0.0, six advisories, comes only through DeckCraft's
   pinned commit; crates/gp-pptx/.cargo/audit.toml ignores them, each with its reason on its line: DeckCraft reads a
   deck in memory through the central directory, never extracts to disk, and has no AES. A newer DeckCraft commit
