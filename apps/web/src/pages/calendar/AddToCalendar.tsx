@@ -6,6 +6,7 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { SMALL_ACTION } from '../../ui/Group.tsx';
 import { CalendarIcon } from '../../ui/icons.tsx';
+import { markCreated } from '../../ui/justCreated.ts';
 import { navigate } from '../../ui/router.ts';
 
 /**
@@ -24,7 +25,9 @@ export function AddToCalendar({ presentation: p, manage }: { presentation: Prese
         className={SMALL_ACTION}
         onClick={async () => {
           const id = newId();
-          if (await trySave(db.mutate('createEventFromPresentation', { presentationId: p.id, eventId: id, at: Date.now() }))) navigate({ page: 'event', id });
+          if (!(await trySave(db.mutate('createEventFromPresentation', { presentationId: p.id, eventId: id, at: Date.now() })))) return;
+          markCreated(id); // the focus on its heading (EventHeader)
+          navigate({ page: 'event', id });
         }}
       >
         <CalendarIcon className="size-3.5" />

@@ -1,11 +1,12 @@
 import { EVENT_LIMITS } from '@gp/core';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { AutoSaveField } from '../../ui/AutoSave.tsx';
 import { ROUND_BACK, ROUND_CLOSE } from '../../ui/glass.ts';
 import { Group } from '../../ui/Group.tsx';
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, MapPinIcon, PrinterIcon } from '../../ui/icons.tsx';
+import { useJustCreated } from '../../ui/justCreated.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { CalendarPill } from './CalendarPill.tsx';
 import { whenLine, type EventPage } from './data.ts';
@@ -28,6 +29,14 @@ export function EventHeader({ page, backHref, onPrint }: { page: EventPage; back
   const save = useEventSave(page.id);
   const [open, setOpen] = useState<'when' | 'where' | null>(null);
   const close = () => setOpen(null);
+  // Just made: the focus on its heading, where the page is read from and Tab goes on to the title (PLAT-R26). Not in the
+  // title's field, which would open a phone's keyboard; an event with no title is still named there at once.
+  const isNew = useJustCreated(page.id);
+  const [toHeading] = useState(isNew && !!page.title);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (toHeading) heading.current?.focus({ preventScroll: true });
+  }, [toHeading]);
   return (
     <header className="flex flex-col gap-2">
       <div className="mb-1 flex items-center justify-between">
@@ -40,8 +49,12 @@ export function EventHeader({ page, backHref, onPrint }: { page: EventPage; back
           </AppButton>
         )}
       </div>
+      {/* The page's heading, for screen readers; the field shows it, and has its ring while the heading has the focus. */}
+      <h1 ref={heading} tabIndex={-1} className="peer sr-only">
+        {page.title || t('calendar.untitled')}
+      </h1>
       {/* Pulled out by its padding, so its text stands in line with the chips and the cards under it. */}
-      <div className="min-w-0 -mx-2">
+      <div className="min-w-0 -mx-2 rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500">
         <AutoSaveField
           bare
           label={t('event.title')}

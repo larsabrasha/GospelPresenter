@@ -1,4 +1,5 @@
 import type { Presentation } from '@gp/core';
+import { useEffect, useRef } from 'react';
 import { t } from '../../i18n.ts';
 import { outputWindow } from '../../live/outputWindow.ts';
 import type { LiveControl } from '../../live/remote.ts';
@@ -6,6 +7,7 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { ctrlLabel, isMac } from '../../ui/shortcuts.ts';
 import { useAppCommand } from '../../ui/appKeys.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
+import { handFocus, QUIET_FOCUS } from '../../ui/focusFrom.ts';
 import { ChevronDownIcon, ChevronLeftIcon, CogIcon, PlayIcon, StopIcon } from '../../ui/icons.tsx';
 import { backToTemplates, cameFrom, href, parseRoute } from '../../ui/router.ts';
 import { markLiveStarting, playLiveLeaving } from './liveMotion.ts';
@@ -51,6 +53,15 @@ export function PresentationBar({
   onInfo: () => void;
 }) {
   const { dialog, ask } = useConfirm();
+  // Starta and Avsluta take each other's place, so the one pressed goes with the focus on it: the other gets it, and one
+  // who uses the keyboard does not start over from the page's top (PLAT-R26). Not when the presentation starts or ends
+  // some other way.
+  const pressed = useRef(false);
+  const other = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (pressed.current) handFocus(other.current);
+    pressed.current = false;
+  }, [presenting]);
   // "2026-11-01 10:00 · Stora salen"; a phone has no room for the date, so it is a part of its own that hides there.
   const date = presentation.isTemplate ? null : presentation.eventDate;
   // A template has no time or place (Lars, 2026-12-07): those are an event template's.
@@ -74,6 +85,7 @@ export function PresentationBar({
     await playLiveLeaving();
     const shown = live.pointer.presentationId;
     if (shown && shown !== presentation.id) return;
+    pressed.current = true;
     live.set({ presentationId: null, itemId: null, partIndex: 0, black: false });
     // The output window closes with the presentation (Live.razor, Lars 2026-10-29); the page stays, editing.
     outputWindow().turn(false);
@@ -150,21 +162,23 @@ export function PresentationBar({
         {/* Start and stop at the far right: ▶ before, ■ while presented (only this window's session ends). */}
         {!presenting && canStart && (
           <AppButton
+            ref={other}
             variant="plain"
             onClick={() => {
+              pressed.current = true;
               markLiveStarting();
               onStart();
             }}
             // Its key in the tooltip, as Sök's: Keynote's ⌥⌘P on a Mac, PowerPoint's F5 elsewhere (both work on both).
             title={`${t('presentation.start')} (${isMac ? '⌥⌘P' : 'F5'})`}
-            className={`${BAR_BUTTON} bg-emerald-500 text-white hover:bg-emerald-600 ${GREEN_SHADOW}`}>
+            className={`${BAR_BUTTON} bg-emerald-500 text-white hover:bg-emerald-600 ${GREEN_SHADOW} ${QUIET_FOCUS}`}>
             <PlayIcon className="size-5" />
             <span className="max-lg:sr-only">{t('presentation.start')}</span>
           </AppButton>
         )}
         {presenting && (owner || onKioskEnd) && (
           // Filled red as the question's own Avsluta presentation (Lars, 2026-11-02), as ▶ is filled green.
-          <AppButton variant="plain" onClick={() => void end()} title={`${t('live.end')} (${ctrlLabel('.')})`} className={`${BAR_BUTTON} bg-red-500 text-white hover:bg-red-600 ${RED_SHADOW}`}>
+          <AppButton ref={other} variant="plain" onClick={() => void end()} title={`${t('live.end')} (${ctrlLabel('.')})`} className={`${BAR_BUTTON} bg-red-500 text-white hover:bg-red-600 ${RED_SHADOW} ${QUIET_FOCUS}`}>
             <StopIcon className="size-5" />
             <span className="max-lg:sr-only">{t('live.end')}</span>
           </AppButton>

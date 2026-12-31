@@ -88,6 +88,11 @@ A list dragged into order is put in order by Alt+↑ ↓ on its focused row (the
 Etiketter, Lager, and a picture item's pictures). An editor's slide has its keys in `docs/custom-slides.md` and
 `docs/themes.md`. Tested in `e2e/keyboard.spec.ts`.
 
+The focus on a slide's tile (issue 76): a list's focused row's ring, 2 px of `sky-500`, 6 px out, so it stands outside
+the 4 px outline that is red on the slide shown and blue on the one ↵ shows. It is there only when Tab moved the focus
+(`ui/focusFrom.ts`): `:focus-visible` alone turns on for a slide clicked as soon as an arrow is pressed, which is how
+most present. Tested in `e2e/focus.spec.ts`.
+
 The app's keys (`ui/appKeys.ts`), on every page and in Inställningar, outside a text field and not under another
 dialog or an open menu: `g` and a letter goes to a section ("go to", as Gmail's and GitHub's: `a`, `b` and `n` were
 taken), `g p` Presentationer, `g s` Sånger, `g b` Biblar, `g i` Bilder, `g l` Ljud, `g v` Videor, `g e` Bildspel, and

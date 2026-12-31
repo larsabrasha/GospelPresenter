@@ -587,6 +587,11 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
 - **PLAT-R24** Changes affecting the live presentation propagate in real time to all clients; important
   views have bookmarkable URLs and navigation does not lose state (`CLAUDE.md:80-84`).
 - **PLAT-R25** Uploaded images validated (type, size), compressed, previewed before upload (`CLAUDE.md:14-15`).
+- **PLAT-R26** The focus is seen and never lost (issue 76; WCAG 2.4.7, 2.4.3). A slide reached by Tab has the blue ring
+  of a list's focused row, outside the outline that marks the slide shown or made ready; one clicked has none, though
+  the keys are used after. Starta presentation hands the focus to Avsluta presentation, and Avsluta to Starta, when the
+  button itself is pressed; a new event opens with it on its heading, or in its title while it has none. No focus the
+  app moves scrolls the page or opens a phone's keyboard. What ↵ does then: 04, "Keyboard shortcuts during live".
 
 ## Edge cases
 
