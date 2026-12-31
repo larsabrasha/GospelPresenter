@@ -68,9 +68,11 @@ describe.each(adapters)('%s adapter: the media library', (adapterName) => {
   it('refuses a body sent without its length once it passes the cap, rather than reading it all (chunked)', async () => {
     const chunk = new Uint8Array(1024 * 1024);
     let sent = 0;
-    // Endless: a server that reads without a cap never answers.
+    // Never ends, so a server that reads without a cap never answers. But it runs dry far past every cap: Node's fetch can
+    // go on pulling without a pause, and an endless supply would then fill the test process's memory.
     const body = new ReadableStream<Uint8Array>({
       pull(controller) {
+        if (sent >= MEDIA_LIMITS.audioBytes * 4) return;
         sent += chunk.length;
         controller.enqueue(chunk);
       },
@@ -84,7 +86,6 @@ describe.each(adapters)('%s adapter: the media library', (adapterName) => {
     } as RequestInit);
 
     expect(await refusedAsTooLarge(r)).toBe(true);
-    expect(sent).toBeLessThan(MEDIA_LIMITS.audioBytes * 4);
   });
 
   it('stores the bytes again when a blob it knows has lost them, as a clean-up cut off between the two leaves it', async () => {
