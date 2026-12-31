@@ -591,9 +591,10 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   of a list's focused row, outside the outline that marks the slide shown or made ready; one clicked has none, though
   the keys are used after. Starta presentation hands the focus to Avsluta presentation, and Avsluta to Starta, when the
   button itself is pressed by a key, and its question answered by one; pressed by the mouse or a finger they move no
-  focus. A key held down presses a button once, in the whole app: ↵ or Space held after Starta asks nothing and ends
-  nothing. A new event opens with the focus on its heading, or in its title while it has none. No focus the app moves
-  scrolls the page or opens a phone's keyboard. What ↵ does then: 04, "Keyboard shortcuts during live".
+  focus, and Avsluta keeps none: its question left, ↵ is the page's, the next slide. A key held down presses a button
+  once, in the whole app: ↵ or Space held after Starta asks nothing and ends nothing. A new event opens with the focus
+  on its heading, or in its title while it has none. No focus the app moves scrolls the page or opens a phone's
+  keyboard. What ↵ does then: 04, "Keyboard shortcuts during live".
 - **PLAT-R27** What opens the system's file picker is a button (issue 77; WCAG 2.1.1, 4.1.2): Tab reaches it, ↵ and
   Space press it, and a screen reader says its name and that it is a button. In Bilder, Biblar, Ljud and Videor `n`
   presses Importera, the + or an empty library's own. The focus is still on it when the files have been picked.

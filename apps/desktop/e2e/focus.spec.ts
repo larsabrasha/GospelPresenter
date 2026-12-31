@@ -274,6 +274,38 @@ test('Avsluta by the mouse and its question answered by Enter: one Enter more st
   await expect(start(page)).toBeVisible();
 });
 
+for (const [how, leave] of [
+  ['Avbryt', (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Avbryt' }).click()],
+  ['Escape', (page: Page) => page.keyboard.press('Escape')],
+] as const) {
+  test(`Avsluta by the mouse, its question left by ${how}, and Enter twice show two slides`, async () => {
+    const page = await song();
+    await start(page).click();
+    await end(page).click();
+    await expect(page.getByRole('dialog', { name: 'Avsluta presentation' })).toBeVisible();
+    await leave(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+
+    await expectGoesOn(page);
+    await expectShown(page, 2);
+  });
+}
+
+test('Avsluta by the keyboard has the focus back when its question is left', async () => {
+  const page = await song();
+  await start(page).click();
+  await end(page).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Avsluta presentation' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(end(page)).toBeFocused();
+});
+
 test('a new event has the focus on its heading, not in a text field, and Tab goes on to its title', async () => {
   host = await launch();
   const { page } = host;

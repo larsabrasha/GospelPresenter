@@ -178,7 +178,16 @@ export function PresentationBar({
         )}
         {presenting && (owner || onKioskEnd) && (
           // Filled red as the question's own Avsluta presentation (Lars, 2026-11-02), as ▶ is filled green.
-          <AppButton ref={other} variant="plain" onClick={(e) => void end(e.detail === 0)} title={`${t('live.end')} (${ctrlLabel('.')})`} className={`${BAR_BUTTON} bg-red-500 text-white hover:bg-red-600 ${RED_SHADOW}`}>
+          <AppButton
+            ref={other}
+            variant="plain"
+            onClick={(e) => {
+              // By the mouse it does not keep the focus: given back as the question is left, ↵ twice would end it all.
+              if (e.detail) e.currentTarget.blur();
+              void end(e.detail === 0);
+            }}
+            title={`${t('live.end')} (${ctrlLabel('.')})`}
+            className={`${BAR_BUTTON} bg-red-500 text-white hover:bg-red-600 ${RED_SHADOW}`}>
             <StopIcon className="size-5" />
             <span className="max-lg:sr-only">{t('live.end')}</span>
           </AppButton>
