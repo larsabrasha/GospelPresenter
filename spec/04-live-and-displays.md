@@ -151,7 +151,7 @@ Not available on `/templates/{id}` (template mode never shows live controls).
   1. **Nu visas** — live preview (exactly what outputs show incl. overlay and black fade). 2.0: under it "Ingen
      utgång är på" while none is (LIVE-R74); on a phone the button under Släck says it (LIVE-R77).
   2. **Rensa** — blacks the screen; it does not toggle back. The button is invisible while black (LIVE-R13).
-     2.0 (Lars, 2026-11-04): **Släck**, with a symbol of a black screen before the word; it works as Rensa did.
+     2.0 (Lars, 2026-11-04): **Släck**, with a symbol of a screen struck through before the word (Lars, 2026-12-31; a black screen before); it works as Rensa did.
   3. **Utgångar** (hidden in remote mode) with hint text. Rows:
      - **Extern skärm** toggle — shown when the host has a second display (desktop), the browser has
        the Presentation API, or the projector is currently on. 2.0 (Lars, 2026-11-02): one switch for each display
@@ -816,14 +816,15 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   an output of its own, which is accepted: the server does not tell the two apart.
 - **LIVE-R77** On a phone the button under Släck (beside it lying down), as wide as Släck, says where the picture goes
   and opens Visning, with the outputs and the overlays (issue 115, 2026-12-31). "Välj utgång" while none is on, in the
-  orange of LIVE-R74's line and as late as it; the output's name; or "2 utgångar". Its icon is green only while one
-  shows the picture. Följ med alone is said by its name too, with a QR code for an icon, as it is no screen in the room. A
-  chosen screen that is offline is not one that shows: alone it stands in orange with "Offline" under its name, and
-  beside others that show, "1 offline" stands under them. An output window still open after a reload is "Annan skärm".
-  While only another window shows the presentation, this one does not know where, and the button says "Utgångar", in
-  grey. Black (Släck) changes nothing on it. A name too long is cut short with …, whole for a screen reader. A sky dot
-  says that an overlay is shown. Nothing moves as it changes. A controller (§2) has no such button: with overlays in the
-  organization its own says "Överlägg", without them it has none.
+  orange of LIVE-R74's line and as late as it; the output's name; or "2 utgångar". Its icon, a screen with an arrow up
+  in it, is green only while one shows the picture. Följ med alone is said by its name too, with a QR code for an
+  icon, as it is no screen in the room. A chosen screen that is offline is not one that shows: alone it stands in
+  orange with "Offline" under its name, and beside others that show, "1 offline" stands under them. An output window
+  still open after a reload is "Annan skärm". While only another window shows the presentation, this one does not know
+  where, and the button says "Utgångar", in grey. Black (Släck) changes nothing on it. A name too long is cut short
+  with …, whole for a screen reader. A sky dot says that an overlay is shown. Nothing moves as it changes. A
+  controller (§2) has no such button: with overlays in the organization its own says "Överlägg", without them it has
+  none.
 - **LIVE-R78** This computer's own output where no display is named: a row "Annan skärm" (issue 115). In a browser its
   switch opens a window: "Öppnar ett fönster att flytta dit", and once it is open "Flytta fönstret till skärmen". In
   Chrome or Edge on a computer with another screen, not asked yet, the row has "Välj skärm" in place of the switch; after

@@ -3,7 +3,7 @@ import { t } from '../../../i18n.ts';
 import { outputsNow } from '../../../live/anyOutputOn.ts';
 import type { LiveLink } from '../../../live/remote.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
-import { DesktopIcon, QrCodeIcon, SquaresOverlapIcon } from '../../../ui/icons.tsx';
+import { QrCodeIcon, SquaresOverlapIcon, ToScreenIcon } from '../../../ui/icons.tsx';
 import { LIFTED } from '../../../ui/glass.ts';
 import { WARNING_TEXT } from '../../../ui/Toggle.tsx';
 import { useNoOutput, type OutputsOwner } from '../NoOutputLine.tsx';
@@ -45,10 +45,9 @@ export function DisplayButton({ link, owner, ...pressed }: Pressed & { link: Liv
   const named = showing.length ? showing : offline;
   const words = named.length > 1 ? t('live.outputsOn', { n: named.length }) : (named[0]?.name ?? t(outputs.elsewhereToo ? 'live.outputs' : 'live.chooseOutput'));
   const colour = showing.length ? 'text-green-500' : offline.length || none ? WARNING_TEXT : QUIET;
-  const icon =
-    named.length === 1 && named[0]!.isPublic ? <QrCodeIcon className={`${ICON} ${colour}`} /> : <DesktopIcon off={!showing.length && !!offline.length} className={`${ICON} ${colour}`} />;
+  const Icon = named.length === 1 && named[0]!.isPublic ? QrCodeIcon : ToScreenIcon;
   return (
-    <UnderClear {...pressed} icon={icon}>
+    <UnderClear {...pressed} icon={<Icon className={`${ICON} ${colour}`} />}>
       <span className="sr-only">{t('live.display')}: </span>
       <span className={`block truncate ${none ? WARNING_TEXT : ''}`}>{words}</span>
       {!!offline.length && <span className={`block truncate text-[11px]/3 font-medium ${WARNING_TEXT}`}>{showing.length ? t('live.outputsOffline', { n: offline.length }) : t('screens.offline')}</span>}

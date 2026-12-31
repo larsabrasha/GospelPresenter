@@ -124,7 +124,11 @@ tapped shows nothing, and ▶ starts it.
 - **On a phone the button under Släck says it** instead, and what the picture shows on once an output is on (issue 115, spec
   04 LIVE-R77; `pages/live/phone/DisplayButton.tsx`): it was a round grey screen with no words, under a line that said
   what was wrong and not where to change it. The line is still there for a screen reader. The controller's says
-  Överlägg, as that is all there is behind it.
+  Överlägg, as that is all there is behind it. The two buttons' icons were both a screen and hard to tell apart: Släck's
+  is now a screen struck through, wherever Släck is, and the outputs' a screen with an arrow up in it (Lars,
+  2026-12-31). It is not AirPlay's symbol, which Apple says not to use in a button of one's own
+  (developer.apple.com/design/human-interface-guidelines/airplay). The rows under Utgångar keep the plain screen, as
+  they are screens.
 - **The running order** fills the rest, with no heading row; Lägg till is a round glass + floating at the bottom right, as iOS 27's Notes and Reminders put
   "new" (no Redigera, as iOS 27's lists have none; Klar takes the +'s place while moving). + first asks which
   kind, a menu with Sång first, Bildspel last and under a line Programpunkt (spec 03 2f), then opens that kind's dialog alone,
