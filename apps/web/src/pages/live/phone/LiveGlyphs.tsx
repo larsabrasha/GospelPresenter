@@ -26,9 +26,9 @@ export function DisplayGlyph({ link, sessionId, pointer, onClick }: { link: Live
 
 const OFF = 'text-stone-500 dark:text-stone-400';
 
-/** The glyph's screen, green while any of this window's outputs is on. */
+/** The glyph's screen, green while any of this window's outputs shows the picture: a chosen screen that is offline does not (LIVE-R74). */
 function OutputsOn({ link, sessionId }: { link: LiveLink; sessionId: string }) {
-  const { own, rows } = useOutputs(link, sessionId);
-  const on = own.some((x) => x.on) || rows.some((r) => r.sending);
+  const { own, rows, temporary } = useOutputs(link, sessionId);
+  const on = own.some((x) => x.on) || rows.some((r) => r.sending) || temporary.length > 0;
   return <DesktopIcon className={`size-[22px] ${on ? 'text-green-500' : OFF}`} />;
 }

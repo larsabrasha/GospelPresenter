@@ -5,6 +5,7 @@ import { listDisplays } from '../../db/queries.ts';
 import { t } from '../../i18n.ts';
 import { chosenOutputs, REMOTE_CHANGED, setOutput } from '../../live/owner.ts';
 import { useLiveSessions, type LiveLink } from '../../live/remote.ts';
+import { shownElsewhereToo } from '../../live/anyOutputOn.ts';
 import { rememberOutput } from '../../live/autoOutputs.ts';
 import { OUTPUT_WINDOW, outputWindow, type OutputDisplay } from '../../live/outputWindow.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
@@ -101,6 +102,7 @@ export function useOutputs(link: LiveLink, sessionId: string) {
     /** Chrome, before the user let it see the screens: asks, so the outputs can go on them by name (Lars, 2026-11-07). */
     askScreens: !ownDisplays.length && output.canAskScreens() ? () => void output.askScreens() : undefined,
     rows,
+    elsewhereToo: shownElsewhereToo(sessions, sessionId),
     temporary: screens.filter((x) => chosen.includes(x.id)).map((x) => ({ id: x.id, n: x.n, disconnect: () => setOutput(x.id, false) })),
   };
 }

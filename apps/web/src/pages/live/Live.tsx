@@ -1,5 +1,6 @@
 import type { Role } from '@gp/core';
 import type { AudioControl } from '../../live/audio.ts';
+import type { OutputWindowsOpen } from '../../live/playback.ts';
 import type { VideoControl } from '../../live/video.ts';
 import type { LiveControl, LiveLink } from '../../live/remote.ts';
 import { useLivePointer } from '../../live/useLive.ts';
@@ -18,6 +19,7 @@ export function Live({
   link,
   audio,
   video,
+  outputWindows,
   sessionId,
   remote,
   session,
@@ -28,12 +30,13 @@ export function Live({
   link: LiveLink;
   audio: AudioControl;
   video: VideoControl;
+  outputWindows: OutputWindowsOpen;
   sessionId: string;
   remote?: boolean;
   session?: string | null;
 }) {
   const pointer = useLivePointer(live);
   if (remote) return <RemoteLive id={id} role={role} link={link} ownSessionId={sessionId} wanted={session ?? null} />;
-  const presenting = pointer.presentationId === id ? { audio, video, owner: { sessionId }, link } : undefined;
+  const presenting = pointer.presentationId === id ? { audio, video, owner: { sessionId, outputWindows }, link } : undefined;
   return <PresentationEditor id={id} role={role} live={live} presenting={presenting} />;
 }
