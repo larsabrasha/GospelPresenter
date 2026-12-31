@@ -1,0 +1,68 @@
+name: End-to-end tests
+
+# A few of the e2e tests (apps/desktop/e2e) on every pull request that changes the app, to see that they run on GitHub's
+# machines (issue 95, step 1): the demo in a browser alone, and three specs that start the desktop app. On Linux, with
+# xvfb as the screen. No secrets, and only a read token: the tests play Google and the cloud themselves.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'crates/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/e2e.yml'
+      # Text alone runs nothing; it stays last, as a later pattern wins.
+      - '!**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # The browser that plays the system browser and the phones, with the system libraries it and Electron need.
+      - name: Install Chromium
+        run: pnpm --filter @gp/desktop exec playwright install --with-deps chromium
+      - name: Build
+        run: pnpm turbo run build --filter=@gp/desktop...
+      # Playwright directly, not `pnpm e2e`: turbo would keep GitHub's variables from it, which its report needs.
+      - name: Test
+        run: >-
+          xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24'
+          pnpm --filter @gp/desktop exec playwright test
+          e2e/demo.spec.ts e2e/language.spec.ts e2e/passkeys.spec.ts e2e/powerpoint.spec.ts
+      # Only failed tries leave files here (playwright.config.ts), also those of a test that then passed: nothing failed,
+      # nothing uploaded. The tests' own made-up churches are all there is in them.
+      - name: Upload traces and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failures
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7
