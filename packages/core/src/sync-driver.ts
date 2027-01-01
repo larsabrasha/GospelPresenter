@@ -1,5 +1,5 @@
-// When a device syncs, and what it does next (ADR 0008; ported back from crates/gp-core/src/sync_driver.rs and
-// sync_wire.rs): one reducer every shell runs. The shell sends what happened (asked to sync, a poke, the socket opened
+// When a device syncs, and what it does next (ADR 0008; ported back from crates/gp-core/src/sync_driver.rs; the
+// requests themselves are sync-wire.ts): one reducer every shell runs. The shell sends what happened (asked to sync, a poke, the socket opened
 // or closed, a timer, the server's answer) with the state the core last gave it, and does what the core answers, in
 // order: send this request, keep this page, rebase, open or close the poke socket, set a timer. A sync is push (in
 // pushes of PUSH_BATCH, each after what the server took of the last), then pull with every page, then the rebase; runs
@@ -10,8 +10,8 @@
 import { MutationError } from './mutation.ts';
 import { byUnits, isObj } from './views/serde.ts';
 import type { RunSql } from './views/sql.ts';
-import { SCHEMA_VERSION } from './org-schema.ts';
-import { PROTOCOL_VERSION, PUSH_BATCH } from './protocol.ts';
+import { PROTOCOL_VERSION } from './protocol.ts';
+import { pullBody, pushBody } from './sync-wire.ts';
 
 /** How long after a closed or refused poke socket the next try waits, and the backstop poll. */
 const RECONNECT_MS = 3_000;
@@ -23,11 +23,15 @@ const POLL_MS = 5 * 60_000;
  */
 const RETRY_MS = 5_000;
 const RETRIES = 6;
+/** How long a fault lasts before it is said (sync-status.ts): past the first new try, so a single one that failed is never seen. */
+const FAULT_MS = 15_000;
 /** The refusals of credentials that stop syncing (401 or 403 with one of them as `error`). */
 const SIGNED_OUT = ['unauthenticated', 'not-a-member', 'device-not-paired'];
 
 type Socket = 'closed' | 'opening' | 'open';
 type Phase = 'idle' | 'beforePush' | 'push' | 'pull' | 'rebase';
+/** Why changes do not get through: no answer came, or the server answered with an error (or a file or this device's database failed). */
+type Fault = 'offline' | 'failed';
 /** Which halves a run does: a sync does both; a test may push or pull alone. */
 interface Parts {
   push: boolean;
@@ -75,6 +79,9 @@ export interface DriverState {
   retries: number;
   /** The runs that ended with an error since one last went all the way: what tells a server that answers but refuses each sync (sync-stall.ts). */
   failedRuns: number;
+  /** What the last run failed by, null once one went all the way and held nothing back; and whether it has lasted FAULT_MS. */
+  fault: Fault | null;
+  failing: boolean;
 }
 
 /** One thing for the shell to do, in order, before a push or pull is made into its request. */
@@ -114,7 +121,7 @@ function fresh(protocol: number, hooks: boolean): DriverState {
   return {
     protocol, hooks, started: false, socket: 'closed', connected: false, unreachable: false, stopped: null, busy: false, phase: 'idle',
     parts: { ...BOTH }, run: 0, again: null, pushedTo: 0, pushMore: false, media: false, reconnect: false,
-    held: false, retry: false, retries: 0, failedRuns: 0,
+    held: false, retry: false, retries: 0, failedRuns: 0, fault: null, failing: false,
   };
 }
 
@@ -158,8 +165,10 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
       if ('stop' in answer) {
         stop(s, out, answer.stop);
         end(s, out, null);
-      } else if ('failed' in answer) end(s, out, answer.failed, answer.passes);
-      else if (pushing) {
+      } else if ('failed' in answer) {
+        fail(s, out, 'failed');
+        end(s, out, answer.failed, answer.passes);
+      } else if (pushing) {
         // A push cut at PUSH_BATCH that the server took: the rest of the queue next, then the pull.
         const taken = (answer.ok as { lastMutationId?: unknown } | null)?.lastMutationId;
         if (s.pushMore && typeof taken === 'number' && taken > s.pushedTo) {
@@ -179,12 +188,21 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
     }
     case 'failed':
       // The network's, or an upload's: it may pass. A rebase that failed is this device's own, and would fetch its pages again for nothing.
-      if (s.phase !== 'idle') end(s, out, ev.error, s.phase !== 'rebase');
+      if (s.phase !== 'idle') {
+        fail(s, out, s.phase === 'push' || s.phase === 'pull' ? 'offline' : 'failed');
+        end(s, out, ev.error, s.phase !== 'rebase');
+      }
       break;
     case 'rebased':
       if (s.phase === 'rebase') {
         s.failedRuns = 0;
-        if (!s.held) s.retries = 0; // the fault is over; files that could not be sent are one still
+        // The fault is over; files that could not be sent are one still.
+        if (s.held) fail(s, out, 'failed');
+        else {
+          s.retries = 0;
+          s.fault = null;
+          s.failing = false;
+        }
         end(s, out, null);
       }
       break;
@@ -192,6 +210,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
       if (!s.started) {
         s.started = true;
         out.push({ type: 'timer', name: 'poll', ms: POLL_MS });
+        if (s.fault) out.push({ type: 'timer', name: 'fault', ms: FAULT_MS }); // of a sync asked for before
         open(s, out);
       }
       break;
@@ -238,7 +257,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
         // Without its socket the device syncs when that opens, and a run begun since has the timer's place.
         s.retries++;
         sync(s, out, BOTH, false);
-      }
+      } else if (ev.name === 'fault') s.failing = s.fault !== null;
       break;
   }
   s.connected = s.socket === 'open';
@@ -287,6 +306,18 @@ function afterPush(s: DriverState, out: Do[]): void {
   out.push({ type: 'pull', cookie: undefined });
 }
 
+/**
+ * The run failed by `fault`, which is said once it has lasted FAULT_MS, whatever tries fail meanwhile. Another fault than
+ * before counts from now: a server in trouble as the network comes back may be over in a moment too. Not once closed
+ * (the timers are cancelled).
+ */
+function fail(s: DriverState, out: Do[], fault: Fault) {
+  if (s.fault === fault) return;
+  s.fault = fault;
+  s.failing = false;
+  if (s.started) out.push({ type: 'timer', name: 'fault', ms: FAULT_MS });
+}
+
 /** The run ended, well or with `error`, which may pass by itself (`passes`): the next one asked for meanwhile begins, or the device is idle. */
 function end(s: DriverState, out: Do[], error: string | null, passes = false): void {
   if (error !== null) s.failedRuns++;
@@ -327,39 +358,12 @@ function close(s: DriverState, out: Do[]) {
   s.socket = 'closed';
 }
 
-// ------------------------------------------------------------ the wire (sync_wire.rs)
-
-/** The common fields of a request, before its own: `"protocol":1,"schemaVersion":27,"clientId":"…"`. */
-async function head(sql: RunSql, protocol: number): Promise<string> {
-  const [row] = await sql('SELECT client_id FROM _sync_meta', []);
-  return `"protocol":${protocol},"schemaVersion":${SCHEMA_VERSION},"clientId":${JSON.stringify(row ? String(row[0] ?? '') : '')}`;
-}
-
-/**
- * A push of the queue, oldest first, or of its first `limit` (what the shell's uploads let go now), after id `after`
- * (what this run's pushes have had taken), at most PUSH_BATCH; null when there is nothing to send, and whether changes
- * were left out. Each change's arguments go as the text queued, unchanged.
- */
-async function pushBody(sql: RunSql, protocol: number, limit: number | null, after: number): Promise<{ body: string; more: boolean } | null> {
-  // One past the batch read, to know whether any is left out; LIMIT -1 is SQLite's "no limit".
-  const left = await sql('SELECT id, name, v, args FROM (SELECT id, name, v, args FROM _mutation ORDER BY id LIMIT ?) WHERE id > ? ORDER BY id LIMIT ?', [limit ?? -1, after, PUSH_BATCH + 1]);
-  const changes = left.slice(0, PUSH_BATCH).map((m) => `{"id":${Number(m[0])},"name":${JSON.stringify(String(m[1]))},"v":${Number(m[2])},"args":${String(m[3])}}`);
-  if (!changes.length) return null;
-  return { body: `{${await head(sql, protocol)},"mutations":[${changes.join(',')}]}`, more: left.length > PUSH_BATCH };
-}
-
-/** A pull from the device's cookie, or from `cookie` for the page after one that said `more`. */
-async function pullBody(sql: RunSql, protocol: number, cookie: unknown): Promise<string> {
-  const [meta] = await sql('SELECT cookie, last_mutation_id FROM _sync_meta', []);
-  const from = cookie === undefined ? (meta ? meta[0] : null) : cookie;
-  return `{${await head(sql, protocol)},"cookie":${JSON.stringify(from ?? null)},"lastMutationId":${meta ? Number(meta[1]) : 0}}`;
-}
-
 // ------------------------------------------------------------ reading what the shell sends
 
 const bool = (o: Record<string, unknown>, k: string, d: boolean) => (typeof o[k] === 'boolean' ? (o[k] as boolean) : d);
 const int = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) ? v : undefined);
 const partsOf = (v: unknown): Parts | null => (isObj(v) ? { push: bool(v, 'push', true), pull: bool(v, 'pull', true) } : null);
+const faultOf = (v: unknown): Fault | null => (v === 'offline' || v === 'failed' ? v : null);
 
 function stateOf(o: unknown): DriverState {
   if (!isObj(o)) throw new MutationError('invalid-args', 'state');
@@ -386,6 +390,8 @@ function stateOf(o: unknown): DriverState {
     retry: bool(o, 'retry', false),
     retries: int(o.retries) ?? 0,
     failedRuns: int(o.failedRuns) ?? 0,
+    fault: faultOf(o.fault),
+    failing: bool(o, 'failing', false),
   };
 }
 

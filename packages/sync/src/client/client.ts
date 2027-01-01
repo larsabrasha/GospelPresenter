@@ -57,6 +57,8 @@ interface DriverState {
   busy: boolean;
   stopped: string | null;
   failedRuns: number;
+  fault: 'offline' | 'failed' | null;
+  failing: boolean;
 }
 
 /** What the core's sync driver tells the shell to do, in order. */
@@ -254,6 +256,15 @@ export class SyncClient {
     return this.state.failedRuns;
   }
 
+  /** What the last sync failed by, no answer or an error (a file's too), until one goes all the way; `failing` once that has lasted (SYNC-R49). */
+  get fault(): 'offline' | 'failed' | null {
+    return this.state.fault;
+  }
+
+  get failing(): boolean {
+    return this.state.failing;
+  }
+
   /** Set when the server answered "update required": the client stops syncing and keeps its queue. */
   get updateRequired(): boolean {
     return this.state.stopped === 'update-required';
@@ -274,7 +285,7 @@ export class SyncClient {
     return this.state.busy || this.asked > 0;
   }
 
-  /** Calls `fn` when `busy`, `connected` or the stop changes. Returns an unsubscribe. */
+  /** Calls `fn` when `busy`, `connected`, the fault or the stop changes. Returns an unsubscribe. */
   onStatus(fn: () => void): () => void {
     this.statusListeners.add(fn);
     return () => this.statusListeners.delete(fn);
@@ -307,7 +318,7 @@ export class SyncClient {
 
   // ------------------------------------------------------------ the core's sync driver
 
-  private state: DriverState = { connected: false, unreachable: false, busy: false, stopped: null, failedRuns: 0 };
+  private state: DriverState = { connected: false, unreachable: false, busy: false, stopped: null, failedRuns: 0, fault: null, failing: false };
   private events = new SerialQueue();
   /** Sync events sent and not yet worked out: `busy` from the moment one is asked for. */
   private asked = 0;
@@ -323,7 +334,7 @@ export class SyncClient {
   private run = 0;
 
   private status() {
-    return `${this.busy} ${this.state.connected} ${this.state.unreachable} ${this.state.stopped}`;
+    return `${this.busy} ${this.state.connected} ${this.state.unreachable} ${this.state.fault} ${this.state.failing} ${this.state.stopped}`;
   }
 
   private statusChanged(before: string) {

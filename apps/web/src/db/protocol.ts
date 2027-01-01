@@ -33,6 +33,10 @@ export interface DbStatus {
   syncing: boolean;
   /** The syncs that have failed since one last went all the way (syncWatch.ts). */
   failedRuns: number;
+  /** What the last sync failed by: no answer, or an error (a file's too); null once one has gone all the way (the core's sync driver). */
+  fault: 'offline' | 'failed' | null;
+  /** The fault has lasted long enough to be said. */
+  failing: boolean;
   pending: number;
   updateRequired: boolean;
   /** The server refused this device's credentials: sync has stopped and local edits wait (SYNC-A15). */

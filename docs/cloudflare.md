@@ -328,7 +328,7 @@ between two looks is a computer that slept. Signed out is no fault. One stop an 
 together; offline the line comes later, with its `ageMs`. `sync-resumed` is told by the page that told of the stop: one
 loaded again meanwhile, or closed, has forgotten it, so a `sync-stalled` with no `sync-resumed` after it may well be
 over. `failing` is read from the sync driver's `failedRuns`, the runs that
-failed since one last went all the way; what the user sees of the sync is as before. An older server writes these as
+failed since one last went all the way; what the user sees of it is spec 06 SYNC-R49. An older server writes these as
 `client-error` with the same `message`. A kiosk and a device signed out send neither these nor `client-error`.
 
 *Where they are kept.* `[observability] enabled` in every wrangler config keeps them in Workers Logs, searchable in
