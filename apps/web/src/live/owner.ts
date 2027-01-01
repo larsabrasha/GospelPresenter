@@ -9,6 +9,7 @@ import type { LiveChannel } from './live.ts';
 import type { Playback, PlaybackVideo } from './playback.ts';
 import type { VideoControl } from './video.ts';
 import { rememberOwned, remoteAllowed, type LiveLink } from './remote.ts';
+import { SlideTranslations } from './slideTranslations.ts';
 
 /** Fired when "Tillåt fjärrstyrning" or the chosen outputs change in this window. */
 export const REMOTE_CHANGED = 'gp:remote-changed';
@@ -139,6 +140,7 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
   }, [live, link, sessionId, kioskName, kioskCodes, kioskDigits]);
   useEffect(() => {
     const { audio, video } = playback;
+    const translations = new SlideTranslations(db);
     let current = 0;
     const report = async (p: LivePointer) => {
       const mine = ++current;
@@ -148,25 +150,28 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
       // The slide and its overlay only when an output is chosen to show them: the name always (liveSlideView).
       const outputs = chosen.length > 0;
       const shown = await liveSlide(db, { presentationId: p.presentationId, itemId: outputs ? p.itemId : null, partIndex: p.partIndex, overlayId: outputs ? p.overlayId : null });
+      const latest = () => mine === current; // else a newer pointer is on its way
+      if (!latest()) return;
       const { slide, canvas } = outputs ? shownOnOutputs(p, shown, video) : { slide: null, canvas: null };
-      if (mine !== current) return; // a newer pointer is on its way
-      link.own({
-        sessionId,
-        presentationId: p.presentationId,
-        presentationName: shown.name ?? '',
-        deviceName: kioskName ?? deviceName(),
-        // No one stands at a kiosk to switch it on: always, unless the organisation's policy is Aldrig (LIVE-R57).
-        remote: kioskName !== undefined || remoteAllowed(),
-        pointer: { itemId: p.itemId, partIndex: p.partIndex, black: p.black, overlayId: p.overlayId, rev: p.rev },
-        outputs: chosen,
-        takeOver,
-        slide,
-        canvas,
-        audio: audio.state(),
-        video: videoState(video),
-        codes: [],
-        digits: [],
-      });
+      await translations.report(slide && shown.slide, latest, (list) =>
+        link.own({
+          sessionId,
+          presentationId: p.presentationId,
+          presentationName: shown.name ?? '',
+          deviceName: kioskName ?? deviceName(),
+          // No one stands at a kiosk to switch it on: always, unless the organisation's policy is Aldrig (LIVE-R57).
+          remote: kioskName !== undefined || remoteAllowed(),
+          pointer: { itemId: p.itemId, partIndex: p.partIndex, black: p.black, overlayId: p.overlayId, rev: p.rev },
+          outputs: chosen,
+          takeOver,
+          slide: slide && list.length ? { ...slide, translations: list } : slide,
+          canvas,
+          audio: audio.state(),
+          video: videoState(video),
+          codes: [],
+          digits: [],
+        }),
+      );
     };
     // The overlays the presenting presentation's items carry, for `live.set` (TODO.md "Overlays").
     let loading = 0;
@@ -192,7 +197,9 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
     const again = () => void report(live.pointer);
     addEventListener(REMOTE_CHANGED, again);
     // An edit to what is showing, or a new theme, reaches the public outputs too.
-    const offDb = db.onChange(() => {
+    void translations.readLanguages(again);
+    const offDb = db.onChange((tables) => {
+      if (!tables || tables.has('org_settings')) void translations.readLanguages(again);
       void loadOverlays(presenting);
       again(); // controllers mirror it
     });

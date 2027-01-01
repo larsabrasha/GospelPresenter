@@ -62,8 +62,15 @@ describe('searchSettings', () => {
     expect(found('projektor')).toEqual(['nav.displays']);
   });
 
-  it("finds what Mina inställningar holds, such as Språk", () => {
-    expect(found('språk')).toEqual(['settings.language']);
+  it("finds what Mina inställningar holds, such as Språk, after the songs' languages", () => {
+    expect(found('språk')).toEqual(['nav.orgSettings', 'settings.language']);
+  });
+
+  it('finds the songs’ languages by "följ med" for an admin, and not for a user, who may not choose them', () => {
+    const forUser = searchSettings({ role: 'user' }, false, 'följ med', t).map((l) => l.label);
+
+    expect(found('följ med')).toContain('nav.orgSettings');
+    expect(forUser).not.toContain('nav.orgSettings');
   });
 
   it('finds the switch of the one-character shortcuts by "kortkommando"', () => {
@@ -71,7 +78,7 @@ describe('searchSettings', () => {
   });
 
   it('says where a result from Mina inställningar lives, and nothing for a row of the list', () => {
-    const [language] = searchSettings(admin, false, 'språk', t);
+    const [language] = searchSettings(admin, false, 'engelska', t);
     const [displays] = searchSettings(admin, false, 'projektor', t);
     expect([language?.where, displays?.where]).toEqual(['nav.settings', undefined]);
   });

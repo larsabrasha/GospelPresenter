@@ -18,6 +18,11 @@ const KNOWN: Record<string, Record<string, number>> = {
   live: { 'color-contrast': 6, 'label-content-name-mismatch': 1 },
   song: { 'color-contrast': 7 },
   Inställningar: { 'color-contrast': 10 },
+  // The app's own buttons: the light blue one twice, and the blue one.
+  'song translation': { 'color-contrast': 2 },
+  'pasting a translation': { 'color-contrast': 1 },
+  // Every settings group's own colours: its caption, its blue action and the line under it.
+  'the languages of the songs': { 'color-contrast': 3 },
   // The credits, in the theme's own colour.
   'Följ med, a song': { 'color-contrast': 1 },
 };

@@ -7,6 +7,7 @@ import {
   can,
   DISPLAY_CODE,
   DISPLAY_MUTATORS,
+  LANGUAGE_MUTATORS,
   REMOTE_CONTROL_MUTATORS,
   joinBibleText,
   LOAD_BIBLE_TEXT_SQL,
@@ -129,6 +130,7 @@ export function syncRoutes(resolve: (c: Context) => Promise<{ caller: Caller; or
         // A deleted output, or a new code, disconnects its viewers at once; a new name reaches them (a TV shows it).
         org.live?.displaysChanged(body.mutations.some((m) => m.name === 'renameDisplay') ? await watch.orgName(caller.orgId) : undefined);
       }
+      if (watch && body.mutations.some((m) => LANGUAGE_MUTATORS.includes(m.name))) org.live?.languagesChanged(await watch.orgName(caller.orgId));
       if (after > before && body.mutations.some((m) => REMOTE_CONTROL_MUTATORS.includes(m.name))) org.live?.remoteControlChanged();
       return res;
     });

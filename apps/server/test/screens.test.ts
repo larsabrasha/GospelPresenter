@@ -277,7 +277,7 @@ describe.each(adapters)('%s adapter: paired screens', (adapterName) => {
     owner.send({ type: 'own', state: ownState('S1', { outputs: [id, 'D1'], slide: slide('Härlig är jorden'), canvas: shown }) });
 
     expect(await screen.next((e) => e.type === 'canvas')).toEqual({ type: 'canvas', now: expect.any(Number), canvas: shown });
-    expect(await viewer.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide('Härlig är jorden') });
+    expect(await viewer.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide('Härlig är jorden'), rev: 1 });
     expect(viewer.events.some((e) => e.type === 'canvas')).toBe(false);
   });
 

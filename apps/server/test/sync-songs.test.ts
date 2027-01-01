@@ -1,7 +1,7 @@
 // Songs through sync (spec 02): labels, arrangements, a presentation's items, the trash and imports, on every
 // server adapter (`sync-fixture.ts`).
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LABELS, labelId, translationState } from '@gp/core';
+import { DEFAULT_LABELS, labelId, parseSongSnapshot, pasteChanges, translationState } from '@gp/core';
 import { device, serverDump, setRole, type Device } from './harness.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
 
@@ -67,7 +67,7 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     expect((await labelRows(fx.bob)).slice(0, 2).map(([text]) => text)).toEqual(['Verse 1', 'Verse']);
   });
 
-  // ------------------------------------------------------------ translations (SONG-R59 to R65)
+  // ------------------------------------------------------------ translations (SONG-R59 to R67)
 
   const translations = async (d: Device) => (await d.client.dump()).song_part_translations.map((t) => [t.id, t.content, t.source_text]);
 
@@ -155,6 +155,60 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     await fx.expectConverged(fx.alice, fx.bob);
   });
 
+  it('SONG-R67: a translation written offline of a part removed meanwhile is refused, so its writer hears of it', async () => {
+    await withPart();
+    await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första', replaces: '' });
+    await fx.alice.client.mutate('removeSongPart', { id: 'PA' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    expect([await translations(fx.bob), fx.bob.client.rejected.length]).toEqual([[], 1]);
+    await fx.expectConverged(fx.alice, fx.bob);
+  });
+
+  /** Bob pastes a text for PA and PB without a network, as the page does. */
+  async function bobPastes() {
+    await withPart();
+    await fx.alice.client.mutate('addSongPart', { id: 'PB', songId: 'S1', labelText: 'Chorus', content: 'Andra' });
+    await fx.syncAll(fx.alice, fx.bob);
+    const { paste, each } = pasteChanges('S1', 'uk', [
+      { partId: 'PA', content: 'Перший', sourceText: 'Första' },
+      { partId: 'PB', content: 'Другий', sourceText: 'Andra' },
+    ]);
+    await fx.bob.client.mutate('pasteTranslation', paste);
+    for (const one of each) await fx.bob.client.mutate('setPartTranslation', one);
+  }
+
+  it('SONG-R67: of a text pasted offline, only the paragraph of a part removed meanwhile is refused', async () => {
+    await bobPastes();
+    await fx.alice.client.mutate('removeSongPart', { id: 'PA' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    expect([await translations(fx.alice), fx.bob.client.rejected.length]).toEqual([[['PB:uk', 'Другий', 'Andra']], 1]);
+    await fx.expectConverged(fx.alice, fx.bob);
+  });
+
+  it('a text pasted is one version in the history, and nothing of it is refused while its parts are there', async () => {
+    await bobPastes();
+    const before = (await fx.server()).tables.song_versions.length;
+
+    await fx.syncAll(fx.bob);
+
+    expect([(await fx.server()).tables.song_versions.length - before, fx.bob.client.rejected.length]).toEqual([1, 0]);
+  });
+
+  it("SONG-R67: of two translations written at the same time, the one written over is in the song's history", async () => {
+    await withPart();
+    await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Alices', sourceText: 'Första', replaces: '' });
+    await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Bobs', sourceText: 'Första', replaces: '' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    const kept = (await fx.bob.client.dump()).song_versions.flatMap((v) => parseSongSnapshot(String(v.data)).translations?.map((t) => t.content) ?? []);
+    expect([(await translations(fx.alice)).map(([, content]) => content), kept]).toEqual([['Bobs'], ['Alices']]);
+  });
+
   it('two languages added offline by two admins are both in the list', async () => {
     await setRole(fx.h, 'dave', fx.org, 'admin');
     const dave = await device(fx.h, fx.org, 'dave', 'admin');
@@ -165,6 +219,21 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     await fx.syncAll(fx.alice, dave);
 
     expect((await fx.alice.client.dump()).org_settings).toEqual([{ id: 'translationLanguages', value: '["uk","am"]' }]);
+  });
+
+  it("the server refuses a member's change of the songs' languages, whatever their device lets them do", async () => {
+    await setRole(fx.h, 'dave', fx.org, 'admin');
+    const dave = await device(fx.h, fx.org, 'dave', 'admin');
+    fx.track(dave);
+    await dave.client.mutate('setSongLanguage', { lang: 'en' });
+    await dave.client.mutate('addTranslationLanguage', { lang: 'uk' });
+    await dave.client.mutate('removeTranslationLanguage', { lang: 'uk' });
+    await setRole(fx.h, 'dave', fx.org, 'user');
+
+    await dave.client.sync();
+
+    expect(dave.client.rejected.map((r) => r.error)).toEqual(['forbidden', 'forbidden', 'forbidden']);
+    expect((await serverDump(fx.h, fx.org, 'alice')).tables.org_settings).toEqual([]);
   });
 
   it("another organisation neither gets a song's translations nor writes on its parts", async () => {
@@ -179,9 +248,10 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     for (const [name, args] of [
       ['setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Eriks', sourceText: 'Första' }],
       ['confirmPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Eriks' }],
-      ['pasteTranslation', { songId: 'S1', lang: 'uk', parts: [{ partId: 'PA', content: 'Eriks', sourceText: 'Första' }] }],
     ] as const)
       await erik.client.mutate(name, args as never);
+    const pasted = erik.client.mutate('pasteTranslation', { songId: 'S1', lang: 'uk', parts: [{ partId: 'PA', content: 'Eriks', sourceText: 'Första' }] });
+    await expect(pasted).rejects.toMatchObject({ code: 'not-found' });
     await erik.client.sync();
 
     expect([await translations(erik), (await serverDump(fx.h, other, 'erik')).tables.song_part_translations, (await fx.server()).tables.song_part_translations.map((t) => t.content)]).toEqual([[], [], ['Перший']]);

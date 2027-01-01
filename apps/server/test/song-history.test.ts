@@ -305,6 +305,68 @@ describe("a song's translations in its history (SONG-R63)", () => {
     expect(parseSongSnapshot(o.versions().at(-1)!.data).translations?.map((t) => t.content)).toEqual(['Щойно написано', 'Другий']);
   });
 
+  describe('within half an hour of the newest version (SONG-R67)', () => {
+    /** The same, Alice's change of P1's translation right after a version. */
+    async function justWritten() {
+      const o = await translated();
+      await o.run('updateSong', { id: 'S', author: 'B' });
+      o.clock.now += MIN;
+      await o.run('setPartTranslation', { partId: 'P1', lang: 'uk', content: 'Від Аліси', sourceText: 'Första', replaces: 'Перший' });
+      o.clock.now += MIN;
+      const count = o.versions().length;
+      const newest = () => parseSongSnapshot(o.versions().at(-1)!.data).translations?.map((t) => t.content);
+      const kept = () => o.versions().length - count;
+      return { ...o, newest, kept };
+    }
+    const bobs = { partId: 'P1', lang: 'uk', content: 'Від Боба', sourceText: 'Första' };
+
+    it('are kept before one that its writer never saw is written over', async () => {
+      const o = await justWritten();
+
+      await o.run('setPartTranslation', { ...bobs, replaces: 'Перший' }, 'bob');
+
+      expect(o.newest()).toEqual(['Від Аліси', 'Другий']);
+    });
+
+    it('are kept before one that its writer never saw is removed', async () => {
+      const o = await justWritten();
+
+      await o.run('setPartTranslation', { ...bobs, content: '', replaces: 'Перший' }, 'bob');
+
+      expect(o.newest()).toEqual(['Від Аліси', 'Другий']);
+    });
+
+    it.each([
+      ['its writer saw the one there is', { ...bobs, replaces: 'Від Аліси' }],
+      ['the text is the one there is', { ...bobs, content: 'Від Аліси', replaces: 'Перший' }],
+      ['the part had none in that language', { ...bobs, lang: 'am', replaces: '' }],
+      ['an older app says nothing of what its writer saw', bobs],
+    ])('are in no version more when %s', async (_what, args) => {
+      const o = await justWritten();
+
+      await o.run('setPartTranslation', args, 'bob');
+
+      expect(o.kept()).toBe(0);
+    });
+
+    it('are kept before their part is removed', async () => {
+      const o = await justWritten();
+
+      await o.run('removeSongPart', { id: 'P1' });
+
+      expect(o.newest()).toEqual(['Від Аліси', 'Другий']);
+    });
+
+    it('are in no version more when a part without any is removed', async () => {
+      const o = await justWritten();
+      await o.run('addSongPart', { id: 'P3', songId: 'S', labelText: null, content: 'Ny' });
+
+      await o.run('removeSongPart', { id: 'P3' });
+
+      expect(o.kept()).toBe(0);
+    });
+  });
+
   it('are kept once per half hour however many translate the song, so what was before them stays in the history', async () => {
     const o = await translated();
     await o.run('updateSong', { id: 'S', author: 'B' });

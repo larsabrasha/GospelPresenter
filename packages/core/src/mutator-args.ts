@@ -69,7 +69,7 @@ interface AllMutatorArgs {
   addSongPart: { id: string; songId: string; labelText: string | null; content: string };
   importSongs: { songs: ImportedSongArgs[] };
   restoreSongVersion: { songId: string; versionId: string };
-  setPartTranslation: { partId: string; lang: string; content: string; sourceText: string };
+  setPartTranslation: { partId: string; lang: string; content: string; sourceText: string; replaces?: string };
   confirmPartTranslation: { partId: string; lang: string; content: string; sourceText: string };
   pasteTranslation: { songId: string; lang: string; parts: { partId: string; content: string; sourceText: string }[] };
   setSongLanguage: { lang: string };

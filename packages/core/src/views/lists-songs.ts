@@ -8,8 +8,10 @@ import { marks, type RunSql } from './sql.ts';
 import { ARRANGEMENT, columns, type Fields, LABEL, langOf, mapRow, PART, PRESENTATION, select, SONG, sortRows } from './lists-rows.ts';
 import { argsOf, idOf, strOrEmpty } from './serde.ts';
 import { themeOf } from './lists-settings.ts';
+import { languageSchema, SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING, translationLanguages } from '../translations.ts';
 
 const VERSION: Fields = [['id', 'str'], ['songId', 'str'], ['userId', 'str'], ['createdAt', 'num'], ['name', 'str'], ['data', 'str']];
+const TRANSLATION: Fields = [['songId', 'str'], ['partId', 'str'], ['lang', 'str'], ['content', 'str'], ['sourceText', 'str']];
 const MATERIAL: Fields = [['id', 'str'], ['songId', 'str'], ['kind', 'str'], ['title', 'str'], ['url', 'opt'], ['hash', 'opt'], ['contentType', 'opt'],
   ['size', 'optNum'], ['sort', 'num'], ['createdAt', 'num']];
 
@@ -103,6 +105,23 @@ export async function songHistoryView(args: unknown, sql: RunSql) {
     song: await song(sql, id),
     versions: await select(sql, VERSION, 'song_versions WHERE song_id = ? ORDER BY created_at DESC, id DESC', [id]),
     theme: await themeOf(sql, null),
+  };
+}
+
+/**
+ * `songTranslationsView` {songIds}: {original, languages, translations}: the language the songs are written in (Swedish
+ * until an Admin says), those they are translated to, in the order they were added and never the original, and the
+ * songs' translations in every language, chosen or not (SONG-R59, R64).
+ */
+export async function songTranslationsView(args: unknown, sql: RunSql) {
+  const ids = argsOf(args).songIds;
+  if (!Array.isArray(ids)) throw new MutationError('invalid-args', 'songIds');
+  const settings = new Map(await sql('SELECT id, value FROM org_settings WHERE id IN (?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING]) as [string, string][]);
+  const original = languageSchema.safeParse(settings.get(SONG_LANGUAGE_SETTING)).data ?? 'sv';
+  return {
+    original,
+    languages: translationLanguages(settings.get(TRANSLATION_LANGUAGES_SETTING)).filter((l) => l !== original),
+    translations: ids.length ? await select(sql, TRANSLATION, `song_part_translations WHERE song_id IN (${marks(ids.length)}) ORDER BY id`, ids) : [],
   };
 }
 

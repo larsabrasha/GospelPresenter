@@ -41,6 +41,17 @@ export function mainCss(theme: Theme, kind: 'song' | 'bible'): Css {
   return textStyleCss(slideStyle(theme, kind).main);
 }
 
+/** Whether a colour is nearer white than black, in any way CSS can write one: drawn, and read back. White where it cannot be. */
+export function isLight(color: string): boolean {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return true;
+  ctx.fillStyle = '#fff';
+  ctx.fillStyle = color; // one that is no colour leaves it white
+  ctx.fillRect(0, 0, 1, 1);
+  const [r = 255, g = 255, b = 255] = ctx.getImageData(0, 0, 1, 1).data;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 127;
+}
+
 export function creditsCss(theme: Theme, kind: 'song' | 'bible'): Css {
   return textStyleCss(slideStyle(theme, kind).credits);
 }

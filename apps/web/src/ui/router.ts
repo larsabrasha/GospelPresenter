@@ -32,6 +32,8 @@ export type Route =
   | { page: 'songArrangement'; id: string; arrangementId: string }
   /** A song's Noter och länkar, pushed in the same way (`/admin/songs/{id}/materials`). */
   | { page: 'songMaterials'; id: string }
+  /** Its translation to one language, pushed in the same way (`/admin/songs/{id}/translations/{lang}`, the language's code). */
+  | { page: 'songTranslation'; id: string; lang: string }
   | { page: 'presentations' }
   /**
    * A presentation in its editor, which is also where it is presented, as Presentation.razor: presenting
@@ -145,10 +147,11 @@ function decode(segment: string): string {
 }
 
 /** A song's page, or a page pushed in from it. */
-function songRoute(id: string, sub: string | undefined, arrangementId: string | undefined): Route {
+function songRoute(id: string, sub: string | undefined, which: string | undefined): Route {
   if (sub === 'history') return { page: 'songHistory', id };
   if (sub === 'materials') return { page: 'songMaterials', id };
-  if (sub === 'arrangements') return arrangementId ? { page: 'songArrangement', id, arrangementId } : { page: 'songArrangements', id };
+  if (sub === 'arrangements') return which ? { page: 'songArrangement', id, arrangementId: which } : { page: 'songArrangements', id };
+  if (sub === 'translations' && which) return { page: 'songTranslation', id, lang: which };
   return { page: 'song', id };
 }
 
@@ -228,7 +231,7 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
 const ADMIN_PAGES = new Set<Route['page']>(['songs', 'users', 'devices', 'bibles', 'images', 'audios', 'videos', 'customSlides', 'overlays', 'labels', 'rooms', 'calendars', 'ccliReport', 'themes', 'displays', 'about']);
 
 /** The pages pushed in from a song's page. */
-export const SONG_PAGES = ['songHistory', 'songArrangements', 'songArrangement', 'songMaterials'] as const satisfies Route['page'][];
+export const SONG_PAGES = ['songHistory', 'songArrangements', 'songArrangement', 'songMaterials', 'songTranslation'] as const satisfies Route['page'][];
 
 /** Inställningar's pages: those under `/admin/` and Mina inställningar, which open over the page the user was on. */
 const ADMIN_DIALOG_PAGES = new Set<Route['page']>([...ADMIN_PAGES, 'admin', 'orgs', 'org', 'reports', 'report', 'song', ...SONG_PAGES, 'user', 'overlay', 'customSlide', 'theme', 'bible', 'orgSettings', 'settings', 'account', 'calendarLinks', 'aiKeys', 'logins', 'storage', 'myReports', 'myReport', 'trash']);
@@ -283,6 +286,8 @@ function routePath(r: Route): string {
       return `/admin/songs/${encodeURIComponent(r.id)}/arrangements/${encodeURIComponent(r.arrangementId)}`;
     case 'songMaterials':
       return `/admin/songs/${encodeURIComponent(r.id)}/materials`;
+    case 'songTranslation':
+      return `/admin/songs/${encodeURIComponent(r.id)}/translations/${encodeURIComponent(r.lang)}`;
     case 'presentation': {
       const q = new URLSearchParams();
       if (r.remote) q.set('remote', 'true');
@@ -338,10 +343,6 @@ function routePath(r: Route): string {
       return r.error ? `/signin?error=${encodeURIComponent(r.error)}` : '/signin';
     case 'orgSettings':
       return '/admin/settings';
-    case 'rooms':
-      return '/admin/rooms';
-    case 'calendars':
-      return '/admin/calendars';
     case 'ccliReport':
       return '/admin/ccli-report';
     case 'orgs':

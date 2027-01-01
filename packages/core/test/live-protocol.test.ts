@@ -6,14 +6,18 @@ import {
   CANVAS_PAGE_MAX,
   canvasOfPublicSlide,
   CUSTOM_LIMITS,
+  fitTranslations,
   LIVE_MESSAGE_MAX,
   OVERLAY_LIMITS,
   liveClientMessageSchema,
   PUBLIC_SLIDE_LIMITS,
+  PUBLIC_TRANSLATIONS_MAX,
+  publicSlideSchema,
   toCanvas,
   toPublicSlide,
   type LiveOwnState,
   type CustomPage,
+  type PublicSlide,
 } from '@gp/core';
 
 /** A page of `n` texts, each `text`, over a picture. */
@@ -45,6 +49,7 @@ describe('live reports', () => {
         credits: worst.repeat(PUBLIC_SLIDE_LIMITS.credits),
         themeId: id,
         overlay: worst.repeat(OVERLAY_LIMITS.content),
+        translations: [{ lang: 'uk', text: worst.repeat(Math.floor((PUBLIC_TRANSLATIONS_MAX - 30) / 6)) }],
       },
       canvas: {
         slide: {
@@ -65,7 +70,7 @@ describe('live reports', () => {
       digits: Array.from({ length: 8 }, () => '123456'),
     };
     const message = { type: 'own', state };
-    expect(liveClientMessageSchema.safeParse(message).success).toBe(true);
+    expect(liveClientMessageSchema.safeParse(message).data).toMatchObject({ state: { slide: { translations: [{ lang: 'uk' }] } } });
     expect(JSON.stringify(message).length).toBeLessThanOrEqual(LIVE_MESSAGE_MAX);
   });
 
@@ -134,5 +139,49 @@ describe('live reports', () => {
 
   it('draws a report of an unknown theme with no definition in the dark theme', () => {
     expect(themeOfReport({ themeId: 'gone' }).id).toBe('classic');
+  });
+});
+
+describe("a slide's translations (LIVE-R81)", () => {
+  const slide: PublicSlide = { kind: 'song', text: 'Lyktorna tänds', verses: null, image: null, credits: null, themeId: 'dark', overlay: null };
+  const long = (lang: string, n: number) => ({ lang, text: 'я'.repeat(n) });
+
+  it('come through in a language this version does not know too', () => {
+    const translations = [{ lang: 'xx', text: 'Lanterns' }];
+
+    expect(publicSlideSchema.parse({ ...slide, translations }).translations).toEqual(translations);
+  });
+
+  it.each([
+    ['no list', 'Ліхтарі'],
+    ['null', null],
+    ['a text missing', [{ lang: 'uk' }]],
+    ['an empty text', [{ lang: 'uk', text: '' }]],
+    ['a text over the most a slide holds', [long('uk', PUBLIC_SLIDE_LIMITS.text + 1)]],
+    ['more together than there is room for', [long('uk', 5000), long('am', 5000), long('en', 5000)]],
+    ['one bad among good', [{ lang: 'uk', text: 'Ліхтарі' }, 7]],
+  ])('are left out when they are wrong, %s, and the slide is as without them', (_what, translations) => {
+    expect(publicSlideSchema.parse({ ...slide, translations })).toEqual(slide);
+  });
+
+  it('are sent whole, the last in the list left out first where there is no room', () => {
+    const list = [long('uk', 5000), long('am', 5000), long('en', 5000), { lang: 'de', text: 'Laternen' }];
+
+    expect(fitTranslations(list)).toEqual(list.slice(0, 2));
+  });
+
+  it('are all sent where they have room', () => {
+    const list = ['uk', 'am', 'en', 'de', 'fr'].map((lang) => long(lang, 300));
+
+    expect(fitTranslations(list)).toEqual(list);
+  });
+
+  it('are in no canvas, which the projector and the screens draw', () => {
+    const shown = { kind: 'song' as const, text: 'Lyktorna tänds', verses: null, image: null, credits: null };
+
+    const canvas = toCanvas({ ...shown, translations: [{ lang: 'uk', text: 'Ліхтарі' }] } as typeof shown, CLASSIC, null);
+    const fromPublic = canvasOfPublicSlide({ ...slide, translations: [{ lang: 'uk', text: 'Ліхтарі' }] });
+
+    expect([canvas, fromPublic]).toEqual([toCanvas(shown, CLASSIC, null), canvasOfPublicSlide(slide)]);
   });
 });

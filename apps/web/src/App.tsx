@@ -48,6 +48,7 @@ import { SongArrangement } from './pages/SongArrangement.tsx';
 import { SongArrangements } from './pages/SongArrangements.tsx';
 import { SongHistory } from './pages/SongHistory.tsx';
 import { SongMaterials } from './pages/song-materials/SongMaterials.tsx';
+import { SongTranslation } from './pages/song-translations/SongTranslation.tsx';
 import { ThemeEditor } from './pages/theme-editor/ThemeEditor.tsx';
 import { Themes } from './pages/Themes.tsx';
 import { Songs } from './pages/Songs.tsx';
@@ -183,6 +184,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       {route.page === 'songArrangements' && <SongArrangements key={route.id} id={route.id} />}
       {route.page === 'songArrangement' && <SongArrangement key={route.arrangementId} id={route.id} arrangementId={route.arrangementId} />}
       {route.page === 'songMaterials' && <SongMaterials key={route.id} id={route.id} />}
+      {route.page === 'songTranslation' && <SongTranslation key={`${route.id}:${route.lang}`} id={route.id} lang={route.lang} />}
       {route.page === 'themes' && <Themes role={me.role} />}
       {route.page === 'theme' && (can(me.role, 'ManageThemes') ? <ThemeEditor key={route.id} id={route.id} /> : <Refused text={t('themes.forbidden')} />)}
       {/* One page for both (Lars, 2026-11-04); /admin/public-outputs, the page of before, opens it too (router.ts). */}
@@ -328,6 +330,8 @@ function settingsTitle(route: Route, detail = false): string {
       return t('song.arrangement');
     case 'songMaterials':
       return t('material.title');
+    case 'songTranslation':
+      return t('translation.title');
     case 'user':
       return t('users.title');
     case 'overlay':
@@ -378,7 +382,7 @@ function settingsBack(route: Route): { href: string; label: string } | undefined
   const up: Route =
     route.page === 'song' ? { page: 'songs' }
     : route.page === 'songArrangement' ? { page: 'songArrangements', id: route.id }
-    : route.page === 'songHistory' || route.page === 'songArrangements' || route.page === 'songMaterials' ? { page: 'song', id: route.id }
+    : route.page === 'songHistory' || route.page === 'songArrangements' || route.page === 'songMaterials' || route.page === 'songTranslation' ? { page: 'song', id: route.id }
     : route.page === 'user' ? { page: 'users' }
     : route.page === 'overlay' ? { page: 'overlays' }
     : route.page === 'customSlide' ? { page: 'customSlides' }
