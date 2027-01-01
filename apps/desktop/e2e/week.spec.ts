@@ -98,6 +98,8 @@ test("the mouse resting on an event in Vecka shows a card with its day, times an
     await page.mouse.move(5, 5);
     await fika.hover();
     await expect(card).toContainText('Fika', { timeout: 1500 });
+    await page.waitForTimeout(500); // the card stays while the mouse rests
+    expect(await card.count()).toBe(1);
   }).toPass({ timeout: 15_000 });
 
   // Assert
