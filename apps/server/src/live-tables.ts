@@ -73,14 +73,25 @@ export interface SessionRow {
   take_at: number | null;
 }
 
+/** A session by its id; undefined where it has ended. */
+export const sessionRow = (store: LiveStore, id: string) => store.query('SELECT * FROM live_sessions WHERE id = ?', [id])[0] as SessionRow | undefined;
+
+/** The session an output shows; undefined where it shows none. */
+export const boundRow = (store: LiveStore, displayId: string) =>
+  store.query('SELECT s.* FROM live_bindings b JOIN live_sessions s ON s.id = b.session_id WHERE b.display_id = ?', [displayId])[0] as SessionRow | undefined;
+
 /** The public slide a session shows (LIVE-R32); null without a session, or black. */
 export function slideOf(row: SessionRow | undefined): PublicSlide | null {
   return row?.slide ? (JSON.parse(row.slide) as PublicSlide) : null;
 }
 
-/** What a public output's page is sent of it: the slide with its pointer's `rev`, or that it waits (LIVE-R14). */
+/**
+ * What a public output's page is sent of it: the slide with its pointer's `rev`, or that it waits (LIVE-R14). A Bible
+ * slide's translations are the server's to add (live-bible.ts), so any that were reported are left out.
+ */
 export function slideEvent(row: SessionRow | undefined): WatchEvent {
   const slide = slideOf(row);
+  if (slide?.kind === 'bible') delete slide.translations;
   return slide ? { type: 'slide', slide, rev: (JSON.parse(row!.pointer) as LiveOwnState['pointer']).rev } : { type: 'idle' };
 }
 

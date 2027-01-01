@@ -33,6 +33,16 @@ describe('package boundaries', () => {
     expect(outside.map((r) => `${r.at} ${r.spec}`)).toEqual([]);
   });
 
+  it('keeps the tables of the verses’ numbers out of the devices’ code: only the server loads them', () => {
+    // core's bible-match.ts and versification/, some 28 kB (docs/bibles-and-themes.md, "Verses that are numbered differently").
+    const inside = (path: string) => path === 'packages/core/src/bible-match.ts' || path.startsWith('packages/core/src/versification/');
+    const loads = Object.keys(MAY_USE)
+      .flatMap(imports)
+      .filter(({ file, spec }) => !inside(file) && (spec === '@gp/core/bible-match' || (spec.startsWith('.') && inside(posix.join(posix.dirname(file), spec)))));
+
+    expect(loads.map((r) => `${r.file} ${r.spec}`)).toEqual(['apps/server/src/live-bible.ts @gp/core/bible-match']);
+  });
+
   it('keeps Node out of the code that runs in a browser', () => {
     // sync's SQLite for Node: node:sqlite for the Electron main process, and wa-sqlite in memory for the tests.
     // core's node/scenarios.ts: the tests' organisation in node:sqlite (docs/view-models.md), imported only by tests.

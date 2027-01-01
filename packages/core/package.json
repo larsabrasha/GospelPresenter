@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./mutators": "./src/mutators/index.ts",
     "./core": "./src/core.ts",
+    "./bible-match": "./src/bible-match.ts",
     "./scenarios": "./src/node/scenarios.ts",
     "./scenarios/*": "./scenarios/*"
   },
