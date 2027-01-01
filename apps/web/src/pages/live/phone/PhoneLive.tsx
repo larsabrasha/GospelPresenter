@@ -276,7 +276,11 @@ export function PhoneLive({
             ...texts.menu,
             onEditImages: (item) => setOpen({ images: item }),
             onAddAfter: (item) => setAdding({ chosenId: item.id }),
-            onTick: (item) => setEditing(item.id),
+            // The list after Klar goes to what is shown, not to what was added before Markera (issue 138).
+            onTick: (item) => {
+              setToAdded(null);
+              setEditing(item.id);
+            },
             onRemove: (item) => void remove(item),
           }}
           onClose={() => setOpen(null)}

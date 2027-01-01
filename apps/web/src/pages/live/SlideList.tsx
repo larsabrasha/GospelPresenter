@@ -111,11 +111,12 @@ export function SlideList({
   // A phone's overview (Lars, 2026-11-26): items closed to a row each, the shown one and those opened open.
   const overview = !wide && only === undefined;
   const shownKey = `${pointer.itemId}/${pointer.partIndex}`;
-  const fold = useItemOverview({ overview, shownId: onShow ? pointer.itemId : null, toItem });
-  useKeepInPlace(box, fold.hold ? fold.opened : null, whole);
+  const fold = useItemOverview({ overview, items, shownId: onShow ? pointer.itemId : null, toItem });
+  useKeepInPlace(box, fold.hold ? fold.opened : null, overview ? items.map((i) => i.id).join() : null, whole);
   // It scrolls into view as a slide shown does, the one shown while presenting, unless one is outlined to show next;
   // not while the user looks at another item on a phone (`hold`).
-  const markTapped = useFollowShown(box, !picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, wide ? 16 : 56, toItem, fold.hold, whole);
+  const there = items.some((i) => i.id === toItem?.id);
+  const markTapped = useFollowShown(box, !picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, wide ? 16 : 56, toItem, there, fold.hold, whole);
   // One item on a computer: the one selected, or the first when none is (or it is gone).
   const at = only === undefined ? -1 : Math.max(0, items.findIndex((i) => i.id === only));
   const listed = only === undefined ? items : items.slice(at, at + 1);
