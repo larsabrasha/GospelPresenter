@@ -25,7 +25,7 @@ SYNC_ADAPTERS=node pnpm --filter @gp/server test        # server tests on one ad
 pnpm test:properties                   # the fuzz tests (4000 runs each) and sync properties (500), uncached; only when Lars asks (docs/robustness-testing.md)
 pnpm test:mutation                     # Stryker on the core's mutators, about an hour; only when Lars asks (the same doc)
 GP_E2E_WORKERS=1 pnpm e2e              # e2e workers (default: half the CPU cores); GP_E2E_VISIBLE=1 shows windows
-GP_E2E_BLOCK=1 GP_E2E_WORKERS=2 pnpm e2e   # beside another worktree's e2e: a block of ports (0-3) of its own, at most 6 workers; without it, block 0's ports and on
+GP_E2E_BLOCK=1 GP_E2E_WORKERS=2 pnpm e2e   # beside another worktree's e2e: a block of ports (0-3) for each, at most 6 workers in it (without: from block 0 on); about 8 workers in all on Lars's Mac
 pnpm --filter @gp/desktop start        # the desktop host on 127.0.0.1:47800 (Google client: docs/sign-in-and-pairing.md)
 GP_LAN=1 GP_TLS=self-signed pnpm --filter @gp/desktop start   # on the LAN, over https (docs/lan-https-and-addresses.md)
 GP_DEV_PAIR=1 GP_LAN=1 GP_TLS=self-signed pnpm --filter @gp/desktop start   # the same, devices in without a code (development only)
