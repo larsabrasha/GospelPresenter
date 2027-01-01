@@ -1,5 +1,5 @@
-// The libraries' Importera, the blue +, without a mouse (issue 77, PLAT-R27): Tab reaches it, ↵, Space and N open the
-// system's file picker, and it is a button named Importera to a screen reader.
+// The libraries' Importera, the blue +, without a mouse (issue 77, PLAT-R27): Tab reaches it, ↵, Space, N and the
+// menu bar's Ny open the system's file picker, and it is a button named Importera to a screen reader.
 import { expect, test, type Page } from '@playwright/test';
 import { sampleDblZip } from '../../../packages/core/test/node/bible-fixtures.ts';
 import { launch, type Desktop } from './apps.ts';
@@ -48,6 +48,21 @@ test('the + of Bilder is reached by Tab, and Enter, Space and N each open the fi
   await expect(page.locator('[data-library-item]')).toHaveCount(2);
   // The focus is where it was, to go on from.
   await expect(plus(page)).toBeFocused();
+});
+
+test('Ny in the menu bar opens the file picker, also long after the last click in the page', async () => {
+  const page = await ready();
+  await openAdmin(page, 'Bilder');
+  await expect(page.getByRole('button', { name: 'Importera bilder' })).toBeVisible();
+  // Chromium lets a page open a file picker for some seconds after a click.
+  await page.waitForFunction(() => !navigator.userActivation.isActive);
+
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser', { timeout: 5_000 }),
+    host!.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.find((i) => i.label === 'Arkiv')!.submenu!.items[0]!.click()),
+  ]);
+
+  expect(picker.isMultiple()).toBe(true);
 });
 
 test('N opens the file picker in Biblar, Ljud and Videor too, and in one with nothing in it yet', async () => {
