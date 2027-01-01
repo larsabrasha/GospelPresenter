@@ -1,4 +1,4 @@
-import { SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, type WatchEvent, type WatchLanguages } from '@gp/core';
+import { SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, WATCH_BIBLES_SETTING, watchBibles, type WatchEvent, type WatchLanguages } from '@gp/core';
 import type { LiveStore } from './live-tables.ts';
 import type { OutputViewers } from './live-viewers.ts';
 
@@ -18,7 +18,25 @@ export function metaEvent(store: LiveStore, names: { orgName: string; outputName
 function offered(store: LiveStore): { languages?: WatchLanguages } {
   const rows = store.query('SELECT id, value FROM org_settings WHERE id IN (?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING]);
   const languages = songLanguages(rows.map((r) => [r.id, r.value]));
-  return languages.translated.length ? { languages } : {};
+  if (!languages.translated.length) return {};
+  const bibles = withBible(store, [languages.original, ...languages.translated]);
+  return { languages: { ...languages, ...(bibles.length ? { bibles } : {}) } };
+}
+
+/**
+ * Those of `languages` whose chosen Bible the organisation has (LIVE-R84). Only how long a page waits hangs on it, so what
+ * cannot be read is none, and the page opens all the same; the look-up that fails too says so in the log (live-bible.ts).
+ */
+function withBible(store: LiveStore, languages: string[]): string[] {
+  try {
+    const [row] = store.query('SELECT value FROM org_settings WHERE id = ?', [WATCH_BIBLES_SETTING]) as { value: string }[];
+    const chosen = watchBibles(row?.value);
+    if (!chosen.size) return [];
+    const there = new Set((store.query('SELECT id FROM bibles') as { id: string }[]).map((b) => b.id));
+    return languages.filter((lang) => there.has(chosen.get(lang) ?? ''));
+  } catch {
+    return [];
+  }
 }
 
 /**

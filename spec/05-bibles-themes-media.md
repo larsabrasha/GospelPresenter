@@ -414,6 +414,8 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   differently (Psalm 51:3 is 51:1 in English, 50:3 in Russian), so a verse's number is translated by the traditions' tables, never taken as it is;
   where they do not say, say different things, or the verses' lengths speak against them, there is no answer. Nor is there for a few verses known to be
   divided or ordered otherwise in Bibles that number alike (John 10:11–12 and 11:34–37 among them; the list is in `versification/corrections.ts`).
+  The guest sees them in Följ med with that Bible's own numbers, drawn as an item's are, signed with the place and its abbreviation ("Psalms 51:1 · WEB");
+  without an answer, the item's own text and place.
 
 ### Themes
 - **THEME-R1** Resolution for a presentation: its `ThemeId` if set → else org `DefaultThemeId` → else
