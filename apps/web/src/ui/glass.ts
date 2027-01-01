@@ -1,6 +1,6 @@
 // How the 2.0 layout's buttons stand off the page (docs/layout-2-0.md, Lars, 2026-11-02): a shadow only in a bar or a
 // toolbar, and on the floating +, never in the content. Lifted (a soft shadow) for a bar's buttons, on a computer and a
-// phone alike, and the live picture's; in the content every button is flat: filled for the one that matters, tinted
+// phone alike, and for Släck by the live picture; in the content every button is flat: filled for the one that matters, tinted
 // for a quiet one in a colour, grey for the rest.
 
 /**
@@ -28,6 +28,8 @@ export const ROUND_CLOSE = `size-9 touch:size-11 shrink-0 rounded-full flex item
  */
 export const SKY_TINT = 'text-sky-600 dark:text-sky-300 bg-sky-500/12 dark:bg-sky-400/15 hover:bg-sky-500/18 dark:hover:bg-sky-400/22';
 export const RED_TINT = 'text-red-600 dark:text-red-300 bg-red-500/10 dark:bg-red-400/15 hover:bg-red-500/16 dark:hover:bg-red-400/22';
+/** The same in grey, for a button straight on the page (`bg-raised` is the page's own colour in light); its words' colour is the caller's. */
+export const GREY_TINT = 'bg-stone-500/12 dark:bg-white/5 hover:bg-stone-500/20 dark:hover:bg-white/10';
 
 /**
  * A round ✓ in the app's colour that ends a mode (choosing, ticking, editing), as iOS 26 has it in place of the word
