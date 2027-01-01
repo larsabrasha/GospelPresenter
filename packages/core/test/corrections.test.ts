@@ -1,7 +1,7 @@
 // The places where Bibles number otherwise than SIL's tables say (versification/corrections.ts), each with the verses it was
 // found by. They are short extracts of Bibles in the public domain: the Swedish of 1917, the World English Bible, Luther
-// 1912, the Russian Synodal, Kulish (Ukrainian, 1871), the Douay-Rheims, the Vulgate, Wycliffe's and Segond 1910,
-// or free to use: Schlachter 1951, the néo-Crampon libre and a Latin one. The verses around them are made up.
+// 1912, the Russian Synodal, Kulish (Ukrainian, 1871), the Douay-Rheims, the Vulgate, Wycliffe's, Brenton's Septuagint
+// and Segond 1910, or free to use: Schlachter 1951, the néo-Crampon libre and a Latin one. The verses around them are made up.
 import { describe, expect, it } from 'vitest';
 import type { BibleBookText } from '@gp/core';
 import { guestSlides, passageOf } from '../src/bible-match.ts';
@@ -61,6 +61,15 @@ describe('the end of 2 Corinthians, where the greeting is one verse or two', () 
     const other = book('en2', '2CO', { 12: 21, 13: 14 }, ENGLISH_2CO);
 
     expect(['13:12', '13:13', '13:14'].map((p) => ask(en, other, p))).toEqual([['13:12'], ['13:13'], ['13:14']]);
+  });
+});
+
+describe('the end of Acts 19, which is one verse or two', () => {
+  it('is verse for verse between two Bibles that both have it in two', () => {
+    const en = book('en', 'ACT', { 18: 28, 19: 41, 20: 38 }, { '19:40': 'For indeed we are in danger of being accused concerning today’s riot, there being no cause.', '19:41': 'When he had thus spoken, he dismissed the assembly.' });
+    const de = book('de', 'ACT', { 18: 28, 19: 41, 20: 38 }, { '19:40': 'Denn wir stehen in der Gefahr, daß wir um diese heutige Empörung verklagt möchten werden.', '19:41': 'Und da er solches gesagt, ließ er die Gemeinde gehen.' });
+
+    expect(['19:39', '19:40', '19:41'].map((p) => ask(en, de, p))).toEqual([['19:39'], ['19:40'], ['19:41']]);
   });
 });
 
@@ -232,6 +241,7 @@ describe('a Bible known to divide or order verses in its own way', () => {
     ['the Douay-Rheims', 'MAT', 5, 4, 'Blessed are the meek: for they shall possess the land.'],
     ['its Old Testament alone', 'HOS', 6, 2, 'For he hath taken us, and he will heal us: he will strike, and he will cure us.'],
     ['the Vulgate', 'MAT', 5, 4, 'Beati mites: quoniam ipsi possidebunt terram.'],
+    ['its Old Testament alone', 'HOS', 6, 2, 'quia ipse cepit, et sanabit nos; percutiet, et curabit nos.'],
     ['the néo-Crampon', 'MAT', 5, 4, 'Heureux ceux qui sont doux, car ils posséderont la terre !'],
     ['its Old Testament alone', 'HOS', 6, 2, 'car c’est lui qui a déchiré, il nous guérira ; il frappe mais il bandera nos plaies.'],
     ['Wycliffe’s', 'MAT', 5, 4, 'Blessed be mild men, for they shall wield the earth.'],
@@ -239,14 +249,42 @@ describe('a Bible known to divide or order verses in its own way', () => {
     ['its Old Testament alone', 'EXO', 21, 16, 'He that cursith his fadir, ether modir, die bi deeth.'],
     ['Schlachter’s of 1951', 'GEN', 27, 6, 'Während nun Esau aufs Feld ging, ein Wildbret zu jagen, daß er es heimbrächte,'],
     ['its New Testament alone', '1JN', 5, 7, 'Und der Geist ist es, der bezeugt, weil der Geist die Wahrheit ist.'],
+    ['an English Septuagint', 'EXO', 37, 1, 'And they made ten curtains for the tabernacle;'],
   ])('is the original in every verse, both for who reads it and where a slide is from it: %s', (_what, code, c, v, text) => {
     expect(ruthIn(withVerse(code, c, v, text))).toEqual([null, null]);
+  });
+
+  // The words of 5:5 in Bibles with the usual order, in the place they would have in one with the Vulgate's.
+  it.each([
+    ['English', 'Blessed are the meek'],
+    ['English of 1599', 'Blessed are the meeke'],
+    ['English', 'Blessed be mild men'],
+    ['English', 'Blessed are the gentle'],
+    ['Latin', 'Beati mites'],
+    ['French', 'Heureux ceux qui sont doux'],
+    ['French', 'Heureux les débonnaires'],
+    ['German', 'Selig sind die Sanftmütigen'],
+    ['older German', 'Selig sind die Sanftmüthigen'],
+    ['French, its é written as two characters', 'Heureux les débonnaires'.normalize('NFD')],
+    ['Spanish and Portuguese', 'Bienaventurados los mansos'],
+    ['Spanish and Portuguese', 'Benditos sean los humildes'],
+    ['Italian', 'Beati i mansueti'],
+    ['Italian', 'Beati i miti'],
+    ['Polish', 'Błogosławieni cisi'],
+    ['Dutch', 'Zalig zijn de zachtmoedigen'],
+  ])('is known by the meek in Matthew 5:4 in %s: %s', (_language, text) => {
+    expect(ruthIn(withVerse('MAT', 5, 4, text))).toEqual([null, null]);
+  });
+
+  it('is not known by a word that only ends as one of those does, after a letter English has not', () => {
+    expect(ruthIn(withVerse('MAT', 5, 4, 'Błogosławieni smutni, a nie ścisi'))).toEqual([found, found]);
   });
 
   it.each<[string, number, number, string]>([
     ['MAT', 5, 4, 'Blessed are those who mourn, for they shall be comforted.'],
     ['MAT', 5, 4, 'Beati, qui lugent, quia iidem consolationem accipient.'],
     ['HOS', 6, 2, 'After two days he will revive us. On the third day he will raise us up, and we will live before him.'],
+    ['EXO', 37, 1, 'Bezalel made the ark of acacia wood. Its length was two and a half cubits, and its width a cubit and a half, and a cubit and a half its height.'],
     ['EXO', 21, 16, '“Anyone who kidnaps someone and sells him, or if he is found in his hand, he shall surely be put to death.'],
     ['GEN', 27, 6, 'Da sprach Rebekka zu Jakob, ihrem Sohn: Siehe, ich habe gehört deinen Vater reden mit Esau, deinem Bruder, und sagen:'],
     ['1JN', 5, 7, 'Denn drei sind, die da zeugen: der Geist und das Wasser und das Blut;'],

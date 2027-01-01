@@ -60,7 +60,7 @@ export class BibleText {
 
   /** Whether it is one that divides or orders verses in its own way (`GOES_ITS_OWN_WAY`), told by its words alone. */
   goesItsOwnWay(): boolean {
-    return (this.ownWay ??= GOES_ITS_OWN_WAY.some(({ b, c, v, says }) => says.test(this.glimpse(b, c, v))));
+    return (this.ownWay ??= GOES_ITS_OWN_WAY.some(({ b, c, v, says }) => says.test(this.glimpse(b, c, v).normalize('NFC'))));
   }
 
   /** A verse's text as its book's JSON has it, cut out without reading the book; '' where it is not there. */

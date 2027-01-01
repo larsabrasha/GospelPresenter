@@ -415,7 +415,7 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   where they do not say, say different things, or the verses' lengths speak against them, there is no answer. Nor is there for a few verses known to be
   divided or ordered otherwise in Bibles that number alike, unless the lengths show that both Bibles have them as most do (John 10:11–12 and 11:34–37 among
   them; the lists are in `versification/corrections.ts`). And there is none at all to or from a Bible whose own words show that it orders or divides verses in
-  its own way: Schlachter 1951, the Douay-Rheims, the Vulgate, the néo-Crampon and Wycliffe's, whatever the import is called.
+  its own way: Schlachter 1951, the Douay-Rheims, the Vulgate, the néo-Crampon, Wycliffe's and the English Septuagints, whatever the import is called.
 
 ### Themes
 - **THEME-R1** Resolution for a presentation: its `ThemeId` if set → else org `DefaultThemeId` → else

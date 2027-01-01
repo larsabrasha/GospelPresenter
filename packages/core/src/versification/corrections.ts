@@ -13,10 +13,10 @@ export const ADDED: Partial<Record<keyof typeof VERSIFICATIONS, string>> = {
 
 /**
  * Verses that are one in `org`, which a Bible's number goes by on its way to another's: two Bibles that both have them in two
- * keep each its number, where the way by `org` would give both for either. (It still does for Acts 19:40 and Song of Songs
- * 6:12, where what is shown is right, and the verse beside it too.)
+ * keep each its number, where the way by `org` would give both for either. (It still does at Song of Songs 6:12 and 7:1, where
+ * what is shown is right, and the verse beside it comes too.)
  */
-export const ONE_IN_ORG: ReadonlySet<string> = new Set(['2CO 13:12', '2CO 13:13']);
+export const ONE_IN_ORG: ReadonlySet<string> = new Set(['2CO 13:12', '2CO 13:13', 'ACT 19:40', 'ACT 19:41']);
 
 /**
  * Verses a tradition has in another order, though not every Bible with its chapters does: the original in one that may follow
@@ -52,22 +52,46 @@ export const TOLD_BY_LENGTH: readonly { b: string; c: number; verses: readonly n
   { b: 'JHN', c: 11, verses: [34, 35, 36, 37], long: 36, short: 35, least: 1.3 },
 ];
 
+/** Any of these words, whole. Not by `\b` and `\w`, which know the letters of English alone: `ü` is none of theirs. */
+const anyOf = (...words: string[]) => new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\p{L})`, 'iu');
+
 /**
  * What a Bible is known by that divides or orders verses in its own way in more places than can be listed, with nothing in
  * its numbers or lengths to show it: the words it has in one of those very places. So it is known whatever its file is
  * called and however it is revised elsewhere, and so is another one with the same fault. One is enough, and then the whole
- * Bible is the original. Each Bible has one in either Testament, for a file with that one alone.
+ * Bible is the original. Each Bible has one in either Testament, for a file with that one alone; a Septuagint has only the Old.
  */
 export const GOES_ITS_OWN_WAY: readonly { b: string; c: number; v: number; says: RegExp }[] = [
   // The meek, where others have those who mourn: the Vulgate, and those that follow it, as the Douay-Rheims, the néo-Crampon
   // and Wycliffe's do. By the word for them in the languages that have Bibles made from it, or may.
-  { b: 'MAT', c: 5, v: 4, says: /\b(?:meeke?|m[iy]lde?|gentle|mites|doux|débonnaires|sanftm\w+|mansos|humildes|miti|mansueti|cisi|zachtmoedigen)\b/iu },
+  {
+    b: 'MAT',
+    c: 5,
+    v: 4,
+    says: anyOf(
+      'meeke?', // English
+      'm[iy]lde?',
+      'gentle',
+      'mites', // Latin
+      'doux', // French
+      'débonnaires',
+      'sanftm\\p{L}+', // German
+      'mansos', // Spanish, Portuguese
+      'humildes',
+      'mansueti', // Italian
+      'miti',
+      'cisi', // Polish
+      'zachtmoedigen', // Dutch
+    ),
+  },
   // "He will strike, and he will cure us", where others have the third day: the Douay-Rheims, the Vulgate, the néo-Crampon.
-  { b: 'HOS', c: 6, v: 2, says: /\b(?:he will strike|percutiet|il frappe)\b/iu },
+  { b: 'HOS', c: 6, v: 2, says: anyOf('he will strike', 'percutiet', 'il frappe') },
   // Who curses his father, where others have who steals a man: Wycliffe's, in new spelling and old.
-  { b: 'EXO', c: 21, v: 16, says: /\bcurs[ei]th\b/iu },
+  { b: 'EXO', c: 21, v: 16, says: anyOf('curs[ei]th') },
+  // The curtains of the tabernacle, where others have the ark: English Bibles made from the Septuagint, as Brenton's.
+  { b: 'EXO', c: 37, v: 1, says: anyOf('curtains?') },
   // Esau goes out to the field, where others have Rebekah speak: Schlachter 1951.
-  { b: 'GEN', c: 27, v: 6, says: /\bEsau\b.*\bFeld\b/u },
+  { b: 'GEN', c: 27, v: 6, says: anyOf('Esau.*Feld') },
   // "The Spirit is the truth", which other German Bibles have in 6: Schlachter 1951.
-  { b: '1JN', c: 5, v: 7, says: /\bGeist\b.*\bWahrheit\b/u },
+  { b: '1JN', c: 5, v: 7, says: anyOf('Geist.*Wahrheit') },
 ];

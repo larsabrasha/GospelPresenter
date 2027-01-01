@@ -98,17 +98,20 @@ to the same verse. Not answered besides: a number the next one does not follow (
 
 What SIL's tables lack is in `versification/corrections.ts`, apart from them:
 
-- A link: 2 Corinthians 13:12–14 in English Bibles (the greeting is two verses there; without it the blessing became "All the saints greet you").
+- A link: 2 Corinthians 13:12–14 in English Bibles (the greeting is two verses there; without it the blessing became "All the saints greet you"). Between two
+  Bibles that both have it in two, each verse keeps its number; so do Acts 19:40 and 41.
 - Verses that Bibles which number alike divide or order each in its own way, with nothing to tell which: the original in every Bible. Numbers 20:29,
   Matthew 23:13–14, Philippians 1:16–17; and Matthew 5:4–5 in a Bible whose chapters may be the Vulgate's, which has the meek before those who mourn.
 - The same, where the Bible's own lengths tell: John 10:11–12 (Luther 1912 has the good shepherd in 12), John 11:34–37 (the Swedish of 1917 has "Jesus
   wept" in 34), Judges 20:22–23 and Esther 1:7. Shown when both Bibles have them as most do. In 65 Bibles the two kinds were far apart everywhere (the
   numbers are in the file), and between them it is the original.
 - **Bibles that go their own way**, in more places than can be listed: the original in every verse, for who reads one and for a slide from one. Schlachter
-  1951 (Genesis 27:6, Numbers 31:33–35, Joshua 15:32–38 …), the Douay-Rheims and the Vulgate it is made from (Hosea 6:2, Acts 9:6 …), the néo-Crampon and
-  Wycliffe's. Nothing in their numbers or lengths shows it, but their words do: each is known by a verse that stands where others have another one
-  (Matthew 5:4 about the meek, in nine languages; Hosea 6:2, Exodus 21:16, Genesis 27:6, 1 John 5:7). So the file's name, the abbreviation and a new
-  import do not matter, and another Bible with the same fault is stopped too. Of the 65, it stops those four, two more Wycliffe's and the Vulgate.
+  1951 (Genesis 27:6, Numbers 31:33–35, Joshua 15:32–38 …), the Douay-Rheims and the Vulgate it is made from (Hosea 6:2, Acts 9:6 …), the néo-Crampon,
+  Wycliffe's, and English Bibles made from the Septuagint, as Brenton's (Exodus 37:1, Numbers 26:34–37, Malachi 4:4 …). Nothing in their numbers or lengths
+  shows it, but their words do: each is known by a verse that stands where others have another one (Matthew 5:4 about the meek, in nine languages; Hosea
+  6:2, Exodus 21:16 and 37:1, Genesis 27:6, 1 John 5:7). So the file's name, the abbreviation and a new import do not matter, and another Bible with the
+  same fault is stopped too. Of 104 Bibles it stops eleven: Schlachter, the Douay-Rheims, the Vulgate, the néo-Crampon, three Wycliffe's, three
+  Septuagints, and the Dutch Petrus Canisius of 1939, where only Matthew 5:4–5 is known to be wrong: all of it is the original all the same, to be safe.
   **It does not see** a Bible with faults of other kinds, one with the meek first in a language whose word for them is not in the file (unless its chapters
   are the Vulgate's: then those two verses are the original), an edition with other words in those very verses, or a file without the books they are in.
 
@@ -129,7 +132,8 @@ wrong exist: a Spanish one of the eleven has chapters with numbers of its own.
 Tried besides against a key of its own, STEPBible's TVTMS, and a word list by language, from the Swedish of 1917 to eight Bibles (World English, Luther 1912,
 Segond 1910, Reina-Valera 1909, Synodal, Kulish, Van Dyck, Uwspółcześniona Gdańska): thirteen wrong verses in 234,244 shown, all at the places above,
 and none found in the 234,272 shown since. Half a verse can still be missing where Bibles divide a verse differently (Psalm 13:6, 1 John 5:7–8, Numbers
-20:28). In other Bibles a few wrong ones are known and still shown: Ruth 2:4 and Exodus 38:16 in an Arabic one (`arbnav`), 1 Samuel 19:22, 1 Chronicles
+20:28), and in two places the right verse comes with a part of its neighbour: Song of Songs 7:1 (and 6:12) from a Swedish Bible, where "Return, return, O
+Shulammite" comes before "How beautiful are your feet", and Isaiah 63:19 in the Synodal, with the beginning of 64:1. In other Bibles a few wrong ones are known and still shown: Ruth 2:4 and Exodus 38:16 in an Arabic one (`arbnav`), 1 Samuel 19:22, 1 Chronicles
 22:15 and 1 Peter 4:5 in a Spanish one (`spavbl`). Not tried: Bibel 2000 and other Bibles that are not free. No one who reads the languages has looked at
 them all.
 
