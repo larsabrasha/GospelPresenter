@@ -88,8 +88,10 @@ tapped shows nothing, and ▶ starts it.
   at the foot of the order (Lars, 2026-11-02).
   A computer's window zoomed to 400 % is wider than it is tall too, 320 × 256, and had the two columns with no room for an
   item's name (issue 80, LIVE-R79): two columns are from 560 px (`lying` in app.css; the smallest phone lying down is
-  568), and under 560 px wide and 416 px high (`low`) the whole page scrolls, the round buttons at its foot. Nothing else is
-  hidden or made smaller for it. The dialogs and Visning scrolled to their ends there already.
+  568), and under 560 px wide and 345 px high (`low`) the whole page scrolls, the round buttons at its foot. Up
+  to 427 px wide the ordinary layout has room for an item's row above the round buttons from 344 px; an iPhone SE with
+  its keyboard up, about 407 px, stays above the limit. Nothing else is hidden or made smaller for it. The dialogs and
+  Visning scrolled to their ends there already.
 - **Before presenting**, a slide clicked (a computer's tile, a phone's part row) is outlined in blue and nothing else,
   to click around and point one out to someone (Lars, 2026-11-03, as the current app), and moved by the keys that
   step while presenting (→ ← ↑ ↓ PageDown PageUp, and ⌘↓ ⌘↑ to an item's first slide); Starta presentation still starts
@@ -164,6 +166,8 @@ tapped shows nothing, and ▶ starts it.
   over or under the live picture, and a number with no slide makes none ready.
 - **The list follows the shown part** only when it changed some other way than a tap in the list (the arrows,
   someone controlling it remotely), and only when the part is out of view: nothing moves under a finger.
+  Where the whole page scrolls (`low`) it follows only when the live picture is out of view too, so Släck stays in place;
+  a start scrolls up to them, and a window that passes that limit goes to the shown part again (LIVE-R79).
 - **Markera** in an item's … opens the computer's running order in its select mode (Lars, 2026-11-02: one list, as
   iOS's lists edit), that item ticked: one row per item, ticked to remove together after a question, moved by ≡; the
   shown item can move but not be ticked. Klar ends it.

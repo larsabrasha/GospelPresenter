@@ -82,10 +82,10 @@ export function FoldAllButton({ anyOpen, onFold }: { anyOpen: boolean; onFold: (
  * Keeps the item the user opened where it is on the screen while items above it open and close as the shown one moves
  * on (Safari has no scroll anchoring of its own): after each render, the list scrolls by as much as the item moved.
  */
-export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: string | null) {
+export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: string | null, whole: boolean) {
   const last = useRef<{ id: string; top: number } | null>(null);
   useLayoutEffect(() => {
-    const el = scrollerOf(box.current);
+    const el = scrollerOf(box.current, whole);
     const section = el && anchorId ? el.querySelector<HTMLElement>(`[data-item="${anchorId}"]`) : null;
     const before = last.current;
     if (el && section && before?.id === anchorId) {

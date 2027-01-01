@@ -20,9 +20,11 @@
    zoomed to 400 % is 320 × 256 and has no room for two (issue 80). The smallest phone lying down is 568 px.
    liveMotion.ts asks the same. */
 @custom-variant lying (@media (orientation: landscape) and (width >= 560px));
-/* A computer's window zoomed in a lot, lower than any phone held upright: the presentation scrolls as one page, its
-   round buttons at the foot of it rather than over it (issue 80; WCAG 1.4.10). */
-@custom-variant low (@media (width < 560px) and (height < 416px));
+/* A computer's window zoomed in a lot: the presentation scrolls as one page, its round buttons at the foot of it rather
+   than over it (issue 80; WCAG 1.4.10). Lower than this they leave no item's row whole beside the live picture: measured,
+   329 px at a width of 320 and 344 at 427. A phone's keyboard makes the phone app's window lower too, an iPhone SE's to
+   about 407 px, and is to stay above it. useWholePage in ui/useWide.ts asks the same. */
+@custom-variant low (@media (width < 560px) and (height < 345px));
 /*
  * The page reaches the screen's edges (viewport-fit=cover in index.html), so what is drawn keeps out of the status bar,
  * the notch or the island, the corners and the home indicator, on every phone and tablet, standing or lying, in the

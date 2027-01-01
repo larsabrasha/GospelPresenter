@@ -1,5 +1,5 @@
 import type { LivePointer, Overlay, Presentation, PresentationItem, CustomPage, Song, SongArrangement, Theme, ItemSlides } from '@gp/core';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useDb } from '../../../db/react.tsx';
 import { t } from '../../../i18n.ts';
 import { addAfter } from '../../../live/liveList.ts';
@@ -107,6 +107,11 @@ export function PhoneLive({
   // The picture's block, which takes its room before the picture fades in after a start (liveMotion.ts).
   const pictureArea = useRef<HTMLDivElement>(null);
   useLiveMotion(pictureArea, { shown: !!presenting });
+  // Started from far down in a low window, where all of it scrolls: up to the picture and Släck. Nothing to scroll elsewhere.
+  const started = !!presenting;
+  useLayoutEffect(() => {
+    if (started) pictureArea.current?.parentElement?.scrollTo(0, 0);
+  }, [started]);
 
   const current = pointer.itemId ? (slides.get(pointer.itemId)?.slides[pointer.partIndex] ?? null) : null;
 

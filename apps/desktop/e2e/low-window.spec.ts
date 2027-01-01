@@ -12,27 +12,41 @@ test.afterEach(async () => {
 
 const ZOOMED = { width: 320, height: 256 };
 
-/** Söndag with two songs, the first of three parts, open in a window zoomed in, and started. */
-async function presentedZoomedIn({ overlay = '' } = {}): Promise<Page> {
+const UPRIGHT = { width: 390, height: 844 };
+
+/** Söndag with two songs, the first of `verses` parts, open in a window zoomed in. */
+async function openedZoomedIn({ overlay = '', verses = 3 } = {}): Promise<Page> {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   if (overlay) await createOverlay(page, overlay, overlay);
-  await createSong(page, 'Sång A', [['Verse 1', 'A ett'], ['Verse 2', 'A två'], ['Verse 3', 'A tre']]);
+  await createSong(page, 'Sång A', Array.from({ length: verses }, (_, i): [string, string] => [`Verse ${(i % 6) + 1}`, `A rad ${i + 1}`]));
   await createSong(page, 'Sång B', [['Verse 1', 'B ett']]);
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A', 'Sång B']);
   await page.setViewportSize(ZOOMED);
+  await expect(order(page)).toBeVisible();
+  return page;
+}
+
+async function start(page: Page) {
   await page.getByRole('button', { name: 'Starta presentation' }).click();
   await expect(page.getByTestId('phone-live-picture')).toBeVisible();
   // The picture's room opens for a moment after the start, and what is measured moves meanwhile (liveMotion.ts).
   await order(page).evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
+}
+
+async function presentedZoomedIn(o: { overlay?: string; verses?: number } = {}): Promise<Page> {
+  const page = await openedZoomedIn(o);
+  await start(page);
   return page;
 }
 
 const clear = (page: Page) => page.getByRole('button', { name: 'Släck' });
 const outputs = (page: Page) => page.getByRole('toolbar', { name: 'Utgångar' }).getByRole('button', { name: /^Visning/ });
 const order = (page: Page) => page.getByTestId('live-order');
+const verse = (page: Page, n: number) => order(page).getByRole('button', { name: `Sång A ${n}`, exact: true });
+const round = (page: Page, name: string) => page.getByTestId('phone-live').getByRole('button', { name, exact: true });
 
 /** Scrolled to, it is whole in the window, and what a press in its middle meets is itself, not something over it. */
 async function reached(l: Locator) {
@@ -110,4 +124,92 @@ test('the smallest phone lying down keeps its two columns, the + floating over t
   expect(picture.x).toBeGreaterThanOrEqual(list.x + list.width);
   expect(add.x + add.width).toBeLessThanOrEqual(list.x + list.width);
   expect(add.y + add.height).toBeLessThanOrEqual(list.y + list.height);
+});
+
+test('zoomed to 400 % a start from far down in the list shows the picture, Släck and the outputs', async () => {
+  const page = await openedZoomedIn({ verses: 12 });
+  await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
+  await verse(page, 12).scrollIntoViewIfNeeded();
+
+  await start(page);
+
+  for (const l of [page.getByTestId('phone-live-picture'), clear(page), outputs(page)]) await expect(l).toBeInViewport({ ratio: 1 });
+});
+
+test('zoomed to 400 % a slide shown by the keys is scrolled to when the live picture is out of view', async () => {
+  const page = await presentedZoomedIn({ verses: 12 });
+  await page.keyboard.press('Space');
+  await expect(verse(page, 1)).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Mer om Sång B' }).scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('phone-live-picture')).not.toBeInViewport();
+
+  await page.keyboard.press('Space');
+
+  await expect(verse(page, 2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(verse(page, 2)).toBeInViewport({ ratio: 1 });
+});
+
+test('the slide shown is in view after the window is zoomed in, and after it is zoomed out', async () => {
+  const page = await presentedZoomedIn({ verses: 20 });
+  await page.setViewportSize(UPRIGHT);
+  await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
+  await verse(page, 20).click();
+  await expect(verse(page, 20)).toHaveAttribute('aria-pressed', 'true');
+
+  await page.setViewportSize(ZOOMED);
+  await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+
+  await page.setViewportSize(UPRIGHT);
+  await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+});
+
+test('an item opened stays where the user scrolled it after the window is zoomed out', async () => {
+  const page = await presentedZoomedIn({ verses: 20 });
+  await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
+  await verse(page, 1).click();
+  await order(page).getByRole('button', { name: 'Sång B', exact: true }).click();
+  await page.setViewportSize(UPRIGHT);
+  await expect(verse(page, 1)).toBeInViewport({ ratio: 1 });
+  const top = () => order(page).getByRole('button', { name: 'Sång B', exact: true }).evaluate((e) => e.getBoundingClientRect().top);
+  const before = await top();
+  await order(page).evaluate((e) => e.scrollBy({ top: 300, behavior: 'instant' }));
+  await expect.poll(top).toBeLessThan(before - 200);
+  const scrolled = await top();
+
+  await page.keyboard.press('b');
+  await expect(page.getByRole('button', { name: 'Släck' })).toHaveAttribute('aria-pressed', 'true');
+
+  expect(Math.abs((await top()) - scrolled)).toBeLessThan(2);
+});
+
+test('the presentation is one page only under 560 px wide and 345 px high, which a phone with its keyboard is not', async () => {
+  const page = await presentedZoomedIn();
+  const layout = async () => {
+    const list = (await order(page).boundingBox())!;
+    if ((await page.getByTestId('phone-live-picture').boundingBox())!.x >= list.x + list.width) return 'two columns';
+    return (await round(page, 'Lägg till').boundingBox())!.y >= list.y + list.height ? 'one page' : 'one column';
+  };
+
+  for (const [width, height, as] of [
+    [559, 344, 'one page'],
+    [560, 344, 'two columns'],
+    [559, 345, 'one column'],
+    [375, 407, 'one column'], // an iPhone SE, its keyboard up
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(layout, `${width} × ${height}`).toBe(as);
+  }
+});
+
+test('Tab goes from the last item to Fäll ut alla and then Lägg till, zoomed in or not', async () => {
+  const page = await presentedZoomedIn();
+
+  for (const size of [ZOOMED, UPRIGHT]) {
+    await page.setViewportSize(size);
+    await page.getByRole('button', { name: 'Mer om Sång B' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(round(page, 'Fäll ut alla')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(round(page, 'Lägg till')).toBeFocused();
+  }
 });

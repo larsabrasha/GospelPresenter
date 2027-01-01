@@ -5,7 +5,7 @@ import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ROUND_DONE } from '../../ui/glass.ts';
 import { CheckIcon, CommentIcon, EllipsisIcon, EmptySlidesPicture } from '../../ui/icons.tsx';
-import { useWide } from '../../ui/useWide.ts';
+import { useWholePage, useWide } from '../../ui/useWide.ts';
 import { ImageItemEditor, ItemWarnings } from '../presentation-editor/ItemParts.tsx';
 import { MediaPreview } from './MediaPreview.tsx';
 import { SlideGrid } from '../presentation-editor/SlideGrid.tsx';
@@ -87,6 +87,7 @@ export function SlideList({
   typing?: boolean;
 }) {
   const wide = useWide();
+  const whole = useWholePage();
   const box = useRef<HTMLDivElement>(null);
   // Redigera on an image item, on a computer: its pictures to reorder, remove and add to, one item at a time.
   const [ownEditing, setOwnEditing] = useState<string | null>(null);
@@ -106,10 +107,10 @@ export function SlideList({
   const overview = !wide && only === undefined;
   const shownKey = `${pointer.itemId}/${pointer.partIndex}`;
   const fold = useItemOverview({ overview, shownId: onShow ? pointer.itemId : null, toItem });
-  useKeepInPlace(box, fold.hold ? fold.opened : null);
+  useKeepInPlace(box, fold.hold ? fold.opened : null, whole);
   // It scrolls into view as a slide shown does, the one shown while presenting, unless one is outlined to show next;
   // not while the user looks at another item on a phone (`hold`).
-  const markTapped = useFollowShown(box, !picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, wide ? 16 : 56, toItem, fold.hold);
+  const markTapped = useFollowShown(box, !picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, wide ? 16 : 56, toItem, fold.hold, whole);
   // One item on a computer: the one selected, or the first when none is (or it is gone).
   const at = only === undefined ? -1 : Math.max(0, items.findIndex((i) => i.id === only));
   const listed = only === undefined ? items : items.slice(at, at + 1);
