@@ -542,7 +542,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   session expiry (paired screen disconnects itself). A saved screen switched off for being offline (away longer
   than the 15 s grace) is bound to its session again when it comes back within 5 minutes of dropping
   (`SCREEN_REJOIN_MS`), while that session still exists and no other session has taken the screen meanwhile; the
-  owner hears `rejoined` and switches it on again (up to two reports sent before it heard do not drop it). A
+  owner hears `rejoined` and switches it on again (up to two reports sent before it heard do not drop it). It answers
+  with a report even when that is the same as its last, so the first time the operator then switches the screen off
+  counts (issue 124, 2027-01-01). A
   screen deleted or given a new code meanwhile comes back to no session. Later than that, it shows its name and the operator switches it on (new in the rewrite, Lars 2026-12-14).
   After the server started again, a saved screen that showed a session is not taken for offline because it has not
   connected yet: it stays bound and listed as online, and its 15 s count from the first report of the session's
@@ -720,7 +722,11 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   happens without an answer (new in the rewrite, Lars 2026-12-14). A presentation stopped while the server was away is
   ended as its window reaches the server again and the server knows that its owner is gone, unless the window presents
   anew by then; the window must be open until then. One that another window has gone on with meanwhile is that
-  window's, and is never ended so (new in the rewrite, issue 71, 2026-12-30). The server logs an owner lost while it shows a
+  window's, and is never ended so (new in the rewrite, issue 71, 2026-12-30). Each tab of a browser with the
+  presentation open has a session of its own, and a tab that is closed leaves it frozen: stopping the presentation in
+  any window of that browser ends those too, with the same presentation, and their outputs with them. Until then they
+  stay as they are. Another computer's are never ended so, nor another browser's (new in the rewrite, issue 116,
+  2027-01-01). The server logs an owner lost while it shows a
   presentation and, when it reports again, how long it was away; never whose it was or what it showed (new in the
   rewrite, issue 67, 2026-12-30).
   `LiveSessionHub.cs:70-82`; `GospelPresenter/GospelPresenter.Web/Live/AbandonedSessionReaper.cs:33-48`;
@@ -1161,6 +1167,10 @@ P's event in that room at 11:00 to 12:00 today.
   remove the song and show the next slide with the keys, Then that slide is in view.
 - **LIVE-A80** Given P live on a phone, its list scrolled away from the slide shown, When another device adds, moves and
   removes an item above, Then what I look at stays where it is on the screen.
+- **LIVE-A81** Given P live in a browser, two more tabs of it with P opened and closed again, and a phone controlling P, When P is
+  stopped, Then the phone says "Ingen aktiv presentation just nu".
+- **LIVE-A82** Given P live on the saved screen "Kyrksal", switched off for being away while the window that presents was loaded
+  anew, and back within 5 minutes, showing P, When Kyrksal is switched off before the next slide, Then it shows its name and stays off.
 
 ## Implementation artefacts
 

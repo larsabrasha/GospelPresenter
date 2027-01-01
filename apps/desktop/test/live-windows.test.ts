@@ -57,8 +57,16 @@ class Wire extends EventTarget {
 }
 vi.stubGlobal('WebSocket', Wire);
 vi.stubGlobal('location', { origin: 'http://kyrkan.local' });
-vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
-const { LiveLink } = await import('../../web/src/live/remote.ts');
+/** What the browser keeps, one for each computer; the code run now is on `computer`. */
+const kept = new Map<string, Map<string, string>>();
+let computer = 'kyrkan';
+const storage = () => kept.get(computer) ?? kept.set(computer, new Map()).get(computer)!;
+vi.stubGlobal('localStorage', {
+  getItem: (key: string) => storage().get(key) ?? null,
+  setItem: (key: string, value: string) => void storage().set(key, value),
+  removeItem: (key: string) => void storage().delete(key),
+});
+const { LiveLink, rememberOwned } = await import('../../web/src/live/remote.ts');
 
 const links: InstanceType<typeof LiveLink>[] = [];
 /** What the TV K1 was sent. */
@@ -72,14 +80,21 @@ beforeEach(() => {
   db.exec('CREATE TABLE org_settings (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)');
   db.exec(`INSERT INTO displays (id, name, code, kind) VALUES ('K1', 'Kyrksal', 'code-K1', 'screen')`);
   hub = new LiveHub({ query: (sql, params = []) => db.prepare(sql).all(...(params as never[])) as Record<string, unknown>[] }, () => listed);
-  hub.watch('K1', 'code-K1', 'v-K1', { send: (e) => void sent.push(e), close: () => undefined }, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
+  screenOn();
 });
+
+/** The TV K1's page opens, and closes. */
+const screen = { send: (e: WatchEvent) => void sent.push(e), close: () => undefined };
+const screenOn = () => hub.watch('K1', 'code-K1', 'v-K1', screen, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
+const screenOff = () => hub.unwatch('K1', 'v-K1', screen);
 
 afterEach(() => {
   for (const link of links.splice(0)) link.close();
   hub.dispose();
   [listed, sockets, sent] = [[], [], []];
   offline.clear();
+  kept.clear();
+  computer = 'kyrkan';
   vi.useRealTimers();
 });
 
@@ -206,5 +221,206 @@ describe('Avsluta in a window without the server', () => {
     await pass(10);
 
     expect([s1(), tv()]).toEqual([undefined, 'black']);
+  });
+});
+
+describe('a screen back from a break that the window had chosen all along (issue 124)', () => {
+  const on = showing('Vers 1', 1);
+  const off = { ...on, outputs: [] };
+  /** A window with K1 on, which answers `rejoined` as the page does (owner.ts): with K1 chosen, and a report. */
+  async function chosenAllAlong() {
+    const a = await open('A');
+    a.onRejoined(() => a.own(on));
+    a.own(on);
+    await pass(10);
+    screenOff();
+    await pass(60_000);
+    return a;
+  }
+  const bound = () => s1()?.outputs.map((o) => o.id);
+
+  it('stays off when it is switched off the first time', async () => {
+    const a = await chosenAllAlong();
+    screenOn();
+    await pass(10);
+    const before = [bound(), tv()];
+
+    a.own(off);
+    await pass(10);
+
+    expect([before, bound(), tv()]).toEqual([[['K1'], 'Vers 1'], [], 'idle']);
+  });
+
+  it('comes on again when it was switched off before the window heard that it was back', async () => {
+    const a = await chosenAllAlong();
+    screenOn();
+
+    a.own(off);
+    await pass(10);
+
+    expect([bound(), tv()]).toEqual([['K1'], 'Vers 1']);
+  });
+
+  it('stays off when the window lost the server as the screen came back', async () => {
+    const a = await chosenAllAlong();
+    lose('A', { noticed: true });
+    screenOn();
+    await back('A');
+
+    a.own(off);
+    await pass(10);
+
+    expect([bound(), tv()]).toEqual([[], 'idle']);
+  });
+});
+
+describe('Avsluta after more tabs of the computer had the presentation open (issue 116)', () => {
+  /** A tab that shows the presentation, as its session `id`, and as the page does keeps the id on its computer (owner.ts). */
+  async function tab(name: string, id: string, over: Partial<LiveOwnState> = {}) {
+    const link = await open(name);
+    rememberOwned(id);
+    link.own(ownState(id, over));
+    await pass(10);
+    return link;
+  }
+  const closed = async (link: InstanceType<typeof LiveLink>) => {
+    link.close();
+    await pass(10);
+  };
+  /** What a phone that would control P says (RemoteLive.tsx). */
+  const phone = () => {
+    const shown = hub.sessions().filter((s) => s.presentationId === 'P');
+    return shown.length > 1 ? 'several' : !shown.length ? 'none' : shown[0]!.ownerOnline ? 'controls' : 'lost contact';
+  };
+
+  it.each([1, 2, 3])('leaves nothing to control with %i of them closed', async (n) => {
+    const a = await tab('A', 'S1');
+    for (let i = 0; i < n; i++) await closed(await tab(`B${i}`, `T${i}`));
+
+    a.own(null);
+    await pass(10);
+
+    expect(phone()).toBe('none');
+  });
+
+  it('leaves nothing to control when the window was loaded anew after the tab closed', async () => {
+    const a = await tab('A', 'S1');
+    await closed(await tab('B', 'S2'));
+    await closed(a);
+    const again = await tab('A', 'S1');
+
+    again.own(null);
+    await pass(10);
+
+    expect(phone()).toBe('none');
+  });
+
+  it('leaves nothing to control when it is the first tab that closed', async () => {
+    const a = await tab('A', 'S1');
+    const b = await tab('B', 'S2');
+    await closed(a);
+
+    b.own(null);
+    await pass(10);
+
+    expect(phone()).toBe('none');
+  });
+
+  it('never has the phone say on the way that the computer lost contact', async () => {
+    const a = await tab('A', 'S1');
+    await closed(await tab('B', 'S2'));
+    const controller = await open('phone');
+    const lists: (boolean | undefined)[] = [];
+    controller.subscribe(() => lists.push(controller.sessions.length ? controller.sessions.some((s) => s.ownerOnline) : undefined));
+
+    a.own(null);
+    await pass(10);
+
+    expect([lists.includes(false), lists.at(-1)]).toEqual([false, undefined]);
+  });
+
+  it('leaves nothing to control once the server notices that the tab is gone', async () => {
+    const a = await tab('A', 'S1');
+    await tab('B', 'S2');
+    const old = lose('B', { noticed: false });
+    a.own(null);
+    await pass(10);
+
+    old.noticed();
+    await pass(10);
+
+    expect(phone()).toBe('none');
+  });
+
+  it('leaves nothing to control once the window is back, when it was without the server', async () => {
+    const a = await tab('A', 'S1');
+    await closed(await tab('B', 'S2'));
+    lose('A', { noticed: true });
+    a.own(null);
+
+    await back('A');
+
+    expect(phone()).toBe('none');
+  });
+
+  it('changes nothing before Avsluta: a screen the closed tab had on keeps its slide, and goes black with it', async () => {
+    const a = await tab('A', 'S1');
+    await closed(await tab('B', 'S2', { ...showing('B:s vers', 1), sessionId: 'S2' }));
+    a.own(ownState('S1', { pointer: { itemId: 'I1', partIndex: 1, black: false, overlayId: null, rev: 2 } }));
+    await pass(10);
+    const before = tv();
+
+    a.own(null);
+    await pass(10);
+
+    expect([before, tv()]).toEqual(['B:s vers', 'black']);
+  });
+
+  it('leaves another computer that lost its contact as it was', async () => {
+    computer = 'sakristian';
+    await closed(await tab('B', 'S2'));
+    computer = 'kyrkan';
+    const a = await tab('A', 'S1');
+
+    a.own(null);
+    await pass(10);
+
+    expect(phone()).toBe('lost contact');
+  });
+
+  it('leaves another computer that shows the presentation too', async () => {
+    computer = 'sakristian';
+    await tab('B', 'S2');
+    computer = 'kyrkan';
+    const a = await tab('A', 'S1');
+    const both = phone();
+
+    a.own(null);
+    await pass(10);
+
+    expect([both, phone()]).toEqual(['several', 'controls']);
+  });
+
+  it('leaves another presentation the computer left frozen', async () => {
+    await closed(await tab('B', 'S2', { presentationId: 'Q' }));
+    const a = await tab('A', 'S1');
+
+    a.own(null);
+    await pass(10);
+
+    expect(hub.sessions().map((s) => s.id)).toEqual(['S2']);
+  });
+
+  it('leaves the closed tab’s presentation to a window that has gone on with it meanwhile', async () => {
+    const a = await tab('A', 'S1');
+    await closed(await tab('B', 'S2'));
+    lose('A', { noticed: true });
+    a.own(null);
+    await tab('C', 'S2', { pointer: { itemId: 'I1', partIndex: 0, black: false, overlayId: null, rev: 2 } });
+    lose('C', { noticed: true });
+
+    await back('A');
+
+    expect(hub.sessions().map((s) => s.id)).toContain('S2');
   });
 });

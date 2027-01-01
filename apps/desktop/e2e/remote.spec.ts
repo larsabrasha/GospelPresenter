@@ -1,7 +1,7 @@
 // Remote control (spec 04 §2, ADR 0004): a second computer drives what the
 // host presents. The host's outputs follow its own state; commands travel
 // through the server, and losing the presenter freezes the session.
-import { chromium, expect, test } from '@playwright/test';
+import { chromium, expect, test, type Browser } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { addSongs, allowRemote, closeInfo, createPresentation, createSong, createUser, endPresentation, infoSheet, openAdmin, openPresentations, pair, pickItem, remoteSwitch, setUpHost, startPage, startRow } from './flows.ts';
 import { link, type Link } from './network.ts';
@@ -10,13 +10,16 @@ import { solidPng } from './png.ts';
 let host: Desktop | undefined;
 let second: Desktop | undefined;
 let phoneNet: Link | undefined;
+let chrome: Browser | undefined;
 test.afterEach(async () => {
+  await chrome?.close();
   await second?.app.close();
   await phoneNet?.close();
   await host?.app.close();
   host = undefined;
   second = undefined;
   phoneNet = undefined;
+  chrome = undefined;
 });
 
 async function hostWithSecond(): Promise<{ owner: Desktop; other: Desktop }> {
@@ -134,6 +137,45 @@ test('when the presenting computer drops out, the session freezes and someone el
   await expect(hostApp.page.getByText('Kommer datorn inte tillbaka kan du avsluta här.', { exact: false })).toBeVisible();
   await hostApp.page.getByRole('button', { name: 'Avsluta presentationen' }).click();
   await expect(hostApp.page.getByTestId('remote-state')).toHaveText('Ingen aktiv presentation just nu', { timeout: 5_000 });
+});
+
+test('after Avsluta nothing is left to control, though two more tabs on the computer had the presentation open and were closed (LIVE-A81)', async () => {
+  host = await launch();
+  const phone = host.page;
+  await setUpHost(host);
+  await createSong(phone, 'Sång A', [
+    ['Verse 1', 'A ett'],
+    ['Chorus', 'A två'],
+  ]);
+  await createPresentation(phone, 'Söndag');
+  await addSongs(phone, ['Sång A']);
+  chrome = await chromium.launch({ args: MUTED });
+  const computer = await chrome.newContext({ locale: 'sv-SE' });
+  const first = await computer.newPage();
+  await first.goto(host.base);
+  await pair(phone, first, 'Datorn');
+  await openPresentations(first);
+  await (await startRow(first, 'Söndag')).click();
+  await first.getByRole('button', { name: 'Starta presentation' }).click();
+  await first.getByRole('button', { name: 'Sång A 1' }).click();
+  await allowRemote(first);
+  const more = [await computer.newPage(), await computer.newPage()];
+  for (const tab of more) await tab.goto(first.url());
+  // Each tab reports the presentation as its own: the server has all three once the phone may choose between them.
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.goto(new URL(`${new URL(first.url()).pathname}?remote=true`, phone.url()).href);
+  await expect(phone.getByRole('button', { name: /^(Macintosh|Windows|Linux)$/ })).toHaveCount(3, { timeout: 5_000 });
+
+  for (const tab of more) await tab.close();
+  await openPresentations(phone);
+  await phone.getByRole('list', { name: 'Visas just nu' }).getByRole('link', { name: 'Ta kontroll' }).click({ timeout: 5_000 });
+  await phone.getByTestId('live-order').getByRole('button', { name: 'Sång A 2', exact: true }).click();
+  await expect(first.getByRole('button', { name: 'Sång A 2' })).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
+  await first.reload(); // what it knows of the closed tabs is the computer's, not the page's
+  await expect(first.getByRole('button', { name: 'Sång A 2' })).toHaveAttribute('aria-pressed', 'true');
+  await endPresentation(first);
+
+  await expect(phone.getByTestId('remote-state')).toHaveText('Ingen aktiv presentation just nu', { timeout: 5_000 });
 });
 
 /** Bo's phone, reaching the host through a network of its own, controls what the host presents: Sång A, its first slide. */

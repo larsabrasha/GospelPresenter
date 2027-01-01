@@ -3,7 +3,7 @@
 // Played by Playwright's Chromium beside the desktop app.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { addScreen, addSongs, createPresentation, createSong, endPresentation, fromInfo, openAdmin, pickItem, setUpHost } from './flows.ts';
+import { addScreen, addSongs, createPresentation, createSong, endPresentation, fromInfo, openAdmin, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 import { solidPng } from './png.ts';
 
 let host: Desktop | undefined;
@@ -82,6 +82,42 @@ test('a saved screen added by its code is online while its page is open, shows t
   await screen.close();
   await expect(outputs.getByLabel('Kyrksal')).not.toBeChecked({ timeout: 20_000 });
   await expect(outputs.getByLabel('Kyrksal')).toBeDisabled();
+});
+
+test('a screen back from a break is switched off at the first try, when the window was loaded anew meanwhile (LIVE-A82)', async () => {
+  const page = await presenting();
+  await endPresentation(page); // another computer presents it here
+  await openAdmin(page, 'Utgångar');
+  const hall = await tv(`${host!.base}/display`);
+  await addScreen(page, hall, 'Kyrksal');
+  const admin = page.getByRole('list', { name: 'Enheter' }).getByRole('listitem', { name: 'Kyrksal' });
+  const computer = await tv(host!.base);
+  await pair(page, computer, 'Datorn');
+  await openPresentations(computer);
+  await (await startRow(computer, 'Söndag')).click();
+  await computer.getByRole('button', { name: 'Starta presentation' }).click();
+  await computer.getByRole('button', { name: 'Sång A 1' }).click();
+  const screen = computer.getByRole('list', { name: 'Utgångar' }).getByLabel('Kyrksal');
+  await screen.check();
+  await expect(hall.getByTestId('slide-text')).toHaveText('A ett', { timeout: 5_000 });
+  // The window is away as the server switches the screen off, so it never hears of it and has it chosen still.
+  const live = computer.url();
+  await computer.goto('about:blank');
+  await hall.goto('about:blank');
+  await openAdmin(page, 'Utgångar');
+  await expect(admin).toContainText('Offline', { timeout: 20_000 });
+  await computer.goto(live);
+  await expect(computer.getByTestId('status')).toHaveText(/^Synkad$/, { timeout: 10_000 });
+  await hall.goto(`${host!.base}/display`);
+  await expect(hall.getByTestId('slide-text')).toHaveText('A ett', { timeout: 5_000 });
+  await expect(screen).toBeChecked();
+
+  await screen.uncheck();
+
+  await expect(hall.getByTestId('display-idle')).toContainText('Kyrksal', { timeout: 5_000 });
+  await computer.waitForTimeout(1_000); // that it does not come on again has no event to wait for
+  await expect(hall.getByTestId('display-idle')).toBeVisible();
+  await expect(screen).not.toBeChecked();
 });
 
 test("a saved screen's page has Namn and Ta bort enhet, and no Kiosk row; removed, its TV shows a code again (LIVE-A67)", async () => {
