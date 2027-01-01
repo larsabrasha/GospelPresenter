@@ -1,5 +1,5 @@
 import { beforeLeaving } from '../db/db.ts';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from './AppButton.tsx';
 import { Debounced, SaveBaseline } from './debounce.ts';
@@ -58,6 +58,12 @@ export function useSavedIndicator(): { node: ReactNode; show: () => void } {
   return { node, show };
 }
 
+/** What the page can ask of an AutoSaveField. */
+export interface AutoSaveControl {
+  /** Saves what is typed now, and answers with the field's text once it is stored; null while it is not (refused, or a clash waits for a choice). */
+  settle: () => Promise<string | null>;
+}
+
 /**
  * A field that saves 500 ms after the last keystroke, and at once when it
  * loses focus, unmounts or the window closes. While it has focus, and after
@@ -68,9 +74,12 @@ export function useSavedIndicator(): { node: ReactNode; show: () => void } {
  * the field then shows the stored value again once the user leaves it.
  * `onSaved` hears of each write that succeeded; a refused write shows
  * "Kunde inte spara", and the field keeps what the user typed.
- * With `warnOnClash` (a song part, D18), a stored value that changes from elsewhere while the user is typing in
- * the field, to something else than they have, stops the saving and shows a warning with the other text, and the
- * choice to keep theirs (written at once) or take the other.
+ * With `warnOnClash` (a song part, D18, and its translations), a stored value that changes from elsewhere while the
+ * user is typing in the field, or has text in it that was refused, to something else than they have, stops the saving
+ * and shows a warning with the other text, and the choice to keep theirs (written at once) or take the other. One that
+ * changes before they have typed is shown, so they go on from it rather than write over it unseen.
+ * `onSave` is also told the text the user had before them as they began, or their own last save since: what the new
+ * one takes the place of. After "Behåll min text" that is not the other's text, which they chose away.
  */
 export function AutoSaveField({
   label,
@@ -91,10 +100,13 @@ export function AutoSaveField({
   autoSelect,
   placeholder,
   inputClassName,
+  lang,
+  dir,
+  control,
 }: {
   label: string;
   value: string;
-  onSave: (v: string) => Promise<unknown> | undefined;
+  onSave: (v: string, replaces: string) => Promise<unknown> | undefined;
   onSaved?: () => void;
   multiline?: boolean;
   /** Warns when another device changes the value while the user types in it (D18). */
@@ -115,10 +127,17 @@ export function AutoSaveField({
   hasError?: boolean;
   /** Focused with its text picked as it first shows, to type over: the name of what was just made. */
   autoSelect?: boolean;
-  /** A one-line field without its floating name, this text shown while it is empty (an event's title as its heading). */
+  /**
+   * A one-line field without its floating name, this text shown while it is empty (an event's title as its heading);
+   * in a bare multiline one, what to write there.
+   */
   placeholder?: string;
   /** Classes for the input itself, after its own. */
   inputClassName?: string;
+  /** A multiline field's language and direction, where its text is in another than the page's. */
+  lang?: string;
+  dir?: 'auto';
+  control?: Ref<AutoSaveControl>;
 }) {
   // What the user has typed, shown in place of `value`; null shows `value`.
   const [draft, setDraft] = useState<string | null>(null);
@@ -141,6 +160,8 @@ export function AutoSaveField({
   const [own] = useState(() => new Set<string>());
   const [typed, setTyped] = useState(false);
   const [clash, setClash] = useState<string | null>(null);
+  // What the typed text takes the place of: what the field showed before the first key, then this field's own saves.
+  const replaces = useRef<string | null>(null);
   useEffect(() => {
     saver.use(
       (v) => {
@@ -149,11 +170,15 @@ export function AutoSaveField({
           refused.current = false;
           return undefined;
         }
-        const write = onSave(v);
+        const write = onSave(v, replaces.current ?? value);
         refused.current = !write;
         if (write) {
           baseline.wrote(v, value);
           own.add(v);
+          write.then(
+            () => (replaces.current = v),
+            () => undefined, // `settled` below tells of a refusal
+          );
         }
         return write;
       },
@@ -172,11 +197,13 @@ export function AutoSaveField({
   const [seen, setSeen] = useState(value);
   if (value !== seen) {
     setSeen(value);
-    if (warnOnClash && !own.has(value) && (focused || saver.busy || clash !== null) && typed && draft !== null && draft !== value) {
+    if (warnOnClash && !own.has(value) && (focused || saver.busy || saver.failed || clash !== null) && typed && draft !== null && draft !== value) {
       // Changed elsewhere while the user types here: nothing more is written until they choose.
       saver.cancel();
       setClash(value);
-    } else if (!focused && !saver.busy && clash === null) setDraft(null);
+    } else if (!focused && !saver.busy && clash === null && !(warnOnClash && saver.failed)) setDraft(null);
+    // In the field, but nothing typed yet: the new text, or the first key would write over it unseen.
+    else if (warnOnClash && focused && !typed && !saver.busy && clash === null) setDraft(value);
   }
 
   useEffect(() => {
@@ -196,12 +223,15 @@ export function AutoSaveField({
     hasFocus.current = true;
     setFocused(true);
     setDraft(shown);
-    if (clash === null) {
+    // Text of theirs that is not stored yet is still being typed, left and come back to or not.
+    if (clash === null && !saver.busy && !saver.failed) {
       own.clear();
+      replaces.current = null;
       setTyped(false);
     }
   };
   const onChange = (e: { currentTarget: { value: string } }) => {
+    replaces.current ??= shown;
     setDraft(e.currentTarget.value);
     setTyped(true);
     if (clash === null) saver.schedule(e.currentTarget.value);
@@ -222,11 +252,34 @@ export function AutoSaveField({
   const takeTheirs = () => {
     setClash(null);
     setTyped(false);
+    replaces.current = null;
+    saver.cancel();
     setDraft(focused ? value : null);
   };
+  useImperativeHandle(control, () => ({
+    settle: async () => {
+      await saver.flush();
+      return clash !== null || saver.failed ? null : shown;
+    },
+  }));
   // A part's text has no visible label, as in the current app; its name is for screen readers and tests.
   const field = multiline ? (
-    <FloatingTextarea label={showLabel ? label : ''} aria-label={showLabel ? undefined : label} bare={bare} rows={rows} maxChars={maxChars} value={shown} onFocus={onFocus} onChange={onChange} onBlur={onBlur} className={className} />
+    <FloatingTextarea
+      label={showLabel ? label : ''}
+      aria-label={showLabel ? undefined : label}
+      bare={bare}
+      rows={rows}
+      maxChars={maxChars}
+      placeholder={placeholder}
+      inputClassName={inputClassName}
+      lang={lang}
+      dir={dir}
+      value={shown}
+      onFocus={onFocus}
+      onChange={onChange}
+      onBlur={onBlur}
+      className={className}
+    />
   ) : (
     <FloatingInput
       label={label}

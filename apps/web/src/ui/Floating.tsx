@@ -98,8 +98,10 @@ export function FloatingTextarea({
   bare,
   maxChars,
   onChange,
+  placeholder,
+  inputClassName,
   ...rest
-}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; bare?: boolean; maxChars?: number }) {
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; bare?: boolean; maxChars?: number; /** Classes for the area itself, after its own. */ inputClassName?: string }) {
   const own = useId();
   const areaId = id ?? own;
   const area = useGrow(!!bare);
@@ -111,14 +113,15 @@ export function FloatingTextarea({
         ref={area}
         id={areaId}
         rows={rows}
-        placeholder=" "
+        // In a box, the label moves by it (`peer-placeholder-shown`), so only a bare field shows one.
+        placeholder={(bare && placeholder) || ' '}
         // Bare, it grows with what is written, from `rows` lines: fewer for what matters less (Lars, 2026-11-30: Anteckning).
         style={bare ? { minHeight: `calc(${rows}lh + 1.5rem)` } : undefined}
-        className={
+        className={`${
           bare
-            ? 'block w-full px-4 py-3 bg-transparent border-0 outline-none resize-none [field-sizing:content] overflow-hidden text-row/6 text-stone-900 dark:text-stone-100'
+            ? 'block w-full px-4 py-3 bg-transparent border-0 outline-none resize-none [field-sizing:content] overflow-hidden text-row/6 text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:placeholder:text-stone-400'
             : `peer w-full pt-5 px-4 pb-2 ${BOX} border-stone-200 dark:border-stone-600 placeholder-transparent resize-y`
-        }
+        } ${inputClassName ?? ''}`}
       />
       <label htmlFor={areaId} className={LABEL}>
         {label}

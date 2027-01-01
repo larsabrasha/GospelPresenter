@@ -1,7 +1,7 @@
 import { FIELD_RULES, type Label, LIMITS, type SongPart } from '@gp/core';
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { useDataReading, useDb } from '../db/react.tsx';
-import { presentationsUsing, songPage, SONG_PAGE_READS } from '../db/views.ts';
+import { presentationsUsing, songPage, SONG_PAGE_READS, songTranslations, SONG_TRANSLATIONS_READS } from '../db/views.ts';
 import { t } from '../i18n.ts';
 import { loadingText, trashedText } from '../ui/playful.ts';
 import { newId } from '../ids.ts';
@@ -20,6 +20,7 @@ import { useToast } from '../ui/Toast.tsx';
 import { href, navigate } from '../ui/router.ts';
 import { ctrlLabel } from '../ui/shortcuts.ts';
 import { SongMaterialsRow } from './song-materials/SongMaterials.tsx';
+import { TranslationRows } from './song-translations/TranslationRows.tsx';
 import { arrangementSummary } from './SongArrangements.tsx';
 import { CARD, PILL } from './songEditorLook.ts';
 
@@ -52,6 +53,7 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
   const saveFailed = useSaveFailed();
   const isNew = useJustCreated(id);
   const data = useDataReading((d) => songPage(d, id), [id], SONG_PAGE_READS);
+  const translated = useDataReading((d) => songTranslations(d, [id]), [id], SONG_TRANSLATIONS_READS);
   // "Lägg till del" brings the new part into view once it is there (SongEditor.razor's scrollToElement).
   const scrollTo = useRef<string | null>(null);
   useEffect(() => {
@@ -108,7 +110,8 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
 
   const removePart = async (p: SongPart) => {
     const label = p.labelId ? (labels.get(p.labelId)?.text ?? t('song.noLabel')) : t('song.noLabel');
-    await ask(deleteAsk(t('song.removePartConfirm', { label }), label, async () => failing(db.mutate('removeSongPart', { id: p.id }))));
+    const text = t(translated?.translations.some((x) => x.partId === p.id) ? 'translation.removePart' : 'song.removePartConfirm', { label });
+    await ask(deleteAsk(text, label, async () => failing(db.mutate('removeSongPart', { id: p.id }))));
   };
 
   const trash = async () => {
@@ -270,6 +273,11 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
           <PlusIcon className="size-4" />
           {t('song.addPart')}
         </AppButton>
+        {!adding && !!translated?.languages.length && (
+          <div className="pt-4">
+            <TranslationRows songId={id} parts={parts} languages={translated.languages} translations={translated.translations} />
+          </div>
+        )}
         {/* What is done to a song less often, as rows that push a page in, as iOS's Settings (Lars, 2026-11-03): its
             arrangements, its sheet music and links, its history, each with its symbol on a coloured square as Inställningar's
             rows (Lars, 2026-11-25); then Ta bort sång as a red row of its own. A song just

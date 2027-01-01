@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDataReading, useDb } from '../db/react.tsx';
-import { songHistory, SONG_HISTORY_READS, songPage, SONG_PAGE_READS } from '../db/views.ts';
+import { songHistory, SONG_HISTORY_READS, songPage, SONG_PAGE_READS, songTranslations } from '../db/views.ts';
 import { t } from '../i18n.ts';
 import { loadingText } from '../ui/playful.ts';
 import { AppButton } from '../ui/AppButton.tsx';
@@ -14,7 +14,7 @@ import { href, navigate } from '../ui/router.ts';
 import { tileClass } from '../ui/SlideTile.tsx';
 import { SlideView } from '../ui/SlideView.tsx';
 import { useGoneSong } from './songPage.ts';
-import { currentSlides, versionClock, versionDay, versionSlides, versionTime } from './songHistory.ts';
+import { currentSlides, restoreQuestion, versionClock, versionDay, versionSlides, versionTime } from './songHistory.ts';
 
 /**
  * Historik (spec 02 `/admin/songs/{id}/history`; SongHistory.razor): the song's versions, newest first, and
@@ -72,12 +72,13 @@ export function SongHistory({ id }: { id: string }) {
     else days.push({ heading, versions: [v] });
   }
 
-  const restore = () => {
+  const restore = async () => {
     if (!version) return;
     const time = versionTime(version.createdAt);
+    const { translations } = await songTranslations(db, [id]);
     void ask({
       title: t('history.restore'),
-      text: t('history.restoreConfirm', { time }),
+      text: restoreQuestion(version, translations, time),
       bold: time,
       confirm: t('common.restore'),
       busy: t('history.restoring'),
@@ -161,7 +162,7 @@ export function SongHistory({ id }: { id: string }) {
                   {version ? <div className="text-xs text-stone-400 mt-0.5">{versionTime(version.createdAt)}</div> : <CurrentChip />}
                 </div>
                 {version && (
-                  <AppButton className="shrink-0" onClick={restore}>
+                  <AppButton className="shrink-0" onClick={() => void restore()}>
                     {t('history.restore')}
                   </AppButton>
                 )}

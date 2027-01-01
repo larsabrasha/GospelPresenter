@@ -47,6 +47,29 @@ describe('saving while the user types', () => {
     expect(saver.busy).toBe(false);
   });
 
+  it('knows that the last value was refused until one is written', async () => {
+    const refuse = vi.fn().mockRejectedValueOnce(new Error('too long')).mockResolvedValue(undefined);
+    const { saver } = recorder(refuse);
+    saver.schedule('a');
+    await saver.flush();
+    const refused = saver.failed;
+
+    saver.schedule('b');
+    await saver.flush();
+
+    expect([refused, saver.failed]).toEqual([true, false]);
+  });
+
+  it('forgets a refused value once it is cancelled', async () => {
+    const { saver } = recorder(() => Promise.reject(new Error('too long')));
+    saver.schedule('a');
+    await saver.flush();
+
+    saver.cancel();
+
+    expect(saver.failed).toBe(false);
+  });
+
   it('writes only the latest value once 500 ms pass after the last change', async () => {
     const { saver, written } = recorder();
 

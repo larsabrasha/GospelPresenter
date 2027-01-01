@@ -1,8 +1,11 @@
-// The songs' translations (spec 02 SONG-R59 to R65): the mutators on a database with foreign keys on, as on a device
+// The songs' translations (spec 02 SONG-R59 to R70): the mutators on a database with foreign keys on, as on a device
 // and on the server, and what a translation is worth against its original.
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { FIELD_RULES, isTranslationLanguages, LANGUAGES, TRANSLATION_LANGUAGES_MAX, translationLanguages, translationState, type MutatorCtx, type MutatorArgs, type MutatorName } from '@gp/core';
+import {
+  FIELD_RULES, isTranslationLanguages, LANGUAGES, linesGone, pastedParagraphs, TRANSLATION_LANGUAGES_MAX, translationLanguages, translationProgress, translationState,
+  type MutatorCtx, type MutatorArgs, type MutatorName,
+} from '@gp/core';
 import { Core, runMutation, type Rows } from '../../src/core.ts';
 
 const admin: MutatorCtx = { userId: 'a', role: 'admin', now: 1_800_000_000_000 };
@@ -105,6 +108,32 @@ describe('writing a translation (SONG-R60, R61)', () => {
     const o = await org();
 
     await o.run('confirmPartTranslation', { partId: 'P1', lang: 'uk', content: 'Перший', sourceText: 'Första' });
+
+    expect(o.translations()).toEqual([]);
+  });
+});
+
+describe('a text for a part that is gone (SONG-R67)', () => {
+  const gone = { partId: 'X', lang: 'uk', sourceText: 'Första' };
+
+  it.each([
+    ['typed', 'setPartTranslation', { ...gone, content: 'Перший', replaces: '' }],
+    ['pasted, with no part of the song left', 'pasteTranslation', { songId: 'S', lang: 'uk', parts: [{ partId: 'X', content: 'Перший', sourceText: 'Första' }] }],
+  ] as const)('is refused, so its writer hears of it: %s', async (_what, name, args) => {
+    const o = await org();
+
+    const run = o.run(name, args as never);
+
+    await expect(run).rejects.toMatchObject({ code: 'not-found' });
+  });
+
+  it.each([
+    ['typed', 'setPartTranslation', { ...gone, content: ' ', replaces: 'Перший' }],
+    ['pasted', 'pasteTranslation', { songId: 'S', lang: 'uk', parts: [{ partId: 'X', content: '', sourceText: 'Första' }] }],
+  ] as const)('is not when it is blank, as nothing is lost: %s', async (_what, name, args) => {
+    const o = await org();
+
+    await o.run(name, args as never);
 
     expect(o.translations()).toEqual([]);
   });
@@ -272,5 +301,75 @@ describe('whether a translation goes with its original (SONG-R62)', () => {
 
   it('is missing without a translation', () => {
     expect(translationState('Härlig är jorden', undefined)).toBe('missing');
+  });
+
+  it.each([
+    ['a line changed', 'Ett\nTvå', 'Ett\nTre', ['Två']],
+    ['a line added', 'Ett', 'Ett\nTvå', []],
+    ['lines in another order', 'Ett\nTvå', 'Två\nEtt', []],
+    ['only white space at the end of a line', 'Ett \nTvå', 'Ett\nTvå', []],
+  ])('the lines it was made from that are gone: %s', (_what, sourceText, original, expected) => {
+    expect(linesGone(sourceText, original)).toEqual(expected);
+  });
+});
+
+describe('how far a song is translated (SONG-R69)', () => {
+  const parts = [
+    { id: 'P1', content: 'Ett' },
+    { id: 'P2', content: 'Två' },
+    { id: 'P3', content: ' \n' },
+  ];
+  const t = (partId: string, sourceText: string, lang = 'uk') => ({ partId, lang, content: 'Текст', sourceText });
+
+  it.each([
+    ['nothing, another language left out', [t('P1', 'Ett', 'en')], { state: 'none', done: 0, of: 2 }],
+    ['a part of it', [t('P1', 'Ett')], { state: 'some', done: 1, of: 2 }],
+    ['every part with text', [t('P1', 'Ett'), t('P2', 'Två')], { state: 'ready', done: 2, of: 2 }],
+    ['one to look over, though another is missing', [t('P1', 'Ett förut')], { state: 'review', done: 1, of: 2 }],
+  ])('%s', (_what, translations, expected) => {
+    expect(translationProgress(parts, translations, 'uk')).toEqual(expected);
+  });
+
+  it('is none for a song without text', () => {
+    expect(translationProgress([parts[2]!], [], 'uk')).toEqual({ state: 'none', done: 0, of: 0 });
+  });
+});
+
+describe('a pasted text divided at the blank lines (SONG-R70)', () => {
+  it.each([
+    ['a blank line between', 'a\nb\n\nc', ['a\nb', 'c']],
+    ['several blank lines, and lines of only spaces', 'a\n\n \t\n\nb', ['a', 'b']],
+    ['blank lines around it', '\n\na\n\n', ['a']],
+    ["Windows' line ends", 'a\r\nb\r\n\r\nc', ['a\nb', 'c']],
+    ['spaces at the ends of lines, those first kept', '  a  \nb ', ['  a\nb']],
+    ['no blank line', 'a\nb', ['a\nb']],
+    ['nothing but blank lines', ' \n\n', []],
+  ])('%s', (_what, pasted, expected) => {
+    expect(pastedParagraphs(pasted)).toEqual(expected);
+  });
+});
+
+describe("the view of songs' translations", () => {
+  type View = { original: string; languages: string[]; translations: { partId: string; lang: string }[] };
+  const view = (o: Awaited<ReturnType<typeof org>>, songIds: string[]) => new Core().view<View>('songTranslationsView', { songIds }, async (sql, params) => o.rows(sql, params as unknown[]));
+
+  it('has every language of the songs asked for, chosen or not, and of no other song', async () => {
+    const o = await translated();
+    await o.run('setPartTranslation', { partId: 'Q1', lang: 'uk', content: 'Третій', sourceText: 'Tredje' });
+
+    const { translations } = await view(o, ['S']);
+
+    expect(translations.map((t) => `${t.partId}:${t.lang}`)).toEqual(['P1:en', 'P1:uk', 'P2:uk']);
+  });
+
+  it('lists the languages without the one the songs are written in, which is Swedish until someone says', async () => {
+    const o = await org();
+    for (const lang of ['uk', 'en', 'sv']) await o.run('addTranslationLanguage', { lang });
+    const before = await view(o, []);
+    await o.run('setSongLanguage', { lang: 'en' });
+
+    const after = await view(o, []);
+
+    expect([before.original, before.languages, after.original, after.languages]).toEqual(['sv', ['uk', 'en'], 'en', ['uk', 'sv']]);
   });
 });

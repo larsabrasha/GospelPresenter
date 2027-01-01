@@ -2,6 +2,7 @@ import type { Song } from '@gp/core';
 import { useRef, useState } from 'react';
 import { proPresenterSong, type DuplicateChoice } from '@gp/core/core';
 import { songPartsOf } from '../db/queries.ts';
+import { songTranslations } from '../db/views.ts';
 import { useDb } from '../db/react.tsx';
 import { t } from '../i18n.ts';
 import { newId } from '../ids.ts';
@@ -38,7 +39,8 @@ export function useSongImport(library: Song[] | undefined) {
   const db = useDb();
   const trySave = useTrySave();
   const [stage, setStage] = useState<Stage>(null);
-  const [plan, setPlan] = useState<{ plan: ImportPlan; failed: number; choices: DuplicateChoice[] } | null>(null);
+  /** `translated`: whether a library song with one of these names has translations, which a replacement takes away (SONG-R68). */
+  const [plan, setPlan] = useState<{ plan: ImportPlan; failed: number; choices: DuplicateChoice[]; translated: boolean } | null>(null);
   const [shownText, setShownText] = useState<Set<number>>(new Set());
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   // How many of the files have been read; the save after is one mutation, so it has no count.
@@ -87,7 +89,8 @@ export function useSongImport(library: Song[] | undefined) {
     }
     if (p.duplicates.length) {
       setShownText(new Set());
-      setPlan({ plan: p, failed, choices: p.duplicates.map(defaultChoice) });
+      const { translations } = await songTranslations(db, others.map((s) => s.id));
+      setPlan({ plan: p, failed, choices: p.duplicates.map(defaultChoice), translated: translations.length > 0 });
       return setStage('asking');
     }
     await save(p, failed, []);
@@ -162,6 +165,7 @@ export function useSongImport(library: Song[] | undefined) {
   const dialog = plan && (
     <Dialog title={t('songs.import.dupTitle')} onClose={cancel} maxWidthClass="max-w-3xl">
       <p className="text-sm text-stone-600 dark:text-stone-300">{t('songs.import.dupText', { n: plan.plan.duplicates.length, m: plan.plan.songs.length })}</p>
+      {plan.translated && <p className="text-sm text-stone-600 dark:text-stone-300">{t('translation.import')}</p>}
       <div className="flex flex-wrap items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
         {t('songs.import.all')}
         {(['skip', 'replace', 'keep'] as const).map((c) => (

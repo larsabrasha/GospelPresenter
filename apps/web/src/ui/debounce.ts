@@ -16,6 +16,8 @@ export class Debounced<T> {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private next: { value: T } | undefined;
   private running = 0;
+  /** Whether the last save was refused, so what was typed is stored nowhere yet. */
+  failed = false;
   private chain: Promise<void> = Promise.resolve();
   private run: (value: T) => Promise<unknown> | undefined;
   private settled: (result: SaveResult) => void;
@@ -59,17 +61,19 @@ export class Debounced<T> {
           result = 'failed';
         }
         this.running--;
+        this.failed = result === 'failed';
         this.settled(result);
       });
     }
     return this.chain;
   }
 
-  /** Drops the waiting value, unsaved. */
+  /** Drops the waiting value, unsaved, and the refused one. */
   cancel(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.next = undefined;
+    this.failed = false;
   }
 
   /** True while a value waits or a save runs. */

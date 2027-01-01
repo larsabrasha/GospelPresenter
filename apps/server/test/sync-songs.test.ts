@@ -1,7 +1,7 @@
 // Songs through sync (spec 02): labels, arrangements, a presentation's items, the trash and imports, on every
 // server adapter (`sync-fixture.ts`).
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LABELS, labelId, translationState } from '@gp/core';
+import { DEFAULT_LABELS, labelId, parseSongSnapshot, translationState } from '@gp/core';
 import { device, serverDump, setRole, type Device } from './harness.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
 
@@ -67,7 +67,7 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     expect((await labelRows(fx.bob)).slice(0, 2).map(([text]) => text)).toEqual(['Verse 1', 'Verse']);
   });
 
-  // ------------------------------------------------------------ translations (SONG-R59 to R65)
+  // ------------------------------------------------------------ translations (SONG-R59 to R67)
 
   const translations = async (d: Device) => (await d.client.dump()).song_part_translations.map((t) => [t.id, t.content, t.source_text]);
 
@@ -155,6 +155,28 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     await fx.expectConverged(fx.alice, fx.bob);
   });
 
+  it('SONG-R67: a translation written offline of a part removed meanwhile is refused, so its writer hears of it', async () => {
+    await withPart();
+    await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första', replaces: '' });
+    await fx.alice.client.mutate('removeSongPart', { id: 'PA' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    expect([await translations(fx.bob), fx.bob.client.rejected.length]).toEqual([[], 1]);
+    await fx.expectConverged(fx.alice, fx.bob);
+  });
+
+  it("SONG-R67: of two translations written at the same time, the one written over is in the song's history", async () => {
+    await withPart();
+    await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Alices', sourceText: 'Första', replaces: '' });
+    await fx.bob.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Bobs', sourceText: 'Första', replaces: '' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    const kept = (await fx.bob.client.dump()).song_versions.flatMap((v) => parseSongSnapshot(String(v.data)).translations?.map((t) => t.content) ?? []);
+    expect([(await translations(fx.alice)).map(([, content]) => content), kept]).toEqual([['Bobs'], ['Alices']]);
+  });
+
   it('two languages added offline by two admins are both in the list', async () => {
     await setRole(fx.h, 'dave', fx.org, 'admin');
     const dave = await device(fx.h, fx.org, 'dave', 'admin');
@@ -179,9 +201,10 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     for (const [name, args] of [
       ['setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Eriks', sourceText: 'Första' }],
       ['confirmPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Eriks' }],
-      ['pasteTranslation', { songId: 'S1', lang: 'uk', parts: [{ partId: 'PA', content: 'Eriks', sourceText: 'Första' }] }],
     ] as const)
       await erik.client.mutate(name, args as never);
+    const pasted = erik.client.mutate('pasteTranslation', { songId: 'S1', lang: 'uk', parts: [{ partId: 'PA', content: 'Eriks', sourceText: 'Första' }] });
+    await expect(pasted).rejects.toMatchObject({ code: 'not-found' });
     await erik.client.sync();
 
     expect([await translations(erik), (await serverDump(fx.h, other, 'erik')).tables.song_part_translations, (await fx.server()).tables.song_part_translations.map((t) => t.content)]).toEqual([[], [], ['Перший']]);

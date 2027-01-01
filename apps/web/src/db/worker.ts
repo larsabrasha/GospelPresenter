@@ -6,7 +6,7 @@ import SQLiteESMFactory from '@journeyapps/wa-sqlite/dist/wa-sqlite.mjs';
 import wasmUrl from '@journeyapps/wa-sqlite/dist/wa-sqlite.wasm?url';
 import * as SQLite from '@journeyapps/wa-sqlite';
 import { OPFSCoopSyncVFS } from '@journeyapps/wa-sqlite/src/examples/OPFSCoopSyncVFS.js';
-import { bibleId, recordMediaBlobSql, sha256HexBytes, sniffMedia, verseCount, type MutatorName } from '@gp/core';
+import { bibleId, MutationError, recordMediaBlobSql, sha256HexBytes, sniffMedia, verseCount, type MutatorName } from '@gp/core';
 import {
   authHeaders,
   BibleTextUploads,
@@ -476,7 +476,7 @@ self.addEventListener('message', async (e: MessageEvent<{ id: number; call: DbCa
   try {
     post({ type: 'reply', id, ok: true, value: await work });
   } catch (err) {
-    post({ type: 'reply', id, ok: false, error: err instanceof Error ? err.message : String(err) });
+    post({ type: 'reply', id, ok: false, error: err instanceof Error ? err.message : String(err), code: err instanceof MutationError ? err.code : undefined });
   } finally {
     inFlight.delete(work);
   }

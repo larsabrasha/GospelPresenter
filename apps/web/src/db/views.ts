@@ -16,6 +16,7 @@ import type {
   SongPart,
   SongVersion,
   Theme,
+  TranslationRow,
 } from '@gp/core';
 import type { ReadDb } from './share.ts';
 
@@ -124,3 +125,9 @@ export const songHistory = (db: ReadDb, id: string) => db.view<{ song: Song | nu
 /** The sheet music, recordings and links of songs, each song's in its order (songMaterialsView). */
 export const songMaterialsOf = (db: ReadDb, songIds: string[]) => db.view<SongMaterial[]>('songMaterialsView', { songIds });
 
+/** The tables songTranslationsView reads. */
+export const SONG_TRANSLATIONS_READS = ['song_part_translations', 'org_settings'];
+
+/** The songs' translations, the language the songs are written in and those the organisation translates to (songTranslationsView). */
+export const songTranslations = (db: ReadDb, songIds: string[]) =>
+  db.view<{ original: string; languages: string[]; translations: (TranslationRow & { songId: string })[] }>('songTranslationsView', { songIds });
