@@ -68,6 +68,64 @@ chapter split into slides with no word lost. It asserts no verse text. Without t
 skipped. Bibel 2000 (`b2000-sv-1.rvbible.zip`, a DBL zip) gave 66 books, 31 127 verses, 3.82 MB of
 JSON, 1 189 chapters and 15 034 slides, imported in about 180 ms on a laptop.
 
+### A guest's own Bible
+
+A guest who follows on a phone gets a Bible slide's verses out of the Bible an Admin has chosen for their language (LIVE-R84, BIBLE-R17; when
+and how it is sent: [Live](live.md)). `packages/core/src/bible-match.ts` does it in two steps, and each says nothing rather than guess:
+
+1. Which verses an item has. It keeps only its text, its verses' numbers and a title, so the title is read as a reference and the Bible the item
+   is from must have exactly those numbers and words there. With another title, the text must be in one place, and one only, in
+   that Bible. A passage over two books (a title of both) is not found. An item of 1.x names no Bible: each is asked where the title
+   says, which reads one book of it, and only if none has it there is each searched from end to end.
+2. The same verses in the guest's Bible (`versification/`), below. They are shown whole, one after the other as they stand there; if one is missing, empty
+   or unsure, the slide is the original.
+
+The choice is the row `watchBibles` in `org_settings`, `{ lang: bibleId }`; no page writes it yet. A Bible's own language is as its file
+says it (`swe`, `en-GB`), read as the app's code; one without is taken to be in the language it is chosen for.
+
+### Verses that are numbered differently
+
+Psalm 51:3 in a Swedish Bible is 51:1 in an English one and 50:3 in a Russian. The same number is another verse in 28 to 62 % of
+the Psalms, by language. `versification/tables.ts` has how six traditions number the Bible: SIL's versification files, which Paratext reads too
+([libpalaso](https://github.com/sillsdev/libpalaso/tree/f1f70e93a79d55b1769a4e20fb36047f2fa08d99/SIL.Scripture/Resources)), under the MIT
+license (`versification/LICENSE`, beside them as the fonts' is). They are written shorter but say the same, a mistake in Isaiah 3
+of one of them too (no answer there). They are 28 kB, 7.5 gzipped; with the code 51 kB of the Worker's 2,293. Only the server loads
+them, through `@gp/core/bible-match` (`packages/architecture/test/boundaries.test.ts` holds it to that), and only when a Bible is chosen.
+
+A Bible does not say which tradition it follows. It is told by the last verse of each chapter of the book, or, where the whole book fits none,
+of the chapter and those beside it; empty verses at a chapter's end are left out of it first, and counted if nothing fits. All that fit must lead
+to the same verse. Not answered besides: a number the next one does not follow (a file's "5-6" in one is kept as 5); a chapter out of order.
+
+What SIL's tables lack is in `versification/corrections.ts`, apart from them. Two links: 2 Corinthians 13:12–14 in English Bibles (the greeting is two
+verses there; without it the blessing became "All the saints greet you"), and the Vulgate's Matthew 5:4–5, the meek before those who mourn. And a list of
+verses that Bibles which number alike divide or order each in its own way, which are the original in every Bible: Numbers 20:29, Judges 20:22–23,
+Esther 1:7, Matthew 23:13–14, John 10:11–12 and 11:34–37, Philippians 1:16–17. Neither numbers nor lengths tell there which way a Bible has them, so
+"I am the good shepherd" and "Jesus wept" are the original also where a Bible would have had them right.
+
+Some files have numbers of their own inside a chapter that ends as it should, so the verses' lengths are a guard: a long verse is long in every language.
+Where the verses one or two steps beside fit better for six in a row or for the whole chapter, or one verse is over twice as long or short as it
+should be, there is no answer (`same-verses.ts`). Tried with a Swedish Bible to eleven whole ones from eBible.org (not in the repository):
+
+| | NT | Psalms | The rest of the OT |
+| --- | --- | --- | --- |
+| Verses that are shown; the rest are the original | 89–96 % | 72–90 % | 87–98 % |
+| Stopped by the guard, of all | 1–3 % | 7–19 % | 1–7 % |
+
+With a fault made in every chapter (two verses joined, another split, all between them one off; four Bibles), 5 % of the moved verses were still shown, and
+under 1 % where nearly the whole chapter had moved; with the whole chapter's lengths alone to go by, it was over half of the first. Stretches of one or two
+verses are the weak place: a third of those pass. So a guest can get the verse beside the right one where a file is wrong in that very way. Files that are
+wrong exist: a Spanish one of the eleven has chapters with numbers of its own.
+
+Tried besides against a key of its own, STEPBible's TVTMS, and a word list by language, from the Swedish of 1917 to eight Bibles (World English, Luther 1912,
+Segond 1910, Reina-Valera 1909, Synodal, Kulish, Van Dyck, Uwspółcześniona Gdańska): twelve wrong verses in some 235,000 shown, all at the places above,
+and none of them is shown since. Half a verse can still be missing where Bibles divide a verse differently (Psalm 13:6, 1 John 5:7–8, Numbers 20:28).
+
+**Bibles to wait with.** Schlachter 1951 divides verses in its own way inside chapters (Genesis 27:6, Numbers 1:47 and 31:34, Joshua 15:34–35 and 19:41, Nehemiah
+10:15–17, 1 John 5:7), and the Douay-Rheims has more places than Matthew 5 (Acts 9:6, Hosea 6:2). The app does not see it by itself: in Genesis 27, Numbers 1
+and 31, 1 John 5, Acts 9 and Hosea 6 the guard doubts no verse at all, and leaving out every chapter with a doubt would take 8–13 % of the verses of the
+eight Bibles above and still show these. Catholic Bibles that number Matthew 17 as others do but have the meek first would get Matthew 5:4–5 wrong; none
+has been tried. Nor has Bibel 2000 or any Bible that is not free, and no one who reads the languages has looked at them all.
+
 ## Themes
 
 Two built-in themes, Mörkt (`classic`) and Ljust (`light`), and the organisation's own: see [themes.md](themes.md).
