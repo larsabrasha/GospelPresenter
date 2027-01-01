@@ -516,8 +516,8 @@ Milestone 3 (sign-in, membership, pairing):
 - **LIVE-R20: the "Visas nu" preview hides the part label too**, as the output does: it shows what
   the screen shows. Thumbnails keep it.
 - **The language on a public output** (issue 68, LIVE-R80 to R82), where the sketches say nothing: a phone in Norwegian
-  (`no`) or nynorsk (`nn`) is taken as bokmål (`nb`); the arrow keys choose in the list as they go, as radio buttons do, and only a press or
-  Escape closes it; a picture or a video has no foot, so the language is not changed there; and the page's side margins stay 5 %.
+  (`no`) or nynorsk (`nn`) is taken as bokmål (`nb`); the arrow keys choose in the list as they go, as radio
+  buttons do, and only a press or Escape closes it; and the page's side margins stay 5 %.
 - **Rapportera fel (Lars, 2026-11-05)** is not in the spec; docs/bug-reports.md has it whole. The choices made there:
   everyone signed in may report, only a Superadmin reads; the reports are the server's, across organisations, not
   synced; a desktop host keeps its own and sends nothing on (Lars: only those signed in may send); no video yet (Lars's

@@ -3,7 +3,7 @@ import type { WatchLanguages } from '@gp/core';
 import { language, texts, type Language } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { GlobeIcon, TickIcon } from '../ui/icons.tsx';
-import { directionOf, getWatchLanguage, offeredLanguages, ownName, pickLanguage, setWatchLanguage, wordsIn } from '../watchLanguage.ts';
+import { asksLanguage, directionOf, getWatchLanguage, offeredLanguages, ownName, pickLanguage, setWatchLanguage, wordsIn } from '../watchLanguage.ts';
 
 // The choice of language on a public output (LIVE-R80): a button with the language's own name in the foot, and the list
 // it opens there, in the page's flow, so it never covers the song. The measures are in px, as the foot's: in rem the
@@ -25,7 +25,7 @@ export interface LanguageChoice {
   /** The language of the page's own words. */
   words: Language;
   dir: 'ltr' | 'rtl';
-  /** The list is open: until something has been chosen on the device or "Visar originalet" is pressed, and when its button opens it. */
+  /** The list is open: from the start where it asks (`asksLanguage`), until "Visar originalet" is pressed, and when its button opens it. */
   open: boolean;
   setOpen: (open: boolean) => void;
   /** Closes the list for something else in the foot, which has the focus. */
@@ -44,7 +44,7 @@ export function useLanguageChoice(languages: WatchLanguages | null): LanguageCho
   const moving = useRef(false);
   const picked = languages && pickLanguage(languages, chosen, navigator.languages);
   const lang = picked?.lang;
-  const open = opened ?? picked?.from !== 'choice';
+  const open = opened ?? (!!picked && asksLanguage(languages, picked));
 
   // The focus follows what the visitor did: into the list, along it and back to the button. Never as the page opens.
   useLayoutEffect(() => {
@@ -85,7 +85,7 @@ export function LanguageButton({ choice, dark }: { choice: LanguageChoice; dark:
       aria-expanded={false}
       aria-label={`${texts[choice.words]['watch.chooseLanguage']}: ${ownName(choice.lang)}`}
       onClick={() => choice.setOpen(true)}
-      className={`ms-auto ${footButton(dark)} ${surface(dark)}`}
+      className={`ms-auto foot-row:ms-0 ${footButton(dark)} ${surface(dark)}`}
       data-testid="watch-language"
     >
       <GlobeIcon className="size-5 shrink-0" />

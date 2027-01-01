@@ -1,7 +1,7 @@
 // The language a visitor reads the songs in (watchLanguage.ts, LIVE-R80): which one it is, and the choice kept on the
 // device.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { directionOf, getWatchLanguage, offeredLanguages, ownName, pickLanguage, setWatchLanguage, wordsIn } from '../src/watchLanguage.ts';
+import { asksLanguage, directionOf, getWatchLanguage, offeredLanguages, ownName, pickLanguage, setWatchLanguage, wordsIn } from '../src/watchLanguage.ts';
 
 const LANGUAGES = { original: 'sv', translated: ['uk', 'am', 'en', 'nb'] };
 const store = new Map<string, string>();
@@ -28,6 +28,23 @@ describe('the language of a public output', () => {
     ['Nynorsk, which there is none of', null, ['nn-NO'], { lang: 'nb', from: 'browser' }],
   ])('is %s', (_what, chosen, browser, expected) => {
     expect(pickLanguage(LANGUAGES, chosen, browser)).toEqual(expected);
+  });
+
+  it.each([
+    ["stands open for one whose phone is in another's language", null, ['uk-UA'], true],
+    ['stands open for one whose language is not there', null, ['pl'], true],
+    ["is closed for one whose phone is in the songs' own", null, ['sv-SE', 'uk'], false],
+    ["is closed where the first the phone has of them is the songs' own", null, ['pl', 'sv'], false],
+    ['is closed for one who has chosen', 'uk', ['pl'], false],
+    ['stands open where the one chosen is not here', 'fi', ['uk'], true],
+  ])('has a list that %s', (_what, chosen, browser, open) => {
+    expect(asksLanguage(LANGUAGES, pickLanguage(LANGUAGES, chosen, browser))).toBe(open);
+  });
+
+  it("has a list that is closed for an English phone where the songs are English, and open for a Swedish one", () => {
+    const english = { original: 'en', translated: ['sv'] };
+
+    expect([['en-GB'], ['sv-SE']].map((browser) => asksLanguage(english, pickLanguage(english, null, browser)))).toEqual([false, true]);
   });
 
   it.each([
