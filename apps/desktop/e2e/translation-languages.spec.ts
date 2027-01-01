@@ -59,12 +59,12 @@ test('a language chosen in the settings is written on the song’s page and read
   const phone = await browser.newPage({ locale: 'sv-SE' });
   await phone.goto(`${host.base}/watch/abcdefg`);
   await expect(phone.getByTestId('watch-waiting')).toBeVisible();
-  await expect(phone.getByRole('radio')).toHaveCount(0); // no language is chosen from the start
+  await expect(phone.getByTestId('watch-language')).toHaveCount(0); // no language is chosen from the start
 
   // The setting, and the song's page.
   await openAdmin(page, SETTINGS);
   await addLanguage(page, 'Ukrainska');
-  await expect(phone.getByRole('radio')).toHaveText(['Svenska', 'Українська']);
+  await expect(phone.getByTestId('watch-language')).toBeVisible();
   await closeAdmin(page);
   await createSong(page, 'Lyktorna', [['Verse 1', 'Lyktorna tänds i byn']]);
   await page.getByTestId('translation-row').filter({ hasText: 'Ukrainska' }).click();
@@ -82,6 +82,8 @@ test('a language chosen in the settings is written on the song’s page and read
   await page.getByRole('list', { name: 'Utgångar' }).getByLabel('Kyrkkaffet').check();
   await page.getByRole('button', { name: 'Lyktorna 1' }).click();
   await expect(phone.getByTestId('watch-text')).toHaveText('Lyktorna tänds i byn', { timeout: 5_000 });
+  await phone.getByTestId('watch-language').click(); // closed from the start on a phone in the songs' language
+  await expect(phone.getByRole('radio')).toHaveText(['Svenska', 'Українська']);
   await phone.getByRole('radio', { name: 'Українська' }).click();
   await expect(phone.getByTestId('watch-text')).toHaveText('Ліхтарі світять у селі');
 
