@@ -1,7 +1,8 @@
-import type { PresentationItem, Theme, ItemSlides } from '@gp/core';
+import { imageItemIds, type ItemSlides, type PresentationItem, type Theme } from '@gp/core';
 import { useRef, type ReactNode } from 'react';
 import type { AudioControl } from '../../live/audio.ts';
 import type { ItemChoice } from '../../live/itemMenu.ts';
+import { removeImageAsk } from '../../live/removeItem.ts';
 import type { VideoControl } from '../../live/video.ts';
 import { useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
@@ -81,7 +82,7 @@ export function ImageItemEditor({ item, slides, theme, onAddImages }: { item: Pr
               title={t('common.remove')}
               aria-label={t('presentation.removeImage', { n: i + 1 })}
               onClick={async () => {
-                const ok = await ask({ title: t('common.remove'), text: t('presentation.removeImageConfirm'), confirm: t('common.remove'), compact: true });
+                const ok = await ask(await removeImageAsk(db, imageItemIds(item)[i] ?? ''));
                 if (ok) failing(db.mutate('removeItemImage', { itemId: item.id, index: i }));
               }}
             >

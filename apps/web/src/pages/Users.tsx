@@ -186,7 +186,19 @@ function CreateUserDialog({ onCreated, onClose }: { onCreated: (id: string) => v
             setNameError(null);
           }}
         />
-        <FloatingInput ref={emailField} label={t('users.email')} type="email" maxChars={ACCOUNT_LIMITS.email} error={emailError} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <FloatingInput
+          ref={emailField}
+          label={t('users.email')}
+          type="email"
+          maxChars={ACCOUNT_LIMITS.email}
+          error={emailError}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            // Gone once the address is right, or empty as it may be; not at the first letter of the correction.
+            if (!e.target.value.trim() || emailSchema.safeParse(e.target.value).success) setEmailError(null);
+          }}
+        />
         <RolePicker role={role} onChange={setRole} />
         {error && (
           <p className="text-sm text-red-500 dark:text-red-400" role="alert">

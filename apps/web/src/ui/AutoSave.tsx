@@ -1,5 +1,5 @@
 import { beforeLeaving } from '../db/db.ts';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from './AppButton.tsx';
 import { Debounced, SaveBaseline } from './debounce.ts';
@@ -29,6 +29,22 @@ export function useTrySave(): (write: Promise<unknown>) => Promise<boolean> {
     },
     [saveFailed],
   );
+}
+
+/** Writes what is not yet written when the page is left or the component goes: a sheet closed by Escape, a click beside it or Back. */
+export function useFlushOnLeaving(flush: () => void) {
+  const now = useEffectEvent(flush);
+  useEffect(() => {
+    const run = () => now();
+    // On leaving, before the database worker ends (db.ts `beforeLeaving`); `beforeunload` too, where a browser sends it.
+    beforeLeaving.add(run);
+    addEventListener('beforeunload', run);
+    return () => {
+      beforeLeaving.delete(run);
+      removeEventListener('beforeunload', run);
+      run();
+    };
+  }, []);
 }
 
 /**
@@ -186,17 +202,7 @@ export function AutoSaveField({
     } else if (!focused && !saver.busy && clash === null) setDraft(null);
   }
 
-  useEffect(() => {
-    const flush = () => void saver.flush();
-    // On leaving, before the database worker ends (db.ts `beforeLeaving`); `beforeunload` too, where a browser sends it.
-    beforeLeaving.add(flush);
-    addEventListener('beforeunload', flush);
-    return () => {
-      beforeLeaving.delete(flush);
-      removeEventListener('beforeunload', flush);
-      flush();
-    };
-  }, [saver]);
+  useFlushOnLeaving(() => void saver.flush());
 
   const shown = draft ?? value;
   const onFocus = () => {

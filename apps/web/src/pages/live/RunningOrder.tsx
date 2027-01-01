@@ -2,7 +2,7 @@ import type { ItemSlides, Overlay, PresentationItem } from '@gp/core';
 import { useEffect, useRef, useState } from 'react';
 import { useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
-import { removeItemAsk } from '../../live/removeItem.ts';
+import { removeItemsAsk } from '../../live/removeItem.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useSaveFailed } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
@@ -117,7 +117,7 @@ export function RunningOrder({
   const removeTicked = async () => {
     const chosen = items.filter((i) => ticked.has(i.id));
     const ok = await ask({
-      ...(chosen.length === 1 ? removeItemAsk(chosen[0]!, menuSource.songs) : { title: t('common.remove'), text: t('presentation.removeMany', { n: chosen.length }), confirm: t('common.remove'), compact: true }),
+      ...(await removeItemsAsk(db, chosen, menuSource.songs)),
       run: async () => {
         try {
           for (const item of chosen) await db.mutate('removeItem', { itemId: item.id });

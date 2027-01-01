@@ -6,7 +6,7 @@ import { presentationPage, PRESENTATION_PAGE_READS } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { addAfter } from '../../live/liveList.ts';
-import { removeItemAsk } from '../../live/removeItem.ts';
+import { removeItemsAsk } from '../../live/removeItem.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
@@ -87,7 +87,7 @@ export function EventProgram({ page }: { page: EventPage }) {
     else setAdding({ presentationId: id, after: afterId, kind: choice });
   };
   const remove = async (item: PresentationItem) => {
-    const ok = await ask(removeItemAsk(item, menuSource.songs));
+    const ok = await ask(await removeItemsAsk(db, [item], menuSource.songs));
     if (ok) await trySave(db.mutate('removeItem', { itemId: item.id }));
   };
   const menuSource: ItemMenuSource = {

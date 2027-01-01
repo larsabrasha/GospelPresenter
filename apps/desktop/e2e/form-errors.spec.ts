@@ -92,6 +92,65 @@ test("an event's Tid keeps an end before the start out of the calendar, and save
   await expect(chip).toContainText(/22:00.*01:00/);
 });
 
+/** 20:00 typed in the time field that has focus, a key at a time, as the computer's language writes a time. */
+async function type2000(page: Page) {
+  const halfDays = await page.evaluate(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12);
+  await page.keyboard.type(halfDays ? '0800P' : '2000');
+}
+
+const WAYS_OUT: [string, (page: Page) => Promise<unknown>][] = [
+  ['Escape', (page) => page.keyboard.press('Escape')],
+  ['a click beside it', (page) => page.mouse.click(5, 5)],
+  ['Back, as on a phone', (page) => page.goBack().then(() => page.goForward())],
+];
+for (const [how, leave] of WAYS_OUT) {
+  test(`a start typed with the keyboard in an event's Tid is kept when the sheet closes by ${how}, and its end counted from the times before`, async () => {
+    // Arrange: an event at 18:00 to 22:00.
+    host = await launch();
+    const page = host.page;
+    await setUpHost(host);
+    const form = await newEvent(page);
+    await form.getByLabel('Tid', { exact: true }).fill('18:00');
+    await form.getByLabel('Sluttid').fill('22:00');
+    await form.getByRole('button', { name: 'Skapa', exact: true }).click();
+    const chip = page.getByRole('button', { name: /^Tid: / });
+    await chip.click();
+    const sheet = page.getByRole('dialog', { name: 'Tid' });
+    const start = sheet.getByLabel('Tid', { exact: true });
+
+    // Act
+    await start.focus();
+    await type2000(page);
+    await expect(start).toHaveValue('20:00');
+    await leave(page);
+
+    // Assert: not by way of 02:00, which would end it at 06:00.
+    await expect(sheet).toHaveCount(0);
+    await expect(chip).toContainText('20:00–22:00');
+    await page.reload();
+    await expect(chip).toContainText('20:00–22:00');
+  });
+}
+
+test("a start corrected before its field is left keeps the length a new event had", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const form = await newEvent(page);
+  const start = form.getByLabel('Tid', { exact: true });
+  await start.fill('18:00');
+  await form.getByLabel('Sluttid').fill('22:00');
+
+  // Act: first so late that the end stops before midnight.
+  await start.fill('23:00');
+  await expect(form.getByLabel('Sluttid')).toHaveValue('23:59');
+  await start.fill('19:00');
+
+  // Assert
+  await expect(form.getByLabel('Sluttid')).toHaveValue('23:00');
+});
+
 test('an event from a template that ends after midnight ends the day after it starts', async () => {
   // Arrange: a template from 22:00 to 01:00, which has no dates.
   host = await launch();
@@ -141,6 +200,8 @@ test('Skapa användare says that the name is missing, and the focus goes there',
   // Act: what was missing filled in.
   await name.fill('Eva');
   await expectRight(name);
+  await form.getByLabel('E-post').fill('eva@example.com');
+  await expectRight(form.getByLabel('E-post'));
   await form.getByLabel('E-post').fill('');
   await form.getByRole('button', { name: 'Skapa', exact: true }).click();
 

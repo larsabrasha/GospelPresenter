@@ -7,7 +7,7 @@ import { t } from '../../i18n.ts';
 import { slideOrderOf } from '../../live/presenting.ts';
 import { addAfter } from '../../live/liveList.ts';
 import { usePageState, type PageCommand } from '../../live/pageState.ts';
-import { removeItemAsk } from '../../live/removeItem.ts';
+import { removeItemsAsk } from '../../live/removeItem.ts';
 import { useSaveFailed, useTrySave } from '../../ui/AutoSave.tsx';
 import { afterWrite } from '../../ui/debounce.ts';
 import { deleteAsk, useConfirm } from '../../ui/Dialog.tsx';
@@ -205,7 +205,7 @@ export function PresentationEditor({
   }, [updatedAt]);
 
   const removeItem = async (item: PresentationItem) => {
-    const ok = await ask(removeItemAsk(item, data?.songs ?? new Map()));
+    const ok = await ask(await removeItemsAsk(db, [item], data?.songs ?? new Map()));
     if (ok) failing(db.mutate('removeItem', { itemId: item.id }));
   };
 
