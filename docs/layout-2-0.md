@@ -169,7 +169,7 @@ tapped shows nothing, and ▶ starts it.
 - **The list follows the shown part** only when it changed some other way than a tap in the list (the arrows,
   someone controlling it remotely), and only when the part is out of view: nothing moves under a finger.
   Where the whole page scrolls (`low`) it follows only when the live picture is out of view too, so Släck stays in place;
-  a start scrolls up to them, and a window that passes that limit goes to the shown part again (LIVE-R79).
+  a start, and zooming in to there, scrolls up to them, and zooming out again goes to the shown part (LIVE-R79).
 - **Markera** in an item's … opens the computer's running order in its select mode (Lars, 2026-11-02: one list, as
   iOS's lists edit), that item ticked: one row per item, ticked to remove together after a question, moved by ≡; the
   shown item can move but not be ticked. Klar ends it.

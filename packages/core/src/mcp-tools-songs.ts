@@ -235,7 +235,7 @@ export const SONG_TOOLS: Record<string, Tool<z.ZodType>> = {
   }),
   restore_song_version: tool({
     kind: 'change',
-    description: 'Gives a song back what it had in a version (list_song_versions): its details, parts and arrangements. The song as it is now is kept as a version first. Answers with the song after it.',
+    description: 'Gives a song back what it had in a version (list_song_versions): its details, parts and arrangements, and its translations as they were then (a version from before a part was translated takes that translation away; one that says nothing of translations leaves those of the parts that stay). The song as it is now is kept as a version first. Answers with the song after it.',
     args: z.object({ songId: id, versionId: z.string().min(1).max(200) }),
     run: (a, cx) => change(cx, a.songId, 'restoreSongVersion', { songId: a.songId, versionId: a.versionId }),
   }),

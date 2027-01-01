@@ -409,6 +409,22 @@ describe.each(adapters)('%s adapter: sync', (adapterName) => {
     expect(raw).toEqual({ status: 426, body: { error: 'update-required', minimumProtocol: 1, detail: 'protocol 0' } });
   });
 
+  // 37 was released before translations; 38 is a branch's (org-schema.ts). Neither knows a part has them.
+  it.each([37, 38])('a client of schema %i is refused before it changes or reads anything', async (schemaVersion) => {
+    await fx.seed();
+    await fx.alice.client.mutate('addSongPart', { id: 'PA', songId: 'S1', labelText: null, content: 'Första' });
+    await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första' });
+    await fx.alice.client.sync();
+    const before = await fx.server();
+    const old = { protocol: PROTOCOL_VERSION, schemaVersion, clientId: 'old-tab' };
+
+    const push = await api(fx.h, 'POST', '/api/sync/push', { user: 'bob', org: fx.org, body: { ...old, mutations: [{ id: 1, name: 'removeSongPart', v: 1, args: { id: 'PA' } }] } });
+    const pull = await api(fx.h, 'POST', '/api/sync/pull', { user: 'bob', org: fx.org, body: { ...old, cookie: null, lastMutationId: 0 } });
+
+    const refused = { status: 426, body: { error: 'update-required', minimumProtocol: 1, detail: `schema ${schemaVersion}` } };
+    expect([push, pull, await fx.server()]).toEqual([refused, refused, before]);
+  });
+
   it('SYNC-R42: a fx.server edit reaches another client in under 3 s through a poke', async () => {
     await fx.seed();
     await new Promise((r) => setTimeout(r, POKE_WINDOW_MS + 200)); // let the seed's own poke window drain

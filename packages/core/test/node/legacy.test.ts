@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEGACY_FORMAT, LEGACY_TABLES, pdfPages, TABLES_SINCE_8, type CustomPage, type LegacyRows } from '@gp/core';
 import { legacyBlobs, legacyRowsProblem, upgradeLegacyRows } from '../../src/core.ts';
-import { TABLES_SINCE_10 } from '../../src/legacy.ts';
+import { LEGACY_FORMATS_READ, TABLES_SINCE_10, TABLES_SINCE_12 } from '../../src/legacy.ts';
 import { tableInfo } from '../../src/sync-sql.ts';
 
 const rowsWith = (overlays: LegacyRows['overlays']) => ({ ...(Object.fromEntries(LEGACY_TABLES.map((t) => [t, []])) as unknown as LegacyRows), overlays });
@@ -111,6 +111,22 @@ describe('an export of format 9', () => {
   });
 });
 
+describe('an export of format 10', () => {
+  it("gets format 12's table empty: the songs' translations", () => {
+    const ten = Object.fromEntries(Object.entries(rowsWith([])).filter(([t]) => !(TABLES_SINCE_12 as readonly string[]).includes(t)));
+
+    const upgraded = upgradeLegacyRows(10, ten);
+
+    expect([upgraded.song_part_translations, legacyRowsProblem(upgraded)]).toEqual([[], null]);
+  });
+});
+
+describe('an export of format 11', () => {
+  it('is not one this app reads: a branch has the number for something else', () => {
+    expect([LEGACY_FORMATS_READ.includes(11), LEGACY_FORMATS_READ.includes(LEGACY_FORMAT)]).toEqual([false, true]);
+  });
+});
+
 describe('the tables an export holds', () => {
   it('are every synced table, so a backup lacks none', () => {
     const synced = tableInfo.map((t) => t.name);
@@ -144,6 +160,19 @@ describe("the blobs an export's rows name", () => {
 });
 
 describe("the check of an export's rows", () => {
+  const translation = { id: 'P1:uk', song_id: 'S', part_id: 'P1', lang: 'uk', content: 'Перший', source_text: 'Första' };
+  it.each([
+    ['as its mutators write one', {}, null],
+    ['in a language there is not', { id: 'P1:xx', lang: 'xx' }, 'song_part_translations P1:xx: a translation that does not read'],
+    ['with a blank text', { content: ' ' }, 'song_part_translations P1:uk: a translation that does not read'],
+    ['longer than a part', { content: 'x'.repeat(5001) }, 'song_part_translations P1:uk: a translation that does not read'],
+    ["whose id is not its part's and language's", { id: 'P2:uk' }, 'song_part_translations P2:uk: a translation that does not read'],
+  ])('reads a translation %s', (_what, over, expected) => {
+    const problem = legacyRowsProblem({ ...rowsWith([]), song_part_translations: [{ ...translation, ...over }] });
+
+    expect(problem).toBe(expected);
+  });
+
   it("reads a Bible passage's translation in characters, as the slides do, so one of 50 emoji is taken", () => {
     const content = JSON.stringify({ translation: '😀'.repeat(50), slides: [[{ n: 1, t: 'I begynnelsen' }]] });
     const item = { id: 'I1', presentation_id: 'P', type: 'bible', title: '1 Mos 1:1', source_id: '', sort: 0, arrangement_id: null, content, overlay_id: null, note: null };

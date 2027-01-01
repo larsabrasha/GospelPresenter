@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 37;
+export const SCHEMA_VERSION = 39;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -30,6 +30,14 @@ const songVersionsDdl = [
   `CREATE TABLE IF NOT EXISTS song_versions (id TEXT PRIMARY KEY NOT NULL, song_id TEXT NOT NULL REFERENCES songs(id),
      user_id TEXT NOT NULL, created_at INTEGER NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL)`,
   'CREATE INDEX IF NOT EXISTS song_versions_by_song ON song_versions (song_id, created_at)',
+];
+
+/** The parts' texts in other languages (spec 02 "Translation", schema 39). */
+const songPartTranslationsDdl = [
+  `CREATE TABLE IF NOT EXISTS song_part_translations (id TEXT PRIMARY KEY NOT NULL, song_id TEXT NOT NULL REFERENCES songs(id),
+     part_id TEXT NOT NULL REFERENCES song_parts(id), lang TEXT NOT NULL, content TEXT NOT NULL, source_text TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS song_part_translations_by_song ON song_part_translations (song_id)',
+  'CREATE INDEX IF NOT EXISTS song_part_translations_by_part ON song_part_translations (part_id)',
 ];
 
 const songMaterialsDdl = [
@@ -137,6 +145,7 @@ export const orgDdl: string[] = [
   `CREATE TABLE IF NOT EXISTS song_parts (id TEXT PRIMARY KEY NOT NULL,
      song_id TEXT NOT NULL REFERENCES songs(id), sort INTEGER NOT NULL,
      label_id TEXT REFERENCES labels(id), content TEXT NOT NULL)`,
+  ...songPartTranslationsDdl,
   `CREATE TABLE IF NOT EXISTS song_arrangements (id TEXT PRIMARY KEY NOT NULL,
      song_id TEXT NOT NULL REFERENCES songs(id), name TEXT, part_ids TEXT NOT NULL, sort INTEGER NOT NULL)`,
   ...songVersionsDdl,
@@ -229,7 +238,9 @@ export const PRESENTATION_EVENTS_SQL = `INSERT OR IGNORE INTO events (id, title,
      WHERE p.is_template = 0 AND p.deleted_at IS NULL AND p.event_date IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM events e WHERE e.presentation_id = p.id AND e.deleted_at IS NULL)`;
 
-/** The statements that take a database from version `n - 1` to `n`, for every `n` above SCHEMA_BASELINE. */
+/**
+ * The statements that take a database from version `n - 1` to `n`, for every `n` above SCHEMA_BASELINE.
+ */
 export const orgMigrations: Record<number, string[]> = {
   // A presentation's description (spec 03) and when it was last changed; when an output was made; the indexes (`orgIndexes`).
   12: ['ALTER TABLE presentations ADD COLUMN description TEXT', 'ALTER TABLE presentations ADD COLUMN updated_at INTEGER', 'ALTER TABLE displays ADD COLUMN created_at INTEGER', ...orgIndexes],
@@ -318,6 +329,10 @@ export const orgMigrations: Record<number, string[]> = {
   36: [...eventVersionsDdl, ...presentationVersionsDdl],
   // Subscribed calendars, such as the public holidays, fetched by the server once a day (Lars, 2026-12-13).
   37: subscriptionsDdl,
+  // Nothing: a branch not merged yet has the number for something else, and a database it marked 38 goes on with 39.
+  38: [],
+  // Songs' translations (Lars, 2026-12-31).
+  39: songPartTranslationsDdl,
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

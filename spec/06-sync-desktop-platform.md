@@ -597,7 +597,8 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   keyboard. What ↵ does then: 04, "Keyboard shortcuts during live".
 - **PLAT-R27** What opens the system's file picker is a button (issue 77; WCAG 2.1.1, 4.1.2): Tab reaches it, ↵ and
   Space press it, and a screen reader says its name and that it is a button. In Bilder, Biblar, Ljud and Videor `n`
-  presses Importera, the + or an empty library's own. The focus is still on it when the files have been picked.
+  presses Importera, the + or an empty library's own, and so does Ny in the desktop app's menu bar. The focus is still
+  on it when the files have been picked.
 - **PLAT-R28** Every page has its own title, its name and then the app's, "Sånger – Gospel Presenter" (issue 82; WCAG
   2.4.2): what the page is, or the name of the song, event or presentation it shows; the start page the church's. A
   page in Inställningar has its own while it is open, and the page under it gets its title back. The screens before the

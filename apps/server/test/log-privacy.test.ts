@@ -1,6 +1,7 @@
 // Nothing sensitive in the server's log (Lars, 2026-12-30; docs/cloudflare.md, "Logs"): every event is brought about
 // with made-up markers in what the error says, in the addresses and in the headers, and none of them may be in a line
 // the test gets: on Workers, the lines workerd writes that Miniflare hands on, which are not all of them.
+import { LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION } from '@gp/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { authRoutes } from '../src/auth/index.ts';
 import { fetchedAndRead, refreshEveryHour } from '../src/calendar-subscriptions.ts';
@@ -10,7 +11,7 @@ import { openedGlobal, openedOrg } from '../src/migration-log.ts';
 import { nodeGlobalSql, openSqlite } from '../src/node.ts';
 import { hourly } from '../src/worker-hourly.ts';
 import { startFakeGoogle, TestBrowser, type FakeGoogle } from './fake-google.ts';
-import { api, setRole, startAdapter, waitFor, type AdapterName, type Harness } from './harness.ts';
+import { api, serverDump, setRole, startAdapter, waitFor, type AdapterName, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',').filter((a) => a !== 'remote') as AdapterName[];
@@ -65,6 +66,32 @@ describe.each(adapters)('%s adapter: the log of a server given markers', (adapte
 
     expect([res.status, leaks([...logged, ...raw])]).toEqual([500, []]);
     expect(logged.at(-1)).toMatchObject({ error: 'SyntaxError', code: 'invalid-json' });
+  });
+
+  it("a song's translation taken, refused, in a body cut off and in an import that is refused", async () => {
+    const t = { partId: 'P', lang: 'uk', content: VERSE, sourceText: TEXT };
+    const calls = [
+      ['createSong', { id: 'S', name: 'Ett' }],
+      ['addSongPart', { id: 'P', songId: 'S', labelText: null, content: TEXT }],
+      ['setPartTranslation', t],
+      ['setPartTranslation', { ...t, lang: CODE }],
+      ['setPartTranslation', { ...t, content: VERSE.repeat(500) }],
+      ['confirmPartTranslation', { ...t, sourceText: VERSE.repeat(500) }],
+      ['pasteTranslation', { songId: 'S', lang: CODE, parts: [{ partId: 'P', content: VERSE, sourceText: TEXT }] }],
+      ['addTranslationLanguage', { lang: CODE }],
+    ] as const;
+    const body = { protocol: PROTOCOL_VERSION, schemaVersion: SCHEMA_VERSION, clientId: crypto.randomUUID(), mutations: calls.map(([name, args], i) => ({ id: i + 1, name, v: 1, args })) };
+    const row = { id: `P:${CODE}`, song_id: 'S', part_id: 'P', lang: CODE, content: VERSE, source_text: TEXT };
+
+    const pushed = await api<{ results: { id: number }[] }>(h, 'POST', '/api/sync/push', { user: USER, org: 'org-1', body, headers });
+    const imported = await api(h, 'POST', '/api/import/legacy', { user: USER, org: 'org-1', body: { ...Object.fromEntries(LEGACY_TABLES.map((n) => [n, []])), song_part_translations: [row] }, headers });
+    const before = logged.length;
+    await fetch(`${h.url}/api/sync/push`, { method: 'POST', headers: { ...headers, authorization: `Bearer ${await setRole(h, USER, 'org-1', 'admin')}` }, body: JSON.stringify(body).slice(0, -20) });
+    await waitFor(async () => logged.length > before, 5000);
+
+    expect([pushed.body.results.map((r) => r.id), imported.status]).toEqual([[4, 5, 6, 7, 8], 400]);
+    expect((await serverDump(h, 'org-1', USER)).tables.song_part_translations.map((r) => r.content)).toEqual([VERSE]);
+    expect(leaks([...logged, ...raw])).toEqual([]);
   });
 
   it('a report from a device of before, with the error\'s own text', async () => {

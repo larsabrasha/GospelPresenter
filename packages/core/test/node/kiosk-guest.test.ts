@@ -105,6 +105,8 @@ async function church() {
   for (const [name, a] of [
     ['createSong', { id: 'S', name: 'Psalm' }],
     ['addSongPart', { id: 'SP', songId: 'S', labelText: 'Vers', content: 'Härlig är jorden' }],
+    ['setPartTranslation', { partId: 'SP', lang: 'uk', content: 'Переклад', sourceText: 'Härlig är jorden' }],
+    ['addTranslationLanguage', { lang: 'uk' }],
     ['createArrangement', { id: 'A', songId: 'S', partIds: ['SP'] }],
     ['createSong', { id: 'S2', name: 'Annan' }],
     ['addSongPart', { id: 'S2P', songId: 'S2', labelText: null, content: 'Hemlig' }],
@@ -191,6 +193,14 @@ describe("a guest's rows (PERM-R12)", () => {
     const { rows } = guestRows(objects(db), 'P');
 
     expect(rows.find(([t]) => t === 'org_settings')![1].map((r) => r.id)).toEqual(['remoteControl']);
+  });
+
+  it("leave out the songs' translations and the languages, which the kiosk sends itself", async () => {
+    const { db } = await church();
+
+    const { rows } = guestRows(objects(db), 'P');
+
+    expect([rows.map(([t]) => t).includes('song_part_translations'), JSON.stringify(rows).includes('Переклад'), JSON.stringify(rows).includes('translationLanguages')]).toEqual([false, false, false]);
   });
 
   it('name the blobs the presentation shows, which the guest may fetch', async () => {

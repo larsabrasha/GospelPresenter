@@ -48,10 +48,13 @@ const order = (page: Page) => page.getByTestId('live-order');
 const verse = (page: Page, n: number) => order(page).getByRole('button', { name: `Sång A ${n}`, exact: true });
 const round = (page: Page, name: string) => page.getByTestId('phone-live').getByRole('button', { name, exact: true });
 
+/** The page is drawn for its new size or place, and has scrolled itself after it if it does. */
+const drawn = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
+
 /** Scrolled to, it is whole in the window, and what a press in its middle meets is itself, not something over it. */
 async function reached(l: Locator) {
   await l.scrollIntoViewIfNeeded();
-  await expect(l).toBeInViewport({ ratio: 1 });
+  await expect(l).toBeInViewport({ ratio: 0.97 }); // a scroll stops at a whole pixel, up to half a one short (Linux)
   await l.click({ trial: true });
 }
 
@@ -149,18 +152,52 @@ test('zoomed to 400 % a slide shown by the keys is scrolled to when the live pic
   await expect(verse(page, 2)).toBeInViewport({ ratio: 1 });
 });
 
-test('the slide shown is in view after the window is zoomed in, and after it is zoomed out', async () => {
+test('zoomed in far down in the list the live picture and Släck are in view, and zoomed out the slide shown is', async () => {
   const page = await presentedZoomedIn({ verses: 20 });
   await page.setViewportSize(UPRIGHT);
   await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
   await verse(page, 20).click();
   await expect(verse(page, 20)).toHaveAttribute('aria-pressed', 'true');
 
+  // Twice: the browser gives the page back where it was scrolled the time before.
+  for (let i = 0; i < 2; i++) {
+    await page.setViewportSize(ZOOMED);
+    for (const l of [page.getByTestId('phone-live-picture'), clear(page)]) await expect(l).toBeInViewport({ ratio: 1 });
+    await verse(page, 20).scrollIntoViewIfNeeded();
+
+    await page.setViewportSize(UPRIGHT);
+    await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('zoomed in while looking at another item the live picture and Släck are in view', async () => {
+  const page = await presentedZoomedIn({ verses: 20 });
+  await page.setViewportSize(UPRIGHT);
+  await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
+  await verse(page, 1).click();
+  await order(page).getByRole('button', { name: 'Sång B', exact: true }).click();
+  await order(page).getByRole('button', { name: 'Sång B 1', exact: true }).scrollIntoViewIfNeeded();
+
   await page.setViewportSize(ZOOMED);
-  await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+
+  for (const l of [page.getByTestId('phone-live-picture'), clear(page)]) await expect(l).toBeInViewport({ ratio: 1 });
+});
+
+test('zoomed out while looking at another item the slide shown is in view', async () => {
+  const page = await presentedZoomedIn({ verses: 20 });
+  await page.setViewportSize(UPRIGHT);
+  await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
+  await verse(page, 1).click();
+  await order(page).getByRole('button', { name: 'Sång B', exact: true }).click();
+  await order(page).getByRole('button', { name: 'Sång B 1', exact: true }).scrollIntoViewIfNeeded();
+  await drawn(page);
+  await page.setViewportSize(ZOOMED);
+  await drawn(page);
 
   await page.setViewportSize(UPRIGHT);
-  await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+
+  await drawn(page);
+  await expect(verse(page, 1)).toBeInViewport({ ratio: 1 });
 });
 
 test('an item opened stays where the user scrolled it after the window is zoomed out', async () => {
@@ -169,12 +206,13 @@ test('an item opened stays where the user scrolled it after the window is zoomed
   await verse(page, 1).click();
   await order(page).getByRole('button', { name: 'Sång B', exact: true }).click();
   await page.setViewportSize(UPRIGHT);
-  await expect(verse(page, 1)).toBeInViewport({ ratio: 1 });
+  await drawn(page);
   const top = () => order(page).getByRole('button', { name: 'Sång B', exact: true }).evaluate((e) => e.getBoundingClientRect().top);
   const before = await top();
   await order(page).evaluate((e) => e.scrollBy({ top: 300, behavior: 'instant' }));
-  await expect.poll(top).toBeLessThan(before - 200);
+  await drawn(page);
   const scrolled = await top();
+  expect(scrolled).toBeLessThan(before - 200);
 
   await page.keyboard.press('b');
   await expect(page.getByRole('button', { name: 'Släck' })).toHaveAttribute('aria-pressed', 'true');

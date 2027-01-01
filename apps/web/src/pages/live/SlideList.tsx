@@ -5,7 +5,7 @@ import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ROUND_DONE } from '../../ui/glass.ts';
 import { CheckIcon, CommentIcon, EllipsisIcon, EmptySlidesPicture } from '../../ui/icons.tsx';
-import { useWholePage, useWide } from '../../ui/useWide.ts';
+import { useWide } from '../../ui/useWide.ts';
 import { ImageItemEditor, ItemWarnings } from '../presentation-editor/ItemParts.tsx';
 import { MediaPreview } from './MediaPreview.tsx';
 import { SlideGrid } from '../presentation-editor/SlideGrid.tsx';
@@ -50,6 +50,7 @@ export function SlideList({
   template = false,
   only,
   typing = false,
+  whole = false,
 }: {
   items: PresentationItem[];
   slides: Map<string, ItemSlides>;
@@ -85,9 +86,13 @@ export function SlideList({
   only?: string | null;
   /** While presenting, digits are being typed: the slide they name has its number lit. */
   typing?: boolean;
+  /**
+   * On a phone: the page it is in scrolls, not the list (useWholePage). Asked once, by the page: asked here too, the page
+   * is drawn twice as it changes, and the second time takes back what the first scrolled to.
+   */
+  whole?: boolean;
 }) {
   const wide = useWide();
-  const whole = useWholePage();
   const box = useRef<HTMLDivElement>(null);
   // Redigera on an image item, on a computer: its pictures to reorder, remove and add to, one item at a time.
   const [ownEditing, setOwnEditing] = useState<string | null>(null);

@@ -60,7 +60,7 @@ by e-mail, and all history.
    row names exactly its table's columns, an output's code and kind are 2.0's, Bible and slide deck items read; no
    value is longer than 2 million characters, `LEGACY_LIMITS.value`), and that every blob and Bible text the rows name
    was uploaded. Of the settings it writes only those an Admin's own change makes (`defaultThemeId`, a built-in theme
-   or one of the church's own; `ccliCollection`; `remoteControl`; `timeZone`), each value checked as that change
+   or one of the church's own; `ccliCollection`; `remoteControl`; `timeZone`; `songLanguage`; `translationLanguages`), each value checked as that change
    checks it (`importableSetting`); any other, Uthyrning (`rentals`, a Superadmin's switch) among them, is left out
    without a word. Then it writes the new rows in one transaction,
    parents first (`ON CONFLICT (id) DO NOTHING`), so the change log has them and every device pulls them as usual.
@@ -77,7 +77,7 @@ shapes it already knows.
 
 ## From 2.0 itself
 
-Inställningar → Organisationen → **Exportera** (Lars, 2026-11-08) writes the same zip, format 10, of an organisation of
+Inställningar → Organisationen → **Exportera** (Lars, 2026-11-08) writes the same zip, format 12, of an organisation of
 this app, so it moves to another server (apptest to production, a desktop host to the cloud) through the same Importera.
 The page (`apps/web/src/media/orgExport.ts`) reads every row of the import's tables from this device's database, the
 members with an address from `GET /api/users` (as users to invite, without Google subjects), the Bible texts and
@@ -88,7 +88,10 @@ zip has none of them. Format 10 (2026-12-20) holds every synced table: the plann
 `event_fields`, `event_rooms`, `calendar_subscriptions`, `subscribed_events`) and the histories of events and
 presentations, whose author, as a song version's, becomes the importing admin; the calendar every organisation starts
 with takes the zip's name and colour where it was never changed here. An older zip has none of them, and a dated
-presentation gets its event as before. The import uploads a video's file in parts, as Videor does (`uploadVideo`), and
+presentation gets its event as before. Format 12 (2026-12-31) adds the songs' translations (`song_part_translations`)
+and their two settings; an older zip has none. A translation whose part was removed here since an earlier import is left
+out, as the part is, and one the app could not have written refuses the zip and is named. Format 11 is not read: a branch
+not merged yet has the number for something else. The import uploads a video's file in parts, as Videor does (`uploadVideo`), and
 the rest whole. Not moved: sign-ins, sessions, devices, invitations and the trash's own clock beyond `deleted_at`.
 Tested in `apps/desktop/e2e/legacy-import.spec.ts` (a song and a video exported on one host and imported on another)
 and the server's `legacy-import.test.ts` and `legacy-import-planning.test.ts`.
