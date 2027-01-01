@@ -167,14 +167,14 @@ Not available on `/templates/{id}` (template mode never shows live controls).
      - one toggle per saved **screen** (web only): green icon when bound, grey when online, faded and
        disabled with an "offline" icon when offline and not bound.
      - one toggle per **public output**: shows "{0} enheter"/"{0} enhet" (green when > 0) while bound
-       to this session; when bound to another session shows "Sänder från {presentation}". Turning on
-       an output bound elsewhere opens **"Ta över utgången?"** with "“{0}” sänder till “{1}”. Bara en
-       presentation åt gången kan sända till en utgång. Om du tar över följer alla som tittar den här
+       to this session; when bound to another session shows "Visar {presentation}". Turning on
+       an output bound elsewhere opens **"Ta över utgången?"** with "“{0}” visas på “{1}”. Bara en
+       presentation åt gången kan visas på en utgång. Om du tar över följer alla som tittar den här
        presentationen i stället." (or the *Unknown* variant) → **Ta över** / Avbryt.
      - one row per open live window "Fönster (n)" with ✕ (Stäng fönster).
      - one row per ad-hoc paired display "Tillfällig skärm (n)" with ✕ (Koppla från).
      - **Lägg till utgång** menu: **Fönster** (opens a live window), **Anslut tillfällig skärm** (web
-       only; pairing dialog, §8). Failure to open a window → toast "Live-vyn kunde inte öppnas".
+       only; pairing dialog, §8). Failure to open a window → toast "Presentationen kunde inte visas".
   4. **Overlays** (only if the org has overlays; collapsed by default): one toggle per overlay, at most
      one active (LIVE-R15).
   5. **Fjärrstyrning** (collapsed by default; hidden in remote mode and on hosts without the
@@ -321,7 +321,7 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
 - Section **Skärmar** (hosts with paired displays = web): list name, Online/Offline (live), **Visa
   länk**, **Ta bort**. Empty: icon, "Inga skärmar tillagda", description, **Lägg till**. Loading:
   "Laddar...".
-- Section **Publika utgångar** (hosts with public output = web + desktop): name, "Sänder från {0}" when
+- Section **Publika utgångar** (hosts with public output = web + desktop): name, "Visar {0}" when
   bound to an active session, viewer count "{0} enheter/enhet", **Visa QR-kod**, **Ta bort**. Empty:
   "Inga publika utgångar" + **Skapa publik utgång**.
 - Add dialog: name (required, trimmed; Ctrl+Enter submits, Esc closes) → creates, then opens the
@@ -364,7 +364,7 @@ list, and what a device is follows the device, never a choice (LIVE-R69 to LIVE-
   auto-advance, paste spreads digits, Backspace goes back, ←/→ move, Enter submits, Esc closes);
   auto-submit when complete. Wrong/expired: "Ogiltig eller utgången kod", boxes cleared.
 - Success (either path): green check "Skärmen är ansluten" / "Enheten är nu ansluten och visar
-  live-vyn."
+  presentationen."
 
 ### 9. Remote control info dialog — "Fjärrstyr presentationen"
 QR + collapsible copyable link `{server}/presentations/{id}?remote=true&session={sessionId}`, and a

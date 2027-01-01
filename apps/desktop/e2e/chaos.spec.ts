@@ -79,7 +79,7 @@ test('a Sunday where the host restarts, the network drops, a screen reloads and 
   await expect(projector.getByTestId('slide-text')).toContainText('Twas grace');
   await page.getByRole('list', { name: 'Programpunkter' }).getByRole('button', { name: 'Psalm 2', exact: true }).click();
   await page.keyboard.press('Delete');
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(order(page)).toHaveText([/Amazing Grace/, /Psalm 1/]);
   await expect(tv.getByTestId('slide-text')).toContainText('Amazing grace');
   // It starts again on its port: the TV catches up, and the laptop's edit is there.

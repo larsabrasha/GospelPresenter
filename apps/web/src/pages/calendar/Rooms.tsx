@@ -31,8 +31,8 @@ export function Rooms() {
       title: t('rooms.delete'),
       text: t('rooms.deleteText', { name: room.name }),
       bold: room.name,
-      confirm: t('common.delete'),
-      busy: t('common.deleting'),
+      confirm: t('common.remove'),
+      busy: t('common.removing'),
       run: async () => void (await trySave(db.mutate('deleteRoom', { id: room.id, at: Date.now() }))),
     });
   return (
@@ -51,7 +51,7 @@ export function Rooms() {
                 name={room.name}
                 choices={[
                   { label: t('rooms.rename'), onChoose: () => setNaming(room) },
-                  { label: t('common.delete'), danger: true, onChoose: () => remove(room) },
+                  { label: t('common.remove'), danger: true, onChoose: () => remove(room) },
                 ]}
               />
             </li>

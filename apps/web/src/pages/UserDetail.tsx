@@ -19,7 +19,7 @@ import { acceptHere, inviteUrl, timeLeft } from './Users.tsx';
 import { copyText } from '../ui/copyText.ts';
 
 const ERROR = 'text-sm text-red-500 dark:text-red-400';
-/** Radera beside a login or the invite: red text, no box of its own. */
+/** Ta bort beside a login or the invite: red text, no box of its own. */
 const RED_TEXT = 'shrink-0 text-sm text-red-600 dark:text-red-400 cursor-pointer hover:underline';
 
 
@@ -40,7 +40,7 @@ async function fetchDetail(path: string): Promise<Detail> {
 
 /**
  * One user of the organisation (spec 01 `/admin/users/{id}`, UserDetail.razor):
- * the role and Radera användare for an Admin. The account is the person's
+ * the role and Ta bort användare for an Admin. The account is the person's
  * (docs/accounts-and-roles.md): their name and e-mail, their logins and a link
  * that replaces them are changed here only in superadminläge (on a desktop
  * host also by an Admin, for someone only the host has). Online only, as the
@@ -205,30 +205,23 @@ export function UserDetail({ id, me, onMe, host, hostServer }: { id: string; me:
           <>
             {/* A blank name is not saved. */}
             <AutoSaveField label={t('users.name')} maxChars={ACCOUNT_LIMITS.personName} value={user.name} onSave={(v) => (v.trim() ? patch({ name: v.trim() }) : undefined)} onSaved={saved.show} />
-            <div>
-              <AutoSaveField
-                label={t('users.email')}
-                type="email"
-                maxChars={ACCOUNT_LIMITS.email}
-                hasError={!!emailError}
-                value={user.email ?? ''}
-                onSave={(v) => {
-                  setEmailError(null);
-                  const email = v.trim();
-                  // Checked here first, as UserDetail.razor; the field keeps what was typed, with the error under it.
-                  if (email && !emailSchema.safeParse(email).success) {
-                    setEmailError(t('error.invalid-email'));
-                    return Promise.resolve();
-                  }
-                  return patch({ email: email ? emailSchema.parse(email) : null }).then((r) => (r === 'ok' ? saved.show() : setEmailError(t('error.email-taken'))));
-                }}
-              />
-              {emailError && (
-                <p className={`${ERROR} mt-1`} role="alert">
-                  {emailError}
-                </p>
-              )}
-            </div>
+            <AutoSaveField
+              label={t('users.email')}
+              type="email"
+              maxChars={ACCOUNT_LIMITS.email}
+              error={emailError}
+              value={user.email ?? ''}
+              onSave={(v) => {
+                setEmailError(null);
+                const email = v.trim();
+                // Checked here first, as UserDetail.razor; the field keeps what was typed, with the error under it.
+                if (email && !emailSchema.safeParse(email).success) {
+                  setEmailError(t('error.invalid-email'));
+                  return Promise.resolve();
+                }
+                return patch({ email: email ? emailSchema.parse(email) : null }).then((r) => (r === 'ok' ? saved.show() : setEmailError(t('error.email-taken'))));
+              }}
+            />
           </>
         ) : (
           <>
@@ -254,7 +247,7 @@ export function UserDetail({ id, me, onMe, host, hostServer }: { id: string; me:
         </div>
       </div>
 
-      {/* Inloggning as a group of rows, as Mina inställningar (ui/Group.tsx): each login a row, Radera in red text. */}
+      {/* Inloggning as a group of rows, as Mina inställningar (ui/Group.tsx): each login a row, Ta bort in red text. */}
       {/* The group once its logins are here: an empty group while they come flashes by (Lars, 2026-11-05). */}
       {logins !== null && (
         <Group title={t('userDetail.login')}>
@@ -271,18 +264,18 @@ export function UserDetail({ id, me, onMe, host, hostServer }: { id: string; me:
                     <AppButton
                       variant="plain"
                       className={RED_TEXT}
-                      aria-label={`${t('common.delete')} ${providerName(l)}`}
+                      aria-label={`${t('common.remove')} ${providerName(l)}`}
                       onClick={() =>
                         void ask({
                           title: t('userDetail.deleteLogin'),
                           text: t('userDetail.confirmDeleteLogin', { provider: providerName(l) }),
-                          confirm: t('common.delete'),
-                          busy: t('common.deleting'),
+                          confirm: t('common.remove'),
+                          busy: t('common.removing'),
                           run: () => act('DELETE', `${path}/logins/${encodeURIComponent(l.provider)}/${encodeURIComponent(l.id)}`),
                         })
                       }
                     >
-                      {t('common.delete')}
+                      {t('common.remove')}
                     </AppButton>
                   )}
                 </li>
@@ -326,15 +319,15 @@ export function UserDetail({ id, me, onMe, host, hostServer }: { id: string; me:
                           void ask({
                             title: t('userDetail.deleteInvite'),
                             text: t('userDetail.confirmDeleteInvite'),
-                            confirm: t('common.delete'),
-                            busy: t('common.deleting'),
+                            confirm: t('common.remove'),
+                            busy: t('common.removing'),
                             run: async () => {
                               if (await act('DELETE', `${path}/invites`)) setLink(null);
                             },
                           })
                         }
                       >
-                        {t('common.delete')}
+                        {t('common.remove')}
                       </AppButton>
                     )}
                   </div>
@@ -416,8 +409,8 @@ export function UserDetail({ id, me, onMe, host, hostServer }: { id: string; me:
                 title: t('users.remove'),
                 text: t('users.removeConfirm', { name: user.name }),
                 bold: user.name,
-                confirm: t('common.delete'),
-                busy: t('common.deleting'),
+                confirm: t('common.remove'),
+                busy: t('common.removing'),
                 run: deleteUser,
               })
             }

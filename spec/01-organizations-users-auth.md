@@ -456,7 +456,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Users
 - "Skapa" (top right, when the list is non-empty) opens the dialog "Skapa användare", with Namn,
   E-post (type email), and Roll (select). The role select hides SuperAdmin unless the caller has
   AssignSuperAdminRole, and shows a description of each role below it. The name field gets focus.
-  Enter in the name field creates; Escape closes.
+  Enter in the name field creates; Escape closes. Skapa can always be pressed: what is missing or wrong is said
+  under its field ("Skriv ett namn."), and the first such field gets focus (issue 83).
   - Email is optional. A non-empty email must contain "@" (not first), with a "." after it that is
     neither first nor last, otherwise "Ogiltig e-postadress". It must not belong to another user,
     otherwise "E-postadressen används redan av en annan användare" (`GospelPresenter/GospelPresenter.Shared/Utils/EmailValidation.cs`).
@@ -485,7 +486,7 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/UserD
     - If there is no invite and no login: "Inga inloggningsmetoder tillagda. Skapa en inbjudningslänk
       för att lägga till ett konto."
     - If there is no invite, or it has expired: the "Skapa" button creates a new invite (`:93-161`).
-- "Radera användare" (only when the user is not yourself) asks "Är du säker på att du vill ta bort
+- "Ta bort användare" (only when the user is not yourself) asks "Är du säker på att du vill ta bort
   {name}?". On confirm it deletes the user permanently and navigates to `/admin/users`.
 - Editing your own record refreshes the avatar menu.
 
@@ -520,7 +521,7 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 - "Ta bort logga" removes the logo immediately, without confirmation.
 - "Organisationsnamn" auto-saves, debounced, and updates the switcher label.
 - "Medlemmar ({n})" lists members, each linking to the user detail page. Empty: "Inga medlemmar ännu".
-- "Radera organisation" opens a dialog:
+- "Ta bort organisation" opens a dialog:
   - "Är du säker på att du vill ta bort **{name}**? Detta kan inte ångras."
   - "Följande kommer att tas bort permanent:" with bullets: the organization and its settings, all
     members ({n} st), all songs and song history, all presentations, all images.
@@ -544,8 +545,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 - A collapsible "Hur använder jag en MCP API-nyckel?" section shows a JSON snippet:
   `{"mcpServers":{"gospel-presenter":{"url":"{base}/mcp","headers":{"Authorization":"Bearer <API_KEY>"}}}}`.
 - Lists the keys of the active organization, newest first, showing name, user name and created date,
-  with a "Ta bort" button. Confirmation: "Är du säker på att du vill radera MCP API-nyckeln "{name}"?
-  Alla integrationer som använder denna nyckel slutar fungera." A toast then says "MCP API-nyckel raderad".
+  with a "Ta bort" button. Confirmation: "Ta bort nyckeln {name}?
+  Allt som använder den slutar fungera." A toast then says "Nyckeln är borttagen".
 - The create dialog has Namn and Användare (a select of the active organization's users, defaulting to
   the first). The result dialog shows the key once ("Kopiera nyckeln nu. Den visas inte igen."), with
   copy (toast "Nyckel kopierad") and OK.
@@ -856,7 +857,7 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 - **ORG-A3** Given an Admin, when the role select is opened, then "Superadmin" is not offered. Given a
   SuperAdmin, it is offered.
 - **ORG-A4** Given a user viewing their own detail page, then the role select is disabled with "Du kan
-  inte ändra din egen roll", and "Radera användare" is absent.
+  inte ändra din egen roll", and "Ta bort användare" is absent.
 - **ORG-A5** Given an Admin of org A, when `/admin/users/{id of a user in org B}` is opened, then the
   browser is redirected to `/admin/users`.
 - **ORG-A6** Given a user detail page with an expired invite, when "Skapa" is clicked, then a new active
@@ -875,7 +876,7 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   switcher shows "Ny", the browser is on `/admin/users` (empty state), and after a reload "Ny" is
   still selected.
 - **ORG-A10** Given the delete-organization dialog, when the typed text differs from the name in any
-  way (including case), then "Radera" stays disabled. With an exact match, the organization and its
+  way (including case), then "Ta bort" stays disabled. With an exact match, the organization and its
   members are deleted.
 - **ORG-A11** Given a SuperAdmin, when they switch organization in the switcher, then the page reloads to `/`
   showing that organization's dashboard.

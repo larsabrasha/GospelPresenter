@@ -239,11 +239,11 @@ test('a calendar removed moves its events to the calendar chosen', async () => {
 
   // Act
   await page.getByRole('button', { name: 'Fler val för Barn och unga' }).click();
-  await page.getByRole('menuitem', { name: 'Radera' }).click();
+  await page.getByRole('menuitem', { name: 'Ta bort' }).click();
   const remove = page.getByRole('dialog', { name: 'Ta bort Barn och unga?' });
   await expect(remove.getByRole('radio', { name: 'Kalender' })).toHaveAttribute('aria-checked', 'true');
   await shot(page, 'calendars-remove');
-  await remove.getByRole('button', { name: 'Radera', exact: true }).click();
+  await remove.getByRole('button', { name: 'Ta bort', exact: true }).click();
 
   // Assert: one calendar left, Tonårskväll in it, and nothing of calendars on the event's page.
   await expect(page.getByRole('list', { name: 'Kalendrar' }).getByRole('listitem')).toHaveText([/^Kalender.*1 händelse/]);

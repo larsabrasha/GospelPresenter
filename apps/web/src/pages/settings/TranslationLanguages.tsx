@@ -40,7 +40,8 @@ export function TranslationLanguages() {
     ask({
       title: t('translation.removeLanguage'),
       text: t('translation.removeLanguageText', { language: languageInText(lang) }),
-      confirm: t('translation.remove'),
+      confirm: t('common.remove'),
+      busy: t('common.removing'),
       run: async () => {
         if (await trySave(db.mutate('removeTranslationLanguage', { lang }))) removed.current = lang;
       },

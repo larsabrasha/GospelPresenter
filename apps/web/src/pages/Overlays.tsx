@@ -74,6 +74,7 @@ export function Overlays() {
       manage
       rename={{ title: t('library.renameTitle'), label: t('overlays.createName'), maxChars: FIELD_RULES.name.max, run: (o, title) => db.mutate('updateOverlay', { id: o.id, title, at: Date.now() }) }}
       remove={{
+        forGood: true,
         ask: (items) => (items.length === 1 ? { text: t('overlays.removeConfirm', { title: items[0]!.name }), bold: items[0]!.name } : { text: t('overlays.removeMany', { n: items.length }) }),
         run: (o) => db.mutate('deleteOverlay', { id: o.id }),
         done: (items) => (items.length === 1 ? t('overlays.removed', { name: items[0]!.name }) : t('overlays.removedMany', { n: items.length })),

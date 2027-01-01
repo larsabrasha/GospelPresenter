@@ -133,7 +133,7 @@ export function Orgs() {
 }
 
 /**
- * "Radera organisation" (OrganizationDetail.razor): what goes, and Radera once the name is typed exactly. Deleting the
+ * "Ta bort organisation" (OrganizationDetail.razor): what goes, and Ta bort once the name is typed exactly. Deleting the
  * organisation the Superadmin is in moves them to another first, which they then are in.
  */
 function DeleteOrgDialog({ org, me, onClose }: { org: OrgRow; me: Me; onClose: () => void }) {
@@ -190,14 +190,14 @@ function DeleteOrgDialog({ org, me, onClose }: { org: OrgRow; me: Me; onClose: (
           {t('common.cancel')}
         </AppButton>
         <AppButton variant="danger" filled disabled={typed !== org.name} loading={deleting} onClick={() => void remove()}>
-          {deleting ? t('common.deleting') : t('common.delete')}
+          {deleting ? t('common.removing') : t('common.remove')}
         </AppButton>
       </DialogButtons>
     </Dialog>
   );
 }
 
-/** One organisation: its name, saved as it is typed, its members, and Radera organisation. */
+/** One organisation: its name, saved as it is typed, its members, and Ta bort organisation. */
 export function OrgDetail({ id, me }: { id: string; me: Me }) {
   const [org, setOrg] = useState<(OrgRow & { users: UserRow[] }) | string | null>(null);
   const [deleting, setDeleting] = useState(false);

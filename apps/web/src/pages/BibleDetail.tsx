@@ -24,7 +24,7 @@ export function offlineLine(b: InstalledBible, host: boolean): string | null {
 
 /**
  * A translation, as iOS's Settings has a row's page (Lars, 2026-11-04): its name, saved as it is typed; what it is;
- * whether this device keeps it offline, as a switch (a desktop host keeps every one and shows no switch); and Radera
+ * whether this device keeps it offline, as a switch (a desktop host keeps every one and shows no switch); and Ta bort
  * bibel, red in a group of its own, asked first.
  */
 export function BibleDetail({ id }: { id: string }) {

@@ -1,6 +1,6 @@
 import { and, asc, count, eq, isNotNull, isNull, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
-import { EVENT_LIMITS, VISIBILITIES } from '../calendar.ts';
+import { EVENT_LIMITS, keepLength, VISIBILITIES } from '../calendar.ts';
 import { FIELD_RULES } from '../mutation.ts';
 import { eventFields, eventRooms, events, eventVersions, presentations, rooms } from '../schema.ts';
 import { id, limit, MutationError, name, optionalText, requirePermission, type MutatorCtx, type Tx } from './base.ts';
@@ -177,28 +177,6 @@ export async function setTemplatePresentation(tx: Tx, a: z.output<typeof setTemp
     if (!p) throw new MutationError('presentation-missing', 'no such presentation template');
   }
   await tx.update(events).set({ presentationId: a.presentationId, updatedAt: a.at }).where(eq(events.id, a.id));
-}
-
-const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86400000;
-
-/**
- * The end a moved start takes, as Apple's and Google's calendars move it (Lars, 2026-11-28): a start time moved moves
- * the end time as far, unless the change names the end itself or the end would pass midnight (then it stays); a date
- * moved moves the end date as far. Nothing for an event without an end.
- */
-function keepLength(row: EventRow, change: { time?: string | null; endTime?: string | null; date?: string; endDate?: string | null }) {
-  const out: { endTime?: string; endDate?: string } = {};
-  if (change.time && change.endTime === undefined && row.time && row.endTime) {
-    const end = minutes(row.endTime) + minutes(change.time) - minutes(row.time);
-    if (end >= 0 && end < 24 * 60) out.endTime = hhmm(end);
-  }
-  if (change.date && change.endDate === undefined && row.date && row.endDate) {
-    const end = new Date((dayNumber(row.endDate) + dayNumber(change.date) - dayNumber(row.date)) * 86400000);
-    out.endDate = end.toISOString().slice(0, 10);
-  }
-  return out;
 }
 
 export const updateEventArgs = z.object({ id, ...details, date: isoDate.optional(), at: z.number().int() });

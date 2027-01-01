@@ -1,4 +1,4 @@
-import { EVENT_LIMITS, nextWeekday } from '@gp/core';
+import { endsBeforeStart, EVENT_LIMITS, nextWeekday, type EventWhen as When } from '@gp/core';
 import { useState, type ReactNode } from 'react';
 import { useData, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
@@ -18,7 +18,9 @@ import { CalendarChoices, CalendarDot, calendarOf, calendarsShown, useCalendars 
 import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView, whenLine, whenText, type Calendar } from './data.ts';
 import { useRentals } from './Rentals.tsx';
 import { TemplatesCaption } from '../TemplatePicker.tsx';
-import { WhenRows, type When } from './EventWhen.tsx';
+import { WhenRows } from './EventWhen.tsx';
+import { addDays } from './week.ts';
+import { typedWhen } from './when.ts';
 import type { SlotAt } from './WeekView.tsx';
 
 // Ny händelse (docs/planning.md, "Templates"), in two steps (Lars, 2026-12-07): first what it starts from, the church's
@@ -143,20 +145,25 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
   const trySave = useTrySave();
   const allRooms = useData(roomsView, []);
   const [title, setTitle] = useState(chosen.title);
-  const [when, setWhen] = useState<When>({ date: start, endDate: null, time: chosen.time || null, endTime: (chosen.time && chosen.endTime) || null });
+  // A template that ends before it starts ends after midnight: the day after.
+  const overnight = !!chosen.time && !!chosen.endTime && chosen.endTime < chosen.time;
+  const [when, setWhen] = useState<When>({ date: start, endDate: overnight ? addDays(start, 1) : null, time: chosen.time || null, endTime: (chosen.time && chosen.endTime) || null });
   const [roomIds, setRoomIds] = useState(chosen.roomIds);
   const list = useCalendars();
   const [calendarId, setCalendarId] = useState(chosen.calendarId);
   const [busy, setBusy] = useState(false);
-  // A new start keeps the length, as iOS's Calendar does.
-  const change = (patch: Partial<When>) =>
-    setWhen((w) => {
-      const length = patch.time && patch.endTime === undefined && w.time && w.endTime && minutes(w.endTime) > minutes(w.time) ? minutes(w.endTime) - minutes(w.time) : null;
-      return { ...w, ...patch, ...(length !== null && patch.time ? { endTime: later(patch.time, length) } : {}) };
-    });
+  // A new start keeps the length the event had when its field got focus, as iOS's Calendar does, at most to midnight; a
+  // new date keeps the days.
+  const change = (patch: Partial<When>, from: When) => {
+    const { time, endTime } = from;
+    const end = patch.time && patch.endTime === undefined ? { endTime: time && endTime && endTime > time ? later(patch.time, minutes(endTime) - minutes(time)) : endTime } : {};
+    setWhen((w) => ({ ...w, ...typedWhen(from, patch), ...end }));
+  };
 
   const make = async () => {
     if (busy || !when.date) return;
+    // Slutar says what is wrong already (WhenRows): Skapa takes the focus there.
+    if (endsBeforeStart(when)) return document.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"]')?.focus();
     setBusy(true);
     const id = newId();
     const from = chosen.template ? { template: chosen.template, ...(chosen.presentation ? { presentationId: newId() } : {}) } : {};
@@ -204,7 +211,7 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
       </div>
       {/* Hela dagen, Börjar and Slutar, as the event's Tid has them (WhenRows; Lars, 2026-12-07). */}
       <div className={GROUP}>
-        <WhenRows when={when} hour={{ time: chosen.time || '11:00', endTime: chosen.endTime || '12:00' }} onChange={change} />
+        <WhenRows when={when} wrong={endsBeforeStart(when)} hour={{ time: chosen.time || '11:00', endTime: chosen.endTime || '12:00' }} onChange={change} />
       </div>
       {/* Ticked as the event's place chip has them (EventRooms.tsx). */}
       {!!allRooms?.length && (

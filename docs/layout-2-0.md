@@ -211,7 +211,7 @@ overlay.
   differed), grouped as Apple groups a menu (Lars, 2026-11-03): Redigera (a song's page, or a picture item's
   pictures; a programme point's Byt namn) and Kommentar; Arrangemang › and Överlägg ›, each with the chosen one in grey and its choices in a submenu beside it,
   opened by a pointer resting on the row or a tap; Lägg till efter… (the kinds and Programpunkt, beside it)
-  and Markera, nothing added above, as Keynote's Ny bild adds after (Lars, 2026-11-18); and Radera last, in red. A phone's sheet of an item's … has the same groups in the
+  and Markera, nothing added above, as Keynote's Ny bild adds after (Lars, 2026-11-18); and Ta bort last, in red. A phone's sheet of an item's … has the same groups in the
   same order (Lars, 2026-11-05: it had the list's first). No Flytta
   upp or ned: a row is dragged, or moved with Alt+↑/↓, as Apple's lists have it. In
   Markera's select mode every row has ≡, and the shown item cannot be ticked. A click shows the item in the
@@ -286,12 +286,12 @@ own, as iOS's iPhone-lagring under Allmänt (Lars, 2026-11-03): the switch Spara
 offline and Cache, each a group, with short texts and no row the user cannot act on;
 a device that keeps nothing between reloads says so once, under the switch. The other pages of settings follow it: Organisationens inställningar's remote control is a row with a pop-up
 menu and what the chosen one means under it, as macOS's; a user's and an organisation's page have their fields with no
-card around them, their logins or members as a group, and Radera … as a red row of its own.
+card around them, their logins or members as a group, and Ta bort … as a red row of its own.
 A song's page the same way (Lars, 2026-11-02, as Apple would): its facts as one card of rows (Namn, Upphovspersoner,
 Förlag, År, CCLI, none side by side, hairlines between them, each a field whose name moves up as it is typed in); each part as a group, its label over its card with ⋯ for Flytta
 upp, Flytta ned and Ta bort del, the card holding its text alone; Lägg till del in sky text; and at the foot one group of rows that push a page in, as
 iOS's Settings pushes a page (Lars, 2026-11-03: as Historik, not sheets): Arrangemang with the order in grey, Noter och
-länkar with how many, and Historik; then Ta bort sång as a red row. An arrangement's page is iOS's list in edit mode:
+länkar with how many, and Historik; then Radera sång as a red row. An arrangement's page is iOS's list in edit mode:
 its parts with a red ⊖ and ≡, every part of the song under them with a green ⊕, Ta bort arrangemang in red.
 The library pages alike (Lars, 2026-11-03): Sånger, Biblar, Bilder, Ljud and Videor have one title, the page's; their +
 (and Sånger's Importera) floating at the bottom right; the search under the title, never in a card; the list alone in

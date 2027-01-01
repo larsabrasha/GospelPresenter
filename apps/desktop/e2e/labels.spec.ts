@@ -66,10 +66,10 @@ test('a renamed label shows in the song, a moved one comes first, and the ones d
   await list.getByRole('listitem', { name: 'Blank', exact: true }).getByRole('checkbox').click();
   const bar = page.getByRole('toolbar', { name: 'Markerade' });
   await expect(bar).toContainText('2 markerade');
-  await bar.getByRole('button', { name: 'Radera' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Radera' });
+  await bar.getByRole('button', { name: 'Ta bort' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Ta bort' });
   await expect(confirm).toContainText('Vill du ta bort 2 etiketter?');
-  await confirm.getByRole('button', { name: 'Radera' }).click();
+  await confirm.getByRole('button', { name: 'Ta bort' }).click();
   await expect(list.getByRole('listitem', { name: 'Bridge', exact: true })).toHaveCount(0);
   await expect(list.getByRole('listitem', { name: 'Blank', exact: true })).toHaveCount(0);
   await expect(bar).toHaveCount(0);

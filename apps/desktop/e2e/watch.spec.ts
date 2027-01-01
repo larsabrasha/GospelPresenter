@@ -89,7 +89,7 @@ test('a public output follows the presentation in a browser without signing in; 
 
   // Följ med says what it sends and to how many.
   await openAdmin(page, 'Utgångar');
-  await expect(row).toContainText('Sänder från Söndag');
+  await expect(row).toContainText('Visar Söndag');
   await expect(row).toContainText('1 enhet');
 
   // A new code, from the QR code's dialog: the old link stops working, and the phone is told so.
@@ -102,11 +102,11 @@ test('a public output follows the presentation in a browser without signing in; 
   await row.getByRole('button', { name: 'Visa QR-kod' }).click();
   await expect(linkField).toHaveValue(/\/watch\/[a-z2-9]{7}$/);
   await expect(linkField).not.toHaveValue(url);
-  await expect(phone.getByText('Det finns ingen sändning med den här koden.')).toBeVisible({ timeout: 10_000 });
+  await expect(phone.getByText('Det finns ingen presentation med den här koden.')).toBeVisible({ timeout: 10_000 });
   // A phone in English is told in English (the viewer's browser language, decided on 2026-10-31).
   const english = await browser.newPage({ locale: 'en-US' });
   await english.goto(url);
-  await expect(english.getByText('There is no broadcast with this code.')).toBeVisible();
+  await expect(english.getByText('There is no presentation with this code.')).toBeVisible();
 });
 
 /** Pushes mutations straight into the host's server, as another device of the signed-in person would; the page pulls them. */

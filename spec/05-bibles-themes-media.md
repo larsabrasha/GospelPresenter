@@ -164,7 +164,7 @@ the Shared assembly as `Themes/aurora/background.webp`.
   - `ImportedLocally`: static text "Tillgänglig offline".
   - Only one download/remove at a time (all buttons disabled while one runs).
   - 2.0 (Lars, 2026-11-04, as iOS's Settings): the row says "Tillgänglig offline" in grey when kept and opens the
-    translation's page, where the choice is a switch "Tillgänglig offline", the name a field, and Radera bibel a red
+    translation's page, where the choice is a switch "Tillgänglig offline", the name a field, and Ta bort bibel a red
     row asked first.
   - *In the rewrite* the "device apps" are every device except a desktop host: the host serves the LAN, as
     the current web server, so it keeps every text and shows no button (only the state text). A device
