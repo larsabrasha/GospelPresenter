@@ -86,6 +86,10 @@ tapped shows nothing, and ▶ starts it.
   parts (Lars, 2026-11-08: the picture over Släck took too much).
   A phone lying down has two columns: the running order at the left, the picture and Släck at the right, the +
   at the foot of the order (Lars, 2026-11-02).
+  A computer's window zoomed to 400 % is wider than it is tall too, 320 × 256, and had the two columns with no room for an
+  item's name (issue 80, LIVE-R79): two columns are from 560 px (`lying` in app.css; the smallest phone lying down is
+  568), and under 560 px wide and 416 px high (`low`) the whole page scrolls, the round buttons at its foot. Nothing else is
+  hidden or made smaller for it. The dialogs and Visning scrolled to their ends there already.
 - **Before presenting**, a slide clicked (a computer's tile, a phone's part row) is outlined in blue and nothing else,
   to click around and point one out to someone (Lars, 2026-11-03, as the current app), and moved by the keys that
   step while presenting (→ ← ↑ ↓ PageDown PageUp, and ⌘↓ ⌘↑ to an item's first slide); Starta presentation still starts

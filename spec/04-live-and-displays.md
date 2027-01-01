@@ -836,6 +836,12 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   display it says "Ingen ansluten" and still opens a window. A browser on a phone has no such row, as it cannot
   put a window on another screen; one on an iPad has. The phone app has its AirPlay screen or none. With no output at all to list, a
   phone's Visning has "Anslut tillfällig utgång" instead.
+- **LIVE-R79** A window zoomed in a lot can present (issue 80; WCAG 1.4.10): down to 320 × 256, a screen of 1280 × 1024
+  at 400 %, the presentation is a phone's upright layout, in one column. In a window under 560 px wide and under 416 px high all
+  under the bar scrolls as one page: the live picture with Släck and the outputs, the running order, and at its foot
+  Fäll ut alla and Lägg till, which lie over nothing. No item's row sticks at the top there. A slide shown by the keys or from
+  elsewhere does not scroll the page, so Släck stays where it is; one made ready does, as the picture does not show it.
+  A phone lying down, 560 px wide or more, has its two columns.
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
@@ -1094,6 +1100,8 @@ P's event in that room at 11:00 to 12:00 today.
   loses contact and is still chosen, Then it says "Stora salen" and "Offline" in orange, with nothing green.
 - **LIVE-A76** Given Chrome on a computer with a projector, never asked about screens, When P is live, Then Annan skärm has
   "Välj skärm" and no switch; When I press it and allow it, Then the projector has a row by its name, with a switch.
+- **LIVE-A77** Given P live in a browser on a screen of 1280 × 1024 zoomed to 400 %, When I scroll the page, Then the live
+  picture, Släck and the outputs' button are each seen whole, and Lägg till stands under the last item, over nothing.
 
 ## Implementation artefacts
 

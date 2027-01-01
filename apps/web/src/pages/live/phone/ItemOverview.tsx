@@ -6,6 +6,7 @@ import { t } from '../../../i18n.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
 import { FLOATING_EDGE, LIFTED } from '../../../ui/glass.ts';
 import { ChevronDownIcon, ChevronRightIcon, ChevronsApartIcon, ChevronsTogetherIcon, CommentIcon, ItemBadge, SquaresOverlapIcon } from '../../../ui/icons.tsx';
+import { scrollerOf } from '../followShown.ts';
 import { NOTE_CHIP, OVERLAY_CHIP } from '../OverlayChip.tsx';
 
 /**
@@ -70,7 +71,7 @@ export function FoldAllButton({ anyOpen, onFold }: { anyOpen: boolean; onFold: (
       aria-label={label}
       title={label}
       onClick={() => onFold(!anyOpen)}
-      className={`absolute z-10 left-7 bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer text-stone-700 dark:text-stone-200 ${LIFTED} ${FLOATING_EDGE}`}
+      className={`absolute low:static z-10 left-7 low:ml-7 low:mb-5 bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer text-stone-700 dark:text-stone-200 ${LIFTED} ${FLOATING_EDGE}`}
     >
       <Icon className="size-6" />
     </AppButton>
@@ -84,7 +85,7 @@ export function FoldAllButton({ anyOpen, onFold }: { anyOpen: boolean; onFold: (
 export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: string | null) {
   const last = useRef<{ id: string; top: number } | null>(null);
   useLayoutEffect(() => {
-    const el = box.current;
+    const el = scrollerOf(box.current);
     const section = el && anchorId ? el.querySelector<HTMLElement>(`[data-item="${anchorId}"]`) : null;
     const before = last.current;
     if (el && section && before?.id === anchorId) {

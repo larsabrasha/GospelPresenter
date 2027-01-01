@@ -136,7 +136,7 @@ export function RunningOrder({
 
   // The scrollbar keeps its room at the right, the padding there making up the rest of 20px (app.css `--beside-scrollbar`).
   return (
-    <div ref={scroller} className={scrolls ? 'flex-1 min-h-0 overflow-y-auto' : undefined}>
+    <div ref={scroller} className={scrolls ? 'flex-1 min-h-0 overflow-y-auto low:basis-full low:[scrollbar-gutter:auto]' : undefined}>
       {dialog}
       {ticking && (
         <div className="flex items-center justify-between pl-5 pr-(--beside-scrollbar) pb-2">
