@@ -89,6 +89,15 @@ export function songLanguages(rows: readonly (readonly unknown[])[]): { original
   return { original, translated: translationLanguages(typeof listed === 'string' ? listed : null).filter((l) => l !== original) };
 }
 
+/** The organisation setting that says which Bible a guest reads in, by language (LIVE-R84): `{ lang: bibleId }` as JSON. */
+export const WATCH_BIBLES_SETTING = 'watchBibles';
+
+/** The Bibles a stored `watchBibles` names, by language; none for no row or one that does not read. */
+export function watchBibles(value: string | null | undefined): Map<string, string> {
+  const chosen = z.record(z.string(), z.unknown()).safeParse(readStoredJson(value ?? ''));
+  return new Map(Object.entries(chosen.data ?? {}).flatMap(([lang, id]) => (languageSchema.safeParse(lang).success && typeof id === 'string' ? [[lang, id]] : [])));
+}
+
 /** Whether `value` is a `translationLanguages` as its mutators write it: known codes, each once, not too many. */
 export function isTranslationLanguages(value: string): boolean {
   const codes = translationLanguages(value);

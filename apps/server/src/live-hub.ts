@@ -15,7 +15,8 @@ import {
   type WatchEvent,
 } from '@gp/core';
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
-import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideEvent, type LiveStore, type SessionRow } from './live-tables.ts';
+import { boundRow, canvasOf, prepareLiveTables, saveSession, sessionInfoOf, sessionRow, type LiveStore, type SessionRow } from './live-tables.ts';
+import { LiveBible } from './live-bible.ts';
 import { bindOutputs, boundScreens, firstScreenActive, idleScreenBindings } from './live-bind.ts';
 import { GuestDesk } from './live-guest.ts';
 import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentationOpenable, restartSockets } from './live-kiosk.ts';
@@ -53,6 +54,7 @@ export class LiveHub {
   private idleCheck: { at: number; timer: unknown } | null = null;
   readonly guests: GuestDesk; // at the kiosks (live-guest.ts)
   private owners: LiveOwnerLog;
+  private bibles: LiveBible;
 
   constructor(
     private store: LiveStore,
@@ -69,6 +71,7 @@ export class LiveHub {
   ) {
     prepareLiveTables(store);
     this.owners = new LiveOwnerLog(store, now, log, orgId);
+    this.bibles = new LiveBible(store, () => this.viewers, later, log, orgId);
     this.guests = new GuestDesk(store, () => this.sockets(), () => this.broadcast(), now);
     this.viewers = new OutputViewers(
       () => this.broadcast(),
@@ -85,6 +88,7 @@ export class LiveHub {
   /** Stops the timers: the database is about to close. */
   dispose() {
     this.viewers.dispose();
+    this.bibles.dispose();
     if (this.idleCheck) clearTimeout(this.idleCheck.timer as ReturnType<typeof setTimeout>);
     this.idleCheck = null;
   }
@@ -187,6 +191,7 @@ export class LiveHub {
     if (changed) this.store.query('UPDATE live_bindings SET active_at = ? WHERE session_id = ?', [this.now(), state.sessionId]);
     this.broadcast();
     for (const displayId of touched) this.pushTo(displayId);
+    this.bibles.follow(state.sessionId);
     this.owners.reported(state.sessionId, kiosk, awayMs);
   }
 
@@ -322,14 +327,9 @@ export class LiveHub {
    */
   private shown(displayId: string, screen: boolean): WatchEvent {
     // A screen bound to a session draws its canvas, black included, as Display.razor; unbound, it waits.
-    const row = this.boundRow(displayId);
+    const row = boundRow(this.store, displayId);
     if (screen) return row ? { type: 'canvas', canvas: canvasOf(row), now: this.now() } : { type: 'idle' };
-    return slideEvent(row);
-  }
-
-  private boundRow(displayId: string): SessionRow | undefined {
-    const [b] = this.store.query('SELECT session_id FROM live_bindings WHERE display_id = ?', [displayId]) as { session_id: string }[];
-    return b && this.row(b.session_id);
+    return this.bibles.event(row);
   }
 
   /**
@@ -345,6 +345,8 @@ export class LiveHub {
     const back = screen ? rejoinScreen(this.store, displayId, this.now(), (id) => !!this.row(id)) : null;
     viewer.send(metaEvent(this.store, meta, screen));
     viewer.send(this.shown(displayId, screen));
+    const session = screen ? undefined : boundRow(this.store, displayId);
+    if (session) this.bibles.follow(session.id);
     this.viewers.changed();
     if (!back) return true;
     this.broadcast(); // not throttled as the counts are: the owner's list shows it bound at once
@@ -373,7 +375,7 @@ export class LiveHub {
    * the session's pointer has switched on; a public output never gets it.
    */
   showing(displayId: string, hash: string, screen = false): boolean {
-    const row = this.boundRow(displayId);
+    const row = boundRow(this.store, displayId);
     return !!row && mayShowImage(this.store, row, hash, screen);
   }
 
@@ -384,7 +386,7 @@ export class LiveHub {
    * public output never streams one; it shows the still.
    */
   showingVideo(displayId: string, hash: string): boolean {
-    const row = this.boundRow(displayId);
+    const row = boundRow(this.store, displayId);
     return !!row && mayShowVideo(this.store, row, hash);
   }
 
@@ -420,7 +422,7 @@ export class LiveHub {
   }
 
   private row(id: string): SessionRow | undefined {
-    return this.store.query('SELECT * FROM live_sessions WHERE id = ?', [id])[0] as SessionRow | undefined;
+    return sessionRow(this.store, id);
   }
 
   /** The organisation's remote control policy changed: everyone sees at once which may be driven; commands read it each time. */
