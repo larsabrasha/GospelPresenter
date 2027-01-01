@@ -64,7 +64,7 @@ export function useEditorKeys(o: {
       B: { type: 'black' },
       '.': { type: 'black' },
     };
-    // A phone's Markera: Space is the focused button's own click, as on a computer, not the next slide (PRES-R44).
+    // A phone's Markera: Space is the own click of the button Tab went to, not the next slide (PRES-R44).
     if (plain && e.key === ' ' && ownSpace(e.target)) return;
     if (plain && !e.shiftKey && plainKeys[e.key]) return send(plainKeys[e.key]!);
     // ⌥↑ ⌥↓ move the selected item one place: the keyboard's way to do what the drag handle does.
@@ -100,10 +100,10 @@ export function useEditorKeys(o: {
 const ROW = '[data-item-id] [aria-pressed]';
 
 /**
- * A button of select mode (RunningOrder's `data-ticking`) that Space presses. A row only when Tab reached it: one tapped
- * to tick it keeps the focus unseen, and Space is then a clicker's still.
+ * A button of select mode (RunningOrder's `data-ticking`) that Space presses: only one that Tab reached. One tapped keeps
+ * the focus unseen, Ta bort after its question's Avbryt too, and Space is then a clicker's still.
  */
-const ownSpace = (target: EventTarget | null) => target instanceof Element && target.matches('[data-ticking] button') && (reachedByTab(target) || !target.matches(ROW));
+const ownSpace = (target: EventTarget | null) => target instanceof Element && target.matches('[data-ticking] button') && reachedByTab(target);
 
 /** The keys that move what is shown or made ready: after one, ↵ is the page's again, not the slide's Tab went to. */
 const MOVES = new Set<PageEvent['type']>(['pick', 'pickAt', 'clicker', 'step', 'digit', 'item']);

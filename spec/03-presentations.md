@@ -538,8 +538,9 @@ ManageOrganizationAudios), newest deletion first (tie → id).
   on the outputs, and a list on another device stays where it is scrolled. The item on the outputs cannot be ticked, so
   these do not move it; its ≡ does. An item that another device removes is no longer among the ticked;
   was it the last one, a focus on these buttons goes to the line that takes their place. No row that Tab reaches is hidden
-  behind them. Space is the focused button's own in select mode, on a phone that presents too; with the focus on no
-  button, or on a row tapped to tick it, it is the next slide's there as ever.
+  behind them. On a phone that presents, Space in select mode presses a button or a row only when Tab went to it; with the
+  focus on none, or on one tapped (Flytta upp, a row ticked, Ta bort after Avbryt), it is the next slide's as ever, so a
+  clicker moves and removes nothing.
 
 ## Edge cases
 

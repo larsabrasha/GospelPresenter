@@ -444,7 +444,7 @@ A letter, a number and `.` do nothing where one-character shortcuts are turned o
 | Live page (2.0) | a number | that slide of the marked item made ready, "Tryck Enter för att visa" on it and its number lit; each tile shows its number (as ProPresenter's and PowerPoint's number and ↵). A digit within a second of the one before joins it, as a TV's remote, unless the item has no slide of that number: then it starts over (3, 5 is slide 5); a number with no slide makes none ready | same |
 | Live page (2.0) | Escape | a number typed, then the slide made ready, let go | same |
 | Live page (2.0) | ⌘. (Ctrl+.) | Avsluta presentation, asked first, its button the default; also in ⌘K | same |
-| Live page (2.0) | Space PageDown | next part at once, into the next item too: a clicker's keys; in Markera Space presses the focused button (PRES-R44) | same |
+| Live page (2.0) | Space PageDown | next part at once, into the next item too: a clicker's keys; in a phone's Markera Space presses a button that Tab went to (PRES-R44) | same |
 | Live page (2.0) | PageUp | previous part at once | same |
 | Live page (2.0) | `b` `B` `.` | black screen, as Rensa: only blanks; a part or an arrow shows one again (decided 2026-10-27; `.` is a clicker's blank key, from the old stage mode) | same |
 Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default action prevented.

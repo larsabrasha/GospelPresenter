@@ -278,18 +278,54 @@ async function presentedAndTicked(): Promise<[Page, Locator]> {
   return [page, picture];
 }
 
-test('on a phone Space presses the button that has the focus in Markera and leaves the slide shown', async () => {
+/** Tab from Klar, above the list, until `l` has the focus. */
+async function tabTo(page: Page, l: Locator) {
+  await button(page, 'Klar').focus();
+  for (let i = 0; i < 20 && !(await l.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await expect(l).toBeFocused();
+}
+
+test('on a phone Space presses the button that Tab went to in Markera and leaves the slide shown', async () => {
   const [page, picture] = await presentedAndTicked();
 
-  await up(page).focus();
+  await tabTo(page, up(page));
   await page.keyboard.press('Space');
   await ordered(page, 'ACBDE');
   await expect(picture).toContainText('Sång A ett');
 
-  await remove(page).focus();
+  await tabTo(page, remove(page));
   await page.keyboard.press('Space');
   await expect(page.getByRole('dialog', { name: 'Ta bort' })).toBeVisible();
   await expect(picture).toContainText('Sång A ett');
+});
+
+test("on a phone a clicker's Space shows the next slide after Ta bort and Avbryt were tapped, and removes nothing", async () => {
+  const [page, picture] = await presentedAndTicked();
+  await remove(page).click();
+  const question = page.getByRole('dialog', { name: 'Ta bort' });
+  await question.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(question).toHaveCount(0);
+
+  await page.keyboard.press('Space');
+  await expect(picture).toContainText('Sång B ett');
+  await page.keyboard.press('Space');
+  await expect(picture).toContainText('Sång C ett');
+
+  await expect(question).toHaveCount(0);
+  await ordered(page, 'ABCDE');
+});
+
+test("on a phone a clicker's Space shows the next slide after Flytta upp was tapped, and moves nothing more", async () => {
+  const [page, picture] = await presentedAndTicked();
+  await up(page).click();
+  await ordered(page, 'ACBDE');
+
+  await page.keyboard.press('Space');
+  await expect(picture).toContainText('Sång C ett');
+  await page.keyboard.press('Space');
+  await expect(picture).toContainText('Sång B ett');
+
+  await ordered(page, 'ACBDE');
 });
 
 test('on a phone Space shows the next slide in Markera when no button has the focus, nor a row tapped to tick it', async () => {
@@ -308,9 +344,7 @@ test('on a phone Space shows the next slide in Markera when no button has the fo
 test('the focus goes to what to do next when another device removes the last ticked item', async () => {
   const [page, other] = await preparedBesideAnother();
   await tickOnComputer(page, ['Sång C']);
-  await button(page, 'Klar').focus();
-  for (let i = 0; i < 20 && !(await up(page).evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
-  await expect(up(page)).toBeFocused();
+  await tabTo(page, up(page));
 
   await pickItem(other, 'Sång C');
   await other.keyboard.press('Delete');
