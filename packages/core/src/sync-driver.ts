@@ -1,21 +1,24 @@
 // When a device syncs, and what it does next (ADR 0008; ported back from crates/gp-core/src/sync_driver.rs; the
-// requests themselves, and what an answer means, are sync-wire.ts): one reducer every shell runs. The shell sends what happened (asked to sync, a poke, the socket opened
-// or closed, a timer, the server's answer) with the state the core last gave it, and does what the core answers, in
-// order: send this request, keep this page, rebase, open or close the poke socket, set a timer. A sync is push (in
-// pushes of PUSH_BATCH, each after what the server took of the last), then pull with every page, then the rebase; runs
-// are coalesced, one running and one waiting; a refusal of the server's stops syncing and keeps the queue (SYNC-A15);
-// the socket is opened again 3 s after it closes, and a poll every 5 minutes is the backstop (SYNC-R43). A sync that
+// requests themselves, and what an answer means, are sync-wire.ts; what the shell sends, sync-events.ts): one reducer
+// every shell runs. The shell sends what happened (asked to sync, a poke, the socket opened or closed, a timer, the
+// server's answer, or that none came) with the state the core last gave it, and does what the core answers, in order:
+// send this request, keep this page, rebase, open or close the poke socket, set a timer. A sync is push (in pushes of
+// PUSH_BATCH, each after what the server took of the last), then pull with every page, then the rebase; runs are
+// coalesced, one running and one waiting; a refusal of the server's stops syncing and keeps the queue (SYNC-A15); the socket is opened again 3 s after it closes, and a poll every 5 minutes is the backstop (SYNC-R43). A sync that
 // failed while the socket stays open, or that left changes here whose files could not be sent, is tried again by itself,
 // a few times and ever further apart (SYNC-R48); what the server refuses is not.
 import { MutationError } from './mutation.ts';
 import { isObj } from './views/serde.ts';
 import type { RunSql } from './views/sql.ts';
 import { PROTOCOL_VERSION } from './protocol.ts';
+import { bool, eventOf, int, partsOf, type Event, type Parts } from './sync-events.ts';
 import { pullBody, pushBody, read } from './sync-wire.ts';
 
 /** How long after a closed or refused poke socket the next try waits, and the backstop poll. */
 const RECONNECT_MS = 3_000;
 const POLL_MS = 5 * 60_000;
+/** How long a socket may take to open before it is taken for refused: a request's limit (SYNC-R54), as no browser tells of one never answered for minutes. */
+const OPENING_MS = 30_000;
 /**
  * Before a failed sync is tried again by itself while the socket is open: this at first, then twice as long each time,
  * and up to half as much more by chance, so an organisation's devices do not all ask at the same moment. After so many
@@ -32,11 +35,6 @@ type Socket = 'closed' | 'opening' | 'open';
 type Phase = 'idle' | 'beforePush' | 'push' | 'pull' | 'rebase';
 /** Why changes do not get through: no answer came, or the server answered with an error (or a file or this device's database failed). */
 type Fault = 'offline' | 'failed';
-/** Which halves a run does: a sync does both; a test may push or pull alone. */
-interface Parts {
-  push: boolean;
-  pull: boolean;
-}
 
 /** What the shell holds for the core between events; `connected`, `busy` and `stopped` are what it shows. */
 export interface DriverState {
@@ -94,6 +92,8 @@ type Do =
   | { type: 'beforePush' }
   | { type: 'push'; limit: number | null }
   | { type: 'pull'; cookie: unknown }
+  /** A request the server is quiet about is given up soon: another sync waits for it (SYNC-R54). */
+  | { type: 'hurry' }
   | { type: 'keepPage' }
   | { type: 'rebase' }
   | { type: 'ended'; run: number; error: string | null }
@@ -103,21 +103,6 @@ type Do =
   | { type: 'closeSocket' }
   | { type: 'timer'; name: string; ms: number }
   | { type: 'cancelTimers' };
-
-type Event =
-  | { type: 'sync'; parts: Parts; media: boolean }
-  /** How many of the queue, from its front, the shell's uploads saw and let go (Lars, 2026-11-20); `held` when they kept the rest back for a later try. */
-  | { type: 'pushLimit'; limit: number; held: boolean }
-  | { type: 'nothingToPush' }
-  | { type: 'answer'; status: number; body: unknown }
-  | { type: 'failed'; error: string }
-  | { type: 'rebased' }
-  | { type: 'start' }
-  | { type: 'close' }
-  | { type: 'socketOpened' }
-  | { type: 'poke' }
-  | { type: 'socketClosed' }
-  | { type: 'timer'; name: string };
 
 const BOTH: Parts = { push: true, pull: true };
 
@@ -136,6 +121,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
   switch (ev.type) {
     case 'sync':
       s.retries = 0;
+      if (ev.now && s.busy) out.push({ type: 'hurry' });
       sync(s, out, ev.parts, ev.media);
       break;
     case 'pushLimit':
@@ -218,6 +204,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
         s.socket = 'open';
         s.unreachable = false;
         s.retries = 0;
+        if (s.busy) out.push({ type: 'hurry' }); // what was asked on the connection before may never be answered
         sync(s, out, BOTH, true); // to catch up on what happened while disconnected
         reached(s, out);
       }
@@ -232,18 +219,14 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
       if (s.socket === 'open') {
         s.socket = 'closed';
         if (s.started && s.stopped === null) out.push({ type: 'timer', name: 'reconnect', ms: RECONNECT_MS });
-      } else if (s.socket === 'opening') {
-        // A socket refused says nothing of why: a sync tells offline from refused credentials, and the socket is tried
-        // again after it unless they were.
-        s.socket = 'closed';
-        s.unreachable = s.started;
-        s.reconnect = true;
-        sync(s, out, BOTH, false);
-      }
+      } else if (s.socket === 'opening') refused(s, out);
       break;
     case 'timer':
       if (ev.name === 'reconnect' && s.started && s.socket === 'closed') open(s, out);
-      else if (ev.name === 'poll' && s.started) {
+      else if (ev.name === 'opening' && s.socket === 'opening') {
+        out.push({ type: 'closeSocket' });
+        refused(s, out);
+      } else if (ev.name === 'poll' && s.started) {
         out.push({ type: 'timer', name: 'poll', ms: POLL_MS });
         sync(s, out, BOTH, true);
       } else if (ev.name === 'retry' && s.retry && s.started && s.socket === 'open') {
@@ -363,7 +346,18 @@ function stop(s: DriverState, out: Do[], why: string) {
 function open(s: DriverState, out: Do[]) {
   if (s.stopped !== null) return;
   s.socket = 'opening';
-  out.push({ type: 'openSocket' });
+  out.push({ type: 'openSocket' }, { type: 'timer', name: 'opening', ms: OPENING_MS });
+}
+
+/**
+ * A socket refused says nothing of why: a sync tells offline from refused credentials, and the socket is tried again
+ * after it unless they were.
+ */
+function refused(s: DriverState, out: Do[]) {
+  s.socket = 'closed';
+  s.unreachable = s.started;
+  s.reconnect = true;
+  sync(s, out, BOTH, false);
 }
 
 function close(s: DriverState, out: Do[]) {
@@ -371,11 +365,8 @@ function close(s: DriverState, out: Do[]) {
   s.socket = 'closed';
 }
 
-// ------------------------------------------------------------ reading what the shell sends
+// ------------------------------------------------------------ reading the state the shell gives back
 
-const bool = (o: Record<string, unknown>, k: string, d: boolean) => (typeof o[k] === 'boolean' ? (o[k] as boolean) : d);
-const int = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) ? v : undefined);
-const partsOf = (v: unknown): Parts | null => (isObj(v) ? { push: bool(v, 'push', true), pull: bool(v, 'pull', true) } : null);
 const faultOf = (v: unknown): Fault | null => (v === 'offline' || v === 'failed' ? v : null);
 
 function stateOf(o: unknown): DriverState {
@@ -407,47 +398,6 @@ function stateOf(o: unknown): DriverState {
     failing: bool(o, 'failing', false),
     well: bool(o, 'well', false),
   };
-}
-
-function eventOf(o: unknown): Event {
-  const invalid = () => new MutationError('invalid-args', 'event');
-  if (!isObj(o)) throw invalid();
-  switch (o.type) {
-    case 'sync':
-      return { type: 'sync', parts: { push: bool(o, 'push', true), pull: bool(o, 'pull', true) }, media: bool(o, 'media', false) };
-    case 'pushLimit': {
-      const limit = int(o.limit);
-      if (limit === undefined || limit < 0) throw invalid();
-      return { type: 'pushLimit', limit, held: bool(o, 'held', false) };
-    }
-    case 'answer': {
-      // The body as JSON, or (a native shell) its text, null when it is not JSON.
-      let body: unknown = o.body ?? null;
-      if (typeof o.text === 'string') {
-        try {
-          body = JSON.parse(o.text);
-        } catch {
-          body = null;
-        }
-      }
-      const status = int(o.status);
-      if (status === undefined) throw invalid();
-      return { type: 'answer', status, body };
-    }
-    case 'failed':
-      return { type: 'failed', error: typeof o.error === 'string' ? o.error : 'failed' };
-    case 'rebased':
-    case 'start':
-    case 'close':
-    case 'socketOpened':
-    case 'poke':
-    case 'socketClosed':
-      return { type: o.type };
-    case 'timer':
-      return { type: 'timer', name: typeof o.name === 'string' ? o.name : '' };
-    default:
-      throw invalid();
-  }
 }
 
 /** One effect for the shell: a request, or one of the driver's own. */
