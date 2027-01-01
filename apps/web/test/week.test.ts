@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '../src/pages/calendar/data.ts';
-import { byWeek, dayOf, earlierTitle, earlierWeeks, mondayOf, morningOf, NO_ROOM, weekdayColour, weekDays, weekendTint, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
+import { byWeek, comingThenPast, dayOf, earlierTitle, earlierWeeks, mondayOf, morningOf, NO_ROOM, weekdayColour, weekDays, weekendTint, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
 
 // Vecka's days and blocks (docs/planning.md, "Vecka"); the week's events are the core's `calendarListView` {week},
 // tested in packages/core/test/node/calendar.test.ts.
@@ -219,6 +219,40 @@ describe('the weeks before today, for Visa tidigare', () => {
 
     // Assert
     expect(titles).toEqual(['Tidigare denna vecka', 'Vecka 1 · 4–10 jan']);
+  });
+});
+
+describe('what a search finds, what is to come before what has been', () => {
+  const TODAY = '2027-01-13';
+  /** Events in the core's order, oldest first, by their dates. */
+  const found = (...dates: (string | null)[]) => dates.map((date) => ({ date, endDate: null }));
+
+  it('has what is to come from today on, then what has been, the latest first', () => {
+    // Act
+    const { rows, pastFrom } = comingThenPast(found('2026-12-20', '2027-01-12', '2027-01-13', '2027-01-17'), TODAY);
+
+    // Assert
+    expect([rows.map((r) => r.date), pastFrom]).toEqual([['2027-01-13', '2027-01-17', '2027-01-12', '2026-12-20'], 2]);
+  });
+
+  it('counts an event over several days as one to come until its last day is past', () => {
+    // Arrange: one that ends today, one that ended yesterday.
+    const going = { date: '2027-01-10', endDate: '2027-01-13' };
+    const gone = { date: '2027-01-10', endDate: '2027-01-12' };
+
+    // Act
+    const { rows, pastFrom } = comingThenPast([gone, going], TODAY);
+
+    // Assert
+    expect([rows, pastFrom]).toEqual([[going, gone], 1]);
+  });
+
+  it('counts an event without a date as one to come', () => {
+    // Act
+    const { rows, pastFrom } = comingThenPast(found(null, '2026-12-20'), TODAY);
+
+    // Assert
+    expect([rows.map((r) => r.date), pastFrom]).toEqual([[null, '2026-12-20'], 1]);
   });
 });
 

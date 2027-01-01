@@ -48,6 +48,15 @@ export function TodayLine({ onHide, inTable }: { onHide: () => void; inTable?: b
   );
 }
 
+/** Over what a search finds: Idag och framåt, and under it Tidigare over what has been; in line as TodayLine's. */
+export function FoundHeading({ past, inTable }: { past?: boolean; inTable?: boolean }) {
+  return (
+    <h2 className={`${inTable ? 'sticky left-0 w-fit px-2' : 'px-5 mb-2.5'} ${past && !inTable ? 'mt-7' : ''} text-[17px]/6 font-bold text-stone-900 dark:text-stone-100`}>
+      {t(past ? 'start.earlier' : 'start.fromToday')}
+    </h2>
+  );
+}
+
 /** How many are shown, told to a screen reader as they come; empty before, as it must be there to be heard. */
 export function EarlierCount({ earlier: { open, count } }: { earlier: Earlier }) {
   return (

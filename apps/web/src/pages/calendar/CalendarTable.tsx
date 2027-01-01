@@ -12,9 +12,9 @@ import { href } from '../../ui/router.ts';
 import { fullDate, tileOf } from '../dashboard.ts';
 import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Calendar, type Person, type Scope, type TableData } from './data.ts';
 import { CalendarBar, calendarOf, calendarsShown, useStartCalendars } from './CalendarPill.tsx';
-import { EarlierCount, EarlierTop, TodayLine } from './EarlierRows.tsx';
+import { EarlierCount, EarlierTop, FoundHeading, TodayLine } from './EarlierRows.tsx';
 import { PresentationButton } from './EventList.tsx';
-import { byWeek, earlierTitle, groupTitle } from './week.ts';
+import { byWeek, earlierTitle, groupTitle, listed, type Listing } from './week.ts';
 import { FieldEntries } from './FieldEntries.tsx';
 import { useHeldWidths } from './heldWidths.ts';
 import { useEarlier, usePastRead, type Past } from './usePast.ts';
@@ -68,16 +68,17 @@ function Sheet({ children }: { children: ReactNode }) {
 
 /**
  * `past`, the weeks that have been, asked for by Visa tidigare, stand over the rest as in Lista (EventList), those
- * `keep` lets through; `empty` stands in place of the rows when there are none, told whether the past is shown.
+ * `keep` lets through, and what a search finds (`listing`) is in Lista's order, under its headings; `empty` stands in
+ * place of the rows when there are none, told whether the past is shown.
  */
-export function CalendarTable({ scope, keep, today, past, empty, nothingAhead, emptyClassName }: { scope: Scope; keep: (row: Row) => boolean; today: string; past: Past; empty: (open: boolean) => ReactNode; nothingAhead: boolean; emptyClassName?: string }) {
+export function CalendarTable({ scope, listing, keep, today, past, empty, nothingAhead, emptyClassName }: { scope: Scope; listing: Listing; keep: (row: Row) => boolean; today: string; past: Past; empty: (open: boolean) => ReactNode; nothingAhead: boolean; emptyClassName?: string }) {
   const db = useDb();
   const trySave = useTrySave();
   const people = usePeople();
   const all = useDataReading((d) => calendarTable(d, { ...scope, subscribed: true }), [JSON.stringify(scope)], CALENDAR_READS);
   // The rows the filters let through, and the columns those rows have: worked out again only when one of them changes,
   // the columns the same array while they are the same names, so the rows kept are not drawn again (2026-12-09).
-  const rows = useMemo(() => all?.rows.filter(keep), [all, keep]);
+  const { rows, pastFrom } = useMemo(() => (all ? listed(all.rows.filter(keep), today, listing) : { rows: undefined, pastFrom: 0 }), [all, keep, today, listing]);
   const been = usePastRead(past, today, calendarTable);
   const earlier = useEarlier(past, been?.rows, keep, !rows?.length);
   const earlierRows = earlier.weeks.flatMap((w) => w.rows);
@@ -139,6 +140,15 @@ export function CalendarTable({ scope, keep, today, past, empty, nothingAhead, e
       {text}
     </th>
   );
+  const foundHeading = (gone: boolean) => (
+    <tbody>
+      <tr>
+        <td colSpan={across} className={`${DIVIDER} ${gone ? 'border-t-[0.5px] border-separator pt-7' : 'pt-3'}`}>
+          <FoundHeading inTable past={gone} />
+        </td>
+      </tr>
+    </tbody>
+  );
   const weeks = (of: { monday: string; rows: Row[] }[], gone: boolean) =>
     of.map((w, i) => (
       <tbody key={w.monday} ref={!gone && i === 0 ? first : undefined} data-from-today={!gone && i === 0 ? '' : undefined} data-earlier-week={gone ? '' : undefined}>
@@ -148,7 +158,7 @@ export function CalendarTable({ scope, keep, today, past, empty, nothingAhead, e
           </th>
         </tr>
         {w.rows.map((e) => (
-          <TableRow key={e.id} e={e} columns={columns} where={where} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} past={gone} year={!gone} />
+          <TableRow key={e.id} e={e} columns={columns} where={where} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} past={gone} year={!gone || listing === 'found'} />
         ))}
       </tbody>
     ));
@@ -188,7 +198,10 @@ export function CalendarTable({ scope, keep, today, past, empty, nothingAhead, e
               </tr>
             </tbody>
           )}
-          {weeks(byWeek(rows.slice(0, shown)), false)}
+          {listing === 'found' && shown > 0 && pastFrom > 0 && foundHeading(false)}
+          {weeks(byWeek(rows.slice(0, Math.min(shown, pastFrom))), false)}
+          {shown > pastFrom && foundHeading(true)}
+          {weeks(byWeek(rows.slice(pastFrom, shown)), true)}
           {!rows.length && (
             <tbody data-from-today="">
               <tr>

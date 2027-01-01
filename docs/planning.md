@@ -47,7 +47,9 @@ en händelse." A row is a **händelse** (English: event).
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page. Back from an event, or anywhere, the
   start page stands where it was scrolled to, each view its own place, as every page does (docs/look.md).
 - **Search and quick filters**, under the title, always on a computer (Lars, 2026-12-08: behind 🔍 from 2026-12-07, and always before), on a phone once 🔍 opens them, on a computer without ✕ (Lars, 2026-12-09: one way to clear each thing, the field's own ⓧ its text and Rensa the filters; Escape the one, then the other); each with its icon, adding up: a search through the titles, places, descriptions and what
-  the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
+  the fields say (all of it, past events too, while something is typed: in Lista and Tabell what is to come under Idag och
+  framåt, the nearest first, then what has been under Tidigare, the latest first, a heading only over something; issue
+  156: oldest first before, so last Sunday stood under years of others; with Datum on, the month in its order); **Datum** (Välj dag before; Lars, 2026-11-30,
   variant A of a mockup), a month above the list or the table (each week's number at its row's left; Lars, 2026-12-08), which then shows that month, or a day tapped in it, the
   past too, the chip showing what it has chosen ("December", "Idag", "tors 5 november") with ✕ while it is on; filters
   are white with a hairline, ✓ and light blue while on, and Rensa after them turns them all off; **Med presentation**, what the start page

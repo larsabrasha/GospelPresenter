@@ -1,4 +1,4 @@
-import { memo, type HTMLAttributes, type ReactNode } from 'react';
+import { memo, useMemo, type HTMLAttributes, type ReactNode } from 'react';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useGrowing } from '../../ui/growing.ts';
@@ -11,8 +11,8 @@ import { fullDate } from '../dashboard.ts';
 import { DateTile, withToday } from '../StartRows.tsx';
 import { CalendarBar, calendarOf, calendarsShown, useStartCalendars } from './CalendarPill.tsx';
 import { calendarList, whenText, type Calendar, type ListRow } from './data.ts';
-import { EarlierCount, EarlierTop, TodayLine } from './EarlierRows.tsx';
-import { byWeek, earlierTitle, groupTitle } from './week.ts';
+import { EarlierCount, EarlierTop, FoundHeading, TodayLine } from './EarlierRows.tsx';
+import { byWeek, earlierTitle, groupTitle, listed, type Listing } from './week.ts';
 import { useRentals } from './Rentals.tsx';
 import { useEarlier, usePastRead, type Past } from './usePast.ts';
 
@@ -87,18 +87,19 @@ const EventRow = memo(function EventRow({ e, today, live, index, stop, onStop, r
  * running through them as one list; drawn from the top as far as it is seen
  * (useGrowing), the rest as the page scrolls to them. Over them, asked for by Visa tidigare, the weeks that have been
  * (`past`, those `keep` lets through; usePast.ts), all of them drawn and outside that reckoning, which counts from the
- * first week on. `empty` stands in place of `rows` when there are none, told whether the past is shown.
+ * first week on. What a search finds (`listing`) has what is to come first, then what has been, each under its heading.
+ * `empty` stands in place of the rows when there are none, told whether the past is shown.
  */
-export function EventList({ rows, today, liveId, past, keep, empty, nothingAhead }: { rows: ListRow[]; today: string; liveId?: string; past: Past; keep: (row: ListRow) => boolean; empty: (open: boolean) => ReactNode; nothingAhead: boolean }) {
+export function EventList({ rows: all, listing, today, liveId, past, keep, empty, nothingAhead }: { rows: ListRow[]; listing: Listing; today: string; liveId?: string; past: Past; keep: (row: ListRow) => boolean; empty: (open: boolean) => ReactNode; nothingAhead: boolean }) {
+  const { rows, pastFrom } = useMemo(() => listed(all, today, listing), [all, today, listing]);
   // Each row in its calendar's colour while the church has two or more (docs/calendars.md). No row before the calendars
   // are read: a bar coming after them moved every title aside (Lars, 2026-12-11).
-  const all = useStartCalendars();
-  const calendars = calendarsShown(all) ? all : undefined;
+  const allCalendars = useStartCalendars();
+  const calendars = calendarsShown(allCalendars) ? allCalendars : undefined;
   const earlier = useEarlier(past, usePastRead(past, today, calendarList), keep, !rows.length);
   // Nor any before the past gone back to is read: it would come in over them, the page already in its place.
-  const ready = !!all && !earlier.waiting;
+  const ready = !!allCalendars && !earlier.waiting;
   const { shown, list, room } = useGrowing<HTMLDivElement>(ready ? rows.length : 0);
-  const weeks = byWeek(rows.slice(0, shown));
   const roving = useRovingList(shown, 'vertical', earlier.count);
   const rentals = useRentals().on;
   /** The weeks' sections, their rows numbered from `first` on. */
@@ -134,7 +135,10 @@ export function EventList({ rows, today, liveId, past, keep, empty, nothingAhead
       )}
       <div data-from-today="">
         <div ref={list} className="space-y-5">
-          {sections(weeks, 0)}
+          {listing === 'found' && shown > 0 && pastFrom > 0 && <FoundHeading />}
+          {sections(byWeek(rows.slice(0, Math.min(shown, pastFrom))), 0)}
+          {shown > pastFrom && <FoundHeading past />}
+          {sections(byWeek(rows.slice(pastFrom, shown)), pastFrom, true)}
         </div>
         <div ref={room} aria-hidden="true" />
         {ready && !rows.length && empty(earlier.open)}

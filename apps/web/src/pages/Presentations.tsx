@@ -195,6 +195,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Vecka's week, a month's events under Kalender, every event while searching, else the coming, and over it, asked for
   // by Visa tidigare, the weeks that have been (usePast).
   const scope: Scope = view === 'week' ? { week } : pickingDay ? { month } : searching ? { all: true } : { today };
+  const listing = pickingDay ? 'month' : searching ? 'found' : 'coming';
   // Uthyrningar counts only while the church has rentals on (calendar/Rentals.tsx).
   const rentals = useRentals().on;
   const onlyRentals = rentals && flags.rentals;
@@ -418,8 +419,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       {ready && !empty && (
         <div className={sheet ? 'flex-1 min-h-0 flex flex-col space-y-4' : 'space-y-4'}>
           {view === 'list' && plain && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
-          {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} past={past} keep={keep} empty={nothing} nothingAhead={nothingAhead} />}
-          {view === 'table' && <CalendarTable today={today} scope={scope} keep={keep} past={past} empty={nothing} nothingAhead={nothingAhead} emptyClassName={column} />}
+          {view === 'list' && shown && <EventList rows={shown} listing={listing} today={today} liveId={livePresentation} past={past} keep={keep} empty={nothing} nothingAhead={nothingAhead} />}
+          {view === 'table' && <CalendarTable today={today} scope={scope} listing={listing} keep={keep} past={past} empty={nothing} nothingAhead={nothingAhead} emptyClassName={column} />}
           {view === 'week' && shown && <WeekView rows={shown} day={weekDay ?? today} onDay={(d) => setWeekDay(d === today ? null : d)} today={today} onSlot={setNewEvent} hidden={hiddenRooms} />}
         </div>
       )}

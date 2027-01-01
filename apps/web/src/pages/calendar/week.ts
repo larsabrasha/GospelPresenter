@@ -79,6 +79,30 @@ export function earlierWeeks<R extends { date?: string | null; time?: string | n
   return { weeks: weeks.toReversed(), more: all.length > count };
 }
 
+/**
+ * `rows`, oldest first, with what is to come before what has been, that the latest first: what a search finds, whose
+ * nearest Sunday stood under years of older ones before (issue 156). `pastFrom` is where what has been begins. An event
+ * is past once its last day is, as in the core's view; one without a date is yet to be.
+ */
+export function comingThenPast<R extends { date?: string | null; endDate?: string | null }>(rows: R[], today: string): { rows: R[]; pastFrom: number } {
+  const isPast = (r: R) => !!r.date && (r.endDate ?? r.date) < today;
+  const coming = rows.filter((r) => !isPast(r));
+  return { rows: [...coming, ...rows.filter(isPast).toReversed()], pastFrom: coming.length };
+}
+
+/** What Lista and Tabell list: what is to come, what a search finds of all there is, or Datum's month. */
+export type Listing = 'coming' | 'found' | 'month';
+
+/**
+ * `rows` as `listing` has them: a month's in their order, the others by comingThenPast. What is to come leaves out what
+ * has been: a search just emptied has it for the moment until the rows are read again.
+ */
+export function listed<R extends { date?: string | null; endDate?: string | null }>(rows: R[], today: string, listing: Listing): { rows: R[]; pastFrom: number } {
+  if (listing === 'month') return { rows, pastFrom: rows.length };
+  const all = comingThenPast(rows, today);
+  return listing === 'found' ? all : { rows: all.rows.slice(0, all.pastFrom), pastFrom: all.pastFrom };
+}
+
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** An event as Vecka has it: Lista's row, with its filled fields for its card (WeekHoverCard.tsx), or a bare one. */

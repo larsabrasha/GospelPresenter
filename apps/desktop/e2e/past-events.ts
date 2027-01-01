@@ -17,6 +17,7 @@ interface Seed {
   id: string;
   title: string;
   date: string;
+  endDate?: string;
   /** Its fields, by name, each with a name in it. */
   fields?: Record<string, string>;
   place?: string;
