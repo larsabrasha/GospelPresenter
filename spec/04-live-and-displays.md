@@ -639,6 +639,19 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   the last language first. Anything wrong with them leaves them out and never holds the slide back: where they take more than 150 ms
   to read it is sent without them, and again when they come, if it is still the one shown. The projector, the
   screens and the presenter get nothing of them.
+- **LIVE-R84** A Bible text in the guest's language (issue 99, Lars 2027-01-01). An Admin chooses which Bible a guest reads in,
+  by language (`org_settings`' `watchBibles`, `{ lang: bibleId }`); until then nothing is different. Then a Bible slide on a public
+  output gets, for each language offered (LIVE-R80) that has a Bible chosen, the same verses out of it, as
+  `translations: [{ lang, text, verses, credits }]`, and `lang`, the language of the Bible the slide itself is from, where that is known. `verses` are whole
+  verses with that Bible's own numbers; a verse split over two slides is whole on both. `credits` is the place and the Bible's
+  abbreviation, "Psalms 51:1 · WEB": the book's name is Swedish for Swedish, English for every other language.
+  - Never a verse that is not surely the same: if one on the slide is missing there, or its number there is not certain, or which verses
+    the item has cannot be told, the whole slide is the original, never some of each. A psalm's heading that has no number there is left out.
+    A Bible in the language of the slide's own is not used.
+  - The server reads the verses, from the organisation's own Bibles, and only for a slide that is the item's in the database: one of
+    the presentation shown, with the very text reported. Nothing a client sends with a Bible slide in these fields goes on.
+  - The slide never waits: it is sent first, as it came, and again with the verses, with the same `rev`. The item's other slides then
+    have them from the start. A Bible that does not read is left out, and the rest come. Screens and the projector get nothing of it.
 - **LIVE-R82** "Visar originalet" with an ⓘ (Lars, 2026-12-31), in the middle of the page on a row over the credits and the
   buttons, on a phone lying down on their row: when the slide has text, is no picture or video, and the language read is not the
   original and has no translation here; for a Bible text too. A press opens a box: "Det finns ingen översättning att visa

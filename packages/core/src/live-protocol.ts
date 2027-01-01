@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { BibleSlide } from './bible.ts';
 import { customPageSchema, type CustomPage } from './custom-slides.ts';
 import { OVERLAY_LIMITS } from './live.ts';
 import { isBuiltInTheme, resolveTheme, themeDefinitionSchema, type Theme, type ThemeDefinition } from './themes.ts';
@@ -56,7 +57,11 @@ export const PUBLIC_TRANSLATIONS_MAX = 12 * 1024;
 
 /** A slide's text in another language, as a public output gets it. */
 const publicTranslationSchema = z.object({ lang: z.string().min(1).max(20), text: z.string().min(1).max(PUBLIC_SLIDE_LIMITS.text) });
-export type PublicTranslation = z.infer<typeof publicTranslationSchema>;
+/**
+ * `verses` and `credits` (the place and the Bible's abbreviation) are a Bible slide's (LIVE-R84): the server's own
+ * words, read from the organisation's Bibles. They are not in the schema, so a report that has them loses them.
+ */
+export type PublicTranslation = z.infer<typeof publicTranslationSchema> & { verses?: BibleSlide; credits?: string };
 
 const translationsSize = (list: readonly PublicTranslation[]) => JSON.stringify(list).length;
 
@@ -94,7 +99,8 @@ export const publicSlideSchema = z.object({
     .optional()
     .catch(undefined),
 });
-export type PublicSlide = z.infer<typeof publicSlideSchema>;
+/** `lang`: the language of the Bible a Bible slide's text is from (LIVE-R84), where the server knows it; never a report's. */
+export type PublicSlide = Omit<z.infer<typeof publicSlideSchema>, 'translations'> & { translations?: PublicTranslation[]; lang?: string };
 
 /**
  * A slide as a public output gets it, cut to PUBLIC_SLIDE_LIMITS. A song part

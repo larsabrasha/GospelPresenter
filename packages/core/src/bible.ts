@@ -153,6 +153,9 @@ export function splitBibleSlides(verses: Pick<Verse, 'v' | 't'>[], maxChars = BI
   });
 }
 
+/** A slide's text on one line: each run after its verse's number, if it starts one. */
+export const bibleSlideText = (runs: BibleSlide): string => runs.map(({ n, t }) => (n === null ? t : t ? `${n} ${t}` : String(n))).join(' ');
+
 // ------------------------------------------------------------------ stored on an item
 
 /** The most a Bible item's content holds: its translation's length, its slides, a slide's runs (a run's text: `BIBLE_LIMITS.verseLength`). */

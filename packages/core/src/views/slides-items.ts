@@ -2,7 +2,7 @@
 // readItemSlides's slides, the same objects, reading the library through the shell. The live views and the
 // presentation page read a running order's slides through `itemsSlides`.
 import { customPageText, parseCustomPages } from '../custom-slides.ts';
-import { BIBLE_ITEM_LIMITS, BIBLE_LIMITS, type BibleItemContent, type BibleSegment } from '../bible.ts';
+import { BIBLE_ITEM_LIMITS, BIBLE_LIMITS, bibleSlideText, type BibleItemContent, type BibleSegment } from '../bible.ts';
 import { imageItemIds, parsePartIds, songOrder } from '../slides.ts';
 import { readStoredJson } from '../stored-json.ts';
 import { marks, type RunSql } from './sql.ts';
@@ -128,7 +128,7 @@ export function bibleItemSlides(item: SlideItem): ItemShown {
   if (!content) return some([], 'no-parts');
   const credits = content.translation ? `${item.title} · ${content.translation}` : item.title;
   const slides = content.slides.map((runs, i) => ({
-    ...slide(`b${i}`, 'bible', runs.map(({ n, t }) => (n === null ? t : t ? `${n} ${t}` : String(n))).join(' ')),
+    ...slide(`b${i}`, 'bible', bibleSlideText(runs)),
     verses: runs,
     credits,
   }));
