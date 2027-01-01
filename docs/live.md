@@ -8,7 +8,7 @@ slide's page is ([custom-slides.md](custom-slides.md)), with no background. An o
 carries in `presentation_items.overlay_id`. Everyone may make, change and delete them (ManageOverlays is every
 role's, as in spec 01), at most 200. Överlägg (`/admin/overlays`) is a library (`ui/Library.tsx`): a grid of the
 overlays, each drawn above an empty slide of the organisation's theme, sorted by last changed, newest or name; a
-tap opens the custom slides' editor with its one page, + names a new one and opens it. Radera, in an overlay's
+tap opens the custom slides' editor with its one page, + names a new one and opens it. Ta bort, in an overlay's
 menu (held or right-clicked) or for several under Välj, asks first and is permanent (no trash). Deleting one leaves
 no item carrying it. The overlays of before schema 19 (a text and a picture) were dropped (Lars, 2026-11-04).
 

@@ -34,9 +34,9 @@ test('the item selected again on return, and Markera removes a range', async () 
   await expect(order.getByRole('button', { name: 'Sång A' })).toHaveAttribute('aria-pressed', 'true');
   await order.getByRole('button', { name: 'Sång C' }).click({ modifiers: ['Shift'] });
   await page.getByRole('button', { name: 'Ta bort markerade (3)' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Radera' });
+  const confirm = page.getByRole('dialog', { name: 'Ta bort' });
   await expect(confirm).toContainText('Vill du ta bort 3 objekt?');
-  await confirm.getByRole('button', { name: 'Radera' }).click();
+  await confirm.getByRole('button', { name: 'Ta bort' }).click();
   await expect(page.getByRole('status').getByText('3 objekt borttagna')).toBeVisible();
   await expect(order.getByRole('listitem')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lägg till', exact: true })).toBeVisible();
@@ -77,7 +77,9 @@ test('presenting keeps the running order: items are added and removed while live
   // Removed while live: Delete on a selected item that is not shown, after the question.
   await pickItem(page, 'Sång C');
   await page.keyboard.press('Delete');
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+  const remove = page.getByRole('dialog', { name: 'Ta bort' });
+  await expect(remove).toContainText('Vill du ta bort Sång C? Sången finns kvar i Sånger.');
+  await remove.getByRole('button', { name: 'Ta bort' }).click();
   await expect(order.getByRole('listitem')).toHaveText([/Sång A/, /Sång B/]);
   await pickItem(page, 'Sång B');
   await expect(page.getByRole('button', { name: 'Sång B 1' })).toHaveAttribute('aria-pressed', 'true');
@@ -148,7 +150,7 @@ test('several pictures make one image item; Redigera removes one and adds more',
   await page.getByRole('region', { name: '2 bilder' }).getByRole('button', { name: 'Fler val för 2 bilder' }).click();
   await page.getByRole('menuitem', { name: 'Redigera' }).click();
   await page.getByRole('button', { name: 'Ta bort bild 1' }).click();
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(page.getByTestId('image-order').getByRole('listitem')).toHaveCount(1);
   await page.getByRole('button', { name: 'Lägg till bilder' }).click();
   await picker.getByRole('button', { name: 'Grön.png', exact: true }).click();

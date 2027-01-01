@@ -183,7 +183,7 @@ export function Themes({ role }: { role: Role }) {
           {selection.selecting ? (
             <SelectionBar count={picked.length}>
               <AppButton variant="danger" filled disabled={!picked.length} onClick={() => void removePicked()}>
-                {t('common.delete')}
+                {t('common.remove')}
               </AppButton>
             </SelectionBar>
           ) : (

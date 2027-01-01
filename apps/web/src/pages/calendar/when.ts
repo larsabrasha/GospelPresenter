@@ -1,0 +1,47 @@
+// What a change typed in an event's Börjar or Slutar makes of its times (EventWhen.tsx, NewEventDialog.tsx).
+import { endsBeforeStart, keepLength, type EventWhen as When } from '@gp/core';
+
+/**
+ * `patch` with the end a moved start takes (the core's `keepLength`), counted from `from`: the times as they were when
+ * the field got focus. A time is typed a digit at a time, 20:00 as 02:00 first, so each digit counted from the one
+ * before moved the end to another length. The end is named also where it stays, for what an earlier digit made of it.
+ * An end that is wrong already has no length to keep: it stays, so that the start can be what puts it right.
+ */
+export function typedWhen(from: When, patch: Partial<When>): Partial<When> {
+  const moved = keepLength(from, patch);
+  const out = { ...patch };
+  if (patch.time && patch.endTime === undefined) out.endTime = (!endsBeforeStart(from) && moved.endTime) || from.endTime;
+  if (patch.date && patch.endDate === undefined) out.endDate = (from.endDate && from.date && from.endDate >= from.date && moved.endDate) || from.endDate;
+  return out;
+}
+
+/** An event as it will stand with `patch` written: the core moves the end with the start (`updateEvent`). */
+export const whenWith = (stored: When, patch: Partial<When>): When => ({ ...stored, ...keepLength(stored, patch), ...patch });
+
+/**
+ * What to write of a change typed in an event's Tid: the change alone, so the core moves the end from what is stored
+ * where it is written, and an end someone else gives the event meanwhile is kept. Only where part of the typing is
+ * written already, which left the event as `made`, would the core count from that: then the end is named, counted from
+ * `from`, unless what is stored now says that someone else has changed it since.
+ */
+export function whenToWrite(patch: Partial<When>, { from, made, stored }: { from: When; made: When | null; stored: When }): Partial<When> {
+  if (!made) return patch;
+  const out = { ...patch };
+  const ends = typedWhen(from, patch);
+  for (const end of ['endTime', 'endDate'] as const) {
+    if (ends[end] !== undefined && (stored[end] === made[end] || stored[end] === from[end])) out[end] = ends[end];
+  }
+  return out;
+}
+
+/** The days from an event's first to its last. */
+const days = (w: When) => (w.date && w.endDate ? Date.parse(w.endDate) - Date.parse(w.date) : 0);
+
+/**
+ * Whether `next` ends before it starts by what was changed. An event stored as 22:00 to 01:00 on one day (an import's,
+ * or from before the forms said so) may still move to another day: its times and its days are as they were.
+ */
+export function madeWrong(stored: When, next: When): boolean {
+  const asStored = stored.time === next.time && stored.endTime === next.endTime && days(stored) === days(next);
+  return endsBeforeStart(next) && !asStored;
+}

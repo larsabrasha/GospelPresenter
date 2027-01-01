@@ -124,7 +124,7 @@ en händelse." A row is a **händelse** (English: event).
   instead (`EventProgram.tsx`). Empty, it says so as iOS shows an empty list (Lars, 2026-11-30, from a mockup): an
   icon, Inget program än, what belongs there in a sentence, Lägg till filled, and Börja från en mall… quieter under it
   (`ProgramEmpty.tsx`). A picture item's pictures are edited in the presentation. The event's page offers no Ta bort presentationen
-  (Lars, 2026-12-10: tried beside Ta bort händelsen, it did not look well); a presentation goes to the trash from its
+  (Lars, 2026-12-10: tried beside Radera händelsen, it did not look well); a presentation goes to the trash from its
   own page. A presentation shows its event in its info sheet, the box opening the event's page, whose ‹ comes back to the
   presentation (Lars, 2026-12-12). One with a date
   whose event went to the trash offers Lägg i kalendern, making a new one.
@@ -144,6 +144,15 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   A start moved moves the end as far, as Apple's and Google's calendars do: the end time with the start time (unless
   the change names the end too, or the end would pass midnight, when it stays), the end date with the date. No end is
   made up where there is none: the sheet has start times only.
+- **Ending before it starts** (issue 83): Ny händelse and the event's Tid do not take it. The error stands under
+  Slutar and nothing is saved until the times are right (`endsBeforeStart` in `packages/core/src/calendar.ts`). In Tid
+  what is typed is saved as in other fields, half a second after the last key and when the field is left, and a moved
+  start moves the end from the times the field got focus with: 20:00 is typed by way of 02:00. A start emptied makes
+  the event all day once it is left so, as a 12-hour field is empty for a moment while typed in. An event stored as 22 to 01 on one day, an import's or an old
+  one, says nothing until it is changed, and may move to another day as it is. An event
+  past midnight ends the next day: on the same day the error says so, and a template from 22 to 01 gives its event
+  the next day as its end date. A template has no date, so its times are not checked. Nor are an import's or an
+  MCP client's.
 - **The description**: free text about the event, written for whoever comes ("Vi firar nattvard. Kyrkkaffe efteråt").
 - **Fields** (the tasks: "Medverkande", as a church's programme says it, the word everywhere a field is spoken of (Lars, 2026-11-29; "Vem gör vad" and "uppgift" before): an event's own list, each a name and what is in it, in an order. Any member
   adds a field to an event, renames it, moves it or removes it; nothing is shared between events but the names offered
@@ -215,7 +224,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   Lista and Tabell show what is to come; the past is reached through Vecka, Datum and the search, which finds it too
   (Lars, 2026-12-07: a list of the past grows long; "Tidigare händelser (n)" at the list's end before). An event's page (Lars, 2026-12-02, from a mockup:
   the narrow form left most of a computer's screen empty, and told the time and the place in a dozen rows), in the
-  page's column of 720 px: a header of the title, typed in where it stands as the heading ("Lägg till titel", focused,
+  page's column of at most 720 px: a header of the title, typed in where it stands as the heading ("Lägg till titel", focused,
   while empty; under ‹, which stands alone on its row as iOS 27's large title has it, the title and the chips in line
   with the cards below: Lars, 2026-12-07), and under it a chip for each thing told of the event as a whole, which wrap: the
   day and the times, which open a sheet Tid (Hela dagen, Börjar, Slutar), the place, which opens Plats (the rooms,
@@ -242,7 +251,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   app hides it from no one who sees the event. A rental's template is a template with the switch on.
 - **Sync and offline**: as everything else: the organisation's tables, mutators and views in `packages/core`.
 - **History** (Lars, 2026-12-10: as a song's, and as Google Docs' version history): an event's page opens Historik, a
-  row above Ta bort händelsen. Before the server runs a change to what an event holds (its title, times, place and
+  row above Radera händelsen. Before the server runs a change to what an event holds (its title, times, place and
   rooms, who may see it, its calendar, description, note, renter and contact, and its fields: their names, who is in
   them and their order), it keeps the event as it was (`event_versions`, schema 36; event-versions.ts), as it keeps a
   song: one person's changes within 30 minutes of the newest version make no new one, anyone else's do, and devices

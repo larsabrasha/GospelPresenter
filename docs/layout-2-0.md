@@ -86,6 +86,12 @@ tapped shows nothing, and ▶ starts it.
   parts (Lars, 2026-11-08: the picture over Släck took too much).
   A phone lying down has two columns: the running order at the left, the picture and Släck at the right, the +
   at the foot of the order (Lars, 2026-11-02).
+  A computer's window zoomed to 400 % is wider than it is tall too, 320 × 256, and had the two columns with no room for an
+  item's name (issue 80, LIVE-R79): two columns are from 560 px (`lying` in app.css; the smallest phone lying down is
+  568), and under 560 px wide and 345 px high (`low`) the whole page scrolls, the round buttons at its foot. Up
+  to 427 px wide the ordinary layout has room for an item's row above the round buttons from 344 px; an iPhone SE with
+  its keyboard up, about 407 px, stays above the limit. Nothing else is hidden or made smaller for it. The dialogs and
+  Visning scrolled to their ends there already.
 - **Before presenting**, a slide clicked (a computer's tile, a phone's part row) is outlined in blue and nothing else,
   to click around and point one out to someone (Lars, 2026-11-03, as the current app), and moved by the keys that
   step while presenting (→ ← ↑ ↓ PageDown PageUp, and ⌘↓ ⌘↑ to an item's first slide); Starta presentation still starts
@@ -160,6 +166,8 @@ tapped shows nothing, and ▶ starts it.
   over or under the live picture, and a number with no slide makes none ready.
 - **The list follows the shown part** only when it changed some other way than a tap in the list (the arrows,
   someone controlling it remotely), and only when the part is out of view: nothing moves under a finger.
+  Where the whole page scrolls (`low`) it follows only when the live picture is out of view too, so Släck stays in place;
+  a start, and zooming in to there, scrolls up to them, and zooming out again goes to the shown part (LIVE-R79).
 - **Markera** in an item's … opens the computer's running order in its select mode (Lars, 2026-11-02: one list, as
   iOS's lists edit), that item ticked: one row per item, ticked to remove together after a question, moved by ≡; the
   shown item can move but not be ticked. Klar ends it.
@@ -203,7 +211,7 @@ overlay.
   differed), grouped as Apple groups a menu (Lars, 2026-11-03): Redigera (a song's page, or a picture item's
   pictures; a programme point's Byt namn) and Kommentar; Arrangemang › and Överlägg ›, each with the chosen one in grey and its choices in a submenu beside it,
   opened by a pointer resting on the row or a tap; Lägg till efter… (the kinds and Programpunkt, beside it)
-  and Markera, nothing added above, as Keynote's Ny bild adds after (Lars, 2026-11-18); and Radera last, in red. A phone's sheet of an item's … has the same groups in the
+  and Markera, nothing added above, as Keynote's Ny bild adds after (Lars, 2026-11-18); and Ta bort last, in red. A phone's sheet of an item's … has the same groups in the
   same order (Lars, 2026-11-05: it had the list's first). No Flytta
   upp or ned: a row is dragged, or moved with Alt+↑/↓, as Apple's lists have it. In
   Markera's select mode every row has ≡, and the shown item cannot be ticked. A click shows the item in the
@@ -278,12 +286,12 @@ own, as iOS's iPhone-lagring under Allmänt (Lars, 2026-11-03): the switch Spara
 offline and Cache, each a group, with short texts and no row the user cannot act on;
 a device that keeps nothing between reloads says so once, under the switch. The other pages of settings follow it: Organisationens inställningar's remote control is a row with a pop-up
 menu and what the chosen one means under it, as macOS's; a user's and an organisation's page have their fields with no
-card around them, their logins or members as a group, and Radera … as a red row of its own.
+card around them, their logins or members as a group, and Ta bort … as a red row of its own.
 A song's page the same way (Lars, 2026-11-02, as Apple would): its facts as one card of rows (Namn, Upphovspersoner,
 Förlag, År, CCLI, none side by side, hairlines between them, each a field whose name moves up as it is typed in); each part as a group, its label over its card with ⋯ for Flytta
 upp, Flytta ned and Ta bort del, the card holding its text alone; Lägg till del in sky text; and at the foot one group of rows that push a page in, as
 iOS's Settings pushes a page (Lars, 2026-11-03: as Historik, not sheets): Arrangemang with the order in grey, Noter och
-länkar with how many, and Historik; then Ta bort sång as a red row. An arrangement's page is iOS's list in edit mode:
+länkar with how many, and Historik; then Radera sång as a red row. An arrangement's page is iOS's list in edit mode:
 its parts with a red ⊖ and ≡, every part of the song under them with a green ⊕, Ta bort arrangemang in red.
 The library pages alike (Lars, 2026-11-03): Sånger, Biblar, Bilder, Ljud and Videor have one title, the page's; their +
 (and Sånger's Importera) floating at the bottom right; the search under the title, never in a card; the list alone in

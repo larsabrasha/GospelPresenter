@@ -81,8 +81,8 @@ export function McpKeys() {
       title: t('mcp.delete'),
       text: t('mcp.confirmDelete', { name: k.name }),
       bold: k.name,
-      confirm: t('common.delete'),
-      busy: t('common.deleting'),
+      confirm: t('common.remove'),
+      busy: t('common.removing'),
       run: async () => {
         const r = await api('DELETE', `/api/auth/mcp-keys/${encodeURIComponent(k.id)}`).catch(() => null);
         toast(!r ? t('auth.offline') : r.error ? errorText(r) : t('mcp.deleted'));

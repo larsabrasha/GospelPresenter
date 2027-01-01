@@ -19,6 +19,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Keep presenting through a reload; only Avsluta stops | `editor.spec.ts`: "a reload while presenting" |
 | Avsluta confirmed and the page left at once, by the way back, a reload or the phone locked: it is ended all the same | `end-presentation.spec.ts`: "going back while Avsluta still fades", `end-presentation.spec.ts`: "a reload while Avsluta still fades", `end-presentation.spec.ts`: "the page put in the background" |
 | Present from a phone: the picture, Släck, each item a row opened by a tap, and a song added after what is shown | `phone.spec.ts`: "on a phone the presentation is one column before and while presenting" |
+| Present by someone who sees poorly, the browser zoomed to 400 %: the picture, Släck and the outputs are reached, and no button lies over the running order | `low-window.spec.ts`: "zoomed to 400 % the live picture", `low-window.spec.ts`: "zoomed to 400 % no round button" |
 | Change the running order while live | `editor.spec.ts`: "presenting keeps the running order" |
 | Change the running order while live on a computer: drag a row, its menu, Lägg till efter, Delete | `live-order.spec.ts`: "presenting on a computer" |
 | Make the running order the whole service with points that show nothing, and leave a comment for those running it; presenting, the arrows land on a point and nothing shows it | `programme-points.spec.ts`: "a programme point from +", "an item's comment" |
@@ -27,7 +28,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | A borrowed TV as a temporary screen, by code or QR | `screens.spec.ts`: "a TV shows a code", `screens.spec.ts`: "a TV that opens the QR link" |
 | Phones follow on a public output | `watch.spec.ts`: "a public output follows" |
 | Someone who sees poorly follows on their own phone: the song made larger with Aa, scrolled, and as large the next time; or read aloud by a screen reader, each text once | `watch-text.spec.ts`: "Aa makes the song larger", `watch-text.spec.ts`: "the size chosen with Aa is kept", `watch-text.spec.ts`: "a long verse at the largest size", `watch-text.spec.ts`: "a new text is read aloud once" |
-| Overlays (the collection, a welcome), placed over a song and in a corner | `overlays.spec.ts`: "an item carries its overlay", `overlays.spec.ts`: "the overlay is edited over a song", `overlays.spec.ts`: "a point of Placering på sliden" |
+| Overlays (the collection, a welcome), placed over a song and in a corner | `overlays.spec.ts`: "an item carries its overlay", `overlays.spec.ts`: "the overlay is edited over a song", `overlays.spec.ts`: "a point of Placering på bilden" |
 | Audio and video during the service | `audio.spec.ts`: "live: an audio slide plays alone", `video.spec.ts`: "live: the output window plays the video" |
 | A kiosk at the projector: added by an Admin from its QR code, a presentation chosen on a member's phone, taken control of, ended from the controller's page, disconnected from its page under Utgångar | `kiosk.spec.ts`: "a kiosk added from its QR code" |
 | A Sunday at a kiosk: added with its six digits under Lägg till enhet, today's presentation opened from a phone with one tap, its slides driven from the phone, ended from the kiosk's page | `kiosk.spec.ts`: "a Sunday at a kiosk" |

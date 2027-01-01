@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ListSearch, matches, NoMatch } from '../ui/ListSearch.tsx';
 import { ACCOUNT_LIMITS, can, emailSchema, type InvitationResponse, type InvitationRow, type Me, type MemberRole, ROLES, type UserRow } from '@gp/core';
 import { api } from '../auth/api.ts';
@@ -112,14 +112,7 @@ function InviteDialog({ onInvited, onClose }: { onInvited: (email: string) => vo
           setSaving(false);
         }}
       >
-        <div>
-          <FloatingInput label={t('users.email')} type="email" autoFocus maxChars={ACCOUNT_LIMITS.email} hasError={!!emailError} value={email} onChange={(e) => setEmail(e.target.value)} />
-          {emailError && (
-            <p className="text-sm text-red-500 dark:text-red-400 mt-1" role="alert">
-              {emailError}
-            </p>
-          )}
-        </div>
+        <FloatingInput label={t('users.email')} type="email" autoFocus maxChars={ACCOUNT_LIMITS.email} error={emailError} value={email} onChange={(e) => setEmail(e.target.value)} />
         <RolePicker role={role} onChange={setRole} />
         {error && (
           <p className="text-sm text-red-500 dark:text-red-400" role="alert">
@@ -149,8 +142,11 @@ function CreateUserDialog({ onCreated, onClose }: { onCreated: (id: string) => v
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<MemberRole>('user');
   const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const emailField = useRef<HTMLInputElement>(null);
   return (
     <Dialog title={t('users.createTitle')} onClose={onClose} maxWidthClass="max-w-lg">
       <form
@@ -158,10 +154,14 @@ function CreateUserDialog({ onCreated, onClose }: { onCreated: (id: string) => v
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!name.trim() || saving) return;
+          if (saving) return;
+          // Skapa can always be pressed, and says what is missing (it was grey without a word).
+          const noName = !name.trim();
+          const badEmail = !!email.trim() && !emailSchema.safeParse(email).success;
           setError(null);
-          setEmailError(null);
-          if (email.trim() && !emailSchema.safeParse(email).success) return setEmailError(t('error.invalid-email'));
+          setNameError(noName ? t('users.nameMissing') : null);
+          setEmailError(badEmail ? t('error.invalid-email') : null);
+          if (noName || badEmail) return (noName ? nameField : emailField).current?.focus();
           setSaving(true);
           try {
             const r = await api<{ id: string }>('POST', '/api/users', { name, role, email: email.trim() ? email : null });
@@ -173,15 +173,32 @@ function CreateUserDialog({ onCreated, onClose }: { onCreated: (id: string) => v
           setSaving(false);
         }}
       >
-        <FloatingInput label={t('users.name')} autoFocus maxChars={ACCOUNT_LIMITS.personName} value={name} onChange={(e) => setName(e.target.value)} />
-        <div>
-          <FloatingInput label={t('users.email')} type="email" maxChars={ACCOUNT_LIMITS.email} hasError={!!emailError} value={email} onChange={(e) => setEmail(e.target.value)} />
-          {emailError && (
-            <p className="text-sm text-red-500 dark:text-red-400 mt-1" role="alert">
-              {emailError}
-            </p>
-          )}
-        </div>
+        <FloatingInput
+          ref={nameField}
+          label={t('users.name')}
+          aria-required
+          autoFocus
+          maxChars={ACCOUNT_LIMITS.personName}
+          error={nameError}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setNameError(null);
+          }}
+        />
+        <FloatingInput
+          ref={emailField}
+          label={t('users.email')}
+          type="email"
+          maxChars={ACCOUNT_LIMITS.email}
+          error={emailError}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            // Gone once the address is right, or empty as it may be; not at the first letter of the correction.
+            if (!e.target.value.trim() || emailSchema.safeParse(e.target.value).success) setEmailError(null);
+          }}
+        />
         <RolePicker role={role} onChange={setRole} />
         {error && (
           <p className="text-sm text-red-500 dark:text-red-400" role="alert">
@@ -192,7 +209,7 @@ function CreateUserDialog({ onCreated, onClose }: { onCreated: (id: string) => v
           <AppButton variant="cancel" onClick={onClose}>
             {t('common.cancel')}
           </AppButton>
-          <AppButton type="submit" disabled={!name.trim() || saving}>
+          <AppButton type="submit" disabled={saving}>
             {saving ? t('users.creating') : t('common.create')}
           </AppButton>
         </DialogButtons>
@@ -318,7 +335,7 @@ export function Users({ me, hostServer }: { me: Me; hostServer: boolean | null }
                           text: t('users.withdrawConfirm', { email: i.email }),
                           bold: i.email,
                           confirm: t('users.withdraw'),
-                          busy: t('common.deleting'),
+                          busy: t('common.removing'),
                           run: async () => {
                             const r = await api('DELETE', `/api/invitations/${encodeURIComponent(i.id)}`).catch(() => null);
                             if (!r || r.error) toast(r ? errorText(r) : t('auth.offline'));

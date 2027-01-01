@@ -309,9 +309,14 @@ function emphasised(text: string, bold: string | undefined): ReactNode {
   );
 }
 
-/** The options of a delete confirmation (Components/ConfirmDeleteDialog.razor): titled and confirmed "Radera". */
+/** The question before something goes to the trash (Components/ConfirmDeleteDialog.razor): titled and confirmed "Radera". */
 export function deleteAsk(text: string, bold: string | undefined, run: () => Promise<unknown>): AskOptions {
   return { title: t('common.delete'), text, bold, confirm: t('common.delete'), busy: t('common.deleting'), run };
+}
+
+/** The same before what does not go to the trash: it leaves where it is, or is gone at once: "Ta bort". */
+export function removeAsk(text: string, bold: string | undefined, run: () => Promise<unknown>): AskOptions {
+  return { title: t('common.remove'), text, bold, confirm: t('common.remove'), busy: t('common.removing'), run };
 }
 
 /**

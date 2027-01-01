@@ -2,6 +2,7 @@ import type { ItemSlides, Overlay, PresentationItem } from '@gp/core';
 import { useEffect, useRef, useState } from 'react';
 import { useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
+import { removeItemsAsk } from '../../live/removeItem.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useSaveFailed } from '../../ui/AutoSave.tsx';
 import { useConfirm } from '../../ui/Dialog.tsx';
@@ -116,10 +117,7 @@ export function RunningOrder({
   const removeTicked = async () => {
     const chosen = items.filter((i) => ticked.has(i.id));
     const ok = await ask({
-      title: t('common.delete'),
-      text: chosen.length === 1 ? t('presentation.removeOne') : t('presentation.removeMany', { n: chosen.length }),
-      confirm: t('common.delete'),
-      compact: true,
+      ...(await removeItemsAsk(db, chosen, menuSource.songs)),
       run: async () => {
         try {
           for (const item of chosen) await db.mutate('removeItem', { itemId: item.id });
@@ -136,7 +134,7 @@ export function RunningOrder({
 
   // The scrollbar keeps its room at the right, the padding there making up the rest of 20px (app.css `--beside-scrollbar`).
   return (
-    <div ref={scroller} className={scrolls ? 'flex-1 min-h-0 overflow-y-auto' : undefined}>
+    <div ref={scroller} className={scrolls ? 'flex-1 min-h-0 overflow-y-auto low:basis-full low:[scrollbar-gutter:auto]' : undefined}>
       {dialog}
       {ticking && (
         <div className="flex items-center justify-between pl-5 pr-(--beside-scrollbar) pb-2">

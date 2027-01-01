@@ -7,7 +7,7 @@ import { loadingText } from '../ui/playful.ts';
 import { AddButton } from '../ui/AddButton.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
 import { useTrySave } from '../ui/AutoSave.tsx';
-import { deleteAsk, Dialog, DialogButtons, useConfirm } from '../ui/Dialog.tsx';
+import { removeAsk, Dialog, DialogButtons, useConfirm } from '../ui/Dialog.tsx';
 import { EmptyPicture, PICTURE } from '../ui/Empty.tsx';
 import { FloatingInput } from '../ui/Floating.tsx';
 import { DANGER_ROW, Group } from '../ui/Group.tsx';
@@ -21,7 +21,7 @@ import { PILL } from './songEditorLook.ts';
 
 // Etiketter (spec 02 `/admin/labels`, SONG-R45–R47) as iOS's Reminders lists its lists (Lars, 2026-11-04): a row a
 // label, drawn as the pill it is where it is used, so it is known again; a tap opens a sheet with its name, its
-// colour as a grid of swatches, and Radera; Välj, as every list has it (Lars, 2026-11-07), ticks labels to delete
+// colour as a grid of swatches, and Ta bort; Välj, as every list has it (Lars, 2026-11-07), ticks labels to delete
 // together and has the rows dragged into order.
 
 /** The labels in their order (SONG-R45), as the song editor lists them. */
@@ -38,7 +38,7 @@ const Pill = ({ label }: { label: Label }) => (
 );
 
 /**
- * "Ny etikett" or "Redigera etikett": the text, the colour, and a label being edited has Radera. Ctrl+Enter saves and
+ * "Ny etikett" or "Redigera etikett": the text, the colour, and a label being edited has Ta bort. Ctrl+Enter saves and
  * closes; Shift+Enter, when creating, creates and empties the field for the next (SONG-A28). A text another label
  * has is said at once.
  */
@@ -154,13 +154,13 @@ export function Labels() {
   };
   const { listRef, rowStyle, handle, wholeRow, dragging } = useSortable<HTMLUListElement>(move);
   const remove = async (l: Label) => {
-    if (await ask(deleteAsk(t('labels.deleteConfirm', { text: l.text }), l.text, () => trySave(db.mutate('deleteLabel', { id: l.id }))))) setEditing(null);
+    if (await ask(removeAsk(t('labels.deleteConfirm', { text: l.text }), l.text, () => trySave(db.mutate('deleteLabel', { id: l.id }))))) setEditing(null);
   };
   const picked = labels?.filter((l) => selection.picked.has(l.id)) ?? [];
   const removePicked = async () => {
     const [one] = picked;
     if (!one) return;
-    const question = picked.length === 1 ? deleteAsk(t('labels.deleteConfirm', { text: one.text }), one.text, () => trySave(db.mutate('deleteLabel', { id: one.id }))) : deleteAsk(t('labels.deleteMany', { n: picked.length }), undefined, async () => void (await Promise.all(picked.map((l) => trySave(db.mutate('deleteLabel', { id: l.id }))))));
+    const question = picked.length === 1 ? removeAsk(t('labels.deleteConfirm', { text: one.text }), one.text, () => trySave(db.mutate('deleteLabel', { id: one.id }))) : removeAsk(t('labels.deleteMany', { n: picked.length }), undefined, async () => void (await Promise.all(picked.map((l) => trySave(db.mutate('deleteLabel', { id: l.id }))))));
     if (await ask(question)) selection.stop();
   };
 
@@ -173,7 +173,7 @@ export function Labels() {
           {selection.selecting ? (
             <SelectionBar count={picked.length}>
               <AppButton variant="danger" filled disabled={!picked.length} onClick={() => void removePicked()}>
-                {t('common.delete')}
+                {t('common.remove')}
               </AppButton>
             </SelectionBar>
           ) : (

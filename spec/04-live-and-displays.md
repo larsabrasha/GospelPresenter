@@ -167,14 +167,14 @@ Not available on `/templates/{id}` (template mode never shows live controls).
      - one toggle per saved **screen** (web only): green icon when bound, grey when online, faded and
        disabled with an "offline" icon when offline and not bound.
      - one toggle per **public output**: shows "{0} enheter"/"{0} enhet" (green when > 0) while bound
-       to this session; when bound to another session shows "Sänder från {presentation}". Turning on
-       an output bound elsewhere opens **"Ta över utgången?"** with "“{0}” sänder till “{1}”. Bara en
-       presentation åt gången kan sända till en utgång. Om du tar över följer alla som tittar den här
+       to this session; when bound to another session shows "Visar {presentation}". Turning on
+       an output bound elsewhere opens **"Ta över utgången?"** with "“{0}” visas på “{1}”. Bara en
+       presentation åt gången kan visas på en utgång. Om du tar över följer alla som tittar den här
        presentationen i stället." (or the *Unknown* variant) → **Ta över** / Avbryt.
      - one row per open live window "Fönster (n)" with ✕ (Stäng fönster).
      - one row per ad-hoc paired display "Tillfällig skärm (n)" with ✕ (Koppla från).
      - **Lägg till utgång** menu: **Fönster** (opens a live window), **Anslut tillfällig skärm** (web
-       only; pairing dialog, §8). Failure to open a window → toast "Live-vyn kunde inte öppnas".
+       only; pairing dialog, §8). Failure to open a window → toast "Presentationen kunde inte visas".
   4. **Overlays** (only if the org has overlays; collapsed by default): one toggle per overlay, at most
      one active (LIVE-R15).
   5. **Fjärrstyrning** (collapsed by default; hidden in remote mode and on hosts without the
@@ -318,7 +318,7 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
 - Section **Skärmar** (hosts with paired displays = web): list name, Online/Offline (live), **Visa
   länk**, **Ta bort**. Empty: icon, "Inga skärmar tillagda", description, **Lägg till**. Loading:
   "Laddar...".
-- Section **Publika utgångar** (hosts with public output = web + desktop): name, "Sänder från {0}" when
+- Section **Publika utgångar** (hosts with public output = web + desktop): name, "Visar {0}" when
   bound to an active session, viewer count "{0} enheter/enhet", **Visa QR-kod**, **Ta bort**. Empty:
   "Inga publika utgångar" + **Skapa publik utgång**.
 - Add dialog: name (required, trimmed; Ctrl+Enter submits, Esc closes) → creates, then opens the
@@ -361,7 +361,7 @@ list, and what a device is follows the device, never a choice (LIVE-R69 to LIVE-
   auto-advance, paste spreads digits, Backspace goes back, ←/→ move, Enter submits, Esc closes);
   auto-submit when complete. Wrong/expired: "Ogiltig eller utgången kod", boxes cleared.
 - Success (either path): green check "Skärmen är ansluten" / "Enheten är nu ansluten och visar
-  live-vyn."
+  presentationen."
 
 ### 9. Remote control info dialog — "Fjärrstyr presentationen"
 QR + collapsible copyable link `{server}/presentations/{id}?remote=true&session={sessionId}`, and a
@@ -836,6 +836,15 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   display it says "Ingen ansluten" and still opens a window. A browser on a phone has no such row, as it cannot
   put a window on another screen; one on an iPad has. The phone app has its AirPlay screen or none. With no output at all to list, a
   phone's Visning has "Anslut tillfällig utgång" instead.
+- **LIVE-R79** A window zoomed in a lot can present (issue 80; WCAG 1.4.10): down to 320 × 256, a screen of 1280 × 1024
+  at 400 %, the presentation is a phone's upright layout, in one column. In a window under 560 px wide and under 345 px high all
+  under the bar scrolls as one page: the live picture with Släck and the outputs, the running order, and at its foot
+  Fäll ut alla and Lägg till, which lie over nothing. No item's row sticks at the top there. Starta presentation scrolls
+  to the live picture and Släck. A slide shown by the keys or from elsewhere does not scroll the page while the live picture
+  is in view, so Släck stays where it is; with the picture out of view the page scrolls to the slide. One made ready is
+  always scrolled to, as the picture does not show it. A window zoomed in past the limit while
+  presenting shows the live picture and Släck, as a start does; zoomed out past it, the list shows the slide shown.
+  A phone lying down, 560 px wide or more, has its two columns.
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
@@ -1094,6 +1103,11 @@ P's event in that room at 11:00 to 12:00 today.
   loses contact and is still chosen, Then it says "Stora salen" and "Offline" in orange, with nothing green.
 - **LIVE-A76** Given Chrome on a computer with a projector, never asked about screens, When P is live, Then Annan skärm has
   "Välj skärm" and no switch; When I press it and allow it, Then the projector has a row by its name, with a switch.
+- **LIVE-A77** Given P live in a browser on a screen of 1280 × 1024 zoomed to 400 %, When I scroll the page, Then the live
+  picture, Släck and the outputs' button are each seen whole, and Lägg till stands under the last item, over nothing.
+- **LIVE-A78** Given the same window, scrolled down until the live picture is out of view, When I show the next slide with
+  the keys, Then that slide is in view; When the window becomes 390 × 844, Then it is in view
+  still; When it is zoomed in again, Then the live picture and Släck are in view.
 
 ## Implementation artefacts
 

@@ -191,7 +191,7 @@ save. Body = `SongEditor` (also used inside the add-item modal, see below):
    webbläsaren** (not in the desktop app), **Ladda ner**. A link opens where it points. A row's … renames or removes
    it, removing after a question. A presentation's menu has **Noter och länkar**: its songs' material in the running
    order, read only.
-5. Footer: **Historik** button → `/admin/songs/{id}/history`; **Ta bort sång** (danger) → confirm
+5. Footer: **Historik** button → `/admin/songs/{id}/history`; **Radera sång** (danger) → confirm
    "Vill du flytta {name} till papperskorgen? Sången raderas permanent efter 30 dagar." → soft
    delete → navigate to `/admin/songs`.
 
@@ -292,7 +292,8 @@ Permissions and scoping
   `GospelPresenter.Shared/Services/CcliReportService.cs:119,134`; `GospelPresenter.Shared/Services/OrganizationSettingService.cs:26`
 
 Validation and limits (server-enforced; violation throws, nothing saved)
-- **SONG-R5** Name ≤ 200, Author ≤ 200, Publisher ≤ 200, CCLI ≤ 20 chars, Year 0–9999 or empty.
+- **SONG-R5** Name ≤ 200, Author ≤ 200, Publisher ≤ 200, CCLI ≤ 20 chars, Year 0–9999 or empty. A year that is not
+  a number of at most four digits is not saved, and the field says so under it (issue 83).
   `SongService.cs:644-651`; `GospelPresenter.Shared/AppConstraints.cs:6-28`
 - **SONG-R6** Part content ≤ 5 000 chars. `SongService.cs:431,457,485`
 - **SONG-R7** Max 5 000 non-trashed songs per organisation (manual create and sync push throw; import
@@ -592,7 +593,7 @@ Translations (2.0, issue 68, Lars 2026-12-31)
   history now contains the pre-restore state as the newest entry.
 - **SONG-A15** Given a song never edited after creation, then Historik shows "Ingen historik finns
   för den här sången."
-- **SONG-A16** Given a song, when the user clicks Ta bort sång and confirms, then they are sent to
+- **SONG-A16** Given a song, when the user clicks Radera sång and confirms, then they are sent to
   `/admin/songs`, the song is gone from the list and search, opening its URL redirects to the list,
   and it appears in `/trash?kind=Song` with 30 days remaining.
 - **SONG-A17** Given a trashed song used in a presentation, when it is restored from the trash, then

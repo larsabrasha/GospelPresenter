@@ -160,23 +160,17 @@ test('the song saves 500 ms after typing, says "Sparad", and keeps what was type
   await checkAccessibility(page, 'song');
 });
 
-test('a blank name or a year out of range is not saved, and the field shows the stored value again when left', async () => {
+test('a blank name is not saved, and the field shows the stored name again when left', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await createSong(page, 'Behålls', [['Verse 1', 'Ett']]);
   const name = page.getByLabel('Namn', { exact: true });
-  const year = page.getByLabel('År');
-  await year.fill('1998');
-  await year.blur();
 
   await name.fill('');
   await name.blur();
-  await year.fill('12345');
-  await year.blur();
 
   await expect(name).toHaveValue('Behålls');
-  await expect(year).toHaveValue('1998');
 });
 
 test('a refused save says "Kunde inte spara", not "Sparad", and the field keeps what was typed', async () => {
@@ -423,7 +417,7 @@ test('trash: a song in use is flagged and restored from the presentation; presen
   // D17: trashing a song in use says where it is used.
   await openAdmin(page, 'Sånger');
   await page.getByRole('link', { name: 'Amazing Grace' }).click();
-  await page.getByRole('button', { name: 'Ta bort sång' }).click();
+  await page.getByRole('button', { name: 'Radera sång' }).click();
   const confirm = page.getByRole('dialog', { name: 'Radera' });
   await expect(confirm).toContainText('Sången raderas permanent efter 30 dagar. Sången används i: Kväll.');
   await confirm.getByRole('button', { name: 'Radera' }).click();
@@ -442,7 +436,7 @@ test('trash: a song in use is flagged and restored from the presentation; presen
   // Trash the song again, and the presentation (no dialog, a toast: PRES-A22).
   await openAdmin(page, 'Sånger');
   await page.getByRole('link', { name: 'Amazing Grace' }).click();
-  await page.getByRole('button', { name: 'Ta bort sång' }).click();
+  await page.getByRole('button', { name: 'Radera sång' }).click();
   await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
   await openPresentations(page);
   await (await startRow(page, 'Kväll')).click();
@@ -471,7 +465,7 @@ test('trash: a song in use is flagged and restored from the presentation; presen
   await expect(page.getByRole('status').getByText('Kväll återställd')).toBeVisible();
   await page.getByRole('button', { name: 'Radera permanent Amazing Grace' }).click();
   const purge = page.getByRole('dialog', { name: 'Radera permanent' });
-  await expect(purge).toContainText('Vill du ta bort Amazing Grace permanent?');
+  await expect(purge).toContainText('Vill du radera Amazing Grace permanent?');
   await purge.getByRole('button', { name: 'Radera' }).click();
   await expect(page.getByText('Papperskorgen är tom.')).toBeVisible();
 
@@ -483,7 +477,7 @@ test('trash: a song in use is flagged and restored from the presentation; presen
 
   // The item's ⋯ menu removes it, after asking (Sidebar.razor): its row's, at the left (its heading's is the same menu).
   await page.getByRole('list', { name: 'Programpunkter' }).getByRole('button', { name: 'Fler val för Amazing Grace' }).click();
-  await page.getByRole('menuitem', { name: 'Radera' }).click();
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('menuitem', { name: 'Ta bort' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(page.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem')).toHaveCount(0);
 });

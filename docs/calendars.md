@@ -49,7 +49,7 @@ Unchanged: each event is Intern or Publik on its own. A calendar decides nothing
   Alla kalendrar (null, the calendars made later too) or some, ticked. Both hold at once.
 - **Changed afterwards**: a link's name, which events and which calendars change under Kalenderlänkar
   (`PATCH /api/auth/calendar-feeds/{id}`), its secret and address kept, so a calendar subscribed to it goes on. Ändra
-  on the link's row opens it, with Radera kalenderlänk at its foot (Lars, 2026-12-07, from the mockup). A link of
+  on the link's row opens it, with Ta bort kalenderlänk at its foot (Lars, 2026-12-07, from the mockup). A link of
   another church's changes its name and events here, its calendars being that church's.
 - **The public link** holds the events that are Publik in the calendars an Admin ticks under Publik kalender (all to
   start with). Turned off, it forgets them.
