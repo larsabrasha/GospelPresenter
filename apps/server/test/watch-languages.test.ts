@@ -143,6 +143,25 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
     expect(told(screen)).toEqual([undefined]);
   });
 
+  it('are told again to an open page when an Admin chooses a Bible, says another language of it, or removes it (LIVE-R84)', async () => {
+    const c = await Church.open(h);
+    open.push(() => c.close());
+    const [sv, en] = [await c.bible('SV', 'swe', psalms('sv')), await c.bible('EN', 'eng', psalms('en'))];
+    await c.push(['addTranslationLanguage', { lang: 'en' }]);
+    const page = await follow((await c.output()).code);
+
+    await c.push(['setWatchBible', { lang: 'sv', bibleId: sv }]);
+    await expect.poll(() => told(page).length).toBe(2);
+    await c.push(['setWatchBible', { lang: 'en', bibleId: en }]);
+    await expect.poll(() => told(page).length).toBe(3);
+    await c.push(['setBibleLanguage', { id: en, language: 'de' }]);
+    await expect.poll(() => told(page).length).toBe(4);
+    await c.push(['deleteBible', { id: sv }]);
+    await expect.poll(() => told(page).length).toBe(5);
+
+    expect(told(page).map((l) => l!.bibles)).toEqual([undefined, ['sv'], ['sv', 'en'], ['sv'], undefined]);
+  });
+
   it('come with the slide as the owner sent them, and nothing of them while it is black (LIVE-R81)', async () => {
     const { id, code } = await output(admin);
     const v = await follow(code);

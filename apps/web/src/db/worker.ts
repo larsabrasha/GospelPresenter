@@ -6,7 +6,7 @@ import SQLiteESMFactory from '@journeyapps/wa-sqlite/dist/wa-sqlite.mjs';
 import wasmUrl from '@journeyapps/wa-sqlite/dist/wa-sqlite.wasm?url';
 import * as SQLite from '@journeyapps/wa-sqlite';
 import { OPFSCoopSyncVFS } from '@journeyapps/wa-sqlite/src/examples/OPFSCoopSyncVFS.js';
-import { bibleId, MutationError, recordMediaBlobSql, sha256HexBytes, sniffMedia, verseCount, type MutatorName } from '@gp/core';
+import { importedBibleId, MutationError, recordMediaBlobSql, sha256HexBytes, sniffMedia, verseCount, type MutatorName } from '@gp/core';
 import {
   authHeaders,
   BibleTextUploads,
@@ -322,7 +322,7 @@ function importBible(data: Uint8Array): Promise<BibleImportResult> {
   return serialStore(async () => {
     const bible = importBibleZip(data);
     const { hash } = await storeBibleText(client!, bible.books);
-    const id = bibleId(bible.abbreviation);
+    const id = importedBibleId({ abbreviation: bible.abbreviation, contentHash: hash });
     const replaced = (await client!.query('SELECT 1 FROM bibles WHERE id = ?', [id])).length > 0;
     // Imported here, so kept here: its text stays once the import has been uploaded.
     await setBibleKept(client!, id, true);

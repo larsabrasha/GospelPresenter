@@ -150,6 +150,32 @@ describe('a Bible slide’s verses in the guests’ languages', () => {
     expect(t.logged.filter((l) => l.event !== 'live-bible-failed' || JSON.stringify(l).includes('Markör'))).toEqual([]);
   });
 
+  it('are said to be none once nothing is found, and with the item’s next slide at once, so that no page waits (LIVE-R84)', () => {
+    const t = setup();
+    t.sql(`UPDATE presentation_items SET source_id = 'bible:removed'`);
+    t.watch();
+
+    t.show(SLIDE);
+    while (t.waiting()) t.later();
+    t.show(SLIDE, { pointer: { ...pointsAt('I1', 2).pointer, partIndex: 1 } });
+
+    expect(t.slides()).toEqual([SLIDE, { ...SLIDE, translations: [] }, { ...SLIDE, translations: [] }]);
+  });
+
+  it('are said to be none at once for an item that is not there, and come when it is (LIVE-R84)', () => {
+    const t = setup();
+    t.watch();
+
+    t.show(SLIDE, pointsAt('I2', 1));
+    const waiting = t.waiting();
+    t.item('I2');
+    t.show(SLIDE, pointsAt('I2', 2));
+    t.later();
+
+    expect([waiting, t.slides()[0]]).toEqual([0, { ...SLIDE, translations: [] }]);
+    expect(places(t.slides().at(-1))).toEqual(['en Psalms 51:1-2 · EN']);
+  });
+
   it('come for the slide shown, while another’s are still being looked for (LIVE-R84)', () => {
     const t = setup();
     t.item('I2');
@@ -294,7 +320,7 @@ describe('the Bibles and languages a slide’s verses come in', () => {
     const t = setup();
     t.sql(`UPDATE presentation_items SET type = 'song'`);
 
-    expect(shown(t)).toBeUndefined();
+    expect(shown(t)).toEqual([]);
   });
 });
 

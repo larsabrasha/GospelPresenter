@@ -9,7 +9,8 @@ import { ImportFilesButton } from '../ui/ImportFilesButton.tsx';
 import { Library } from '../ui/Library.tsx';
 import { isHostWindow } from '../hostWindow.ts';
 import { href } from '../ui/router.ts';
-import { offlineLine } from './BibleDetail.tsx';
+import { abbreviationOf, offlineLine } from './BibleDetail.tsx';
+import { languageName } from './song-translations/languages.ts';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -50,10 +51,10 @@ export function Bibles() {
     <Library
       title={t('bibles.title')}
       items={bibles}
-      words={(b) => [b.abbreviation]}
+      words={(b) => [abbreviationOf(b) ?? '', b.lang ? languageName(b.lang) : '']}
       layout="list"
-      // Whether it is offline in grey, as iOS's rows say a value; its page has the switch, the name and Ta bort.
-      renderRow={(b) => ({ subtitle: t('bibles.row', { abbreviation: b.abbreviation, n: b.verseCount }), end: <span className="text-sm text-stone-500 dark:text-stone-400">{offlineLine(b, host)}</span> })}
+      // Its language, so one that lacks it is found. Whether it is offline in grey, as iOS's rows say a value; its page has the switch, the name and Ta bort.
+      renderRow={(b) => ({ subtitle: [abbreviationOf(b), b.lang ? languageName(b.lang) : t('bibles.noLanguage'), t('bibles.verseCount', { n: b.verseCount })].filter(Boolean).join(' · '), end: <span className="text-sm text-stone-500 dark:text-stone-400">{offlineLine(b, host)}</span> })}
       open={(b) => href({ page: 'bible', id: b.id })}
       manage
       remove={{
@@ -83,15 +84,15 @@ export function Bibles() {
       loading={loadingText()}
       empty={{ icon: <BookOpenOutlineIcon className="size-12 mb-3 text-stone-300 dark:text-stone-600" />, title: t('bibles.empty'),
         // Where a translation comes from, here rather than in the footer, which an empty list does not show.
-        text: t('bibles.emptyText'),
+        text: `${t('bibles.emptyText')} ${t('bibles.rights')}`,
         action: <ImportFilesButton accept=".zip" busy={busy} testId="bible-file" label={t('bibles.emptyImport')} onFiles={(files) => void importFile(files[0])} />,
       }}
       count={(n) => t(n === 1 ? 'bibles.count.one' : 'bibles.count.many', { n })}
-      // What a bible file is, and why this device keeps none offline, in grey under the list as iOS's footers.
+      // What a bible file is, that one must have the right to it, and why this device keeps none offline, in grey under the list as iOS's footers.
       footer={
         !!bibles?.length && (
           <p className="px-4 text-xs text-stone-500 dark:text-stone-400">
-            {t('bibles.importText')}
+            {t('bibles.importText')} {t('bibles.rights')}
             {!host && status && !persistent && ` ${t('bibles.offlineUnavailable')}`}
           </p>
         )

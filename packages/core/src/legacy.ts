@@ -4,7 +4,7 @@ import { CUSTOM_LIMITS } from './custom-slides.ts';
 import { CCLI_COLLECTION_SETTING, DEFAULT_THEME_SETTING, GUEST_CONTROL_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from './mutation.ts';
 import { isBuiltInTheme } from './themes.ts';
 import { isTimeZone, TIME_ZONE_SETTING } from './time-zone.ts';
-import { isTranslationLanguages, languageSchema, SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING } from './translations.ts';
+import { bibleLanguage, isTranslationLanguages, isWatchBibles, languageSchema, SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING, WATCH_BIBLES_SETTING } from './translations.ts';
 
 // The zip one organisation is exported as: from the current app (1.x, docs/import-from-1x.md), whose export maps the
 // old rows to the new tables, and from 2.0 itself (Inställningar → Organisationen → Exportera), whose rows are its own.
@@ -93,25 +93,32 @@ const cell = z.union([z.string().max(LEGACY_LIMITS.value), z.number(), z.null()]
 const rowSchema = z.record(z.string(), cell);
 export type LegacyRow = z.infer<typeof rowSchema>;
 
+/** What a setting may name once the zip is in: the organisation's own themes, and its Bibles with the language each row has. */
+interface Imported {
+  ownThemes: ReadonlySet<string>;
+  bibleLanguages: ReadonlyMap<string, string | null>;
+}
+
 /**
  * The settings an import takes, each value checked as its own change checks it (mutators/org-settings.ts, ccli.ts,
- * themes.ts, translations.ts); Uthyrning, a Superadmin's switch, and any other are left out. `ownTheme`: a theme of the organisation's
- * own, there or in the zip.
+ * themes.ts, translations.ts, bibles-and-themes.ts); Uthyrning, a Superadmin's switch, and any other are left out, as an older
+ * app leaves out one that came after it.
  */
-const SETTINGS: Record<string, (value: string, ownTheme: (id: string) => boolean) => boolean> = {
-  [DEFAULT_THEME_SETTING]: (v, ownTheme) => isBuiltInTheme(v) || ownTheme(v),
+const SETTINGS: Record<string, (value: string, there: Imported) => boolean> = {
+  [DEFAULT_THEME_SETTING]: (v, { ownThemes }) => isBuiltInTheme(v) || ownThemes.has(v),
   [CCLI_COLLECTION_SETTING]: (v) => v === 'true' || v === 'false',
   [REMOTE_CONTROL_SETTING]: (v) => remoteControlPolicy(v) === v,
   [GUEST_CONTROL_SETTING]: (v) => v === 'on' || v === 'off',
   [TIME_ZONE_SETTING]: (v) => isTimeZone(v),
   [SONG_LANGUAGE_SETTING]: (v) => languageSchema.safeParse(v).success,
   [TRANSLATION_LANGUAGES_SETTING]: isTranslationLanguages,
+  [WATCH_BIBLES_SETTING]: (v, { bibleLanguages }) => isWatchBibles(v, (id, lang) => bibleLanguage(bibleLanguages.get(id) ?? null) === lang),
 };
 
 /** Whether an import writes `row` of `org_settings` (SETTINGS). */
-export function importableSetting(row: LegacyRow, ownTheme: (id: string) => boolean): boolean {
+export function importableSetting(row: LegacyRow, there: Imported): boolean {
   const check = typeof row.id === 'string' && Object.hasOwn(SETTINGS, row.id) ? SETTINGS[row.id] : undefined;
-  return !!check && typeof row.value === 'string' && check(row.value, ownTheme);
+  return !!check && typeof row.value === 'string' && check(row.value, there);
 }
 
 export const legacyRowsSchema = z.object(Object.fromEntries(LEGACY_TABLES.map((t) => [t, z.array(rowSchema).max(MAX_ROWS)])) as Record<LegacyTable, z.ZodArray<typeof rowSchema>>);

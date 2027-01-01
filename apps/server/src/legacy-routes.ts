@@ -71,13 +71,18 @@ function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Re
   const codes = new Map(store.query('SELECT id, code FROM displays').map((r) => [String(r.code), String(r.id)]));
   const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
   const ownThemes = new Set([...rows.themes.map((r) => String(r.id)), ...store.query('SELECT id FROM themes').map((r) => String(r.id))]);
+  // A row removed here since an earlier import has a delete in the change log, kept for ever: it stays removed.
+  const removedFrom = (t: string) => new Set(store.query("SELECT pk FROM sync_change WHERE tbl = ? AND op = 'del'", [t]).map((r) => String(r.pk)));
+  const removedBibles = removedFrom('bibles');
+  const bibleLanguages = new Map(
+    [...rows.bibles.filter((b) => !removedBibles.has(String(b.id))), ...store.query('SELECT id, language FROM bibles')].map((b) => [String(b.id), typeof b.language === 'string' ? b.language : null]),
+  );
   for (const t of LEGACY_TABLES) {
     const info = tableByName.get(t)!;
-    // A row removed here since an earlier import has a delete in the change log, kept for ever: it stays removed.
-    const removed = new Set(store.query("SELECT pk FROM sync_change WHERE tbl = ? AND op = 'del'", [t]).map((r) => String(r.pk)));
+    const removed = removedFrom(t);
     let all: LegacyRow[] = rows[t].filter((r) => !removed.has(String(r.id)));
     if (HISTORIES.has(t)) all = all.map((r) => ({ ...r, user_id: userId }));
-    if (t === 'org_settings') all = all.filter((r) => importableSetting(r, (id) => ownThemes.has(id)));
+    if (t === 'org_settings') all = all.filter((r) => importableSetting(r, { ownThemes, bibleLanguages }));
     if (t === 'song_part_translations') {
       // The translations of the parts that are here: a part removed here since an earlier import stays removed (above).
       const songOf = new Map(store.query('SELECT id, song_id FROM song_parts').map((r) => [String(r.id), String(r.song_id)]));

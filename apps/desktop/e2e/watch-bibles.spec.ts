@@ -1,11 +1,9 @@
 // A Bible text in the visitor's language on a public output (spec 04 §6, LIVE-R84): the verses out of their own Bible,
 // which language each text says it is in, and that the original is not seen while the verses are on their way. The
-// output's socket is played by the test, but for the last one: two free Bibles all the way from their files to a phone.
-import { DatabaseSync } from 'node:sqlite';
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+// output's socket is played by the test, but for the last one: two free Bibles all the way from their files, by the choice
+// in the settings, to a phone.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
-import { bibleId, type PublicSlide, type PublicTranslation, type WatchEvent, type WatchLanguages } from '@gp/core';
+import { type PublicSlide, type PublicTranslation, type WatchEvent, type WatchLanguages } from '@gp/core';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { addSongs, createPresentation, openAdmin, pickItem, setUpHost } from './flows.ts';
 import { bibleZip, SWEDISH_1917, WORLD_ENGLISH } from './free-bibles.ts';
@@ -213,15 +211,6 @@ for (const [who, chosen, languages] of [
   });
 }
 
-/** What no page writes yet: the Bible read in each language, in the host's own database. */
-function chooseBibles(dataDir: string, bibles: Record<string, string>) {
-  const server = join(dataDir, 'server');
-  const db = new DatabaseSync(join(server, readdirSync(server).find((f) => /^org-.*\.sqlite$/.test(f))!));
-  db.exec('PRAGMA busy_timeout = 5000'); // the server may be writing to it
-  db.prepare(`INSERT INTO org_settings (id, value) VALUES ('watchBibles', ?)`).run(JSON.stringify(bibles));
-  db.close();
-}
-
 test('a guest chooses a language once and reads both the song and the Bible text in it', async () => {
   const church = await launch();
   const phone = await browser.newPage({ locale: 'sv-SE', viewport: PHONE });
@@ -247,7 +236,8 @@ test('a guest chooses a language once and reads both the song and the Bible text
       await page.getByTestId('bible-file').setInputFiles({ name: 'bible.zip', mimeType: 'application/zip', buffer: bibleZip(name, abbreviation, iso, psalms) });
       await expect(page.getByTestId('bible-import-message')).toContainText(`Importerade ${name}`);
     }
-    chooseBibles(church.dataDir, { en: bibleId('WEB') });
+    await openAdmin(page, 'Organisationen');
+    await page.getByRole('region', { name: 'Bibel i Följ med' }).getByRole('combobox', { name: 'Engelska' }).selectOption({ label: 'World English Bible' });
     await createPresentation(page, 'Söndag');
     await addSongs(page, ['Lyktorna']);
     await page.getByRole('button', { name: 'Lägg till', exact: true }).click();

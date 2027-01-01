@@ -1,7 +1,7 @@
 // The import from 1.x (docs/import-from-1x.md): the rows of an export zip written into an organisation beside what it
 // has, and its users brought along, on each server adapter.
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, DISPLAY_CODE, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, sha256HexBytes, type LegacyRows } from '@gp/core';
+import { bibleTextHash, CLASSIC, DISPLAY_CODE, LEGACY_LIMITS, LEGACY_TABLES, PROTOCOL_VERSION, SCHEMA_VERSION, serializeBibleText, sha256HexBytes, type LegacyRows } from '@gp/core';
 import { api, serverDump, setRole } from './harness.ts';
 import { put, webp } from './media-fixtures.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
@@ -237,6 +237,21 @@ describe.each(adapters)('%s adapter: the import from 1.x', (adapterName) => {
     await send(rows({ org_settings: settings }));
 
     expect((await fx.server()).tables.org_settings).toEqual([]);
+  });
+
+  it.each([
+    ['takes the Bibles chosen for the guests', { sv: 'bible:sv' }, true],
+    ['leaves them out where one is not in the zip', { sv: 'bible:sv', en: 'bible:gone' }, false],
+    ['leaves them out where one is in another language', { en: 'bible:sv' }, false],
+  ])('%s (LIVE-R84)', async (_what, chosen, taken) => {
+    const books = [{ code: 'JHN', verses: [[11, 35, 'Och Jesus grät.'] as [number, number, string]] }];
+    const hash = await bibleTextHash(serializeBibleText(books));
+    await api(fx.h, 'PUT', `/api/bibles/${hash}`, { user: 'alice', org: fx.org, body: { v: 1, books } });
+    const setting = { id: 'watchBibles', value: JSON.stringify(chosen) };
+
+    await send(rows({ bibles: [{ id: 'bible:sv', name: 'Svenska', abbreviation: 'SV', language: 'swe', verse_count: 1, content_hash: hash }], org_settings: [setting] }));
+
+    expect((await fx.server()).tables.org_settings).toEqual(taken ? [setting] : []);
   });
 
   it('takes the default theme of an own theme the zip brings', async () => {

@@ -1,7 +1,7 @@
 import {
+  bibleLanguage,
   bibleSlideText,
   fitTranslations,
-  languageSchema,
   resolveTheme,
   safeError,
   SONG_LANGUAGE_SETTING,
@@ -60,15 +60,8 @@ interface LookUp {
   timer: unknown;
 }
 
-/** A Bible's language as the app names it: a file says `swe` or `en-GB` where the app says `sv` and `en`. */
-function appLanguage(language: string | null): string | null {
-  try {
-    const code = new Intl.Locale(language ?? '').language;
-    return languageSchema.safeParse(code === 'no' ? 'nb' : code).data ?? null;
-  } catch {
-    return null; // no language tag
-  }
-}
+/** Nothing is found: said, so that the guest's page does not wait for it (`awaitsVerses`, watchReading.ts). */
+const NONE: Pick<PublicSlide, 'translations'> = { translations: [] };
 
 /** What tells one slide from another as it is reported: its text and its verses. */
 const reportedAs = (slide: Pick<PublicSlide, 'text' | 'verses'>) => JSON.stringify([slide.text, slide.verses?.map(({ n, t }) => [n, t])]);
@@ -159,7 +152,7 @@ export class LiveBible {
     const { itemId } = pointerOf(row);
     const what = this.ask(row);
     const asked = JSON.stringify(what);
-    return itemId !== null && what && this.found.get(itemId)?.asked !== asked ? { itemId, what, asked } : null;
+    return itemId !== null && what && what !== 'nothing' && this.found.get(itemId)?.asked !== asked ? { itemId, what, asked } : null;
   }
 
   private *lookUp(sessionId: string): Generator<void, void> {
@@ -174,17 +167,20 @@ export class LiveBible {
     for (const w of this.guests(sessionId)) w.viewer.send(event);
   }
 
+  /** What a slide is sent with; undefined while it is still to be looked up, and where no Bible is chosen. */
   private goesWith(row: SessionRow, slide: PublicSlide): Found['slides'][number]['with'] | undefined {
     const { itemId, partIndex } = pointerOf(row);
-    const found = itemId === null ? undefined : this.found.get(itemId);
-    const asked = found && this.ask(row);
-    if (!asked || found.asked !== JSON.stringify(asked)) return undefined;
+    const asked = this.ask(row);
+    if (!asked) return undefined;
+    if (asked === 'nothing' || itemId === null) return NONE;
+    const found = this.found.get(itemId);
+    if (found?.asked !== JSON.stringify(asked)) return undefined;
     const part = found.slides[partIndex];
-    return part?.reported === reportedAs(slide) ? part.with : undefined;
+    return part?.reported === reportedAs(slide) ? part.with : NONE;
   }
 
-  /** What there is to look up for the item a session shows; null where no Bible is chosen, or it is no Bible item of its presentation's. */
-  private ask(row: SessionRow): Asked | null {
+  /** What there is to look up for the item a session shows: null where no Bible is chosen, 'nothing' where it is no Bible item of its presentation's (yet). */
+  private ask(row: SessionRow): Asked | 'nothing' | null {
     const settings = this.store.query('SELECT id, value FROM org_settings WHERE id IN (?, ?, ?)', [WATCH_BIBLES_SETTING, SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING]) as {
       id: string;
       value: string;
@@ -197,9 +193,9 @@ export class LiveBible {
       pointerOf(row).itemId,
       row.presentation_id,
     ]) as { title: string; sourceId: string; content: string | null }[];
-    if (!item?.content) return null;
+    if (!item?.content) return 'nothing';
     const stored = this.store.query('SELECT id, content_hash AS hash, abbreviation, language FROM bibles ORDER BY id') as { id: string; hash: string; abbreviation: string; language: string | null }[];
-    const bibles = stored.map(({ id, hash, abbreviation, language }) => ({ id, hash, abbreviation, lang: appLanguage(language) ?? [...wanted].find(([, b]) => b === id)?.[0] ?? null }));
+    const bibles = stored.map(({ id, hash, abbreviation, language }) => ({ id, hash, abbreviation, lang: bibleLanguage(language) ?? [...wanted].find(([, b]) => b === id)?.[0] ?? null }));
     const chosen = [original, ...translated].flatMap((lang) => {
       const bible = bibles.find((b) => b.id === wanted.get(lang));
       return bible ? [{ lang, bible }] : [];
@@ -242,19 +238,30 @@ export class LiveBible {
     });
     return content.slides.map((runs, i) => {
       const translations = fitTranslations(inTheirs.flatMap((slides) => slides[i] ?? []));
-      return { reported: wouldReport(runs), with: { ...(translations.length ? { translations } : {}), ...(lang ? { lang } : {}), ...(places ? { places } : {}) } };
+      // Without its language either, that there are none is said, or the page would wait for them.
+      return { reported: wouldReport(runs), with: { ...(translations.length || !lang ? { translations } : {}), ...(lang ? { lang } : {}), ...(places ? { places } : {}) } };
     });
   }
 
   private textOf(hash: string): BibleText {
-    const rows = <T>(sql: string, ...more: string[]) => this.store.query(sql, [hash, ...more]) as T[];
-    return new BibleText(
-      rows<{ book: string }>('SELECT book FROM bible_texts WHERE hash = ? ORDER BY sort').map((r) => r.book),
-      (book) => rows<{ chunk: string }>('SELECT chunk FROM bible_texts WHERE hash = ? AND book = ?', book)[0]?.chunk ?? null,
-      (json) => rows<{ book: string }>('SELECT book FROM bible_texts WHERE hash = ? AND instr(chunk, ?) > 0 ORDER BY sort', json).map((r) => r.book),
-      this.ownWays.get(hash),
-    );
+    return storedText(this.store, hash, this.ownWays.get(hash));
   }
+}
+
+function storedText(store: LiveStore, hash: string, ownWay?: boolean): BibleText {
+  const rows = <T>(sql: string, ...more: string[]) => store.query(sql, [hash, ...more]) as T[];
+  return new BibleText(
+    rows<{ book: string }>('SELECT book FROM bible_texts WHERE hash = ? ORDER BY sort').map((r) => r.book),
+    (book) => rows<{ chunk: string }>('SELECT chunk FROM bible_texts WHERE hash = ? AND book = ?', book)[0]?.chunk ?? null,
+    (json) => rows<{ book: string }>('SELECT book FROM bible_texts WHERE hash = ? AND instr(chunk, ?) > 0 ORDER BY sort', json).map((r) => r.book),
+    ownWay,
+  );
+}
+
+/** The texts of the organisation's Bibles, by hash, that no guest is shown as they go their own way: for who chooses among them. */
+export function ownWayTexts(store: LiveStore): string[] {
+  const hashes = (store.query('SELECT DISTINCT content_hash AS hash FROM bibles ORDER BY hash') as { hash: string }[]).map((b) => b.hash);
+  return hashes.filter((hash) => storedText(store, hash).goesItsOwnWay());
 }
 
 const pointerOf = (row: SessionRow) => JSON.parse(row.pointer) as LiveOwnState['pointer'];

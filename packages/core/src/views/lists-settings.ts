@@ -4,6 +4,7 @@ import { CCLI_COLLECTION_SETTING, DEFAULT_THEME_SETTING } from '../mutation.ts';
 import { BUILT_IN_THEMES, CLASSIC, DEFAULT_THEME_ID, type Theme, themeDefinitionSchema } from '../themes.ts';
 import type { RunSql } from './sql.ts';
 import { readStoredJson } from '../stored-json.ts';
+import { bibleLanguage, SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, WATCH_BIBLES_SETTING, watchBibles } from '../translations.ts';
 import { type Fields, jsNum, jsString, langOf, mapRow, select, sortRows } from './lists-rows.ts';
 import { argsOf, idOf } from './serde.ts';
 
@@ -41,7 +42,8 @@ const BIBLE: Fields = [['id', 'str'], ['name', 'str'], ['abbreviation', 'str'], 
 
 /**
  * `biblesView` {locale}: the translations, whether this device has each one's text and keeps it, and the bytes its text
- * takes here (0 without it; Lars, 2026-12-13), by name in the page's language, then id (`listBibles`).
+ * takes here (0 without it; Lars, 2026-12-13), by name in the page's language, then id (`listBibles`). `lang` is its
+ * language as the app names it, null where none is set or the app has not that one (BIBLE-R18).
  */
 export async function biblesView(args: unknown, sql: RunSql) {
   const a = argsOf(args);
@@ -51,7 +53,28 @@ export async function biblesView(args: unknown, sql: RunSql) {
              (SELECT COALESCE(SUM(length(CAST(t.chunk AS BLOB))), 0) FROM bible_texts t WHERE t.hash = b.content_hash) FROM bibles b`,
     [],
   );
-  return sortRows(langOf(a), rows.map((r) => mapRow(r, BIBLE)), [['name', 'name'], ['id', 'id']]);
+  return sortRows(langOf(a), rows.map((r) => ({ ...mapRow(r, BIBLE), lang: langOfBible(r[3]) })), [['name', 'name'], ['id', 'id']]);
+}
+
+const langOfBible = (language: unknown) => bibleLanguage(typeof language === 'string' ? language : null);
+
+/**
+ * `watchBiblesView` {locale}: for each language a guest may read in, the songs' own first, the Bibles in it, by name,
+ * and the one chosen, null for none (LIVE-R84). Nothing where there are no languages to choose between (LIVE-R80).
+ */
+export async function watchBiblesView(args: unknown, sql: RunSql) {
+  const a = argsOf(args);
+  const settings = await sql('SELECT id, value FROM org_settings WHERE id IN (?, ?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING, WATCH_BIBLES_SETTING]);
+  const { original, translated } = songLanguages(settings);
+  if (!translated.length) return [];
+  const stored = settings.find((r) => r[0] === WATCH_BIBLES_SETTING)?.[1];
+  const chosen = watchBibles(typeof stored === 'string' ? stored : null);
+  const rows = (await sql('SELECT id, name, language, content_hash FROM bibles', [])).map((r) => ({ id: jsString(r[0]), name: jsString(r[1]), lang: langOfBible(r[2]), contentHash: jsString(r[3]) }));
+  const bibles = sortRows(langOf(a), rows, [['name', 'name'], ['id', 'id']]);
+  return [original, ...translated].map((lang) => {
+    const inIt = bibles.filter((b) => b.lang === lang).map(({ id, name, contentHash }) => ({ id, name, contentHash }));
+    return { lang, bibles: inIt, chosen: inIt.find((b) => b.id === chosen.get(lang))?.id ?? null };
+  });
 }
 
 const ownThemes = async (sql: RunSql) => (await sql('SELECT id, name, definition, sort FROM themes ORDER BY sort, id', [])).map(ownRow);

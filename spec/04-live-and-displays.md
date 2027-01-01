@@ -643,8 +643,19 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   by language (`org_settings`' `watchBibles`, `{ lang: bibleId }`); until then nothing is different. Then a Bible slide on a public
   output gets, for each language offered (LIVE-R80) that has a Bible chosen, the same verses out of it, as
   `translations: [{ lang, text, verses, credits }]`, and `lang`, the language of the Bible the slide itself is from, where that is known, and
-  `places: { sv, en }`, the slide's own place named in each, for who reads the slide itself. `verses` are whole verses with that Bible's own numbers; a verse split over two slides is whole on both. `credits` is the place and the Bible's
-  abbreviation, "Psalms 51:1 · WEB": the book's name is Swedish for Swedish, English for every other language.
+  `places: { sv, en }`, the slide's own place named in each, for who reads the slide itself. `verses` are whole verses with that Bible's own
+  numbers; a verse split over two slides is whole on both. `credits` is the place and the Bible's abbreviation, "Psalms 51:1 · WEB": the book's name
+  is Swedish for Swedish, English for every other language.
+  - The choice is the group **Bibel i Följ med** under Organisationens inställningar, after Översättningar (SONG-R71), for those with
+    `ManageOrganizationSettings`, which the server checks; not seen until there is a language to translate to. A row for each language offered, the songs' own
+    first: a menu of the Bibles in that language (BIBLE-R18) and Ingen, which is what each is from the start; where there is no such Bible, "Bibel saknas",
+    which opens Biblar. Under it always: "Bibeltexter kan läsas på de här språken i Följ med. Sidan är öppen för alla som har länken. Organisationen
+    ansvarar för att bibeln får visas där. Att den får visas i lokalen räcker inte alltid."
+  - A Bible that is removed, or said to be in another language, is chosen no more, also if it comes back. A language taken out of Översättningar keeps its
+    choice, as its translations are kept (SONG-R64), and nobody reads in it meanwhile. A change is told to the open pages at once; the slide shown follows it at
+    the next one. The export has the choice; an import takes it only where each Bible comes with it or is there, in its language.
+  - A Bible known to divide or order verses in its own way (BIBLE-R17) never has an answer, so it cannot be chosen, and the row says why: "{namn} kan
+    inte visas i Följ med. Den delar in verserna på ett eget sätt, så det går inte att veta säkert vilken vers som är vilken."
   - Never a verse that is not surely the same: if one on the slide is missing there, or its number there is not certain, or which verses
     the item has cannot be told, the whole slide is the original, never some of each. A psalm's heading that has no number there is left out.
     A Bible in the language of the slide's own is not used.
