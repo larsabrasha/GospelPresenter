@@ -2,7 +2,7 @@
 // originalet" where there is no translation. The page is the host's own; the output's socket is played by the test. The
 // whole way, from a song's translation to the phone, is watch.spec.ts. Every song and translation is made up.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
-import type { PublicSlide, WatchLanguages } from '@gp/core';
+import type { PublicSlide, WatchEvent, WatchLanguages } from '@gp/core';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { checkAccessibility } from './flows.ts';
 import { area, LONG, PHONE, seen, SHORT, song, text, visitor } from './watch-visitor.ts';
@@ -169,9 +169,10 @@ test('lying down the button is on the row of the language, in the middle of the 
   const { page, send } = await visit({ size: LYING, chosen: 'uk' });
   send(song(SHORT));
 
-  const [button, other, credits] = [await box(original(page)), await box(language(page)), await box(page.getByText('Text: Anna Exempel'))];
+  const [button, other, credits, size] = [await box(original(page)), await box(language(page)), await box(page.getByText('Text: Anna Exempel')), await box(aa(page))];
 
   expect(button.y).toBe(other.y);
+  expect(other.x - (size.x + size.width)).toBeCloseTo(8, 0); // Aa beside the language, at the right
   expect(Math.abs(button.x + button.width / 2 - LYING.width / 2)).toBeLessThan(1);
   expect(credits.x + credits.width).toBeLessThanOrEqual(button.x);
 });
@@ -215,15 +216,54 @@ for (const [what, over, shown] of slides) {
   });
 }
 
-test('a picture has no foot, and the waiting page the language only', async () => {
+for (const locale of ['sv-SE', 'uk-UA', 'pl-PL']) {
+  const open = locale !== 'sv-SE';
+  test(`at the first visit the list is ${open ? 'open' : "closed, and the globe opens it, for a phone in the songs' language"} (${locale})`, async () => {
+    const { page } = await visit({ locale });
+    await expect(list(page)).toHaveCount(open ? 1 : 0);
+    await expect(language(page)).toHaveCount(open ? 0 : 1);
+
+    if (!open) await language(page).click();
+
+    await expect(list(page)).toBeVisible();
+  });
+}
+
+const PICTURE = song('', { kind: 'media', credits: null, image: 'a'.repeat(64) });
+const shows: [what: string, slides: WatchEvent[]][] = [
+  ['before the first slide', []],
+  ['on a song that is translated', [song(SHORT, { translations: ALL })]],
+  ['on a song without a translation', [song(SHORT)]],
+  ['on a Bible text', [song('', { kind: 'bible', verses: [{ n: 1, t: 'Första versen.' }] })]],
+  ['on an overlay on its own', [song('', { credits: null, overlay: 'Välkommen' })]],
+  ['on a picture or a video’s still', [PICTURE]],
+  ['while it is black', [song(SHORT), { type: 'idle' }]],
+];
+for (const [what, events] of shows) {
+  test(`the language can be changed again after it was chosen and the page opened anew, ${what}`, async () => {
+    const { page, drop } = await visit({ locale: 'sv-SE', chosen: 'uk' });
+    await drop(events); // every page opened from here on is told of them
+    await page.reload();
+    await expect(page.getByTestId(events.at(-1)?.type === 'slide' ? 'watch-slide' : 'watch-waiting')).toBeVisible();
+    await expect(language(page)).toHaveAccessibleName('Choose language: Українська');
+    expect(await misplaced(page)).toEqual([]);
+
+    await language(page).click();
+    await list(page).getByRole('radio', { name: 'አማርኛ' }).click();
+
+    await expect(language(page)).toHaveAccessibleName('Choose language: አማርኛ');
+  });
+}
+
+test('a picture stands whole above the language, which is alone in the foot', async () => {
   const { page, send } = await visit({ chosen: 'uk' });
-  await expect(page.getByTestId('watch-waiting')).toContainText('The text appears here when it is on');
+
+  send(PICTURE);
+  await expect(page.getByTestId('watch-image')).toBeVisible();
+
+  const [picture, below] = [await box(page.getByTestId('watch-image')), await box(foot(page))];
+  expect([picture.height + below.height, below.y]).toEqual([PHONE.height, picture.y + picture.height]);
   await expect(page.getByRole('button')).toHaveCount(1);
-
-  send(song('', { kind: 'media', credits: null }));
-  await expect(page.getByTestId('watch-slide')).toBeVisible();
-
-  await expect(foot(page)).toHaveCount(0);
 });
 
 for (const [who, visitAs] of [
@@ -274,6 +314,9 @@ test('without languages the page has nothing of them, whatever was chosen on the
 
   await expect(page.getByRole('button')).toHaveCount(1); // Aa
   expect([waiting, await attributes()]).toEqual([[], []]);
+  send(PICTURE);
+  await expect(page.getByTestId('watch-image')).toBeVisible();
+  expect((await box(page.getByTestId('watch-image'))).height).toBe(PHONE.height); // no foot
 });
 
 test('a translation is shown as text, never as HTML', async () => {

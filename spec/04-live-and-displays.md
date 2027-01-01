@@ -311,7 +311,7 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
   Bible text larger (LIVE-R31). Aa is there only with such a text: not on the waiting screen, nor with a picture, a video's still
   or an overlay on its own. It is drawn in the text's colour, shadow and outline, so it is seen in every theme.
 - Where the organisation translates its songs (spec 02 SONG-R59), the foot has the **language** too, furthest to the right
-  and on the waiting screen as well (LIVE-R80), a song comes in it (LIVE-R81), and **Visar originalet** stands over the
+  and on the waiting screen and under a picture as well (LIVE-R80), a song comes in it (LIVE-R81), and **Visar originalet** stands over the
   foot's row when it does not (LIVE-R82). Otherwise nothing on the page is different.
 - Over the cap: "För många enheter tittar just nu. Försök igen om en liten stund." and the stream stops.
 - Localised per request (Accept-Language); slide fragments are not localised.
@@ -621,10 +621,12 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   Only public outputs get it, never a screen. The page offers the original and the translated ones, each by its own name.
   It is read in the language chosen on the device (`localStorage['watch-language']`) if it is offered; else the first of
   the browser's languages that is, the region aside, Norwegian of either kind as bokmål; else the original. One chosen that is
-  not offered here stays kept. The list is open until something has been chosen, or "Visar originalet" opens its box; then a
-  button with the language's name opens it, and the chosen language is in sight in it. Zoomed in or with larger text the song is always
-  seen: the list takes what room is left and scrolls. The page's own words are
-  Swedish for Swedish, English for every other language, until someone who knows them has read them in those; where the browser's
+  not offered here stays kept. The list stands open at the first visit, until something is chosen or "Visar originalet" opens its box,
+  but is closed from the start where the browser's language so found is the original (Lars, 2027-01-01). Closed, a globe with the
+  language's name opens it, whatever is shown: on the waiting screen and while it is black, and under a picture or a video's
+  still, which then gives the foot its place (Lars, 2027-01-01: one can always change it later). The chosen language is in
+  sight in the list. Zoomed in or with larger text the song is always seen: the list takes what room is left and scrolls. The
+  page's own words are Swedish for Swedish, English for every other language, until someone who knows them has read them in those; where the browser's
   language is not offered, as on a page without languages. Arabic, Persian, Hebrew, Urdu and Sorani turn the page, and
   each text says its language and runs its own way: a translation its language's, whatever it begins with.
 - **LIVE-R81** A song's slide carries `translations: [{ lang, text }]`, every chosen language's, so the language is changed without

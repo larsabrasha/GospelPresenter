@@ -50,6 +50,9 @@ export function pickLanguage(languages: WatchLanguages, chosen: string | null, b
   return first === undefined ? { lang: languages.original, from: 'none' } : { lang: first, from: 'browser' };
 }
 
+/** Whether the list stands open from the start: not once one has chosen, nor for one whose phone is in the songs' own language. */
+export const asksLanguage = (languages: WatchLanguages, picked: PickedLanguage): boolean => picked.from === 'none' || (picked.from === 'browser' && picked.lang !== languages.original);
+
 /**
  * The language of the page's own words: Swedish to one who reads Swedish, else English, until someone who knows the
  * other languages has read them in those (issue 68). To one whose language is not offered, as on a page without a choice.

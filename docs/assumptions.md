@@ -517,8 +517,8 @@ Milestone 3 (sign-in, membership, pairing):
 - **LIVE-R20: the "Visas nu" preview hides the part label too**, as the output does: it shows what
   the screen shows. Thumbnails keep it.
 - **The language on a public output** (issue 68, LIVE-R80 to R82), where the sketches say nothing: a phone in Norwegian
-  (`no`) or nynorsk (`nn`) is taken as bokmål (`nb`); the arrow keys choose in the list as they go, as radio buttons do, and only a press or
-  Escape closes it; a picture or a video has no foot, so the language is not changed there; and the page's side margins stay 5 %.
+  (`no`) or nynorsk (`nn`) is taken as bokmål (`nb`); the arrow keys choose in the list as they go, as radio
+  buttons do, and only a press or Escape closes it; and the page's side margins stay 5 %.
 - **Choosing the songs' languages** (issue 68, SONG-R71), where the sketches say nothing: a press in Lägg till språk adds
   the language and closes the sheet; the songs' own language is not in it; a language whose own name is the same word as
   the page's has it once; and an eleventh is refused with a line that says why.

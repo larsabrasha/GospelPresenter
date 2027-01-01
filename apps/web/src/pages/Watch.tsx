@@ -143,12 +143,12 @@ function WatchPage({ imageBase, state, name, languages }: { imageBase: string; s
           {words && <TextSizeButton size={size} text={main} onClick={larger} />}
         </WatchFoot>
       )}
-      {/* On the waiting page too, in the same place: a language can be chosen before the first slide. */}
-      {choice && !media && (
+      {/* On the waiting page too, in the same place, and under a picture: a language can be chosen whatever is shown. */}
+      {choice && (
         <LanguageFoot
           choice={choice}
           dark={!main || isLight(String(main.color))}
-          original={!words || choice.lang === choice.original ? 'none' : translated === undefined ? 'shown' : 'kept'}
+          original={!words || media || choice.lang === choice.original ? 'none' : translated === undefined ? 'shown' : 'kept'}
           slide={`${state.kind === 'slide' ? state.rev : ''}|${words}`}
           credits={slide?.credits ?? null}
           style={main ? towardsStart(footCss(theme, kind)) : undefined}
