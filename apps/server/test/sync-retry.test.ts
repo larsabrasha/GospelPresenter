@@ -31,6 +31,19 @@ describe('a sync that fails with the poke socket open', () => {
     expect([fx.bob.client.connected, await songs()]).toEqual([true, ['S9']]);
   });
 
+  it('tells its listeners of the fault, and that it is over once the next try works', async () => {
+    await connected(fx.bob);
+    const faults: (string | null)[] = [];
+    fx.bob.client.onStatus(() => faults.at(-1) !== fx.bob.client.fault && faults.push(fx.bob.client.fault));
+
+    fx.bob.net.online = false;
+    await fx.bob.client.requestSync();
+    fx.bob.net.online = true;
+    await waitFor(async () => fx.bob.client.fault === null, PROMPTLY_MS);
+
+    expect(faults.slice(-2)).toEqual(['offline', null]);
+  });
+
   it('sends a change whose file could not be uploaded within ten seconds, though the sync itself went well', async () => {
     let uploads = 0;
     const d = await device(fx.h, fx.org, 'bob', 'user', { beforePush: async () => (uploads++ === 0 ? 0 : undefined) });

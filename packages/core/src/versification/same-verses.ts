@@ -2,7 +2,7 @@
 // are numbered differently"). Never a guess: where the traditions do not say, say different things, or the verses'
 // lengths speak against them, there is no answer, and whoever asks shows the original.
 import type { BibleText } from './bible-text.ts';
-import { DIVIDED_OTHERWISE } from './corrections.ts';
+import { DIVIDED_OTHERWISE, MAY_BE_TURNED, ONE_IN_ORG, TOLD_BY_LENGTH } from './corrections.ts';
 import { allSchemes, fromOrg, toOrg, type Scheme, type VerseRef } from './schemes.ts';
 
 /** Verses in a row whose lengths are held against those of the verses beside them. */
@@ -65,6 +65,14 @@ export class SameVerses {
     return fitting;
   }
 
+  /** Whether a verse is one that Bibles which number alike divide or order otherwise, and `bible` does, or may. */
+  private dividedOtherwise(bible: BibleText, ref: VerseRef): boolean {
+    const told = TOLD_BY_LENGTH.find((t) => t.b === ref.b && t.c === ref.c && t.verses.includes(ref.v));
+    if (!told) return DIVIDED_OTHERWISE.has(key(ref)) || this.fits(bible, ref.b, ref.c).some((s) => MAY_BE_TURNED[s.name]?.has(key(ref)));
+    const length = (v: number) => bible.verses(ref.b)[bible.indexOf({ ...ref, v })]?.[2].length ?? 0;
+    return !length(told.short) || length(told.long) < length(told.short) * told.least;
+  }
+
   /** What the traditions say, not yet held against the verses' lengths: null where they do not say, or not the same. */
   private numbered(ref: VerseRef): VerseRef[] | null {
     const answers = new Map<string, VerseRef[]>();
@@ -72,7 +80,7 @@ export class SameVerses {
       const org = toOrg(mine, ref);
       if (!org.length) return null;
       for (const theirs of allSchemes()) {
-        const found = org.flatMap((o) => fromOrg(theirs, o));
+        const found = theirs === mine && ONE_IN_ORG.has(key(ref)) ? [ref] : org.flatMap((o) => fromOrg(theirs, o));
         if (!found.length || !found.every((r) => this.fits(this.to, r.b, r.c).includes(theirs))) continue;
         const verses = [...new Map(found.filter((r) => r.v > 0).map((r) => [key(r), r])).values()];
         answers.set(verses.map(key).join(), verses);
@@ -124,10 +132,11 @@ export class SameVerses {
    * where that is not sure, or `to` does not have them.
    */
   of(ref: VerseRef): VerseRef[] | null {
+    if (this.from.goesItsOwnWay() || this.to.goesItsOwnWay()) return null;
     const index = this.from.indexOf(ref);
     if (index < 0 || !this.from.alone(ref.b, index)) return null;
     const there = this.numbered(ref);
-    if (!there || [ref, ...there].some((r) => DIVIDED_OTHERWISE.has(key(r))) || this.doubts(ref.b, ref.c).has(ref.v)) return null;
+    if (!there || this.dividedOtherwise(this.from, ref) || there.some((r) => this.dividedOtherwise(this.to, r)) || this.doubts(ref.b, ref.c).has(ref.v)) return null;
     for (const r of there) {
       const at = this.to.indexOf(r);
       if (at < 0 || !this.to.alone(r.b, at) || this.to.verses(r.b)[at]![2].trim() === '') return null;
