@@ -180,6 +180,18 @@ describe('a server gone quiet', () => {
     expect([types(changed), types(poked)]).toEqual([['queued'], ['queued']]);
   });
 
+  it('is not hurried twice in one sync, nor in the one begun in its place, but again after that', async () => {
+    const d = await online();
+    const now = { type: 'sync', now: true };
+
+    const first = await d.after(d.state, { type: 'sync' }, now);
+    const same = await d.step(first.state, now);
+    const inItsPlace = await d.after(same.state, offline, now);
+    const after = await d.after(inItsPlace.state, lastPage, { type: 'rebased' }, now);
+
+    expect([first, same, inItsPlace, after].map((s) => types(s).includes('hurry'))).toEqual([true, false, false, true]);
+  });
+
   it('has nothing to hurry while the device is idle', async () => {
     const d = await online();
 

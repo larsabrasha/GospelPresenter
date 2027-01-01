@@ -495,9 +495,12 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   given up within **5 minutes**, and a small one after little more than 30 s. The request then failed as
   with no network: Offline once it has lasted (SYNC-R49), and the sync is tried again by itself (SYNC-R48). A change the
   server had taken is sent again with its number, and the server skips it. "Sync now" and a new doorbell connection
-  give up what has been quiet for **5 s**; a change or an announcement does not, as they come often. A doorbell that has
-  not opened after 30 s counts as refused, and is tried again. One that opened and then dies without a word is not
-  noticed: what changed elsewhere then comes with the 5-minute poll (SYNC-R43), or with the next change made here.
+  give up what has been quiet for **5 s**, counted after the time for sending above, as the 30 s are; so a large push or
+  file is waited for longer than that. They do so once: neither the same sync again nor the one begun in its place,
+  so a server slower than 5 s to answer still gets one done. A change or an announcement does not, as they come often.
+  A doorbell that has not opened after 30 s counts as refused, and is tried again. One that opened and then dies without
+  a word is not noticed: what changed elsewhere then comes with the 5-minute poll (SYNC-R43), or with the next change
+  made here.
 
 ### Desktop app
 

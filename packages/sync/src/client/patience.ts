@@ -13,6 +13,9 @@ const LIMITS: Limits = { quietMs: 30_000, hurriedMs: 5_000 };
 /** What is sent and not seen to arrive is given time as on the slowest network there is use for: 4 kB/s. */
 const SLOWEST_BYTES_PER_MS = 4;
 
+/** The statuses of an answer that has no body (fetch's "null body status"). */
+const NO_BODY = new Set([204, 205, 304]);
+
 /** One request being waited for. */
 interface Wait {
   /** Aborts the request once it is given up, with a TimeoutError as `AbortSignal.timeout` does. */
@@ -63,7 +66,8 @@ export class Patience {
     try {
       const res = await fetch(input, { ...init, signal: wait.signal });
       wait.heard();
-      if (!res.body) {
+      // One without a body by its status is given one by a browser all the same, and no Response can be made with that.
+      if (!res.body || NO_BODY.has(res.status)) {
         wait.done();
         return res;
       }

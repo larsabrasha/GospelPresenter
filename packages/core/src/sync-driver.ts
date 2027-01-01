@@ -4,9 +4,10 @@
 // server's answer, or that none came) with the state the core last gave it, and does what the core answers, in order:
 // send this request, keep this page, rebase, open or close the poke socket, set a timer. A sync is push (in pushes of
 // PUSH_BATCH, each after what the server took of the last), then pull with every page, then the rebase; runs are
-// coalesced, one running and one waiting; a refusal of the server's stops syncing and keeps the queue (SYNC-A15); the socket is opened again 3 s after it closes, and a poll every 5 minutes is the backstop (SYNC-R43). A sync that
-// failed while the socket stays open, or that left changes here whose files could not be sent, is tried again by itself,
-// a few times and ever further apart (SYNC-R48); what the server refuses is not.
+// coalesced, one running and one waiting; a refusal of the server's stops syncing and keeps the queue (SYNC-A15); the
+// socket is opened again 3 s after it closes, and a poll every 5 minutes is the backstop (SYNC-R43). A sync that failed
+// while the socket stays open, or that left changes here whose files could not be sent, is tried again by itself, a few
+// times and ever further apart (SYNC-R48); what the server refuses is not.
 import { MutationError } from './mutation.ts';
 import { isObj } from './views/serde.ts';
 import type { RunSql } from './views/sql.ts';
@@ -84,6 +85,8 @@ export interface DriverState {
   fault: Fault | null;
   failing: boolean;
   well: boolean;
+  /** The last run hurried (`hurry`), null once one has gone all the way since. */
+  hurried: number | null;
 }
 
 /** One thing for the shell to do, in order, before a push or pull is made into its request. */
@@ -110,7 +113,7 @@ function fresh(protocol: number, hooks: boolean): DriverState {
   return {
     protocol, hooks, started: false, socket: 'closed', connected: false, unreachable: false, stopped: null, busy: false, phase: 'idle',
     parts: { ...BOTH }, run: 0, again: null, pushedTo: 0, pushMore: false, media: false, reconnect: false,
-    held: false, retry: false, retries: 0, failedRuns: 0, fault: null, failing: false, well: false,
+    held: false, retry: false, retries: 0, failedRuns: 0, fault: null, failing: false, well: false, hurried: null,
   };
 }
 
@@ -121,7 +124,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
   switch (ev.type) {
     case 'sync':
       s.retries = 0;
-      if (ev.now && s.busy) out.push({ type: 'hurry' });
+      if (ev.now) hurry(s, out);
       sync(s, out, ev.parts, ev.media);
       break;
     case 'pushLimit':
@@ -174,6 +177,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
     case 'rebased':
       if (s.phase === 'rebase') {
         s.failedRuns = 0;
+        s.hurried = null;
         // The fault is over; files that could not be sent are one still.
         if (s.held) fail(s, out, 'failed');
         else {
@@ -204,7 +208,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
         s.socket = 'open';
         s.unreachable = false;
         s.retries = 0;
-        if (s.busy) out.push({ type: 'hurry' }); // what was asked on the connection before may never be answered
+        hurry(s, out); // what was asked on the connection before may never be answered
         sync(s, out, BOTH, true); // to catch up on what happened while disconnected
         reached(s, out);
       }
@@ -242,6 +246,16 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
   }
   s.connected = s.socket === 'open';
   return [s, out];
+}
+
+/**
+ * The run under way is wanted done with soon. Once only, and not the run begun in its place: a server slower to answer
+ * than a hurried request may wait would else, asked again and again, never get a sync done (issue 152).
+ */
+function hurry(s: DriverState, out: Do[]) {
+  if (!s.busy || (s.hurried !== null && s.run <= s.hurried + 1)) return;
+  s.hurried = s.run;
+  out.push({ type: 'hurry' });
 }
 
 /** A run asked for: started now, or after the one running (coalesced); none while syncing is stopped. */
@@ -397,6 +411,7 @@ function stateOf(o: unknown): DriverState {
     fault: faultOf(o.fault),
     failing: bool(o, 'failing', false),
     well: bool(o, 'well', false),
+    hurried: int(o.hurried) ?? null,
   };
 }
 

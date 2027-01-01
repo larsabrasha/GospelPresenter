@@ -90,6 +90,17 @@ describe('Patience', () => {
     await outcome;
   });
 
+  // A browser gives such an answer a body all the same, which Response then refuses to be made with; Node gives it none.
+  it.each([204, 205, 304])('leaves an answer that has no body by its status as it is (%i)', async (status) => {
+    const answer = Object.defineProperty(new Response(null, { status }), 'body', { value: new ReadableStream() });
+    vi.stubGlobal('fetch', async () => answer);
+
+    const res = await new Patience(limits).fetch('http://localhost/api/media/x');
+
+    expect(res).toBe(answer);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('gives the answer as it came: its status, its headers and its body', async () => {
     vi.stubGlobal('fetch', async () => new Response('part', { status: 206, headers: { 'content-range': 'bytes 0-3/9' } }));
 
