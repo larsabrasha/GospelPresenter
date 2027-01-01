@@ -44,7 +44,9 @@ keep their own scrolling.
 At least about 1 000 pt wide (a computer, an iPad lying down) the app has columns; narrower (a phone, an iPad held
 upright) it is one column with sheets. An iPad lying down is the computer's layout with touch sizes: rows and
 buttons at least 44 pt, and an item dragged by its ≡ so a finger still scrolls; a mouse or trackpad drags the
-whole row.
+whole row. A button drawn smaller takes a press 44 pt round it all the same, where no neighbour is (issue 84, PLAT-R30):
+an unseen `before:` of the button's, or a field's `SearchRoom`, so nothing looks different. `e2e/press-areas.spec.ts`
+measures them.
 
 ## Live, one column (phone, iPad upright)
 
@@ -174,8 +176,9 @@ tapped shows nothing, and ▶ starts it.
   It goes on following after an item was added or removed, and another device's change moves nothing on a phone's
   screen but to keep the shown part in view (LIVE-R83).
 - **Markera** in an item's … opens the computer's running order in its select mode (Lars, 2026-11-02: one list, as
-  iOS's lists edit), that item ticked: one row per item, ticked to remove together after a question, moved by ≡; the
-  shown item can move but not be ticked. Klar ends it.
+  iOS's lists edit), that item ticked: one row per item, moved by ≡, the ticked ones moved together by Flytta upp and
+  Flytta ned, a step a press (issue 81, PRES-R44), or removed together after a question; the shown item can move by its
+  ≡ but not be ticked. Klar ends it.
 - **An item's …** (on its heading) opens the same menu as its row's (see Left below).
 - **Lägg till** (Sånger, Bibel, Text) adds right after what is shown, or after the last thing added while that is
   still ahead, so several additions keep their order; "Lägg till efter" in an item's … names the place instead.
@@ -196,7 +199,7 @@ tapped shows nothing, and ▶ starts it.
 
 Editing sits in the middle, before and while presenting: a section's heading names the item (it is not renamed in
 the app, which confused: Lars, 2026-11-02), opens its song (Redigera) or edits its pictures, and under it are the item's warnings, its player,
-its arrangement and its overlay. Markera in a row's … ticks items to remove together, that row first; the column has no … of its own (Lars, 2026-11-02). On a phone
+its arrangement and its overlay. Markera in a row's … ticks items to move or remove together, that row first; the column has no … of its own (Lars, 2026-11-02). On a phone
 an item's … holds the same but Byt namn (Lars, 2026-11-02): Redigera (plain, not "Redigera sången": Lars, 2026-11-02), the arrangement and the
 overlay.
 
@@ -218,8 +221,8 @@ overlay.
   opened by a pointer resting on the row or a tap; Lägg till efter… (the kinds and Programpunkt, beside it)
   and Markera, nothing added above, as Keynote's Ny bild adds after (Lars, 2026-11-18); and Ta bort last, in red. A phone's sheet of an item's … has the same groups in the
   same order (Lars, 2026-11-05: it had the list's first). No Flytta
-  upp or ned: a row is dragged, or moved with Alt+↑/↓, as Apple's lists have it. In
-  Markera's select mode every row has ≡, and the shown item cannot be ticked. A click shows the item in the
+  upp or ned in the menu: a row is dragged, or moved with Alt+↑/↓, as Apple's lists have it; who cannot drag has them in
+  Markera (issue 81). In Markera's select mode every row has ≡, and the shown item cannot be ticked. A click shows the item in the
   middle. A move, removal or addition shows a line with Ångra.
 - **Middle:** the item selected at the left alone, its parts as a grid of slides; a click shows one (Lars, 2026-11-25:
   the whole order at once was a lot, so one item, as ProPresenter and EasyWorship show theirs). The selection follows

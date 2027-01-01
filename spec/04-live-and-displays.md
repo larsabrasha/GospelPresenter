@@ -444,7 +444,7 @@ A letter, a number and `.` do nothing where one-character shortcuts are turned o
 | Live page (2.0) | a number | that slide of the marked item made ready, "Tryck Enter för att visa" on it and its number lit; each tile shows its number (as ProPresenter's and PowerPoint's number and ↵). A digit within a second of the one before joins it, as a TV's remote, unless the item has no slide of that number: then it starts over (3, 5 is slide 5); a number with no slide makes none ready | same |
 | Live page (2.0) | Escape | a number typed, then the slide made ready, let go | same |
 | Live page (2.0) | ⌘. (Ctrl+.) | Avsluta presentation, asked first, its button the default; also in ⌘K | same |
-| Live page (2.0) | Space PageDown | next part at once, into the next item too: a clicker's keys | same |
+| Live page (2.0) | Space PageDown | next part at once, into the next item too: a clicker's keys; in a phone's Markera Space presses a button that Tab went to (PRES-R44) | same |
 | Live page (2.0) | PageUp | previous part at once | same |
 | Live page (2.0) | `b` `B` `.` | black screen, as Rensa: only blanks; a part or an arrow shows one again (decided 2026-10-27; `.` is a clicker's blank key, from the old stage mode) | same |
 Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default action prevented.
@@ -889,7 +889,8 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
 - **LIVE-R79** A window zoomed in a lot can present (issue 80; WCAG 1.4.10): down to 320 × 256, a screen of 1280 × 1024
   at 400 %, the presentation is a phone's upright layout, in one column. In a window under 560 px wide and under 345 px high all
   under the bar scrolls as one page: the live picture with Släck and the outputs, the running order, and at its foot
-  Fäll ut alla and Lägg till, which lie over nothing. No item's row sticks at the top there. Starta presentation scrolls
+  Fäll ut alla and Lägg till, which lie over nothing. In Markera its buttons (PRES-R44) stay at the window's foot, so an
+  item is moved several steps without scrolling back to them. No item's row sticks at the top there. Starta presentation scrolls
   to the live picture and Släck. A slide shown by the keys or from elsewhere does not scroll the page while the live picture
   is in view, so Släck stays where it is; with the picture out of view the page scrolls to the slide. One made ready is
   always scrolled to, as the picture does not show it. A window zoomed in past the limit while

@@ -20,13 +20,15 @@ import { useRentals } from './Rentals.tsx';
 
 /**
  * The way from an event to its presentation, Presentation, when it has one; nothing when it has none. The word only
- * from a tablet's width; on a phone the icon, named for screen readers.
+ * from a tablet's width; on a phone the icon, named for screen readers. 44 px to a press, drawn smaller (issue 84): out to
+ * the card's edge at the right, and not over the row's own link, which ends 8 px in under it. In Tabell
+ * (`inTable`) 36, as its rows are that close.
  */
-export function PresentationButton({ e }: { e: Pick<ListRow, 'presentation'> }) {
+export function PresentationButton({ e, inTable }: { e: Pick<ListRow, 'presentation'>; inTable?: boolean }) {
   const p = e.presentation;
   if (!p) return null;
   return (
-    <AppButton variant="plain" href={href({ page: 'presentation', id: p.id })} aria-label={t('calendar.openPresentation', { name: p.name })} title={p.name} className={SMALL_ACTION}>
+    <AppButton variant="plain" href={href({ page: 'presentation', id: p.id })} aria-label={t('calendar.openPresentation', { name: p.name })} title={p.name} className={`${SMALL_ACTION} relative before:absolute ${inTable ? 'before:inset-x-0 before:-inset-y-1 touch:before:inset-y-0' : 'before:left-2 before:-right-3 before:-inset-y-2 touch:before:-inset-y-1'}`}>
       <DesktopIcon className="size-3.5" />
       <span className="max-sm:hidden">{t('start.presentation')}</span>
     </AppButton>

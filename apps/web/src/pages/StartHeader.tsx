@@ -77,8 +77,9 @@ function StartMore({ onImport, onImportCalendar, onPrint, manageTemplates, butto
   );
 }
 
-// The capsule's halves, as tall as the views beside it; each lights its own half.
-const HALF = 'relative h-9 w-10 touch:h-11 touch:w-12 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
+// The capsule's halves, as tall as the views beside it; each lights its own half. ⋯ alone, a computer's, has 44 px to a
+// press, drawn as before (issue 84).
+const HALF = 'relative before:absolute before:-inset-y-1 touch:before:inset-0 h-9 w-10 touch:h-11 touch:w-12 grid place-items-center cursor-pointer hover:bg-stone-300/70 dark:hover:bg-raised-2';
 
 /**
  * On a phone, the search and ⋯ in one capsule, as iOS 27's bars group their buttons (Lars, 2026-12-06: calmer than two
@@ -97,7 +98,7 @@ export function StartCapsule({ onSearch, searching, ...more }: MoreProps & { onS
           <span aria-hidden="true" className="w-px h-4 bg-stone-400/40 dark:bg-white/15" />
         </>
       )}
-      <StartMore {...more} buttonClassName={`${HALF} ${onSearch ? 'rounded-r-full' : 'rounded-full'}`} />
+      <StartMore {...more} buttonClassName={`${HALF} ${onSearch ? 'rounded-r-full' : 'rounded-full before:-inset-x-0.5'}`} />
     </span>
   );
 }

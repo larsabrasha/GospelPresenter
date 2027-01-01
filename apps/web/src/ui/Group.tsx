@@ -40,8 +40,8 @@ export const TEXT_ACTION = `self-start inline-flex items-center gap-1.5 h-9 touc
 /** The same, small, for an action inside a row or a line of text ("Sluta spara", "Byt"). */
 export const SMALL_ACTION = `shrink-0 inline-flex items-center gap-1 h-7 touch:h-9 px-3 rounded-full text-[13px] font-medium cursor-pointer disabled:opacity-50 disabled:cursor-default ${SKY_TINT}`;
 
-/** A small red one, as Ta bort beside a login. */
-export const SMALL_DANGER = `shrink-0 inline-flex items-center gap-1 h-7 touch:h-9 px-3 rounded-full text-[13px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-default ${RED_TINT}`;
+/** A small red one, as Ta bort beside a login; 44 px high to a press, drawn smaller, as its row has the room (issue 84). */
+export const SMALL_DANGER = `relative before:absolute before:inset-x-0 before:-inset-y-2 touch:before:-inset-y-1 shrink-0 inline-flex items-center gap-1 h-7 touch:h-9 px-3 rounded-full text-[13px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-default ${RED_TINT}`;
 
 export function Group({ title, footer, children }: { title?: string; footer?: ReactNode; children: ReactNode }) {
   return (

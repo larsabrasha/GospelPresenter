@@ -36,6 +36,12 @@ export const presentingMarks = (order: SlideOrder, shown: { itemId: string | nul
 export const addPosition = (place: { order: readonly string[]; shownId: string | null; lastAddedId: string | null; chosenId: string | null; selectedId?: string | null }) =>
   view<string | null>('addPositionView', place);
 
+/**
+ * The items to move one step each, in the order they are moved in, when the chosen ones are moved up (-1) or down (1)
+ * together; none when one of them is already at that end.
+ */
+export const moveChosen = (order: readonly string[], chosen: readonly string[], by: -1 | 1) => view<string[]>('moveChosenView', { order, chosen, by });
+
 // ------------------------------------------------------------------ the live pointer
 
 /** The pointer after `change`, by the overlays' rules (LIVE-R11, R15, R16), or refused: another presentation is presented. */
