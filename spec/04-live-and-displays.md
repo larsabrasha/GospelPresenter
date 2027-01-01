@@ -876,7 +876,7 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   always scrolled to, as the picture does not show it. A window zoomed in past the limit while
   presenting shows the live picture and Släck, as a start does; zoomed out past it, the list shows the slide shown.
   A phone lying down, 560 px wide or more, has its two columns.
-- **LIVE-R80** A phone's running order goes on following the slide shown as items come and go (issue 138). Something added
+- **LIVE-R83** A phone's running order goes on following the slide shown as items come and go (issue 138). Something added
   on the phone opens and the list goes to it; what the outputs show does not change, and the next slide shown is followed.
   Only an item the user opened with a tap makes the list stay, until they add something or the item is removed.
   Klar in Markera goes to the slide shown, or to what was added in Markera. When another device adds, moves or removes an

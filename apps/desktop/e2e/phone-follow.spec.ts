@@ -1,4 +1,4 @@
-// A phone's running order while presenting, as items come and go (issue 138, LIVE-R80): it goes on following the slide
+// A phone's running order while presenting, as items come and go (issue 138, LIVE-R83): it goes on following the slide
 // shown, goes to what was added here, and stays where it is when another device changes the running order.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
