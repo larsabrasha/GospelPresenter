@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
-import { PROTOCOL_VERSION, SCHEMA_VERSION, pdfPages, schemaMetaDdl, serverChangeTriggers, serverSyncDdl, tableInfo } from '@gp/core';
+import { clientSyncDdl, MUTATOR_VERSIONS, PROTOCOL_VERSION, SCHEMA_VERSION, pdfPages, schemaMetaDdl, serverChangeTriggers, serverSyncDdl, tableInfo } from '@gp/core';
 import { handlePull } from '@gp/sync/server';
 
 /** Today's organisation tables, then their indexes, as the Rust core makes them: read back from a new database. */
@@ -23,8 +23,11 @@ const [orgTables, orgIndexes] = (() => {
 })();
 const orgDdl = [...orgTables, ...orgIndexes];
 
+/** Today's tables as a file before version 39 had them: no songs' translations. */
+const before39 = orgDdl.filter((s) => !/\bsong_part_translations\b/.test(s));
+
 /** Today's tables as a file before version 31 had them: no rooms, nor an event's history (36). */
-const before31 = orgDdl.filter((s) => !/ (rooms|event_rooms|event_versions|presentation_versions)\b/.test(s));
+const before31 = before39.filter((s) => !/ (rooms|event_rooms|event_versions|presentation_versions)\b/.test(s));
 
 /** Today's tables as a file before version 29 had them: no events. */
 const before29 = before31.filter((s) => !/ (events|event_fields)\b/.test(s));
@@ -94,6 +97,22 @@ function fileWith(driver: NodeDriver, statements: string[]): string {
   old.close();
   return file;
 }
+
+/** A new database of today's. */
+function freshOf(driver: NodeDriver) {
+  const f = openSqlite(fileWith(driver, []), driver);
+  nodeOrgStore(f);
+  return f;
+}
+
+/** A song with its parts, an arrangement and a version kept before there were translations, and a setting. */
+const church = [
+  `INSERT INTO songs (id, name, author) VALUES ('S', 'Härlig är jorden', 'B. S. Ingemann')`,
+  `INSERT INTO song_parts (id, song_id, sort, label_id, content) VALUES ('P1', 'S', 0, NULL, 'Första'), ('P2', 'S', 1, NULL, 'Andra')`,
+  `INSERT INTO song_arrangements (id, song_id, name, part_ids, sort) VALUES ('A', 'S', 'Kort', '["P1"]', 0)`,
+  `INSERT INTO song_versions (id, song_id, user_id, created_at, name, data) VALUES ('S@1', 'S', 'u', 1, 'Härlig är jorden', '{"parts":[]}')`,
+  `INSERT INTO org_settings (id, value) VALUES ('timeZone', 'Europe/Stockholm')`,
+];
 
 describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driver) => {
   it('a new file gets the current DDL and its version; opening it again changes nothing', () => {
@@ -247,7 +266,7 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
       schemaMetaDdl,
       'INSERT INTO _schema (one, version) VALUES (1, 28)',
       ...serverSyncDdl,
-      ...serverChangeTriggers().filter((s) => !/ON (events|event_fields|rooms|event_rooms|event_versions|presentation_versions)\b|sync_(events|event_fields|rooms|event_rooms|event_versions|presentation_versions)_/.test(s)),
+      ...serverChangeTriggers().filter((s) => !/ON (song_part_translations|events|event_fields|rooms|event_rooms|event_versions|presentation_versions)\b|sync_(song_part_translations|events|event_fields|rooms|event_rooms|event_versions|presentation_versions)_/.test(s)),
       `INSERT INTO presentations (id, name, event_date, updated_at) VALUES ('P', 'Gudstjänst', '2026-11-29', 1)`,
     ]);
 
@@ -271,6 +290,34 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
     f.close();
   });
 
+  // 38 is a branch's, for something else (org-schema.ts): a database it marked has its columns, not this table.
+  it.each([
+    [37, []],
+    [38, ['ALTER TABLE custom_slides ADD COLUMN kind TEXT', 'ALTER TABLE events ADD COLUMN loop INTEGER']],
+  ])("a version %i file gets the songs' translations (39), its rows as they were and none sent again", (version, others) => {
+    // A database the server has had open, with its labels and its change log, taken back to before the table.
+    const file = fileWith(driver, []);
+    const old = openSqlite(file, driver);
+    nodeOrgStore(old);
+    for (const s of [...church, 'DROP TABLE song_part_translations', ...others, `UPDATE _schema SET version = ${version}`]) old.exec(s);
+    const tables = old.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_schema'").map((r) => String(r.name));
+    const rowsOf = (f: typeof old) => Object.fromEntries(tables.map((t) => [t, f.query(`SELECT * FROM ${t} ORDER BY 1`)]));
+    const before = rowsOf(old);
+    old.close();
+
+    const f = openSqlite(file, driver);
+    nodeOrgStore(f);
+
+    expect([before.songs, before.song_parts, before.song_versions].map((r) => r!.length)).toEqual([1, 2, 1]);
+    expect(rowsOf(f)).toEqual(before);
+    expect([f.query('SELECT version FROM _schema'), f.query('SELECT * FROM song_part_translations'), indexesOf(f.query)]).toEqual([
+      [{ version: SCHEMA_VERSION }],
+      [],
+      indexesOf(freshOf(driver).query),
+    ]);
+    f.close();
+  });
+
   it("the editor's reads use the indexes: a presentation's items, a song's parts and arrangements", () => {
     const f = openSqlite(fileWith(driver, []), driver);
     nodeOrgStore(f);
@@ -286,6 +333,34 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
 });
 
 describe('client (wa-sqlite)', () => {
+  it.each([37, 38])("a version %i copy gets the songs' translations (39), and a change waiting there is sent by the new app", async (version) => {
+    const sqlite = await openWaSqlite();
+    const waiting = JSON.stringify({ id: 'P1', content: 'Ändrad utan nät' });
+    for (const s of [
+      ...before39,
+      schemaMetaDdl,
+      `INSERT INTO _schema (one, version) VALUES (1, ${version})`,
+      ...church,
+      ...clientSyncDdl,
+      `INSERT INTO _sync_meta (one, client_id, cookie, last_mutation_id, next_mutation_id) VALUES (1, 'device', '7:s${version}.user', 0, 2)`,
+      `INSERT INTO _mutation (id, name, v, args) VALUES (1, 'updateSongPart', 1, '${waiting}')`,
+    ])
+      await sqlite.query(s);
+    const sent: unknown[] = [];
+
+    const client = await SyncClient.open(sqlite, {
+      transport: { post: async (_path, body) => (sent.push(body), { status: 503, body: {} }) as never },
+      ctx: { userId: 'u', role: 'user' },
+      core: new Core(),
+    });
+    await client.mutate('setPartTranslation', { partId: 'P1', lang: 'uk', content: 'Перший', sourceText: 'Första' });
+    await client.sync().catch(() => undefined);
+
+    expect([(await client.dump()).song_part_translations.map((t) => t.id), (await client.dump()).songs.map((s) => s.name)]).toEqual([['P1:uk'], ['Härlig är jorden']]);
+    expect(sent[0]).toMatchObject({ schemaVersion: SCHEMA_VERSION, mutations: [{ id: 1, name: 'updateSongPart', v: MUTATOR_VERSIONS.updateSongPart }, { id: 2, name: 'setPartTranslation' }] });
+    await client.close();
+  });
+
   it('a new database gets the current DDL, and its undo triggers capture every column', async () => {
     const sqlite = await openWaSqlite();
 

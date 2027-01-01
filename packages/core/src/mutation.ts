@@ -117,9 +117,11 @@ const snapshotSchema = z.object({
   ccli: z.string().nullable(),
   parts: z.array(z.object({ id: z.string(), labelId: z.string().nullable(), labelText: z.string().nullable(), labelColor: z.string().nullable(), content: z.string() })),
   arrangements: z.array(z.object({ id: z.string(), name: z.string().nullable(), partIds: z.array(z.string()) })),
+  /** The parts' translations; `sourceText` null where it is the part's text in this version. Absent before schema 39. */
+  translations: z.array(z.object({ partId: z.string(), lang: z.string(), content: z.string(), sourceText: z.string().nullable() })).optional(),
 });
 
-/** What a version keeps: the song's fields, its parts in order with their labels, and its arrangements in order. */
+/** What a version keeps: the song's fields, its parts in order with their labels, its arrangements in order, and the translations. */
 export type SongSnapshot = z.infer<typeof snapshotSchema>;
 
 export function parseSongSnapshot(data: string): SongSnapshot {

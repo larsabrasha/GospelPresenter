@@ -6,6 +6,7 @@ import {
   legacyManifestSchema,
   TABLES_SINCE_8,
   TABLES_SINCE_10,
+  TABLES_SINCE_12,
   legacyUsersSchema,
   utf8Decode,
   type LegacyManifest,
@@ -135,8 +136,8 @@ export async function importLegacy(file: Blob, progress: (p: LegacyProgress) => 
   const entries = await readZipFile(file);
   const manifest = await manifestOf(entries);
   // A zip of an older format has the tables of its own: `slide_decks` in 3, no `custom_slides` before 4, none of
-  // format 8's before 8, none of 10's before 10. The upgrade makes this format's of them.
-  const later = new Set<string>([...(manifest.format >= 8 ? [] : TABLES_SINCE_8), ...(manifest.format >= 10 ? [] : TABLES_SINCE_10)]);
+  // format 8's before 8, none of 10's before 10, none of 12's before 12. The upgrade makes this format's of them.
+  const later = new Set<string>([...(manifest.format >= 8 ? [] : TABLES_SINCE_8), ...(manifest.format >= 10 ? [] : TABLES_SINCE_10), ...(manifest.format >= 12 ? [] : TABLES_SINCE_12)]);
   const own = LEGACY_TABLES.filter((t) => !later.has(t));
   const tables = manifest.format >= 5 ? own : [...own.filter((t) => t !== 'custom_slides'), ...(manifest.format === 3 ? ['slide_decks'] : [])];
   const read = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await json(entries.get(LEGACY_ENTRIES.rows(t)))])));
