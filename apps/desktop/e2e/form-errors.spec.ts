@@ -2,12 +2,15 @@
 // Skapa användare without a name, and a song's year that cannot be used.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { createSong, openAdmin, openPresentations, setUpHost, startPage } from './flows.ts';
+import { createSong, openAdmin, openPresentations, pair, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
+let second: Desktop | undefined;
 test.afterEach(async () => {
+  await second?.app.close();
   await host?.app.close();
   host = undefined;
+  second = undefined;
 });
 
 const ENDS_BEFORE = /^Händelsen slutar före den börjar/;
@@ -92,10 +95,12 @@ test("an event's Tid keeps an end before the start out of the calendar, and save
   await expect(chip).toContainText(/22:00.*01:00/);
 });
 
+/** Whether the computer's language writes a time in 12 hours, and a time field so. */
+const usesHalfDays = (page: Page) => page.evaluate(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12);
+
 /** 20:00 typed in the time field that has focus, a key at a time, as the computer's language writes a time. */
 async function type2000(page: Page) {
-  const halfDays = await page.evaluate(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12);
-  await page.keyboard.type(halfDays ? '0800P' : '2000');
+  await page.keyboard.type((await usesHalfDays(page)) ? '0800P' : '2000');
 }
 
 const WAYS_OUT: [string, (page: Page) => Promise<unknown>][] = [
@@ -136,6 +141,111 @@ for (const [how, leave] of WAYS_OUT) {
     await expect(chip).toContainText('20:00–22:00');
   });
 }
+
+/** 23:00 typed in an event's start with a pause after the first digit, long enough to save it: 02:00, or 13:00 on a 12-hour field. */
+async function typeTooLate(page: Page, { chip, sheet, start }: Awaited<ReturnType<typeof eveningEvent>>) {
+  const halfDays = await usesHalfDays(page);
+  await start.focus();
+  await page.keyboard.type(halfDays ? '1' : '2');
+  await expect(chip).toContainText(halfDays ? '13:00–17:00' : '02:00–06:00');
+  await page.keyboard.type(halfDays ? '100P' : '300');
+  await expect(start).toHaveValue('23:00');
+  await expectWrong(sheet.getByLabel('Sluttid'), ENDS_BEFORE);
+}
+
+for (const [how, leave] of WAYS_OUT) {
+  test(`a half-typed start saved on the way to an end before the start is taken back when the sheet closes by ${how}`, async () => {
+    // Arrange
+    host = await launch();
+    const page = host.page;
+    await setUpHost(host);
+    const event = await eveningEvent(page);
+
+    // Act
+    await typeTooLate(page, event);
+    await leave(page);
+
+    // Assert
+    await expect(event.sheet).toHaveCount(0);
+    await expect(event.chip).toContainText('18:00–22:00');
+    await page.reload();
+    await expect(event.chip).toContainText('18:00–22:00');
+  });
+}
+
+test('a half-typed start is taken back when the page goes out of sight with an end before the start, and the typing goes on from there', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const event = await eveningEvent(page);
+  await typeTooLate(page, event);
+
+  // Act
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  // Assert: the event as it was, the field as it was typed.
+  await expect(event.chip).toContainText('18:00–22:00');
+  await expect(event.start).toHaveValue('23:00');
+  await expectWrong(event.sheet.getByLabel('Sluttid'), ENDS_BEFORE);
+
+  // Act
+  await event.start.fill('17:00');
+
+  // Assert: the length it had.
+  await expect(event.chip).toContainText('17:00–21:00');
+});
+
+test('an end someone else changes meanwhile is kept when a half-typed start is taken back', async () => {
+  // Arrange: a second computer at the same event, which has the half-typed start.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  second = await launch({ server: host.base });
+  await pair(page, second.page, 'Andra datorn');
+  await openPresentations(page);
+  const { chip, sheet, start } = await eveningEvent(page);
+  await start.fill('02:00');
+  await expect(chip).toContainText('02:00–06:00');
+  await second.page.goto(new URL(new URL(page.url()).pathname, second.page.url()).href);
+  const theirChip = second.page.getByRole('button', { name: /^Tid: / });
+  await expect(theirChip).toContainText('02:00–06:00');
+
+  // Act
+  await theirChip.click();
+  await second.page.getByRole('dialog', { name: 'Tid' }).getByLabel('Sluttid').fill('23:30');
+  await expect(chip).toContainText('02:00–23:30');
+  await start.fill('23:45');
+  await expectWrong(sheet.getByLabel('Sluttid'), ENDS_BEFORE);
+  await page.keyboard.press('Escape');
+
+  // Assert
+  await expect(chip).toContainText('18:00–23:30');
+  await expect(theirChip).toContainText('18:00–23:30');
+});
+
+test('Ny händelse closed with an end before the start makes no event', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const form = await newEvent(page);
+  await form.getByLabel('Tid', { exact: true }).fill('18:00');
+  await form.getByLabel('Sluttid').fill('02:00');
+  await expectWrong(form.getByLabel('Sluttid'), ENDS_BEFORE);
+
+  // Act: back to the templates, then out.
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Assert
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Nattvandring')).toHaveCount(0);
+});
 
 test('a start typed in an event\'s Tid is saved while its field has focus, a digit at a time too, and is there when the app has quit', async () => {
   // Arrange
