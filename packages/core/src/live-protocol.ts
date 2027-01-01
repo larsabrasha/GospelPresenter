@@ -429,6 +429,8 @@ export const MAX_VIEWERS = 500;
 export interface WatchLanguages {
   original: string;
   translated: string[];
+  /** Those of them with a Bible to read in (LIVE-R84): there a Bible slide's verses may come after it. Left out where there are none. */
+  bibles?: string[];
 }
 
 /** What a public output's stream sends (LIVE-R35): the newest state only, never a backlog. */

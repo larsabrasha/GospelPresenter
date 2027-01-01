@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { Me } from '@gp/core';
 import { api } from './auth/api.ts';
 import { AppUpdateButton } from './AppUpdateButton.tsx';
@@ -30,9 +30,10 @@ function useSync() {
 
 /**
  * The sync in the bar: the orange cloud while something is wrong, which syncs now; otherwise only words for screen
- * readers. The words are what the tests read.
+ * readers. The words are what the tests read. A server that fails leaves the changes kept here to the button's name, the
+ * menu and the column's foot: the bar has no room for both.
  */
-function SyncStatus({ sync }: { sync: { problem: boolean; text: string } | null }) {
+function SyncStatus({ sync }: { sync: ReturnType<typeof syncState> | null }) {
   const db = useDb();
   if (!sync) return null;
   if (!sync.problem)
@@ -52,20 +53,35 @@ function SyncStatus({ sync }: { sync: { problem: boolean; text: string } | null 
       onClick={() => void db.syncNow()}
     >
       <CloudOffIcon className="size-4 shrink-0" />
-      <span className="max-sm:sr-only truncate max-w-48">{sync.text}</span>
+      <span className="max-sm:sr-only truncate max-w-48">{sync.short}</span>
     </AppButton>
+  );
+}
+
+/** The sync's words where they may take two lines: broken between what is wrong and what waits, if they can be. */
+function SyncWords({ text }: { text: string }) {
+  const parts = text.split(' · ');
+  return (
+    <span className="min-w-0">
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="inline-block">{i < parts.length - 1 ? `${part} ·` : part}</span>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
 /**
  * The sync's line at the foot of a presentation's column (on a phone, of its list), only while something waits or is
- * wrong, in amber; silent while all is well, as Notes is (Lars, 2026-11-02), and merely offline with nothing waiting,
- * which the bar's cloud says. A click syncs now.
+ * wrong, in amber; silent while all is well, as Notes is (Lars, 2026-11-02), and merely offline or with a server that
+ * fails with nothing waiting, which the bar's cloud says. A click syncs now.
  */
 export function SyncLine({ className = 'w-full' }: { className?: string }) {
   const db = useDb();
   const sync = useSync();
-  if (!sync?.problem || sync.text === t('status.offline')) return null;
+  if (!sync?.problem || sync.quiet) return null;
   return (
     <AppButton
       variant="plain"
@@ -75,7 +91,7 @@ export function SyncLine({ className = 'w-full' }: { className?: string }) {
       className={`${className} flex items-center gap-2 px-2 py-1.5 touch:py-2.5 rounded-lg text-xs touch:text-[13px] text-left hover:bg-raised cursor-pointer text-amber-600 dark:text-amber-400`}
     >
       <CloudOffIcon className="size-4 shrink-0" />
-      <span className="truncate">{sync.text}</span>
+      <SyncWords text={sync.text} />
     </AppButton>
   );
 }
@@ -206,12 +222,13 @@ function ProfileMenu({ me, sync, settings }: { me: Me; sync: { problem: boolean;
       {sync?.problem && (
         <>
           <div className={DIVIDER} />
-          <div data-testid="sync-state" className="flex items-center justify-between gap-3 min-h-11 sm:min-h-8 px-4 text-[15px] sm:text-[13px] text-amber-600 dark:text-amber-400">
+          {/* Synka nu beside short words, and under those that need the menu's width. */}
+          <div data-testid="sync-state" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-h-11 sm:min-h-8 px-4 py-1.5 sm:py-1 text-[15px] sm:text-[13px] text-amber-600 dark:text-amber-400">
             <span className="flex items-center gap-2 min-w-0">
               <span className="size-2 shrink-0 rounded-full bg-amber-500" />
-              <span className="truncate">{sync.text}</span>
+              <SyncWords text={sync.text} />
             </span>
-            <AppButton variant="plain" role="menuitem" className="shrink-0 h-7 sm:h-6 px-3 rounded-full bg-black/5 dark:bg-white/10 text-sky-600 dark:text-sky-400 text-xs font-semibold cursor-pointer" onClick={() => void db.syncNow()}>
+            <AppButton variant="plain" role="menuitem" className="ml-auto shrink-0 h-7 sm:h-6 px-3 rounded-full bg-black/5 dark:bg-white/10 text-sky-600 dark:text-sky-400 text-xs font-semibold cursor-pointer" onClick={() => void db.syncNow()}>
               {t('status.syncNow')}
             </AppButton>
           </div>

@@ -180,7 +180,7 @@ test('a Bible text is read aloud whole, once', async () => {
   send(reading(3));
   await expect(text(page)).toContainText('Vers 4 här.');
 
-  expect(await heard()).toEqual(['1 Vers 1 här. 2 Vers 2 här.', '3 Vers 3 här. 4 Vers 4 här.']);
+  expect(await heard()).toEqual(['1\u00a0Vers 1 här. 2\u00a0Vers 2 här.', '3\u00a0Vers 3 här. 4\u00a0Vers 4 här.']);
 });
 
 test('an overlay is read aloud on its own, without the song again', async () => {

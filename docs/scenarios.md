@@ -31,6 +31,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Phones follow on a public output | `watch.spec.ts`: "a public output follows" |
 | Someone who sees poorly follows on their own phone: the song made larger with Aa, scrolled, and as large the next time; or read aloud by a screen reader, each text once | `watch-text.spec.ts`: "Aa makes the song larger", `watch-text.spec.ts`: "the size chosen with Aa is kept", `watch-text.spec.ts`: "a long verse at the largest size", `watch-text.spec.ts`: "a new text is read aloud once" |
 | Someone who reads another language follows on their own phone: the song in it, and the original where there is no translation, or none that goes with the text as it is now | `watch.spec.ts`: "a song reaches a phone in its language", `watch-languages.spec.ts`: "without a translation the original is shown" |
+| The same guest at a reading: the verses out of a Bible in their language, with its own numbers, without choosing again (no page chooses that Bible yet) | `watch-bibles.spec.ts`: "a guest chooses a language once and reads both the song and the Bible text in it" |
 | Overlays (the collection, a welcome), placed over a song and in a corner | `overlays.spec.ts`: "an item carries its overlay", `overlays.spec.ts`: "the overlay is edited over a song", `overlays.spec.ts`: "a point of Placering på bilden" |
 | Audio and video during the service | `audio.spec.ts`: "live: an audio slide plays alone", `video.spec.ts`: "live: the output window plays the video" |
 | A kiosk at the projector: added by an Admin from its QR code, a presentation chosen on a member's phone, taken control of, ended from the controller's page, disconnected from its page under Utgångar | `kiosk.spec.ts`: "a kiosk added from its QR code" |
@@ -102,6 +103,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Scenario | Tests |
 | --- | --- |
 | Work while the church computer is down; the changes land when it is back | `milestone1.spec.ts`: "the second client keeps working" |
+| The server answers with errors for a while: the app says that the changes are kept here, the outputs go on, and it is synced again by itself | `sync-status.spec.ts`: "a server that answers each sync with an error" |
 | Keep a presentation offline, and present it with the host gone | `offline.spec.ts`: "a presentation kept offline" |
 | Keep the coming week offline | `offline.spec.ts`: "\"Spara kommande presentationer offline\"" |
 | A phone or tablet over https on the LAN | `https.spec.ts`: "a device that trusts the host's certificate" |

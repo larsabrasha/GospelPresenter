@@ -4,7 +4,8 @@ import { followStream } from '../live/watchStream.ts';
 import { socketUrl } from '../server.ts';
 import { language, t, texts, type Language } from '../i18n.ts';
 import { creditsCss, isLight, mainCss, stageCss } from '../themes.ts';
-import { directionOf } from '../watchLanguage.ts';
+import { BibleText } from '../ui/SlideView.tsx';
+import { awaitsVerses, readingOf, useShown, type Reading } from '../watchReading.ts';
 import { getTextSize, nextTextSize, setTextSize } from '../watchTextSize.ts';
 import { LanguageFoot, TextSizeButton, WatchFoot } from './WatchFoot.tsx';
 import { useLanguageChoice } from './WatchLanguage.tsx';
@@ -30,24 +31,13 @@ function fluid(size: number, min: number, times = 1): string {
   return `calc(${times} * clamp(${min}px, min(${((size / 1920) * 100 * 1.6).toFixed(3)}vw, ${((size / 1080) * 100).toFixed(3)}vh), ${size}px))`;
 }
 
-/** What the page says in the middle, read aloud when it changes: the slide's text, or its `translation`, or why there is none. */
-function said(state: State, translation: string | undefined, words: Language): ReactNode {
+/** What the page says in the middle, read aloud when it changes: the slide's text as it is `read`, or why there is none. */
+function said(state: State, read: Pick<Reading, 'text' | 'verses'> | null, words: Language): ReactNode {
   if (state.kind === 'waiting') return texts[words]['watch.waiting'];
   if (state.kind === 'full') return t('watch.full');
   if (state.kind === 'not-found') return t('watch.notFound');
-  const { kind, verses, text } = state.slide;
-  if (kind === 'media') return null;
-  if (translation !== undefined) return translation;
-  return verses
-    ? verses.map((v, i) => (
-        <span key={i}>
-          {i > 0 && ' '}
-          {v.n !== null && <sup className="verse-number">{v.n}</sup>}
-          {v.n !== null && ' '}
-          {v.t}
-        </span>
-      ))
-    : text;
+  if (state.slide.kind === 'media' || !read) return null;
+  return read.verses ? <BibleText verses={read.verses} /> : read.text;
 }
 
 /** The overlay's text style, outside the theme: the default text style at 40 px (PublicSlideView.razor's OverlayStyle). */
@@ -71,24 +61,24 @@ function PublicOverlay({ text, above, dir }: { text: string | null; above: boole
  * middle and scrolls when it is taller than the screen, the foot below it; a picture is under `imageBase`, the output's
  * own API path. One element says both the slides' texts and what is waited for, and only its text changes: that is what
  * a screen reader reads aloud, once (LIVE-R76), so the church's name, the foot and the button are outside it.
- * With `languages` a song is shown in the visitor's (LIVE-R80 to R82), and each text says which language it is in and
- * runs its own way; without them nothing here is different.
+ * With `languages` a song and a Bible text are shown in the visitor's (LIVE-R80 to R82, R84), and each text says which
+ * language it is in and runs its own way; without them nothing here is different. `newest` is what came last: a Bible
+ * slide whose verses are on their way is not shown at once, or the original would be seen for a moment.
  */
-function WatchPage({ imageBase, state, name, languages }: { imageBase: string; state: State; name: string | undefined; languages: WatchLanguages | null }) {
+function WatchPage({ imageBase, newest, name, languages }: { imageBase: string; newest: State; name: string | undefined; languages: WatchLanguages | null }) {
   const [size, setSize] = useState(getTextSize);
   const area = useRef<HTMLDivElement>(null);
-  const choice = useLanguageChoice(state.kind === 'slide' || state.kind === 'waiting' ? languages : null);
+  const choice = useLanguageChoice(newest.kind === 'slide' || newest.kind === 'waiting' ? languages : null);
+  const state = useShown(newest, newest.kind === 'slide' && !!languages && !!choice && awaitsVerses(newest.slide, languages, choice.lang));
   const slide = state.kind === 'slide' ? state.slide : null;
   const theme = slide && themeOfReport(slide);
   const media = slide?.kind === 'media';
   const kind = slide && slide.kind !== 'media' ? slide.kind : null;
-  const translated = choice && choice.lang !== choice.original ? slide?.translations?.find((l) => l.lang === choice.lang)?.text : undefined;
-  const words = translated ?? (slide ? (slide.verses?.map((v) => v.t).join(' ') ?? slide.text) : '');
+  const reading = slide && choice && readingOf(slide, choice);
+  const read = reading ?? slide;
+  const words = read ? (read.verses?.map((v) => v.t).join(' ') ?? read.text) : '';
   const main = theme && kind && (choice ? towardsStart(mainCss(theme, kind)) : mainCss(theme, kind));
-  const textLang = choice ? (state.kind === 'waiting' ? choice.words : translated === undefined ? choice.original : choice.lang) : undefined;
   const auto = choice ? 'auto' : undefined;
-  // A translation runs its language's way, whatever it begins with; a text of the church's own, as it begins.
-  const textDir = choice && translated !== undefined ? directionOf(choice.lang) : auto;
 
   // Each text from its top, however far down the one before it was read; the same one told again stays where it is.
   useLayoutEffect(() => {
@@ -129,13 +119,13 @@ function WatchPage({ imageBase, state, name, languages }: { imageBase: string; s
         <div
           aria-live="polite"
           aria-atomic="true"
-          lang={textLang}
-          dir={textDir}
-          className={main ? `w-full px-[5vw] py-[4vh] [@media(height<500px)]:py-0 break-words${slide!.verses ? '' : ' whitespace-pre-wrap'}` : 'text-balance text-center text-lg text-white/75'}
+          lang={reading?.lang ?? choice?.words}
+          dir={reading?.dir ?? auto}
+          className={main ? `w-full px-[5vw] py-[4vh] [@media(height<500px)]:py-0 break-words${read!.verses ? '' : ' whitespace-pre-wrap'}` : 'text-balance text-center text-lg text-white/75'}
           data-testid="watch-text"
           style={main ? { ...main, fontSize: fluid(Number.parseFloat(String(main.fontSize)), 18, size) } : undefined}
         >
-          {said(state, translated, choice?.words ?? language())}
+          {said(state, read, choice?.words ?? language())}
         </div>
       </div>
       {!choice && main && (slide!.credits || words) && (
@@ -148,9 +138,9 @@ function WatchPage({ imageBase, state, name, languages }: { imageBase: string; s
         <LanguageFoot
           choice={choice}
           dark={!main || isLight(String(main.color))}
-          original={!words || media || choice.lang === choice.original ? 'none' : translated === undefined ? 'shown' : 'kept'}
+          original={!words || media ? 'none' : reading!.lang !== choice.lang ? 'shown' : choice.lang === choice.original ? 'none' : 'kept'}
           slide={`${state.kind === 'slide' ? state.rev : ''}|${words}`}
-          credits={slide?.credits ?? null}
+          credits={reading && <bdi lang={reading.creditsLang}>{reading.credits}</bdi>}
           style={main ? towardsStart(footCss(theme, kind)) : undefined}
         >
           {main && words && <TextSizeButton size={size} text={main} words={choice.words} onClick={larger} />}
@@ -224,5 +214,5 @@ export function Watch({ code }: { code: string }) {
     };
   }, [code]);
 
-  return <WatchPage imageBase={`/api/watch/${encodeURIComponent(code)}`} state={state} name={names?.orgName || names?.outputName} languages={languages} />;
+  return <WatchPage imageBase={`/api/watch/${encodeURIComponent(code)}`} newest={state} name={names?.orgName || names?.outputName} languages={languages} />;
 }

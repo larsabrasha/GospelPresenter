@@ -148,7 +148,7 @@ the TS client given the same answers), the network losing and refusing answers; 
 TS test; the e2e specs `journeys` and sync's.
 
 Done (2026-11-22): `packages/core/src/sync-commands.ts` (`syncOpen`, `syncMutate`, `syncPending`, `syncRebase`, with
-the client half of `sync-sql.ts` restored from `238d481b`), `sync-driver.ts` (`syncStepView`, with the wire) and
+the client half of `sync-sql.ts` restored from `238d481b`), `sync-driver.ts` (`syncStepView`; the wire in `sync-wire.ts` since 2027-01-01) and
 `sync-status.ts` (`syncStatusView`). Proved: `sync/check.mjs` in the port's mode, the app's SyncClient on a core all
 Rust against the same client on the TS core, 1 500 steps of each of 10 seeds, 0 different; `sync/driver-check.mjs`,
 the driver and the status given the same random events (also malformed ones) by both cores, 30 000 events, 0

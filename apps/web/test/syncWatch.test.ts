@@ -19,7 +19,7 @@ vi.stubGlobal('fetch', async (_: string, init: { body: string }) => {
 const { saveSession } = await import('../src/auth/session.ts');
 const { watchSync } = await import('../src/syncWatch.ts');
 
-const synced: DbStatus = { storage: 'opfs', connected: true, unreachable: false, syncing: false, failedRuns: 0, pending: 0, updateRequired: false, authError: null, rejected: [] };
+const synced: DbStatus = { storage: 'opfs', connected: true, unreachable: false, syncing: false, failedRuns: 0, fault: null, failing: false, pending: 0, updateRequired: false, authError: null, rejected: [] };
 const MINUTES = 60_000;
 
 beforeEach(() => {
