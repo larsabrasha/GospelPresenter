@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import type { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { bibleSlideText, type BibleBookText, type LiveOwnState,type PublicSlide, type WatchEvent } from '@gp/core';
+import { bibleSlideText, type BibleBookText, type LiveOwnState, type PublicSlide, type WatchEvent } from '@gp/core';
 import { LiveHub } from '../src/live-hub.ts';
 import type { LiveSocket } from '../src/live-socket.ts';
 import { psalms, verse } from './church-bibles.ts';
@@ -164,6 +164,20 @@ describe('a Bible slide’s verses in the guests’ languages', () => {
     expect(t.page.flatMap((e) => (e.type === 'slide' ? [[e.rev, !!e.slide.translations]] : []))).toEqual([[1, false], [2, false], [2, true]]);
   });
 
+  it('come for the second of two items alike, though the first one’s are being looked for (LIVE-R84)', () => {
+    const t = setup();
+    t.item('I2');
+    t.sql(RETITLED);
+    t.watch();
+
+    t.show(SLIDE, pointsAt('I1', 1));
+    t.later();
+    t.show(SLIDE, pointsAt('I2', 2));
+    while (t.waiting()) t.later();
+
+    expect(t.page.flatMap((e) => (e.type === 'slide' ? [[e.rev, !!e.slide.translations]] : []))).toEqual([[1, false], [2, false], [2, true]]);
+  });
+
   it('are kept for eight items, the one longest ago let go (LIVE-R84)', () => {
     const t = setup();
     const ids = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I9'];
@@ -201,6 +215,36 @@ describe('the Bibles and languages a slide’s verses come in', () => {
     while (t.waiting()) t.later();
     return places(t.slides().at(-1));
   }
+
+  /** One more book of a Bible, with the verses of the Beatitudes that say first who they are of. */
+  const beatitudes = (hash: string, first: string, second: string) =>
+    `INSERT INTO bible_texts VALUES ('${hash}', 'MAT', 1, '${JSON.stringify([[5, 3, 'a'], [5, 4, first], [5, 5, second]])}')`;
+  const [MEEK, MOURN] = ['Blessed are the meek: for they shall possess the land.', 'Blessed are they that mourn: for they shall be comforted.'];
+
+  it.each([
+    ['the guest’s', 'h-en', MEEK, MOURN, undefined],
+    ['the slide’s own', 'h-sv', MEEK, MOURN, undefined],
+    ['neither', 'h-en', MOURN, MEEK, ['en Psalms 51:1-2 · EN']],
+  ])('are none where a Bible is known by its words to order verses in its own way, be it %s (LIVE-R84)', (_whose, hash, first, second, expected) => {
+    const t = setup();
+    t.sql(beatitudes(hash, first, second));
+
+    expect(shown(t)).toEqual(expected);
+  });
+
+  it('are looked for without asking again whether a Bible orders them in its own way (LIVE-R84)', () => {
+    const t = setup();
+    t.sql(beatitudes('h-en', MOURN, MEEK));
+    t.item('I2');
+    const texts = () => t.asked.filter((sql) => sql.includes('SELECT chunk')).length;
+    shown(t);
+    const first = texts();
+
+    t.show(SLIDE, pointsAt('I2', 2));
+    t.later();
+
+    expect([first, texts() - first, places(t.slides().at(-1))]).toEqual([3, 2, ['en Psalms 51:1-2 · EN']]);
+  });
 
   it('are none in the slide’s own language, though another Bible is chosen for it (LIVE-R84)', () => {
     const t = setup();
