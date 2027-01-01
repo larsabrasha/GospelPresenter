@@ -69,7 +69,7 @@ export function LivePicture({
   beside?: boolean;
 }) {
   const picture = (
-      <div data-live-picture className={`@container relative ${beside ? 'w-1/2 shrink-0 landscape:w-full' : 'w-full'} ${maxWidthClass} aspect-video ${beside ? 'rounded-xl landscape:rounded-2xl' : 'rounded-2xl'} overflow-hidden ring-2 ${black ? 'ring-stone-500' : 'ring-red-500'}`} data-testid={testId}>
+      <div data-live-picture className={`@container relative ${beside ? 'w-1/2 shrink-0 lying:w-full' : 'w-full'} ${maxWidthClass} aspect-video ${beside ? 'rounded-xl lying:rounded-2xl' : 'rounded-2xl'} overflow-hidden ring-2 ${black ? 'ring-stone-500' : 'ring-red-500'}`} data-testid={testId}>
         <SlideView slide={slide} theme={theme} label={false} overlay={overlay} black={black} video={players?.video?.live && <PictureVideo control={players.video} />} />
         {players && itemId && slide && <MediaControls slide={slide} itemId={itemId} players={players} />}
         {/* Släck's own symbol over the black picture, and the way back under it, as the synthetic Sunday's volunteers
@@ -95,16 +95,16 @@ export function LivePicture({
       className={`h-11 lg:h-9 lg:touch:h-11 ${wide} rounded-full flex items-center justify-center gap-2 text-[15px] lg:text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default ${LIFTED}`}
     >
       {/* A symbol and a word, as Apple marks what matters most on a screen (Lars, 2026-11-04: was Släck, then Släck). */}
-      <BlackScreenIcon className={`size-5 shrink-0 ${beside ? 'max-sm:landscape:hidden' : ''}`} />
+      <BlackScreenIcon className={`size-5 shrink-0 ${beside ? 'max-sm:lying:hidden' : ''}`} />
       {t('live.clear')}
     </AppButton>
   );
   if (beside)
     return (
-      <div className="flex items-center gap-3 landscape:flex-col">
+      <div className="flex items-center gap-3 lying:flex-col">
         {picture}
-        <div role="toolbar" aria-label={t('live.outputs')} className="flex-1 min-w-0 flex flex-col gap-2 landscape:w-full landscape:flex-row landscape:justify-center">
-          {clear(`w-full px-2 landscape:w-auto landscape:flex-1 ${trailing ? '' : 'landscape:max-w-36'}`)}
+        <div role="toolbar" aria-label={t('live.outputs')} className="flex-1 min-w-0 flex flex-col gap-2 lying:w-full lying:flex-row lying:justify-center">
+          {clear(`w-full px-2 lying:w-auto lying:flex-1 ${trailing ? '' : 'lying:max-w-36'}`)}
           {trailing}
         </div>
       </div>
