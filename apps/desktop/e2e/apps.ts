@@ -102,6 +102,10 @@ export async function launch(
     shell.openExternal = async (url: string) => void urls.push(url);
   });
   const page = await app.firstWindow();
+  // Playwright takes every file picker, from the start and all the while: it otherwise begins with each
+  // `waitForEvent('filechooser')` and ends after it, and a key pressed beside that can reach the page first; the system's
+  // own picker opened then, unseen by the test.
+  page.on('filechooser', () => {});
   await page.waitForLoadState('domcontentloaded');
   return { app, page, base, dataDir, port, events };
 }

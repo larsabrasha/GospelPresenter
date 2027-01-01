@@ -1,6 +1,6 @@
 // The renderer's only door to the main process. contextIsolation and the
 // sandbox are on, so this is all a page can reach.
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import type { UpdateState } from './update-mode.ts';
 
 contextBridge.exposeInMainWorld('gpDesktop', {
@@ -34,7 +34,13 @@ contextBridge.exposeInMainWorld('gpDesktop', {
   macFrame: process.platform === 'darwin',
   /** A choice in the menu bar the page has no key for (Inställningar…). */
   onMenu(cb: (command: string) => void) {
-    const on = (_e: unknown, command: unknown) => typeof command === 'string' && cb(command);
+    const on = (_e: unknown, command: unknown) => {
+      if (typeof command !== 'string') return;
+      // Chromium opens a file picker (Ny in Bilder) only just after a key or a click in the page, and `true` counts as
+      // one. The command never waits for it, nor fails with it: Rensa must black the screen whatever the page is doing.
+      webFrame.executeJavaScript('0', true).catch(() => {});
+      cb(command);
+    };
     ipcRenderer.on('menu', on);
     return () => void ipcRenderer.off('menu', on);
   },
