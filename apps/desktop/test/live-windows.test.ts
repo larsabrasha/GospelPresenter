@@ -80,8 +80,13 @@ beforeEach(() => {
   db.exec('CREATE TABLE org_settings (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)');
   db.exec(`INSERT INTO displays (id, name, code, kind) VALUES ('K1', 'Kyrksal', 'code-K1', 'screen')`);
   hub = new LiveHub({ query: (sql, params = []) => db.prepare(sql).all(...(params as never[])) as Record<string, unknown>[] }, () => listed);
-  hub.watch('K1', 'code-K1', 'v-K1', { send: (e) => void sent.push(e), close: () => undefined }, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
+  screenOn();
 });
+
+/** The TV K1's page opens, and closes. */
+const screen = { send: (e: WatchEvent) => void sent.push(e), close: () => undefined };
+const screenOn = () => hub.watch('K1', 'code-K1', 'v-K1', screen, { orgName: 'Kyrkan', outputName: 'Kyrksal' }, true);
+const screenOff = () => hub.unwatch('K1', 'v-K1', screen);
 
 afterEach(() => {
   for (const link of links.splice(0)) link.close();
@@ -216,6 +221,56 @@ describe('Avsluta in a window without the server', () => {
     await pass(10);
 
     expect([s1(), tv()]).toEqual([undefined, 'black']);
+  });
+});
+
+describe('a screen back from a break that the window had chosen all along (issue 124)', () => {
+  const on = showing('Vers 1', 1);
+  const off = { ...on, outputs: [] };
+  /** A window with K1 on, which answers `rejoined` as the page does (owner.ts): with K1 chosen, and a report. */
+  async function chosenAllAlong() {
+    const a = await open('A');
+    a.onRejoined(() => a.own(on));
+    a.own(on);
+    await pass(10);
+    screenOff();
+    await pass(60_000);
+    return a;
+  }
+  const bound = () => s1()?.outputs.map((o) => o.id);
+
+  it('stays off when it is switched off the first time', async () => {
+    const a = await chosenAllAlong();
+    screenOn();
+    await pass(10);
+    const before = [bound(), tv()];
+
+    a.own(off);
+    await pass(10);
+
+    expect([before, bound(), tv()]).toEqual([[['K1'], 'Vers 1'], [], 'idle']);
+  });
+
+  it('comes on again when it was switched off before the window heard that it was back', async () => {
+    const a = await chosenAllAlong();
+    screenOn();
+
+    a.own(off);
+    await pass(10);
+
+    expect([bound(), tv()]).toEqual([['K1'], 'Vers 1']);
+  });
+
+  it('stays off when the window lost the server as the screen came back', async () => {
+    const a = await chosenAllAlong();
+    lose('A', { noticed: true });
+    screenOn();
+    await back('A');
+
+    a.own(off);
+    await pass(10);
+
+    expect([bound(), tv()]).toEqual([[], 'idle']);
   });
 });
 

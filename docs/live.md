@@ -150,8 +150,10 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   (`SCREEN_GRACE_MS`): a TV whose Wi-Fi blinks reconnects within that and stays on, and Lars chose on
   2026-10-27 that a blink should not count as a closed page. Back within 5 minutes of dropping
   (`SCREEN_REJOIN_MS`, Lars 2026-12-14), it is bound to its session again, if that session goes on and no other took
-  the screen meanwhile (`apps/server/src/live-rejoin.ts`); its owner hears `rejoined` and switches it on. Unbound, it
-  shows its name. **When the server starts again** the bindings are in its database but who is connected is not, so
+  the screen meanwhile (`apps/server/src/live-rejoin.ts`); its owner hears `rejoined` and switches it on. A
+  window that had it chosen all along reports the same again (issue 124): until a report lists the screen, the server
+  takes one without it for sent before the window heard. An app older than 2027-01-01 does not, so there the first
+  switch-off may still come undone. Unbound, it shows its name. **When the server starts again** the bindings are in its database but who is connected is not, so
   the screens bound then are awaited (`OutputViewers`, `ownerBack`; issue 71, 2026-12-30): they count as online, and
   the 15 s start only once their session's owner has reported. Either may be back first: the TV gets its slide as it
   connects, and one the owner switched off meanwhile is missing from its report and let go. (The

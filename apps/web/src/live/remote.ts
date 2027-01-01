@@ -219,8 +219,11 @@ export class LiveLink {
       else if (m.type === 'audio-command') for (const fn of this.audioListeners) fn(m.sessionId, m.command);
       else if (m.type === 'video-command') for (const fn of this.videoListeners) fn(m.sessionId, m.command);
       else if (m.type === 'released') for (const fn of this.releasedListeners) fn(m.sessionId, m.outputs);
-      else if (m.type === 'rejoined') for (const fn of this.rejoinedListeners) fn(m.sessionId, m.outputs);
-      else if (m.type === 'pong') return;
+      else if (m.type === 'rejoined') {
+        // The server waits for a report with the screen: send the next one even if it is the same (issue 124).
+        this.lastSent = '';
+        for (const fn of this.rejoinedListeners) fn(m.sessionId, m.outputs);
+      } else if (m.type === 'pong') return;
       // A kiosk's own messages (LIVE-R55, R56, R59, R66): never sent to a person's window, so only a kiosk listens.
       else if (m.type === 'open-command' || m.type === 'free' || m.type === 'restart' || m.type === 'take-digits') for (const fn of this.kioskListeners) fn(m);
       // An older server knows no ping and refuses it: that answer is a pong as well, and no error to show.
