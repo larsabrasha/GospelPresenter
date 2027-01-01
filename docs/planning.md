@@ -255,8 +255,9 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   only while some of it is shown ([performance.md](performance.md), "The start page"). Tabell has the same, the button a
   row under the columns' names, which stays at the left as the table scrolls sideways; a column only the weeks that have
   been have a field for (or Lokal, when only they have a place) comes last of all, after Presentation, and none of
-  those there were moves or gets narrower (`heldWidths.ts`), so no row to come gets higher: the table scrolls sideways when they do
-  not all fit. An earlier week's rows leave the year to its heading.
+  those there were moves or gets narrower (`heldColumns.ts`), so no row to come gets higher: the table scrolls sideways when they do
+  not all fit. Each column keeps its place until Dölj tidigare, whoever writes in it or takes the last name out of it, and
+  a new one comes last, so the cell being written in is never moved. An earlier week's rows leave the year to its heading.
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Rentals** (Uthyrning; Lars, 2026-11-30, from a mockup; schema 33): an experiment, off for every church until a
   Superadmin, in superadminläge, turns it on for one under Organisationen, Experiment (`org_settings` `rentals`). While

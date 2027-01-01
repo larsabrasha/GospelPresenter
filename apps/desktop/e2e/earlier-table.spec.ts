@@ -4,6 +4,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
 import { churchWith, coming, hide, more, old, PAST, press, row, top } from './past-events.ts';
+import { push } from './timing.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -96,6 +97,71 @@ test('today’s Presentation button stays where it is in a window 1280 px wide, 
   // Assert
   expect(await place()).toEqual(before);
   await expect(button).toBeInViewport({ ratio: 1 });
+});
+
+test('two names typed after each other on today’s event, in a column only the past had, are both saved and no column moves', async () => {
+  // Arrange
+  const [first, ...rest] = COMING_WITH_FIELDS;
+  const page = await sheet([{ ...first!, presentation: true }, ...rest, ...PAST_WITH_MORE]);
+  await press(more(page));
+  await expect(hide(page)).toBeVisible();
+  const button = page.getByRole('link', { name: 'Presentation Kommande 0', exact: true });
+  const cell = page.getByRole('combobox', { name: 'Kaffe, Kommande 0' });
+  await cell.focus();
+  await expect(cell).toBeInViewport({ ratio: 1 }); // the sheet has scrolled sideways to it
+  const left = () => button.evaluate((el) => Math.round(el.getBoundingClientRect().left));
+  const before = await left();
+
+  // Act: the second with an n in it, which opens Ny händelse where nothing is written in.
+  await page.keyboard.type('Olle');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('cell').filter({ has: cell })).toContainText('Olle');
+  await page.keyboard.type('nils');
+  await page.keyboard.press('Enter');
+
+  // Assert
+  await expect(page.getByRole('cell').filter({ has: cell })).toHaveText('Ollenils');
+  await expect(cell).toBeFocused();
+  expect(await left()).toBe(before);
+  await expect(columns(page)).toHaveText(['Datum och tid', 'Händelse', 'Predikan', 'Ljud', 'Presentation', 'Kaffe', 'Lokal']);
+  await page.reload();
+  await expect(page.getByRole('cell').filter({ has: cell })).toHaveText('Ollenils');
+});
+
+test('the columns keep their places until Dölj tidigare, whoever writes in them, as four more weeks come and on the way back from an event', async () => {
+  // Arrange: a column only the oldest have.
+  const page = await sheet([...COMING_WITH_FIELDS, ...PAST_WITH_MORE.map((e) => (e.id === 'f7' ? { ...e, fields: { Dörren: 'Maja Berg' } } : e))]);
+  const shown = ['Datum och tid', 'Händelse', 'Predikan', 'Ljud', 'Presentation', 'Kaffe', 'Lokal'];
+  await press(more(page));
+  await expect(columns(page)).toHaveText(shown);
+
+  // Act: another device writes on today's event, in a column the past had and in one no event had.
+  const field = (id: string, name: string) => ({ name: 'addEventField', args: { id, eventId: 'k0', name, entries: [{ text: 'Olle Strand' }] } });
+  await push(page, [field('k0-kaffe', 'Kaffe'), field('k0-blommor', 'Blommor')], 'another-device');
+
+  // Assert: what is new last.
+  await expect(columns(page)).toHaveText([...shown, 'Blommor']);
+
+  // Act: four more weeks.
+  await press(more(page));
+
+  // Assert
+  await expect(old(page)).toHaveCount(8);
+  await expect(columns(page)).toHaveText([...shown, 'Blommor', 'Dörren']);
+
+  // Act: to an event and back.
+  await press(row(page, 'Förra 2'));
+  await expect(page.getByLabel('Titel')).toHaveValue('Förra 2');
+  await page.goBack();
+
+  // Assert
+  await expect(columns(page)).toHaveText([...shown, 'Blommor', 'Dörren']);
+
+  // Act: put away.
+  await press(hide(page));
+
+  // Assert: in the table's own order again.
+  await expect(columns(page)).toHaveText(['Datum och tid', 'Händelse', 'Predikan', 'Ljud', 'Kaffe', 'Blommor', 'Presentation']);
 });
 
 test('Dölj tidigare in Tabell takes the earlier weeks away, what is below standing still', async () => {

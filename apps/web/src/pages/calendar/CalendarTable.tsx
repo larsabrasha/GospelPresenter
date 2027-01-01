@@ -16,7 +16,7 @@ import { EarlierCount, EarlierTop, FoundHeading, TodayLine } from './EarlierRows
 import { PresentationButton } from './EventList.tsx';
 import { byWeek, earlierTitle, groupTitle, listed, type Listing } from './week.ts';
 import { FieldEntries } from './FieldEntries.tsx';
-import { useHeldWidths } from './heldWidths.ts';
+import { fieldOf, PLACE, SCREEN, useHeldPlaces, useHeldWidths } from './heldColumns.ts';
 import { useEarlier, usePastRead, type Past } from './usePast.ts';
 
 // Tabell (docs/planning.md): the sheet the church had, a row per event and a column per task. The date and time stay
@@ -44,17 +44,8 @@ const WEEK = 'sticky top-8 z-[15] text-left text-sm/5 font-semibold text-stone-5
 const ACROSS = 'bg-ground p-0';
 const DIVIDER = `${ACROSS} sticky top-8 z-[15]`;
 
-/** Where Lokal stands: after the title, or last of all, where only what has been has a place; null, nowhere. */
-type Where = 'first' | 'last' | null;
-
-/** The columns of `all` that a row of `rows` has a field for. */
-const columnsIn = (all: TableData | undefined, rows: Row[]) => all?.columns.filter((c) => rows.some((r) => r.cells[c])) ?? [];
-
-/** `names`, the same array while they are the same names, so the memoised rows are not drawn again. */
-function useSameNames(names: string[]): string[] {
-  const key = names.join('\u0000');
-  return useMemo(() => (key ? key.split('\u0000') : []), [key]);
-}
+/** What the heading of `column` says. */
+const columnTitle = (column: string) => (column === PLACE ? t('calendar.column.where') : column === SCREEN ? t('calendar.column.screen') : fieldOf(column));
 
 /**
  * The card the table scrolls in, both ways, a sheet's frozen panes (Lars, 2026-12-10: the columns' names kept in view):
@@ -82,18 +73,15 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
   const trySave = useTrySave();
   const people = usePeople();
   const all = useDataReading((d) => calendarTable(d, { ...scope, subscribed: true }), [JSON.stringify(scope)], CALENDAR_READS);
-  // The rows the filters let through, and the columns those rows have: worked out again only when one of them changes,
-  // the columns the same array while they are the same names, so the rows kept are not drawn again (2026-12-09).
+  // The rows the filters let through: worked out again only when one of them changes (2026-12-09).
   const { rows, pastFrom } = useMemo(() => (all ? listed(all.rows.filter(keep), today, listing) : { rows: undefined, pastFrom: 0 }), [all, keep, today, listing]);
   const been = usePastRead(past, today, calendarTable);
   const earlier = useEarlier(past, been?.rows, keep, !rows?.length);
   const earlierRows = earlier.weeks.flatMap((w) => w.rows);
-  // A column only what has been has comes last of all, after Presentation, so none of the others moves as it shows.
-  const beenColumns = columnsIn(been, earlierRows);
-  const columns = useSameNames(rows?.length ? columnsIn(all, rows) : beenColumns);
-  const lastColumns = useSameNames(beenColumns.filter((c) => !columns.includes(c)));
-  // Lokal, after the title, while a row shown has a room or a place (Lars, 2026-12-13), as a field's column shows.
-  const where: Where = rows?.some((r) => r.where) ? 'first' : !earlierRows.some((r) => r.where) ? null : rows?.length ? 'last' : 'first';
+  // Lokal, after the title, while a row shown has a room or a place (Lars, 2026-12-13), as a field's column shows; each
+  // where it was while what has been is shown, and a column only that has last of all.
+  const held = past.weeks > 0 || earlier.open;
+  const columns = useHeldPlaces(held, all, rows ?? [], been, earlierRows);
   const allCalendars = useStartCalendars();
   // The rows wait for the calendars, so each is drawn in its colour at once, not white first (Lars, 2026-12-10), and for
   // the past gone back to, so the table is in its place at once.
@@ -101,7 +89,7 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
   // Drawn from the top as far as it is seen, the rest as the page scrolls to them (useGrowing), the past outside it.
   const first = useRef<HTMLTableSectionElement>(null);
   const { shown, list, room } = useGrowing<HTMLTableElement>(ready ? rows.length : 0, first);
-  const { widths, hold } = useHeldWidths(past.weeks > 0 || earlier.open);
+  const { widths, hold } = useHeldWidths(held);
   const show = () => {
     if (!past.weeks) hold(list.current);
     earlier.show();
@@ -139,7 +127,7 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
         <div ref={earlier.room} aria-hidden="true" />
       </div>
     );
-  const across = columns.length + lastColumns.length + 3 + (where ? 1 : 0);
+  const across = columns.length + 2;
   // By week, as Lista (Lars, 2026-12-10): a row of the week's heading, kept at the left as the table scrolls sideways,
   // over the week's events.
   const heading = (id: string, text: string, more = '') => (
@@ -165,7 +153,7 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
           </th>
         </tr>
         {w.rows.map((e) => (
-          <TableRow key={e.id} e={e} columns={columns} lastColumns={lastColumns} where={where} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} past={gone} year={!gone || listing === 'found'} />
+          <TableRow key={e.id} e={e} columns={columns} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} past={gone} year={!gone || listing === 'found'} />
         ))}
       </tbody>
     ));
@@ -178,11 +166,7 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
             <tr>
               {heading('when', t('calendar.column.when'), `left-0 z-30 ${EDGE}`)}
               {heading('title', t('calendar.column.title'))}
-              {where === 'first' && heading('where', t('calendar.column.where'))}
-              {columns.map((c) => heading(`field ${c}`, c))}
-              {heading('screen', t('calendar.column.screen'))}
-              {lastColumns.map((c) => heading(`field ${c}`, c))}
-              {where === 'last' && heading('where', t('calendar.column.where'))}
+              {columns.map((c) => heading(c, columnTitle(c)))}
             </tr>
           </thead>
           {withTop && (
@@ -231,26 +215,35 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
 type Row = TableData['rows'][number];
 
 /**
- * An event as a row of Tabell: its date and time, its title, a cell per column, its presentation, and then a cell for
- * each of `lastColumns`, which only what has been has. Memoised, so a
- * change synced to one event, or a filter that keeps the rest, draws no other row again (2026-12-09).
+ * An event as a row of Tabell: its date and time, its title, and a cell for each of `columns`. Memoised, so a change
+ * synced to one event, or a filter that keeps the rest, draws no other row again (2026-12-09).
  */
-const TableRow = memo(function TableRow({ e, columns, lastColumns, where, today, people, texts, onSave, calendar, past, year }: { e: Row; columns: string[]; lastColumns: string[]; where: Where; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined; past: boolean; year: boolean }) {
+const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSave, calendar, past, year }: { e: Row; columns: string[]; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined; past: boolean; year: boolean }) {
   const tile = e.date ? tileOf(e.date) : null;
   // A subscribed calendar's event opens nothing (docs/calendars.md).
   const Cell = (e.subscribed ? 'span' : 'a') as 'a';
   const link = e.subscribed ? {} : { href: href({ page: 'event', id: e.id }) };
   const hover = e.subscribed ? '' : 'hover:text-sky-600';
-  const place = (
-    <td className={TD}>
-      <Cell {...link} className={`block px-2 py-2 no-underline text-inherit min-w-32 max-w-60 truncate ${hover}`} title={e.where ?? undefined}>
-        {e.where}
-      </Cell>
-    </td>
-  );
-  const fieldCell = (c: string) => {
+  const cellIn = (column: string) => {
+    if (column === PLACE)
+      return (
+        <td key={column} className={TD}>
+          <Cell {...link} className={`block px-2 py-2 no-underline text-inherit min-w-32 max-w-60 truncate ${hover}`} title={e.where ?? undefined}>
+            {e.where}
+          </Cell>
+        </td>
+      );
+    // After the fields (Lars, 2026-12-07: the fields first, where the planning is), at its start as the fields' chips
+    // are (Lars, 2026-11-30).
+    if (column === SCREEN)
+      return (
+        <td key={column} className={`${TD} px-2`}>
+          <PresentationButton e={e} inTable />
+        </td>
+      );
     // A subscribed calendar's event has no fields to write in (docs/calendars.md).
-    if (e.subscribed) return <td key={c} className={TD} />;
+    if (e.subscribed) return <td key={column} className={TD} />;
+    const c = fieldOf(column);
     const cell = e.cells[c];
     // One element whether the event has the field or not, so the focus stays as the first name typed
     // makes the field (Lars, 2026-12-07: every cell alike, no + where it is missing, no dash where empty).
@@ -259,7 +252,7 @@ const TableRow = memo(function TableRow({ e, columns, lastColumns, where, today,
     // written in it has a sheet's frame.
     return (
       <td
-        key={c}
+        key={column}
         className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
         onClick={(ev) => {
           if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
@@ -303,15 +296,7 @@ const TableRow = memo(function TableRow({ e, columns, lastColumns, where, today,
           {calendar && <span className="sr-only">{`, ${calendar.name}`}</span>}
         </Cell>
       </td>
-      {where === 'first' && place}
-      {columns.map(fieldCell)}
-      {/* After the fields (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
-          fields' chips are (Lars, 2026-11-30). */}
-      <td className={`${TD} px-2`}>
-        <PresentationButton e={e} inTable />
-      </td>
-      {lastColumns.map(fieldCell)}
-      {where === 'last' && place}
+      {columns.map(cellIn)}
     </tr>
   );
 });
