@@ -10,7 +10,7 @@ import { useNoOutput, type OutputsOwner } from '../NoOutputLine.tsx';
 
 const QUIET = 'text-stone-500 dark:text-stone-400';
 /** On the smallest phone lying down the words have no room beside an icon (LivePicture's Släck the same). */
-const ICON = 'size-5 max-sm:landscape:hidden';
+const ICON = 'size-5 max-sm:lying:hidden';
 
 interface Pressed {
   /** An overlay is shown: a sky dot, as the overlays are in the sheet the button opens. */
@@ -24,7 +24,7 @@ function UnderClear({ overlayOn, onClick, icon, children }: Pressed & { icon: Re
     <AppButton
       variant="plain"
       onClick={onClick}
-      className={`relative w-full landscape:w-auto landscape:flex-1 min-w-0 h-11 px-2 rounded-full flex items-center justify-center gap-2 text-[15px]/5 font-semibold cursor-pointer ${LIFTED}`}
+      className={`relative w-full lying:w-auto lying:flex-1 min-w-0 h-11 px-2 rounded-full flex items-center justify-center gap-2 text-[15px]/5 font-semibold cursor-pointer ${LIFTED}`}
     >
       {icon}
       <span className="min-w-0 text-left">{children}</span>
