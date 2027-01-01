@@ -240,7 +240,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   above). A presentation's info sheet keeps the form of rows.
 - **Visa tidigare** (issue 156; Lars, 2027-01-01, from sketches, in place of 2026-12-07, when "Tidigare händelser (n)"
   at the list's end went as a list of the past grows long, and nothing then said that there was more): a grey button
-  over Lista's first week, while the church has events behind it. A press shows the four nearest weeks with something
+  over the first week of Lista and Tabell, while the church has events behind it. A press shows the four nearest weeks with something
   in them that fits the filters, oldest first, above what is there; the next press four more, and "Inget tidigare."
   stands in its place once there are none. Under them a line, Idag och framåt, with Dölj tidigare at its end. This
   week's days that have been are under Tidigare denna vecka, and a past event's date has no white sheet, its name and
@@ -250,7 +250,11 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   at today, so the page opened for today's service never opens at Christmas. With Datum on or a word in the search the
   button is not there. "Inget planerat framåt" has it beside Ny händelse. By the keyboard the focus goes to the latest
   of the weeks that came, and ↑ goes on back. Skriv ut… takes the weeks shown with it. All that has been is read, but
-  only while some of it is shown ([performance.md](performance.md), "The start page").
+  only while some of it is shown ([performance.md](performance.md), "The start page"). Tabell has the same, the button a
+  row under the columns' names, which stays at the left as the table scrolls sideways; a column only the weeks that have
+  been have a field for (or Lokal, when only they have a place) comes after those there were, before Presentation, and
+  none of those gets narrower (`heldWidths.ts`), so no row to come gets higher: the table scrolls sideways when they do
+  not all fit. An earlier week's rows leave the year to its heading.
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Rentals** (Uthyrning; Lars, 2026-11-30, from a mockup; schema 33): an experiment, off for every church until a
   Superadmin, in superadminläge, turns it on for one under Organisationen, Experiment (`org_settings` `rentals`). While

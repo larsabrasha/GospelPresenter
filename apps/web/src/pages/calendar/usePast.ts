@@ -75,11 +75,8 @@ interface Row {
   time: string | null;
 }
 
-/** The link of event `id`'s row, or the row where it takes the focus itself; a subscribed calendar's in Tabell has neither. */
-function focusableOf(root: HTMLElement, id: string): HTMLElement | null {
-  const el = root.querySelector<HTMLElement>(`[data-event="${CSS.escape(id)}"]`);
-  return el?.matches('a, [tabindex]') ? el : (el?.querySelector('a') ?? null);
-}
+/** Event `id`'s link, or its row where that takes the focus itself; a subscribed calendar's in Tabell has neither. */
+const focusableOf = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`:is(a, [tabindex])[data-event="${CSS.escape(id)}"]`);
 
 /** What stands still as the earlier weeks come or go: `el`, `top` down the window, in `scroller`; null, nothing to hold. */
 interface Held {
@@ -112,9 +109,11 @@ function settle({ el, top, scroller }: Held, list: HTMLElement, room: HTMLElemen
   if (!open) room.style.height = '0px';
   if (el?.isConnected) {
     scroller.scrollTop += el.getBoundingClientRect().top - top;
-    // The list ends too soon to scroll that far: as much room under it as is missing.
-    const short = el.getBoundingClientRect().top - top;
-    if (open && short > 0.5) {
+    // The list ends too soon to scroll that far: as much room under it as is missing. Twice, as Tabell's card first grows
+    // to the page's height and only then scrolls.
+    for (let i = 0; i < 2; i++) {
+      const short = el.getBoundingClientRect().top - top;
+      if (!open || short <= 0.5) break;
       room.style.height = `${Math.ceil(room.offsetHeight + short)}px`;
       scroller.scrollTop += short;
     }
@@ -134,7 +133,7 @@ function settle({ el, top, scroller }: Held, list: HTMLElement, room: HTMLElemen
  * to hold, it is scrolled so that the latest comes into view instead. The focus goes to the latest of those added, so ↑
  * goes on back in time, and as they are put away to the button. The list puts `root` on itself and `room` on an empty
  * element at its end, and marks its parts: `data-earlier-top` (EarlierRows.tsx), `data-earlier-week` on each of these
- * weeks, `data-today-line`, `data-from-today` on what is from today on, and `data-event` on a row.
+ * weeks, `data-today-line`, `data-from-today` on what is from today on, and `data-event` on a row's link.
  */
 export function useEarlier<R extends Row>(past: Past, rows: R[] | undefined, keep: (row: R) => boolean, bare: boolean) {
   const { view, weeks: asked, hold } = past;

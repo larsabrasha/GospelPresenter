@@ -219,7 +219,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Read again only when a presentation changes, not at every change in the church (2026-12-09).
   const page = useDataReading((db) => startPage(db, today), [today], ['presentations']);
   const counts = useDataReading((db) => eventCounts(db, today), [today], CALENDAR_READS);
-  const past = usePast(view, view === 'list' && !pickingDay && !searching, !!counts?.past);
+  const past = usePast(view, view !== 'week' && !pickingDay && !searching, !!counts?.past);
   const templates = useDataReading(recentTemplates, [], ['presentations']);
   const { sessions } = useLiveSessions(link);
   // Skapa's two steps, each with the step before it, if any, for its ‹ (Lars, 2026-12-07).
@@ -419,8 +419,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         <div className={sheet ? 'flex-1 min-h-0 flex flex-col space-y-4' : 'space-y-4'}>
           {view === 'list' && plain && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
           {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} past={past} keep={keep} empty={nothing} nothingAhead={nothingAhead} />}
-          {view === 'table' && nothingAhead && nothing(true)}
-          {view === 'table' && !nothingAhead && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} emptyClassName={column} />}
+          {view === 'table' && <CalendarTable today={today} scope={scope} keep={keep} past={past} empty={nothing} nothingAhead={nothingAhead} emptyClassName={column} />}
           {view === 'week' && shown && <WeekView rows={shown} day={weekDay ?? today} onDay={(d) => setWeekDay(d === today ? null : d)} today={today} onSlot={setNewEvent} hidden={hiddenRooms} />}
         </div>
       )}
