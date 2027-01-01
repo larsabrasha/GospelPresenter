@@ -140,7 +140,7 @@ function LanguageChoice({ code, taken }: { code: string; taken: boolean }) {
   const add = () =>
     dismiss(() => {
       db.mutate('addTranslationLanguage', { lang: code }).catch((e: unknown) => {
-        if (e instanceof MutationError && e.code === 'limit') return toast(t('translation.languagesFull', { max: TRANSLATION_LANGUAGES_MAX }));
+        if (e instanceof MutationError && e.code === 'limit') return toast(t('translation.languagesFull', { max: TRANSLATION_LANGUAGES_MAX }), 'warning');
         console.error('save failed', e);
         saveFailed();
       });

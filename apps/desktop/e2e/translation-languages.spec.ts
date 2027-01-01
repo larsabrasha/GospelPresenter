@@ -140,7 +140,8 @@ test('an eleventh language is refused, and the page says why', async () => {
   await addButton(page).click();
   await sheet(page).getByRole('button', { name: 'Franska' }).click();
 
-  await expect(page.getByText('Högst 10 språk kan läggas till. Ta bort ett språk och försök igen.')).toBeVisible();
+  // A warning, without the tick of what went well.
+  await expect(page.getByRole('alert').getByText('Högst 10 språk kan läggas till. Ta bort ett språk och försök igen.')).toBeVisible();
   await expect(languages(page)).toHaveCount(10);
 });
 
