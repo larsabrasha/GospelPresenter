@@ -1,6 +1,7 @@
 // A stored Bible as its verses are looked up (bible-match.ts): a book read once, when it is first asked for, with what
 // its numbering is known by. One that does not read throws, for whoever asks to go on without that Bible.
 import type { BibleBookText } from '../bible.ts';
+import { GOES_ITS_OWN_WAY } from './corrections.ts';
 import type { VerseRef } from './schemes.ts';
 
 type StoredVerse = BibleBookText['verses'][number];
@@ -48,11 +49,26 @@ export class BibleText {
     private readonly chunk: (book: string) => string | null,
     /** The books whose stored verses have `json` in them, a text as JSON writes it without its quotes. */
     private readonly having: (json: string) => readonly string[],
+    /** What `goesItsOwnWay` has said of this very text before, for whoever keeps it: it takes five books out of the database. */
+    private ownWay?: boolean,
   ) {}
 
   /** The books that have `text` in a verse, told without reading them. */
   holding(text: string): readonly string[] {
     return this.having(JSON.stringify(text).slice(1, -1));
+  }
+
+  /** Whether it is one that divides or orders verses in its own way (`GOES_ITS_OWN_WAY`), told by its words alone. */
+  goesItsOwnWay(): boolean {
+    return (this.ownWay ??= GOES_ITS_OWN_WAY.some(({ b, c, v, says }) => says.test(this.glimpse(b, c, v))));
+  }
+
+  /** A verse's text as its book's JSON has it, cut out without reading the book; '' where it is not there. */
+  private glimpse(b: string, c: number, v: number): string {
+    const chunk = (this.books.includes(b) && this.chunk(b)) || '';
+    const start = `[${c},${v},"`; // never within a text, where a quote has a backslash before it
+    const at = chunk.indexOf(start);
+    return at < 0 ? '' : chunk.slice(at + start.length, chunk.indexOf('"]', at));
   }
 
   private book(code: string): Book | null {

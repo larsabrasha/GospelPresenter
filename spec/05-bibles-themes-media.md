@@ -413,7 +413,9 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   whose text holds it, and they must all lead to the same verses. Bibles number
   differently (Psalm 51:3 is 51:1 in English, 50:3 in Russian), so a verse's number is translated by the traditions' tables, never taken as it is;
   where they do not say, say different things, or the verses' lengths speak against them, there is no answer. Nor is there for a few verses known to be
-  divided or ordered otherwise in Bibles that number alike (John 10:11–12 and 11:34–37 among them; the list is in `versification/corrections.ts`).
+  divided or ordered otherwise in Bibles that number alike, unless the lengths show that both Bibles have them as most do (John 10:11–12 and 11:34–37 among
+  them; the lists are in `versification/corrections.ts`). And there is none at all to or from a Bible whose own words show that it orders or divides verses in
+  its own way: Schlachter 1951, the Douay-Rheims, the Vulgate, the néo-Crampon and Wycliffe's, whatever the import is called.
 
 ### Themes
 - **THEME-R1** Resolution for a presentation: its `ThemeId` if set → else org `DefaultThemeId` → else
