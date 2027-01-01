@@ -1,6 +1,6 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig } from '@playwright/test';
-import { PORT_RANGES } from './e2e/ports.ts';
+import { portRanges } from './e2e/ports.ts';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -11,8 +11,8 @@ export default defineConfig({
   timeout: 90_000,
   // Each test starts its own apps, each with its own data directory and port, so files run side by side
   // (tests within a file still run in order). GP_E2E_WORKERS=1 runs one at a time; no more than there are
-  // port ranges (`e2e/ports.ts`).
-  workers: Math.min(PORT_RANGES, Number(process.env.GP_E2E_WORKERS) || Math.max(1, Math.floor(availableParallelism() / 2))),
+  // port ranges, or ranges in the run's GP_E2E_BLOCK (`e2e/ports.ts`).
+  workers: Math.min(portRanges().count, Number(process.env.GP_E2E_WORKERS) || Math.max(1, Math.floor(availableParallelism() / 2))),
   reporter: [['list']],
   // On GitHub (.github/workflows/e2e.yml): a failed test is tried once more, so one that fails only now and then is
   // told from a broken one, and both are written on the run's page; each failed try keeps its trace and screenshots.

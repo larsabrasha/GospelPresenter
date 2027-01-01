@@ -329,6 +329,12 @@ export async function pickItem(page: Page, name: string | RegExp) {
   await page.getByRole('list', { name: 'Programpunkter' }).getByRole('button', { name, exact: true }).click();
 }
 
+/**
+ * The most a device's first start takes, when its page makes its database: a second or two, but past Playwright's own
+ * five on a computer that runs e2e for several worktrees at once (GP_E2E_BLOCK).
+ */
+const FIRST_START_MS = 15_000;
+
 /** Google accounts for the people in the tests. */
 export const ANNA: FakeAccount = { sub: 'google-anna', email: 'anna@kyrkan.se', name: 'Anna' };
 
@@ -344,7 +350,7 @@ export async function setUpHost(d: Desktop, who: { name: string; org: string; go
   await page.getByLabel('Ditt namn').fill(who.name);
   await page.getByLabel('Organisationens namn').fill(who.org);
   await page.getByRole('button', { name: 'Kom igång' }).click();
-  await expect(page.getByTestId('me')).toHaveAccessibleName(`${who.name} · ${who.org}`);
+  await expect(page.getByTestId('me')).toHaveAccessibleName(`${who.name} · ${who.org}`, { timeout: FIRST_START_MS });
   await page.getByTestId('status').waitFor();
   if (who.google) await linkGoogleQuickly(page, who.google);
 }
@@ -459,6 +465,7 @@ export async function pair(host: Page, device: Page, name: string, as?: string) 
   } else await device.getByLabel('Kod').fill(code);
   await device.getByLabel('Enhetens namn').fill(name);
   await device.getByRole('button', { name: 'Anslut' }).click();
+  await device.getByTestId('status').waitFor({ timeout: FIRST_START_MS });
 }
 
 /**
