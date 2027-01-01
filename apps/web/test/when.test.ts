@@ -1,7 +1,7 @@
 // What a change typed in an event's times makes of them (pages/calendar/when.ts).
 import type { EventWhen } from '@gp/core';
 import { describe, expect, it } from 'vitest';
-import { madeWrong, typedWhen, whenToWrite, whenWith } from '../src/pages/calendar/when.ts';
+import { madeWrong, typedWhen, whenBack, whenToWrite, whenWith } from '../src/pages/calendar/when.ts';
 
 const when = (over: Partial<EventWhen> = {}): EventWhen => ({ date: '2030-05-04', endDate: null, time: '18:00', endTime: '22:00', ...over });
 
@@ -53,6 +53,53 @@ describe('whenToWrite', () => {
 
   it('leaves an end someone else changed since the digit was written', () => {
     expect(whenToWrite({ time: '20:00' }, { from, made, stored: { ...made, endTime: '23:30' } })).toEqual({ time: '20:00' });
+  });
+});
+
+describe('whenBack', () => {
+  const before = when();
+  const made = when({ time: '02:00', endTime: '06:00' });
+
+  it('takes the start and the end it moved back', () => {
+    expect(whenBack({ before, made }, made)).toEqual({ time: '18:00', endTime: '22:00' });
+  });
+
+  it('takes them back also while the write is on its way', () => {
+    expect(whenBack({ before, made }, before)).toEqual({ time: '18:00', endTime: '22:00' });
+  });
+
+  it('names an end that did not move, so the core leaves it', () => {
+    const late = when({ time: '20:00' });
+
+    expect(whenBack({ before, made: late }, late)).toEqual({ time: '18:00', endTime: '22:00' });
+  });
+
+  it('takes the date and the end date back, an end date that was not there too', () => {
+    expect(whenBack({ before, made: when({ date: '2030-05-01' }) }, when({ date: '2030-05-01' }))).toEqual({ date: '2030-05-04', endDate: null });
+    expect(whenBack({ before, made: when({ endDate: '2030-05-10' }) }, when({ endDate: '2030-05-10' }))).toEqual({ endDate: null });
+  });
+
+  it('keeps an end someone else has changed since', () => {
+    expect(whenBack({ before, made }, { ...made, endTime: '23:30' })).toEqual({ time: '18:00', endTime: '23:30' });
+  });
+
+  it('keeps a start and an end someone else has changed since', () => {
+    expect(whenBack({ before, made }, when({ time: '09:00', endTime: '13:00' }))).toEqual({});
+  });
+
+  it('writes nothing where the start taken back would be after an end someone else has given', () => {
+    expect(whenBack({ before, made }, { ...made, endTime: '08:00' })).toEqual({});
+  });
+
+  it('takes an event stored as 22:00 to 01:00 on one day back to that', () => {
+    const overnight = when({ time: '22:00', endTime: '01:00' });
+    const early = when({ time: '00:00', endTime: '01:00' });
+
+    expect(whenBack({ before: overnight, made: early }, early)).toEqual({ time: '22:00', endTime: '01:00' });
+  });
+
+  it('has nothing to take back once it is done', () => {
+    expect(whenBack({ before, made: before }, { ...before, endTime: '23:30' })).toEqual({});
   });
 });
 

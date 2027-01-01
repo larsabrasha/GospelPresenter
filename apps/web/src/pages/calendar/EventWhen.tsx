@@ -9,7 +9,7 @@ import { FIELD_LABEL, GROUP_ROW, PopUp, SwitchRow } from '../../ui/Group.tsx';
 import { PickerInput } from '../../ui/PickerInput.tsx';
 import { WEEKDAYS, weekdayName } from '../templates.ts';
 import type { EventPage } from './data.ts';
-import { madeWrong, whenToWrite, whenWith } from './when.ts';
+import { madeWrong, whenBack, whenToWrite, whenWith, type HalfTyped } from './when.ts';
 
 /** Writes a change to the event `id`, as its form's fields do. */
 export function useEventSave(id: string) {
@@ -25,7 +25,8 @@ export function useEventSave(id: string) {
  * fields (AutoSaveField): a moment after the last key, and at once when the field is left, the sheet closes or the page
  * goes out of sight; a start emptied, which makes the event all day, only once it is left so. A change that ends the
  * event before it starts is shown with what is wrong and kept here, not written, until another makes it right (the day
- * after as the end date, for an end after midnight); then both are written.
+ * after as the end date, for an end after midnight); then both are written. What a pause in the typing wrote before it
+ * went wrong is taken back, so the event left with the error has the times it had (issue 136).
  */
 export function EventWhenRows({ page }: { page: EventPage }) {
   const save = useEventSave(page.id);
@@ -33,8 +34,8 @@ export function EventWhenRows({ page }: { page: EventPage }) {
   const [draft, setDraft] = useState<Partial<When> | null>(null);
   /** The event as the last write leaves it, until `page` has it: the next change is counted from this. */
   const [sent, setSent] = useState<When | null>(null);
-  /** What a write made of the event while its field was still typed in (`whenToWrite`). */
-  const [made, setMade] = useState<When | null>(null);
+  /** What is written while its field is still typed in, which the next digit counts from (`whenToWrite`) or takes back (`whenBack`). */
+  const [halfTyped, setHalfTyped] = useState<HalfTyped | null>(null);
   const [seen, setSeen] = useState(page.updatedAt);
   if (page.updatedAt !== seen) {
     setSeen(page.updatedAt);
@@ -42,19 +43,29 @@ export function EventWhenRows({ page }: { page: EventPage }) {
   }
   const stored: When = sent ?? page;
   const when = draft ? whenWith(stored, draft) : stored;
+  const send = (patch: Partial<When>, next: When) => {
+    setSent(next);
+    void save(patch).then((ok) => ok || setSent((now) => (now === next ? null : now)));
+  };
   const write = (patch: Partial<When>, typing: boolean) => {
     // Typed back to what is stored: nothing to write.
     if ((Object.keys(patch) as (keyof When)[]).every((k) => patch[k] === stored[k])) return setDraft(null);
     const next = whenWith(stored, patch);
-    if (madeWrong(stored, next)) return;
+    const back = halfTyped ? whenBack(halfTyped, stored) : {};
+    const before = { ...stored, ...back };
+    if (madeWrong(stored, next)) {
+      // Not written, and a digit of it that was (02:00 on the way to 23:00) is taken back.
+      setHalfTyped(halfTyped && typing ? { before, made: before } : null);
+      if (Object.keys(back).length) send(back, before);
+      return;
+    }
     setDraft(null);
-    setSent(next);
-    setMade(typing ? next : null);
-    void save(patch).then((ok) => ok || setSent((now) => (now === next ? null : now)));
+    setHalfTyped(typing ? { before, made: next } : null);
+    send(patch, next);
   };
   /** Writes what is not written. `typing`: its field still has focus, and a start empty there may be on its way to another. */
   const flush = (typing: boolean) => {
-    if (!typing) setMade(null);
+    if (!typing) setHalfTyped(null);
     if (draft && !(typing && draft.time === null)) write(draft, typing);
   };
   useFlushOnLeaving((why) => flush(why === 'hidden'));
@@ -65,7 +76,7 @@ export function EventWhenRows({ page }: { page: EventPage }) {
     return () => clearTimeout(timer);
   }, [draft]);
   const change = (patch: Partial<When>, from: When, whole: boolean) => {
-    const all = { ...draft, ...whenToWrite(patch, { from, made, stored }) };
+    const all = { ...draft, ...whenToWrite(patch, { from, made: halfTyped?.made ?? null, stored }) };
     setDraft(all);
     if (whole) write(all, false);
   };
