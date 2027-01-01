@@ -11,24 +11,35 @@ test.afterEach(async () => {
 });
 
 test('a tooltip on a button in Inställningar is seen over the dialog', async () => {
-  test.skip(process.platform === 'linux', 'fails on GitHub, the tooltip in the page but not in the picture of it; why is not known (#106)');
+  // Arrange
   host = await launch();
   const page = host.page;
   await setUpHost(host, { name: 'Anna', org: 'Lilla Kyrkan', google: null });
   await openAdmin(page, 'Bildspel');
   const close = adminDialog(page).getByRole('button', { name: 'Stäng', exact: true }).first();
-
-  await close.hover();
   const tip = page.getByRole('tooltip');
-  await expect(tip).toHaveText('Stäng');
-  // The tooltip's inside, away from its edges and the button's shadow above it, as drawn with the tooltip and without.
-  const box = (await tip.boundingBox())!;
-  const clip = { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 };
-  const shown = await page.screenshot({ clip });
+
+  // Act: the window as drawn without the tooltip, with it, and without it again, the mouse resting on the button all the
+  // while. The first and the last are the same once the window stands still, so the tooltip alone can make the one
+  // between them differ. The pictures are of the whole window: for one of a part (`clip`), Chromium makes the window's
+  // view that small for a moment, and on Linux the system then says the mouse has left, which takes the tooltip away
+  // before the picture (#106). The mouse is laid there again if it is lost: on GitHub the windows of two tests share a
+  // screen (#120).
+  const style = '[role=tooltip] { visibility: hidden }';
+  let shown!: Buffer;
+  let without!: Buffer;
+  await expect(async () => {
+    await page.mouse.move(1, 1);
+    await close.hover();
+    await expect(tip).toHaveText('Stäng', { timeout: 1500 });
+    without = await page.screenshot({ style });
+    shown = await page.screenshot();
+    expect(without.equals(await page.screenshot({ style }))).toBe(true);
+    expect(await tip.count()).toBe(1);
+  }).toPass({ timeout: 15_000 });
+
+  // Assert: drawn under the dialog, the two would be the same pixels.
+  expect(shown.equals(without)).toBe(false);
   await page.mouse.move(1, 1);
   await expect(tip).toHaveCount(0);
-  const gone = await page.screenshot({ clip });
-
-  // Drawn under the dialog, the two would be the same pixels.
-  expect(shown.equals(gone)).toBe(false);
 });

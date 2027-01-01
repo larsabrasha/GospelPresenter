@@ -129,7 +129,9 @@ tapped shows nothing, and ▶ starts it.
   `ui/Toggle.tsx`), orange-700 on light since then, as orange-500 on white was too faint to read (2.9:1).
 - **On a phone the button under Släck says it** instead, and what the picture shows on once an output is on (issue 115, spec
   04 LIVE-R77; `pages/live/phone/DisplayButton.tsx`): it was a round grey screen with no words, under a line that said
-  what was wrong and not where to change it. The line is still there for a screen reader. The controller's says
+  what was wrong and not where to change it. The line is still there for a screen reader. It is flat and grey
+  (`GREY_TINT`, `ui/glass.ts`) and only its icon takes a colour, as Släck, lifted, is the one to find at once (Lars,
+  2027-01-01: the two looked alike, and the orange words drew the eye first). The controller's says
   Överlägg, as that is all there is behind it. The two buttons' icons were both a screen and hard to tell apart: Släck's
   is now a screen struck through, wherever Släck is, and the outputs' a screen with an arrow up in it (Lars,
   2026-12-31). It is not AirPlay's symbol, which Apple says not to use in a button of one's own
