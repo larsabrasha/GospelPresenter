@@ -501,7 +501,10 @@ Translations (2.0, issue 68, Lars 2026-12-31)
   part's 5 000 characters is never cut short: it stays in its field, unsaved, and the page says so.
 - **SONG-R70** "Klistra in hela texten" divides a text at its blank lines, a paragraph for each part with text, in the
   song's order (Lars, 2026-12-31). It shows how before anything is written, and says which paragraphs are left out or
-  which parts are not changed when they are not as many.
+  which parts are not changed when they are not as many. A part that got a paragraph and has been removed since the
+  dialog opened stops it: nothing is written, the writer is told which, and the text stays in the box, divided between
+  the parts that are left. Removed on another device, and not known here yet: the other parts are saved, and the one
+  paragraph is refused on its own (SONG-R67).
 
 ## Edge cases
 

@@ -84,26 +84,51 @@ export class Debounced<T> {
 
 /**
  * Tells whether a field's value differs from what is stored, counting the
- * field's own last write until the stored value moves: a save queued behind
+ * field's own last write until it is the stored value: a save queued behind
  * another one sees the stored value from before the first, so typing "ab" and
  * back to "a" would otherwise look like nothing to write and leave "ab".
+ * And tells a write of the field's own that comes back as the stored value from
+ * another's change: each comes back once, so the same text again later is
+ * another's, and what the field wrote before it is no longer what is stored.
  */
 export class SaveBaseline {
-  private last: { value: string; over: string } | undefined;
+  /** The field's last write, until it has come back or another's change has. */
+  private last: string | undefined;
+  /** The writes that have not come back yet, oldest first. */
+  private coming: string[] = [];
+  /** The last answer of `stored`, which React may ask for twice. */
+  private answer: { value: string; own: boolean } | undefined;
 
-  /** True when `value` is what is stored, or what was last written while `stored` has not moved since. */
+  /** True when `value` is what is stored, or what was written last and is about to be. */
   unchanged(value: string, stored: string): boolean {
-    return value === (this.last && this.last.over === stored ? this.last.value : stored);
+    return value === (this.last ?? stored);
   }
 
-  /** Remembers a write of `value` made while `stored` was the stored value. */
-  wrote(value: string, stored: string): void {
-    this.last = { value, over: stored };
+  /** Remembers a write of `value`. */
+  wrote(value: string): void {
+    this.last = value;
+    this.coming.push(value);
+  }
+
+  /** The stored value is now `value`, another than before: whether that is a write of the field's own coming back. One may come back for several. */
+  stored(value: string): boolean {
+    if (this.answer?.value === value) return this.answer.own;
+    const at = this.coming.indexOf(value);
+    this.coming.splice(0, at + 1);
+    if (at < 0 || !this.coming.length) this.last = undefined;
+    this.answer = { value, own: at >= 0 };
+    return at >= 0;
   }
 
   /** Drops the last write, once it was refused: the same value is then written again rather than taken as stored. */
-  forget(): void {
+  refused(): void {
     this.last = undefined;
+    this.coming.pop();
+  }
+
+  /** Waits for no write any more: what changes from here on is another's. */
+  allBack(): void {
+    this.coming = [];
   }
 }
 

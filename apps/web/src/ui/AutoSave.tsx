@@ -155,9 +155,7 @@ export function AutoSaveField({
     input.current?.focus();
     input.current?.select();
   }, [autoSelect]);
-  // The values this field wrote since it got focus, which come back as the stored value and are no clash;
-  // whether the user typed since; and the other text while a clash waits for the user's choice.
-  const [own] = useState(() => new Set<string>());
+  // Whether the user typed since the field got focus, and the other text while a clash waits for their choice.
   const [typed, setTyped] = useState(false);
   const [clash, setClash] = useState<string | null>(null);
   // What the typed text takes the place of: what the field showed before the first key, then this field's own saves.
@@ -173,8 +171,7 @@ export function AutoSaveField({
         const write = onSave(v, replaces.current ?? value);
         refused.current = !write;
         if (write) {
-          baseline.wrote(v, value);
-          own.add(v);
+          baseline.wrote(v);
           write.then(
             () => (replaces.current = v),
             () => undefined, // `settled` below tells of a refusal
@@ -186,7 +183,7 @@ export function AutoSaveField({
         if (result === 'saved') onSaved?.();
         else if (result === 'failed') {
           // Saves run one at a time, so the next one has not yet compared against this refused write.
-          baseline.forget();
+          baseline.refused();
           saveFailed();
         }
       },
@@ -197,7 +194,8 @@ export function AutoSaveField({
   const [seen, setSeen] = useState(value);
   if (value !== seen) {
     setSeen(value);
-    if (warnOnClash && !own.has(value) && (focused || saver.busy || saver.failed || clash !== null) && typed && draft !== null && draft !== value) {
+    const own = baseline.stored(value);
+    if (warnOnClash && !own && (focused || saver.busy || saver.failed || clash !== null) && typed && draft !== null && draft !== value) {
       // Changed elsewhere while the user types here: nothing more is written until they choose.
       saver.cancel();
       setClash(value);
@@ -225,7 +223,7 @@ export function AutoSaveField({
     setDraft(shown);
     // Text of theirs that is not stored yet is still being typed, left and come back to or not.
     if (clash === null && !saver.busy && !saver.failed) {
-      own.clear();
+      baseline.allBack();
       replaces.current = null;
       setTyped(false);
     }

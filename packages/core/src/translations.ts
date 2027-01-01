@@ -166,3 +166,13 @@ export function pastedParagraphs(text: string): string[] {
   }
   return paragraphs.filter((p) => p.length).map((p) => p.join('\n'));
 }
+
+/**
+ * A text pasted in as the changes to make, `paste` and then `each` (SONG-R67, R70). `paste` writes every part there is, one
+ * version kept first, and leaves out a part someone has removed by the time it runs on the server. `each` is every
+ * part's text on its own, in place of itself: it changes nothing where `paste` wrote it, and is refused for a part that
+ * is gone, so the writer hears of it while the rest is saved.
+ */
+export function pasteChanges(songId: string, lang: string, parts: { partId: string; content: string; sourceText: string }[]) {
+  return { paste: { songId, lang, parts }, each: parts.map((p) => ({ ...p, lang, replaces: p.content })) };
+}

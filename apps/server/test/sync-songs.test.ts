@@ -1,7 +1,7 @@
 // Songs through sync (spec 02): labels, arrangements, a presentation's items, the trash and imports, on every
 // server adapter (`sync-fixture.ts`).
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LABELS, labelId, parseSongSnapshot, translationState } from '@gp/core';
+import { DEFAULT_LABELS, labelId, parseSongSnapshot, pasteChanges, translationState } from '@gp/core';
 import { device, serverDump, setRole, type Device } from './harness.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
 
@@ -164,6 +164,38 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
 
     expect([await translations(fx.bob), fx.bob.client.rejected.length]).toEqual([[], 1]);
     await fx.expectConverged(fx.alice, fx.bob);
+  });
+
+  /** Bob pastes a text for PA and PB without a network, as the page does. */
+  async function bobPastes() {
+    await withPart();
+    await fx.alice.client.mutate('addSongPart', { id: 'PB', songId: 'S1', labelText: 'Chorus', content: 'Andra' });
+    await fx.syncAll(fx.alice, fx.bob);
+    const { paste, each } = pasteChanges('S1', 'uk', [
+      { partId: 'PA', content: 'Перший', sourceText: 'Första' },
+      { partId: 'PB', content: 'Другий', sourceText: 'Andra' },
+    ]);
+    await fx.bob.client.mutate('pasteTranslation', paste);
+    for (const one of each) await fx.bob.client.mutate('setPartTranslation', one);
+  }
+
+  it('SONG-R67: of a text pasted offline, only the paragraph of a part removed meanwhile is refused', async () => {
+    await bobPastes();
+    await fx.alice.client.mutate('removeSongPart', { id: 'PA' });
+
+    await fx.syncAll(fx.alice, fx.bob);
+
+    expect([await translations(fx.alice), fx.bob.client.rejected.length]).toEqual([[['PB:uk', 'Другий', 'Andra']], 1]);
+    await fx.expectConverged(fx.alice, fx.bob);
+  });
+
+  it('a text pasted is one version in the history, and nothing of it is refused while its parts are there', async () => {
+    await bobPastes();
+    const before = (await fx.server()).tables.song_versions.length;
+
+    await fx.syncAll(fx.bob);
+
+    expect([(await fx.server()).tables.song_versions.length - before, fx.bob.client.rejected.length]).toEqual([1, 0]);
   });
 
   it("SONG-R67: of two translations written at the same time, the one written over is in the song's history", async () => {
