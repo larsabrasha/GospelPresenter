@@ -4,11 +4,12 @@ import { followStream } from '../live/watchStream.ts';
 import { socketUrl } from '../server.ts';
 import { language, t, texts, type Language } from '../i18n.ts';
 import { creditsCss, isLight, mainCss, stageCss } from '../themes.ts';
+import { directionOf } from '../watchLanguage.ts';
 import { getTextSize, nextTextSize, setTextSize } from '../watchTextSize.ts';
 import { LanguageFoot, TextSizeButton, WatchFoot } from './WatchFoot.tsx';
 import { useLanguageChoice } from './WatchLanguage.tsx';
 
-type State = { kind: 'waiting' } | { kind: 'slide'; slide: PublicSlide } | { kind: 'full' } | { kind: 'not-found' };
+type State = { kind: 'waiting' } | { kind: 'slide'; slide: PublicSlide; rev: number | undefined } | { kind: 'full' } | { kind: 'not-found' };
 
 /** The tab's viewer id (LIVE-R36): 16 hex characters, kept for the tab, so a reload is counted once. */
 export function viewerId(): string {
@@ -86,6 +87,8 @@ function WatchPage({ imageBase, state, name, languages }: { imageBase: string; s
   const main = theme && kind && (choice ? towardsStart(mainCss(theme, kind)) : mainCss(theme, kind));
   const textLang = choice ? (state.kind === 'waiting' ? choice.words : translated === undefined ? choice.original : choice.lang) : undefined;
   const auto = choice ? 'auto' : undefined;
+  // A translation runs its language's way, whatever it begins with; a text of the church's own, as it begins.
+  const textDir = choice && translated !== undefined ? directionOf(choice.lang) : auto;
 
   // Each text from its top, however far down the one before it was read; the same one told again stays where it is.
   useLayoutEffect(() => {
@@ -108,8 +111,8 @@ function WatchPage({ imageBase, state, name, languages }: { imageBase: string; s
     >
       {/* A text made larger mostly fills the page: the overlay would cover its first line. */}
       <PublicOverlay text={slide?.overlay ?? null} above={size > 1 && !!words && !!slide?.overlay} dir={auto} />
-      {/* "safe" keeps the top of a text taller than the screen reachable; the tabstop lets the keyboard scroll it. */}
-      <div ref={area} tabIndex={words ? 0 : -1} className={`flex-1 min-w-0 min-h-0 flex flex-col items-center justify-center-safe ${media ? 'overflow-hidden' : 'overflow-y-auto'} ${slide ? '' : 'gap-3 p-8'}`} data-testid="watch-text-area">
+      {/* "safe" keeps the top of a text taller than the screen reachable; the tabstop lets the keyboard scroll it. The languages leave it 72 px. */}
+      <div ref={area} tabIndex={words ? 0 : -1} className={`flex-1 min-w-0 ${choice ? 'min-h-[72px]' : 'min-h-0'} flex flex-col items-center justify-center-safe ${media ? 'overflow-hidden' : 'overflow-y-auto'} ${slide ? '' : 'gap-3 p-8'}`} data-testid="watch-text-area">
         {state.kind === 'waiting' && (
           <>
             {/* Three pulsing dots, not a signal: that would read as a network to join (PublicWatchPage.razor). */}
@@ -127,7 +130,7 @@ function WatchPage({ imageBase, state, name, languages }: { imageBase: string; s
           aria-live="polite"
           aria-atomic="true"
           lang={textLang}
-          dir={auto}
+          dir={textDir}
           className={main ? `w-full px-[5vw] py-[4vh] [@media(height<500px)]:py-0 break-words${slide!.verses ? '' : ' whitespace-pre-wrap'}` : 'text-balance text-center text-lg text-white/75'}
           data-testid="watch-text"
           style={main ? { ...main, fontSize: fluid(Number.parseFloat(String(main.fontSize)), 18, size) } : undefined}
@@ -146,7 +149,7 @@ function WatchPage({ imageBase, state, name, languages }: { imageBase: string; s
           choice={choice}
           dark={!main || isLight(String(main.color))}
           original={!words || choice.lang === choice.original ? 'none' : translated === undefined ? 'shown' : 'kept'}
-          slide={words}
+          slide={`${state.kind === 'slide' ? state.rev : ''}|${words}`}
           credits={slide?.credits ?? null}
           style={main ? towardsStart(footCss(theme, kind)) : undefined}
         >
@@ -202,7 +205,7 @@ export function Watch({ code }: { code: string }) {
             setNames({ orgName: m.orgName, outputName: m.outputName });
             setLanguages(m.languages ?? null);
             document.title = m.orgName || 'Gospel Presenter';
-          } else if (m.type === 'slide') setState({ kind: 'slide', slide: m.slide });
+          } else if (m.type === 'slide') setState({ kind: 'slide', slide: m.slide, rev: m.rev });
           else if (m.type === 'idle') setState({ kind: 'waiting' });
           else if (m.type === 'full') setState({ kind: 'full' });
         },

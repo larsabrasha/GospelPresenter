@@ -429,7 +429,8 @@ export interface WatchLanguages {
 export type WatchEvent =
   /** `languages`: to a public output only, and only where the organisation translates its songs. */
   | { type: 'meta'; orgName: string; outputName: string; languages?: WatchLanguages }
-  | { type: 'slide'; slide: PublicSlide }
+  /** `rev`: the same while the slide is the same one, another for the next, though its text be equal (LIVE-R82). */
+  | { type: 'slide'; slide: PublicSlide; rev?: number }
   /**
    * To a paired screen only, in place of `slide` and `idle` while it is bound:
    * the projector's canvas (spec 04 §5), null for black. `idle`: not bound.

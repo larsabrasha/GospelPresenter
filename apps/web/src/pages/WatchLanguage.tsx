@@ -9,12 +9,13 @@ import { directionOf, getWatchLanguage, offeredLanguages, ownName, pickLanguage,
 // it opens there, in the page's flow, so it never covers the song. The measures are in px, as the foot's: in rem the
 // foot of a page with doubled text took most of a small phone.
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500';
+/** The focus ring, at least 3:1 to what is behind it: a light page needs the darker blue. */
+const focusRing = (dark: boolean) => `focus-visible:outline-2 focus-visible:outline-offset-2 ${dark ? 'focus-visible:outline-sky-500' : 'focus-visible:outline-sky-600'}`;
 
 /** The surface of what stands in the foot, seen on every theme: dark under a light text, light under a dark one. */
 export const surface = (dark: boolean) => (dark ? 'bg-stone-800 text-stone-100 ring-white/15' : 'bg-stone-100 text-stone-900 ring-black/10');
 
-export const FOOT_BUTTON = `inline-flex items-center gap-[8px] min-h-[44px] px-[16px] py-[6px] rounded-full text-[0.9375rem]/[1.3] ring-1 ring-inset cursor-pointer ${FOCUS}`;
+export const footButton = (dark: boolean) => `inline-flex items-center gap-[8px] max-w-full wrap-anywhere min-h-[44px] px-[16px] py-[6px] rounded-full text-[0.9375rem]/[1.3] ring-1 ring-inset cursor-pointer ${focusRing(dark)}`;
 
 /** What the page is read in, and its choice. */
 export interface LanguageChoice {
@@ -24,9 +25,11 @@ export interface LanguageChoice {
   /** The language of the page's own words. */
   words: Language;
   dir: 'ltr' | 'rtl';
-  /** The list is open: until something has been chosen on the device, and when its button opens it. */
+  /** The list is open: until something has been chosen on the device or "Visar originalet" is pressed, and when its button opens it. */
   open: boolean;
   setOpen: (open: boolean) => void;
+  /** Closes the list for something else in the foot, which has the focus. */
+  giveWay: () => void;
   /** `done`: pressed, which closes the list; the arrows only move through it. */
   choose: (code: string, done: boolean) => void;
   /** The button, or while the list is open its chosen language: where the focus goes. */
@@ -62,6 +65,7 @@ export function useLanguageChoice(languages: WatchLanguages | null): LanguageCho
     dir: directionOf(picked.lang),
     open,
     setOpen,
+    giveWay: () => setOpened(false),
     choose: (code, done) => {
       moving.current = done || code !== picked.lang;
       setWatchLanguage(code);
@@ -81,11 +85,11 @@ export function LanguageButton({ choice, dark }: { choice: LanguageChoice; dark:
       aria-expanded={false}
       aria-label={`${texts[choice.words]['watch.chooseLanguage']}: ${ownName(choice.lang)}`}
       onClick={() => choice.setOpen(true)}
-      className={`${FOOT_BUTTON} ${surface(dark)}`}
+      className={`ms-auto ${footButton(dark)} ${surface(dark)}`}
       data-testid="watch-language"
     >
-      <GlobeIcon className="size-5" />
-      <span lang={choice.lang}>{ownName(choice.lang)}</span>
+      <GlobeIcon className="size-5 shrink-0" />
+      <span className="min-w-0" lang={choice.lang}>{ownName(choice.lang)}</span>
     </AppButton>
   );
 }
@@ -94,7 +98,22 @@ const STEPS: Record<string, 1 | -1> = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1
 
 /** The languages, each by its own name, one of them chosen: a press chooses and closes, the arrows go through them. */
 export function LanguageList({ choice, dark }: { choice: LanguageChoice; dark: boolean }) {
-  const { offered, lang } = choice;
+  const { offered, lang, target } = choice;
+  const list = useRef<HTMLDivElement>(null);
+
+  // The chosen language is seen in a list that scrolls, as it opens and when the song takes some of its room.
+  useLayoutEffect(() => {
+    const el = list.current!;
+    const show = () => {
+      const chosen = target.current;
+      if (chosen) el.scrollTop = chosen.offsetTop - (el.clientHeight - chosen.offsetHeight) / 2;
+    };
+    show();
+    const sized = new ResizeObserver(show);
+    sized.observe(el);
+    return () => sized.disconnect();
+  }, [target]);
+
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') return choice.setOpen(false);
     const step = STEPS[e.key];
@@ -108,10 +127,12 @@ export function LanguageList({ choice, dark }: { choice: LanguageChoice; dark: b
   const off = dark ? 'bg-stone-700 text-stone-100' : 'bg-white text-stone-900 ring-1 ring-inset ring-stone-950/12';
   return (
     <div
+      ref={list}
       role="radiogroup"
+      lang={choice.words}
       aria-label={texts[choice.words]['watch.chooseLanguage']}
       onKeyDown={key}
-      className={`flex items-start gap-[8px] p-[12px] rounded-[22px] ring-1 ring-inset max-h-[45vh] overflow-y-auto ${surface(dark)}`}
+      className={`relative min-h-0 flex items-start gap-[8px] p-[12px] rounded-[22px] ring-1 ring-inset max-h-[45vh] overflow-y-auto ${surface(dark)}`}
       data-testid="watch-languages"
     >
       {/* Left out where the browser's own text is so large that a language would not fit beside it. */}
@@ -122,14 +143,14 @@ export function LanguageList({ choice, dark }: { choice: LanguageChoice; dark: b
         {offered.map((code) => (
           <AppButton
             key={code}
-            ref={code === lang ? choice.target : undefined}
+            ref={code === lang ? target : undefined}
             variant="plain"
             role="radio"
             aria-checked={code === lang}
             tabIndex={code === lang ? 0 : -1}
             lang={code}
             onClick={() => choice.choose(code, true)}
-            className={`inline-flex items-center gap-[6px] max-w-full wrap-anywhere min-h-[44px] px-[16px] py-[6px] rounded-full text-base cursor-pointer ${FOCUS} ${code === lang ? on : off}`}
+            className={`inline-flex items-center gap-[6px] max-w-full wrap-anywhere min-h-[44px] px-[16px] py-[6px] rounded-full text-base cursor-pointer ${focusRing(dark)} ${code === lang ? on : off}`}
           >
             {code === lang && <TickIcon className="size-4" strokeWidth={2.5} />}
             {ownName(code)}

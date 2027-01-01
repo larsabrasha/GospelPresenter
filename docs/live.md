@@ -381,5 +381,6 @@ field is wrong as the server gets it, the slide goes on without them (`publicSli
 refused would leave every phone and screen standing. All languages go to every phone, which picks one
 (`watchLanguage.ts`; the button and the list in `WatchLanguage.tsx`, "Visar originalet" in `WatchOriginal.tsx`). Languages that come by an
 import of a zip reach a page already open when it connects again. Tested in `apps/server/test/watch-languages.test.ts`, the core's
-`slide-translations.test.ts` and `live-protocol.test.ts`, and `apps/desktop/e2e/watch-languages.spec.ts`; the whole way from a
+`slide-translations.test.ts` and `live-protocol.test.ts`, the web's `ownerTranslations.test.ts` (slow and failing reads), and
+`apps/desktop/e2e/watch-languages.spec.ts`, with `watch-languages-zoom.spec.ts` for a page zoomed in; the whole way from a
 song to a phone in `watch.spec.ts`. Not tried by hand on an iPhone, an older Android or with a screen reader.

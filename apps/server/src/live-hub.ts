@@ -15,7 +15,7 @@ import {
   type WatchEvent,
 } from '@gp/core';
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
-import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
+import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideEvent, type LiveStore, type SessionRow } from './live-tables.ts';
 import { bindOutputs, boundScreens, firstScreenActive, idleScreenBindings } from './live-bind.ts';
 import { GuestDesk } from './live-guest.ts';
 import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentationOpenable, restartSockets } from './live-kiosk.ts';
@@ -324,8 +324,7 @@ export class LiveHub {
     // A screen bound to a session draws its canvas, black included, as Display.razor; unbound, it waits.
     const row = this.boundRow(displayId);
     if (screen) return row ? { type: 'canvas', canvas: canvasOf(row), now: this.now() } : { type: 'idle' };
-    const slide = slideOf(row);
-    return slide ? { type: 'slide', slide } : { type: 'idle' };
+    return slideEvent(row);
   }
 
   private boundRow(displayId: string): SessionRow | undefined {
