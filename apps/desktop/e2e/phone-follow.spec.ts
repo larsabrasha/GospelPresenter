@@ -187,12 +187,12 @@ test('on a phone Klar in Markera goes back to the slide shown, not to a song add
 
 test('on a phone what the user scrolled to stays in place while another device adds, moves and removes items', async () => {
   const [page, other] = await presentedBesideAnother();
-  // Every item open, so Sång A and B are above what is in view at the foot of the list.
+  // Every item open, so Sång A, which the changes are made beside, is above what is in view at the foot of the list.
   await page.getByRole('button', { name: 'Fäll ihop alla' }).click();
   await page.getByRole('button', { name: 'Fäll ut alla' }).click();
   await order(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
   await still(page);
-  await expect(inOrder(page, 'Sång B 1')).not.toBeInViewport();
+  await expect(inOrder(page, 'Sång A 6')).not.toBeInViewport();
   const before = await top(page, 'Sång D');
   const moved = async () => Math.abs((await top(page, 'Sång D')) - before);
   const rows = other.getByRole('list', { name: 'Programpunkter' }).getByRole('listitem');
