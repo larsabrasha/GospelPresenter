@@ -84,7 +84,8 @@ en händelse." A row is a **händelse** (English: event).
   hours, in that row on a computer; one without an end lasts an hour. A block opens its event. A free hour tapped opens Ny händelse with that day
   and time (over the template's, an hour long) and the rooms as chips, the one room shown picked already. On a computer
   a row heldag stands under the days' names, as Apple's Calendar's all-day row, holding the events without a time; a
-  day of it clicked opens Ny händelse with that day and no time (Lars, 2026-12-10). The week's
+  day of it clicked opens Ny händelse with that day and no time (Lars, 2026-12-10), 24 px of it free under the day's
+  events to click (issue 82; 2 px before). The week's
   number, its days under it, and ‹ Idag › at its right, in one capsule (Lars, 2026-12-07), are one row; the number and its days open a month, as iOS's Calendar's
   title, where a day chosen shows its week (Lars, 2026-12-07); the search, hidden until 🔍,
   searches and filters the week too, all but Datum (Lars, 2026-12-07; before, none stood over Vecka: 2026-11-30). A phone shows the week as a strip of days, a dot

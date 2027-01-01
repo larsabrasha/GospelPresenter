@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
+import { letterKeyOff } from './letterKeys.ts';
 
 /** True on a Mac, so shortcuts can be written the way that machine writes them. */
 export const isMac = typeof navigator !== 'undefined' && /mac|iphone|ipad|ipod/i.test(navigator.platform || '');
@@ -22,13 +23,13 @@ export function isTextEntry(el: EventTarget | null): boolean {
 /**
  * Whether a page's shortcut may act on this key press (utils.js installShortcuts):
  * not mid-word in an IME, not a held key repeating, not while a dialog is open,
- * and in a text field only Ctrl/⌘ combinations and Escape.
+ * in a text field only Ctrl/⌘ combinations and Escape, and no single character where those are turned off.
  */
 function shortcutAllowed(e: KeyboardEvent): boolean {
   if (e.isComposing || e.keyCode === 229 || e.repeat) return false;
   if (document.querySelector('[aria-modal="true"]')) return false;
   if (isTextEntry(e.target) && !(e.ctrlKey || e.metaKey || e.key === 'Escape')) return false;
-  return true;
+  return !letterKeyOff(e);
 }
 
 /** A page's own keys: `handler` sees only the presses `shortcutAllowed` lets through. */

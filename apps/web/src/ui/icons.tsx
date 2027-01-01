@@ -296,15 +296,27 @@ export function SquaresOverlapIcon({ className }: IconProps) {
   );
 }
 
-/** A screen gone black, for Svart (Lars, 2026-11-04): its frame in the text's colour, its picture black. */
+/**
+ * A screen struck through, for Släck (Lars, 2026-12-31): told at a glance from the outputs' icon under it on a phone.
+ * Its frame is broken beside the line, so it needs no colour of the button behind it.
+ */
 export function BlackScreenIcon({ className }: IconProps) {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className={icon(className)} aria-hidden="true">
-      {/* A thick frame, so the black inside shows against it (Lars, 2026-11-04, B of the six drawn). */}
-      <rect x="2.25" y="3.25" width="19.5" height="13.5" rx="2.75" fill="currentColor" />
-      <rect x="4.25" y="5.25" width="15.5" height="9.5" rx="1" fill="#000" />
-      <path d="M9 20.5h6M12 16.75v3.75" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    <Outline className={className} strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8.5 4h10.75a2.25 2.25 0 0 1 2.25 2.25v8a2.25 2.25 0 0 1-.4 1.3M2.5 6v8.25a2.25 2.25 0 0 0 2.25 2.25h8.75M12 16.5V20M8.5 20h7M3 2l18.5 19" />
+    </Outline>
+  );
+}
+
+/**
+ * A screen with an arrow up in it, for the outputs' button on a phone (Lars, 2026-12-31): the picture goes to a screen.
+ * Not AirPlay's symbol, which Apple allows in no button of one's own; the outputs are more than AirPlay's.
+ */
+export function ToScreenIcon({ className }: IconProps) {
+  return (
+    <Outline className={className} strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4.75 4h14.5a2.25 2.25 0 0 1 2.25 2.25v8a2.25 2.25 0 0 1-2.25 2.25H4.75a2.25 2.25 0 0 1-2.25-2.25v-8A2.25 2.25 0 0 1 4.75 4ZM12 16.5V20M8.5 20h7M12 13V7.5M9.5 9.75 12 7.25l2.5 2.5" />
+    </Outline>
   );
 }
 

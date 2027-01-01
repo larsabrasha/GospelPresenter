@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { navigate, type Route } from './router.ts';
 import { isTextEntry } from './shortcuts.ts';
+import { letterKeyOff } from './letterKeys.ts';
 import { note } from '../report/trail.ts';
 import type { TextKey } from '../i18n.ts';
 
@@ -26,7 +27,7 @@ export const SECTIONS = [
 const sectionOf = (letter: string) => SECTIONS.find((s) => s.letter === letter);
 
 /** What a key or a choice in the menu bar does. */
-export type AppCommand = `go:${string}` | 'settings' | 'search' | 'new' | 'newSong' | 'back' | 'start' | 'end' | 'report';
+export type AppCommand = `go:${string}` | 'settings' | 'search' | 'new' | 'newSong' | 'back' | 'start' | 'end' | 'black' | 'help' | 'report';
 
 /** How long `g` waits for its letter. */
 const SEQUENCE_MS = 1500;
@@ -43,7 +44,7 @@ function visibleIn(selector: string): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0);
 }
 
-/** Runs a command. `start` and `end` are the presentation page's own (`useAppCommand`). */
+/** Runs a command. `start`, `end` and `black` are the presentation page's own, `help` ShortcutHelp's (`useAppCommand`). */
 export function runCommand(command: AppCommand): void {
   note('command', command);
   if (command.startsWith('go:')) {
@@ -91,7 +92,7 @@ export function useAppKeys(): void {
   /** When `g` was pressed, waiting for its letter; 0 for not. */
   const waiting = useRef(0);
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTextEntry(e.target)) return;
+    if (e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTextEntry(e.target) || letterKeyOff(e)) return;
     // A dialog over the page has its own keys, and so has an open menu; only Inställningar, a page, lets these through.
     const top = topDialog();
     if ((top && !top.hasAttribute('data-page-dialog')) || document.querySelector('[role="menu"]')) return;

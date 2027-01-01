@@ -47,7 +47,7 @@ test('an own theme, made and changed in its editor, is the default the output sh
   await createPresentation(page, 'Gudstjänst');
   await addSongs(page, ['Amazing Grace']);
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   await pickItem(page, 'Amazing Grace');
   await page.getByRole('button', { name: 'Amazing Grace 1' }).click();

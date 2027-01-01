@@ -88,17 +88,32 @@ A list dragged into order is put in order by Alt+↑ ↓ on its focused row (the
 Etiketter, Lager, and a picture item's pictures). An editor's slide has its keys in `docs/custom-slides.md` and
 `docs/themes.md`. Tested in `e2e/keyboard.spec.ts`.
 
+The focus on a slide's tile (issue 76): a list's focused row's ring, 2 px of `sky-500`, 6 px out, so it stands outside
+the 4 px outline that is red on the slide shown and blue on the one ↵ shows. It is there only when Tab moved the focus
+(`ui/focusFrom.ts`): `:focus-visible` alone turns on for a slide clicked as soon as an arrow is pressed, which is how
+most present. Tested in `e2e/focus.spec.ts`.
+
 The app's keys (`ui/appKeys.ts`), on every page and in Inställningar, outside a text field and not under another
 dialog or an open menu: `g` and a letter goes to a section ("go to", as Gmail's and GitHub's: `a`, `b` and `n` were
 taken), `g p` Presentationer, `g s` Sånger, `g b` Biblar, `g i` Bilder, `g l` Ljud, `g v` Videor, `g e` Bildspel, and
 not while presenting, where a slip of `g` must not turn B (black) into Biblar; `,` opens Inställningar; `/` puts the
-focus in the page's search; `n` in Inställningar presses the list's +. A library (`ui/libraryKeys.ts`) is walked by
+focus in the page's search; `n` in Inställningar presses the list's +, Importera's file picker too, as its + is a
+button (`ui/FileButton.tsx`, issue 77; `e2e/import-button.spec.ts`). A library (`ui/libraryKeys.ts`) is walked by
 ↑ ↓ (← → too in a grid; ↓ in its search goes to the first), ↵ opens the focused item and Delete removes it, asked
 first. In a presentation F5, as PowerPoint's, or ⌥⌘P, as Keynote's Spela upp, starts presenting, and F5 never reloads
 the page there. A browser keeps ⌘1–⌘9, ⌘F, ⌘N and ⌘, for itself, so the desktop app's menu bar (`apps/desktop/src/menu.ts`)
 has them: Arkiv → Ny (⌘N), Presentation → Starta presentation (⌥⌘P), and Gå → the sections (⌘1–⌘7), Tillbaka (⌘[,
 Alt+← elsewhere) and Sök (⌘F); a choice sends the page its command, so it never types into a field. Back in a
 browser is its own (⌘[ or Alt+←).
+
+"Kortkommandon med ett tecken" under Den här enheten in Mina inställningar (`ui/letterKeys.ts`, issue 82, PLAT-R29)
+turns the keys of one letter, number or sign off, for whoever controls the computer by voice or hits them by mistake;
+`?` is one, so the help is then opened by ⌘K's Visa kortkommandon or the desktop app's menu bar, whose choices send
+commands and never a key of one character. A new such key asks `letterKeyOff`; `usePageKeys` does it for a page's.
+Tested in `e2e/letter-keys.spec.ts`.
+
+The document's title (`ui/pageTitle.ts`, PLAT-R28) is the page's name from `App.tsx`, or the name its `DetailHeader`
+shows; a page with a name but no such header says it with `usePageName`. Tested in `e2e/page-titles.spec.ts`.
 
 ⌘K (Ctrl+K elsewhere; `ui/CommandPalette.tsx`), the search of everything as today's apps have it, also from a
 field: one search, and under it, grouped as Spotlight's, the songs by title, a line or the author (the library's
@@ -141,7 +156,7 @@ counterpart yet.
 
 Sign-in, setup, the invite and pairing (step 5) are `Login.razor`, `Setup.razor` and `InvitePage.razor`
 (`pages/AuthCard.tsx`): the logo and the two-blue name, the fields as floating fields and the wide sky Kom igång;
-the sign-in page in the middle of the screen over the slowly moving blue blobs (`animated-bg` in `app.css`), the
+the sign-in page in the middle of the screen over the blue blobs (`animated-bg` in `app.css`), which drift to rest in 4.8 s and stand still where less motion is asked for (issue 82; without end before), the
 Google button white with its G; an invite that cannot be used as the old envelope picture without the logo.
 Anslut till värddatorn has no counterpart and is drawn as setup. Anslut tillfällig utgång is
 `PairingCodeDialog.razor`: the QR code in its white frame, "eller", the numbered steps, the grey address field
@@ -170,7 +185,8 @@ on `/watch`, not on the output window or a paired screen.
 This computer's own outputs under Utgångar are switches, as there (`live/outputWindow.ts`): in the desktop app one
 for each display the app's window is not on, named as macOS names it ("EPSON PJ", the laptop's own when the app
 stands on an external display), several on at once, each fullscreen on its display (`apps/desktop/src/outputs.ts`);
-with no other display, and in a browser, one "Utgångsfönster" in a window of its own (Lars, 2026-11-02). On opens
+with no other display, and in a browser on a computer, one "Annan skärm" in a window of its own (Lars, 2026-11-02; its
+name and its words since issue 115, spec 04 LIVE-R78). On opens
 the output, off closes it, and each shows whether its window is open, so closing the window some other way turns it
 off; Avsluta closes them all. The app's window moved onto a display with an output closes that output, with a toast
 that says so. "Slå på utgångar automatiskt" under Mina inställningar (the desktop app only, on at first) turns them

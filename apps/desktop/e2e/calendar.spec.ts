@@ -262,9 +262,9 @@ test('a row opens its event’s presentation, in Lista and Tabell, and has no bu
   // Assert: Lista, then Tabell
   for (const view of ['Lista', 'Tabell']) {
     await page.getByRole('radio', { name: view }).click();
-    await expect(page.getByRole('link', { name: 'Öppna presentationen Advent' }), view).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Presentation Advent' }), view).toBeVisible();
     await expect(page.getByText('Fredagscafé', { exact: true }), view).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Öppna presentationen/ }), view).toHaveCount(1);
+    await expect(page.getByRole('link', { name: /^Presentation / }), view).toHaveCount(1);
     await expect(page.getByRole('button', { name: /^Skapa presentation/ }), view).toHaveCount(0);
   }
 });

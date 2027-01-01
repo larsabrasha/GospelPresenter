@@ -226,7 +226,7 @@ test('on a phone the presentation is one column before and while presenting; Lä
   // Its sheet holds the computer's Utgångar group: this phone's external screen among the switches. Ending is ■ at the far
   // right of the bar, and asks first.
   await live.getByRole('button', { name: 'Visning' }).click();
-  await expect(page.getByRole('dialog', { name: 'Visning' }).getByLabel('Utgångsfönster')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Visning' }).getByLabel('Annan skärm')).toBeVisible();
   await page.getByRole('dialog', { name: 'Visning' }).getByRole('button', { name: 'Stäng' }).click();
   await live.getByRole('button', { name: 'Avsluta presentation' }).click();
   await page.getByRole('dialog', { name: 'Avsluta presentation' }).getByRole('button', { name: 'Avsluta presentation' }).click();

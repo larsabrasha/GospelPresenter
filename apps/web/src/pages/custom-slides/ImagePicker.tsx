@@ -6,6 +6,7 @@ import { newId } from '../../ids.ts';
 import { IMAGE_ACCEPT } from '../../media/imports.ts';
 import { processImage } from '../../media/process.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
+import { FileButton } from '../../ui/FileButton.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { ArrowDownTrayIcon } from '../../ui/icons.tsx';
 import { ListSearch, matches } from '../../ui/ListSearch.tsx';
@@ -41,11 +42,10 @@ export function ImagePicker({ onPick, onClose }: { onPick: (picked: PickedPictur
     <Dialog title={t('slideEditor.chooseImage')} onClose={onClose} maxWidthClass="max-w-2xl" showClose>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <AppButton asLabel variant="secondary" disabled={busy} className="inline-flex items-center gap-1.5">
+          <FileButton variant="secondary" busy={busy} className="inline-flex items-center gap-1.5" accept={IMAGE_ACCEPT} testId="picture-file" onFiles={(files) => void fromDevice(files[0])}>
             <ArrowDownTrayIcon className="size-4 shrink-0" />
             {t('slideEditor.fromDevice')}
-            <input type="file" accept={IMAGE_ACCEPT} hidden data-testid="picture-file" onChange={(e) => (void fromDevice(e.target.files?.[0]), (e.target.value = ''))} />
-          </AppButton>
+          </FileButton>
           {!!images?.length && (
             <div className="flex-1 min-w-48">
               <ListSearch query={query} onChange={setQuery} />

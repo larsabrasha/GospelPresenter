@@ -13,7 +13,9 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Prepare on a laptop while the church computer is off; present it there on Sunday | `journeys.spec.ts`: "prepared on a laptop" |
 | Give the band sheet music, a recording and a Spotify link on a song, gathered under Sunday's presentation | `song-materials.spec.ts`: "a song carries sheet music and links" |
 | Present on the projector (its own switch under Utgångar), and Avsluta closes it | `milestone6.spec.ts`: "the output window is a switch" |
-| Present with no output on: the computer or phone that presents says so under the live picture until one is, a phone that controls does not | `no-output.spec.ts`: "with every output off", `no-output.spec.ts`: "on a phone the line stands", `no-output.spec.ts`: "a phone that controls says nothing" |
+| Present with no output on: the computer that presents says so under the live picture until one is, a phone on the button that chooses one, a phone that controls not at all | `no-output.spec.ts`: "with every output off", `no-output.spec.ts`: "on a phone the button under Släck asks", `no-output.spec.ts`: "a phone that controls says nothing" |
+| Present from a phone: the button under Släck says which output the picture goes to, or how many | `no-output.spec.ts`: "on a phone the button says what the picture shows on" |
+| Present from Chrome on a computer with a projector: Välj skärm, then the projector by its name | `no-output.spec.ts`: "in Chrome with another screen" |
 | Keep presenting through a reload; only Avsluta stops | `editor.spec.ts`: "a reload while presenting" |
 | Avsluta confirmed and the page left at once, by the way back, a reload or the phone locked: it is ended all the same | `end-presentation.spec.ts`: "going back while Avsluta still fades", `end-presentation.spec.ts`: "a reload while Avsluta still fades", `end-presentation.spec.ts`: "the page put in the background" |
 | Present from a phone: the picture, Släck, each item a row opened by a tap, and a song added after what is shown | `phone.spec.ts`: "on a phone the presentation is one column before and while presenting" |
@@ -68,6 +70,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Keep a PDF as a slideshow in the library, put it in a presentation, and replace it with a new PDF that the presentation then shows | `slides.spec.ts`: "a PDF imported into the library" |
 | Put the sermon's PowerPoint (.pptx) in the presentation on the church computer: every click a slide, a chart noted | `powerpoint.spec.ts`: "a PowerPoint deck becomes a slideshow item" |
 | Make a slideshow of its own (a welcome, the collection) with texts, pictures and shapes, and show it in a presentation | `custom-slides.spec.ts`: "a custom slide is made" |
+| Present by the keyboard alone: Tab to a slide, seen by its ring, and ↵ shows it; Starta and Avsluta hand the focus to each other, and ↵ held never ends it | `focus.spec.ts`: "a slide reached by Tab", "Starta by the keyboard", "Enter held on Starta" |
 | Do it all by the keyboard: ⌘K to add a song or go anywhere, the menus, the lists and the slides' editors | `keyboard.spec.ts`: "⌘K searches everything", "the app's keys", "an item's … menu is used by the keyboard" |
 | Reach a shape or text covered by another on a slide, and change which lies in front | `custom-slides.spec.ts`: "an element covered by another" |
 | Make a theme of its own (its type, capitals, a picture behind), make it the default, see the output show it, and delete it | `themes.spec.ts`: "an own theme, made and changed" |

@@ -587,6 +587,28 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
 - **PLAT-R24** Changes affecting the live presentation propagate in real time to all clients; important
   views have bookmarkable URLs and navigation does not lose state (`CLAUDE.md:80-84`).
 - **PLAT-R25** Uploaded images validated (type, size), compressed, previewed before upload (`CLAUDE.md:14-15`).
+- **PLAT-R26** The focus is seen and never lost (issue 76; WCAG 2.4.7, 2.4.3). A slide reached by Tab has the blue ring
+  of a list's focused row, outside the outline that marks the slide shown or made ready; one clicked has none, though
+  the keys are used after. Starta presentation hands the focus to Avsluta presentation, and Avsluta to Starta, when the
+  button itself is pressed by a key, and its question answered by one; pressed by the mouse or a finger they move no
+  focus, and Avsluta keeps none: its question left, ↵ is the page's, the next slide. A key held down presses a button
+  once, in the whole app: ↵ or Space held after Starta asks nothing and ends nothing. A new event opens with the focus
+  on its heading, or in its title while it has none. No focus the app moves scrolls the page or opens a phone's
+  keyboard. What ↵ does then: 04, "Keyboard shortcuts during live".
+- **PLAT-R27** What opens the system's file picker is a button (issue 77; WCAG 2.1.1, 4.1.2): Tab reaches it, ↵ and
+  Space press it, and a screen reader says its name and that it is a button. In Bilder, Biblar, Ljud and Videor `n`
+  presses Importera, the + or an empty library's own, and so does Ny in the desktop app's menu bar. The focus is still
+  on it when the files have been picked.
+- **PLAT-R28** Every page has its own title, its name and then the app's, "Sånger – Gospel Presenter" (issue 82; WCAG
+  2.4.2): what the page is, or the name of the song, event or presentation it shows; the start page the church's. A
+  page in Inställningar has its own while it is open, and the page under it gets its title back. The screens before the
+  app (Logga in, setup, an invitation) have theirs; an output, a screen and Följ med keep theirs, the output's or the
+  church's name.
+- **PLAT-R29** "Kortkommandon med ett tecken" under Mina inställningar (issue 82; WCAG 2.1.4), on at first and kept on
+  the device as the theme is, turns off the shortcuts that are one letter, number or sign alone, a clicker's `b` and `.`
+  too. The arrows, ↵, Escape, Space, Page Up and Down, Delete, F5 and every shortcut with ⌘, Ctrl or ⌥ work all the
+  same, and so do the letters in +'s menu, there only while it is open. ⌘K does not show the keys that are off. On or
+  off, ⌘K and the desktop app's menu bar open the help of `?`, and the menu bar's Rensa blacks the screen.
 
 ## Edge cases
 

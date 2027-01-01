@@ -41,7 +41,8 @@ export function useOutputs(link: LiveLink, sessionId: string) {
   const [chosen, setChosen] = useState(chosenOutputs);
   const output = outputWindow();
   const openOwn = useSyncExternalStore(output.subscribe, output.openTargets);
-  const [ownDisplays, setDisplays] = useState<OutputDisplay[]>([]);
+  const [knownDisplays, setDisplays] = useState<OutputDisplay[] | null>(null);
+  const ownDisplays = knownDisplays ?? [];
   // The displays come and go, and change as the app's window moves to another.
   useEffect(() => {
     let current = true;
@@ -86,11 +87,13 @@ export function useOutputs(link: LiveLink, sessionId: string) {
         },
       };
     });
+  const temporary = screens.filter((x) => chosen.includes(x.id)).map((x) => ({ id: x.id, n: x.n, disconnect: () => setOutput(x.id, false) }));
+  // A phone has no window to put one in: the app an AirPlay screen or none, a browser none (issue 115).
+  const places = ownDisplays.length ? ownDisplays : output.hasWindow() ? [{ id: OUTPUT_WINDOW, name: '' }] : [];
   return {
     dialog,
     /** This computer's own outputs, each switched on its own; turning one on says so when the browser would not open it. */
-    // The phone app has no window to put one in: an AirPlay screen, or none.
-    own: (ownDisplays.length ? ownDisplays.map((d) => ({ id: d.id, name: d.name || t('live.otherScreen') })) : output.kind() === 'phone' ? [] : [{ id: OUTPUT_WINDOW, name: t('live.outputWindow') }]).map((x) => ({
+    own: places.map(({ id, name }) => ({ id, name: name || t('live.otherScreen') })).map((x) => ({
       ...x,
       on: openOwn.includes(x.id),
       turn: (on: boolean) => {
@@ -103,6 +106,8 @@ export function useOutputs(link: LiveLink, sessionId: string) {
     askScreens: !ownDisplays.length && output.canAskScreens() ? () => void output.askScreens() : undefined,
     rows,
     elsewhereToo: shownElsewhereToo(sessions, sessionId),
-    temporary: screens.filter((x) => chosen.includes(x.id)).map((x) => ({ id: x.id, n: x.n, disconnect: () => setOutput(x.id, false) })),
+    temporary,
+    /** There is no output at all to switch, once that is known. */
+    empty: !!displays && !!knownDisplays && !places.length && !rows.length && !temporary.length,
   };
 }

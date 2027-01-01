@@ -149,13 +149,13 @@ Not available on `/templates/{id}` (template mode never shows live controls).
   card header shows a tiny live preview). Contents, top to bottom
   (`GospelPresenter/GospelPresenter.Shared/Components/Presentations/LivePanel.razor`):
   1. **Nu visas** — live preview (exactly what outputs show incl. overlay and black fade). 2.0: under it "Ingen
-     utgång är på" while none is (LIVE-R74).
+     utgång är på" while none is (LIVE-R74); on a phone the button under Släck says it (LIVE-R77).
   2. **Rensa** — blacks the screen; it does not toggle back. The button is invisible while black (LIVE-R13).
-     2.0 (Lars, 2026-11-04): **Släck**, with a symbol of a black screen before the word; it works as Rensa did.
+     2.0 (Lars, 2026-11-04): **Släck**, with a symbol of a screen struck through before the word (Lars, 2026-12-31; a black screen before); it works as Rensa did.
   3. **Utgångar** (hidden in remote mode) with hint text. Rows:
      - **Extern skärm** toggle — shown when the host has a second display (desktop), the browser has
        the Presentation API, or the projector is currently on. 2.0 (Lars, 2026-11-02): one switch for each display
-       the app's window is not on, named by the operating system, several on at once; with none, "Utgångsfönster".
+       the app's window is not on, named by the operating system, several on at once; with none, "Annan skärm" (LIVE-R78).
        "Slå på utgångar automatiskt" (Mina inställningar, desktop app, on at first) switches them on as the
        presentation starts and as a display is plugged in, each as last left by hand, and closes an unplugged one's. On opens the projector window, off closes
        it; the toggle shows whether the window is open, so closing it some other way (its close button,
@@ -426,6 +426,8 @@ just nu". A phone signed in as a member, or any phone while Styrning utan konto 
 kiosk's page (§12), which on a free kiosk takes the six digits under its QR code in place of the link's code.
 
 ### Keyboard shortcuts during live
+A letter, a number and `.` do nothing where one-character shortcuts are turned off (PLAT-R29); the rest work always.
+
 | Where | Key | Effect | Source |
 |---|---|---|---|
 | Presentation page | `a` / `F2` / `Delete` | add item / rename / remove (with confirm) | `Presentation.razor:991-996` |
@@ -433,6 +435,7 @@ kiosk's page (§12), which on a free kiosk takes the six digits under its QR cod
 | Slide grid | arrows (all four step one tile), Home/End | move focus only | `SlideGrid.razor:394-403` |
 | Slide grid | Enter (focused tile) | put slide live | `SlideGrid.razor:366-369` |
 | Live page (2.0) | ↵ (on the page, a row or a slide; anywhere once a slide is ready) | the slide made ready, outlined in blue, the outline gone after; with none ready, the next slide (Lars, 2026-11-07: an outline always there that moved by itself was hard to follow) | `pages/presentation-editor/useEditorKeys.ts` |
+| Live page (2.0) | ↵ after Tab | the slide Tab went to, whichever is made ready ("Tryck Enter för att visa" is not shown meanwhile), or the button Tab went to, pressed; → ← ↑ ↓, a number or a clicker's key after Tab give ↵ back to the page. Never Avsluta where Starta put the focus (PLAT-R26): ↵ there is the page's until Tab is used (issue 76) | same, `ui/focusFrom.ts` |
 | Live page (2.0) | → ← ↑ ↓ | make a slide ready and move it, a slide sideways, a row up or down as the slides stand (as Finder's icons); nothing shows until ↵; on the slide shown the blue wins, VISAS still says it | same |
 | Live page (2.0) | ⌘↑ ⌘↓ (Ctrl on Windows) | mark the previous or next item, as the sidebar's (not live), its first slide made ready | same |
 | Live page (2.0) | a number | that slide of the marked item made ready, "Tryck Enter för att visa" on it and its number lit; each tile shows its number (as ProPresenter's and PowerPoint's number and ↵). A digit within a second of the one before joins it, as a TV's remote, unless the item has no slide of that number: then it starts over (3, 5 is slide 5); a number with no slide makes none ready | same |
@@ -809,12 +812,30 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   anyone follows or not. A chosen screen that is offline counts too, as its row says so itself. A kiosk does not, as
   it presents by itself what it is handed. The line comes once every output has been off for 1.5 s, so it does
   not blink as a presentation starts or ends, or one output is switched for another within that time, and goes at once
-  as one comes on. It moves nothing on the page. Starta presentation is as without it. On a phone the screen on Visning
-  is green only while one of this window's own switches shows the picture: a chosen screen that is offline leaves it
-  grey, though the line does not come. A controller (§2) never says it: it is not told of the computer's own outputs.
+  as one comes on. It moves nothing on the page. Starta presentation is as without it. On a phone the line is there for
+  a screen reader alone, as the button under Släck says it (LIVE-R77). A controller (§2) never says it: it is not told of the computer's own outputs.
   An output of another window that presents the same presentation counts as well, as long as that window is there: a
   second tab drives the same picture. So the line also stays away when another computer shows the same presentation on
   an output of its own, which is accepted: the server does not tell the two apart.
+- **LIVE-R77** On a phone the button under Släck (beside it lying down), as wide as Släck, says where the picture goes
+  and opens Visning, with the outputs and the overlays (issue 115, 2026-12-31). "Välj utgång" while none is on, in the
+  orange of LIVE-R74's line and as late as it; the output's name; or "2 utgångar". Its icon, a screen with an arrow up
+  in it, is green only while one shows the picture. Följ med alone is said by its name too, with a QR code for an
+  icon, as it is no screen in the room. A chosen screen that is offline is not one that shows: alone it stands in
+  orange with "Offline" under its name, and beside others that show, "1 offline" stands under them. An output window
+  still open after a reload is "Annan skärm". While only another window shows the presentation, this one does not know
+  where, and the button says "Utgångar", in grey. Black (Släck) changes nothing on it. A name too long is cut short
+  with …, whole for a screen reader. A sky dot says that an overlay is shown. Nothing moves as it changes. A
+  controller (§2) has no such button: with overlays in the organization its own says "Överlägg", without them it has
+  none.
+- **LIVE-R78** This computer's own output where no display is named: a row "Annan skärm" (issue 115). In a browser its
+  switch opens a window: "Öppnar ett fönster att flytta dit", and once it is open "Flytta fönstret till skärmen". In
+  Chrome or Edge on a computer with another screen, not asked yet, the row has "Välj skärm" in place of the switch; after
+  yes, a row for each screen by its name with its switch, after no the row with the switch. While an output window is
+  open, as after a reload, the row keeps its switch, which finds that window again. In the desktop app with one
+  display it says "Ingen ansluten" and still opens a window. A browser on a phone has no such row, as it cannot
+  put a window on another screen; one on an iPad has. The phone app has its AirPlay screen or none. With no output at all to list, a
+  phone's Visning has "Anslut tillfällig utgång" instead.
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
@@ -1068,6 +1089,11 @@ P's event in that room at 11:00 to 12:00 today.
 - **LIVE-A74** Given a visitor on `/watch/{Q}` with a verse of eight lines at 320 px wide, When Aa is pressed twice, Then the text is
   twice its size, all of it is reached by scrolling down only, the foot has not moved, and the next verse starts at its top at
   the same size; When the page is opened again on the device, Then the size is still double.
+- **LIVE-A75** Given P live from a phone and no output on for 1.5 s, When I look under Släck, Then the button there says "Välj
+  utgång" in orange; When I switch Stora salen on in it, Then it says "Stora salen" with a green icon; When Stora salen
+  loses contact and is still chosen, Then it says "Stora salen" and "Offline" in orange, with nothing green.
+- **LIVE-A76** Given Chrome on a computer with a projector, never asked about screens, When P is live, Then Annan skärm has
+  "Välj skärm" and no switch; When I press it and allow it, Then the projector has a row by its name, with a switch.
 
 ## Implementation artefacts
 

@@ -1,6 +1,7 @@
 import type { SlideAt } from '@gp/core';
 import { useEffect } from 'react';
 import type { PageCommand, PageControl, PageEvent } from '../../live/pageState.ts';
+import { handedFocus, leaveTab, reachedByTab } from '../../ui/focusFrom.ts';
 import { usePageKeys } from '../../ui/shortcuts.ts';
 import { placedSlides, slideAcross } from './slideGridNav.ts';
 
@@ -31,12 +32,15 @@ export function useEditorKeys(o: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new number typed starts the wait again; `page` is new every render
   }, [typed]);
   usePageKeys((e) => {
+    // Avsluta, where the app put the focus as a key pressed Starta: ↵ and Space are never its own there (PLAT-R26).
+    if (page.state.presenting && (e.key === 'Enter' || e.key === ' ') && handedFocus(e.target)) e.preventDefault();
     if (o.ticking) return;
     // The core's answer: its command done, and the key kept from the browser only when it was the page's.
     const send = (event: PageEvent) => {
       const { command, handled } = page.send(event);
       if (command) o.onCommand(command);
       if (handled) e.preventDefault();
+      if (handled && page.state.presenting && MOVES.has(event.type)) leaveTab(e.target);
     };
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
     const command = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
@@ -81,9 +85,24 @@ export function useEditorKeys(o: {
     if (e.key === 'Delete') return send({ type: 'delete' });
     if (/^[0-9]$/.test(e.key)) return send({ type: 'digit', digit: Number(e.key) });
     if (e.key === 'Escape') return send({ type: 'escape' });
-    if (e.key === 'Enter') return send({ type: 'enter', onPage: onPage(e.target) });
+    if (e.key === 'Enter') {
+      // Tab to a slide or a button, and ↵ is that one's own click: the slide shown, the button pressed (PLAT-R26). A
+      // row of the running order is the page's still.
+      if (e.target instanceof Element && reachedByTab(e.target) && e.target.matches('button, a') && !e.target.matches(ROW)) return;
+      return send({ type: 'enter', onPage: onPage(e.target) });
+    }
   });
 }
 
-/** The page itself, a running order's row or a slide: where ↵ is the page's, not a focused button's. */
-const onPage = (target: EventTarget | null) => target === document.body || (target instanceof Element && target.matches('[data-item-id] [aria-pressed], [data-current]'));
+/** A running order's row. */
+const ROW = '[data-item-id] [aria-pressed]';
+
+/** The keys that move what is shown or made ready: after one, ↵ is the page's again, not the slide's Tab went to. */
+const MOVES = new Set<PageEvent['type']>(['pick', 'pickAt', 'clicker', 'step', 'digit', 'item']);
+
+/**
+ * The page itself, a running order's row, a slide, or Avsluta where the app put the focus as Starta was pressed: where ↵
+ * is the page's, not a focused button's.
+ */
+const onPage = (target: EventTarget | null) =>
+  target === document.body || (target instanceof Element && (target.matches(`${ROW}, [data-current]`) || handedFocus(target)));

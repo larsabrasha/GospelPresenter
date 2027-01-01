@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyOutputOn, shownElsewhereToo } from '../src/live/anyOutputOn.ts';
+import { anyOutputOn, outputsNow, shownElsewhereToo } from '../src/live/anyOutputOn.ts';
 
 const NONE = { windowOpen: false, own: [], rows: [], temporary: [], elsewhereToo: false };
 
@@ -44,6 +44,52 @@ describe('anyOutputOn', () => {
     const on = anyOutputOn({ ...NONE, elsewhereToo: true });
 
     expect(on).toBe(true);
+  });
+});
+
+describe('outputsNow', () => {
+  const SCREEN = { display: { name: 'Stora salen', kind: 'screen' as const }, chosen: true, sending: true, offline: false, elsewhere: null };
+
+  it('shows on nothing with every output off', () => {
+    const now = outputsNow({ ...NONE, own: [{ name: 'EPSON PJ', on: false }], rows: [{ ...SCREEN, chosen: false, sending: false }] });
+
+    expect(now).toEqual({ showing: [], offline: [] });
+  });
+
+  it("shows on this computer's own, a screen sent to and a temporary screen, by name", () => {
+    const now = outputsNow({ ...NONE, own: [{ name: 'EPSON PJ', on: true }], rows: [SCREEN], temporary: [{ n: 1 }] });
+
+    expect(now.showing.map((x) => x.name)).toEqual(['EPSON PJ', 'Stora salen', 'Tillfällig utgång (1)']);
+  });
+
+  it('tells a public output from a screen, as it is none in the room', () => {
+    const now = outputsNow({ ...NONE, rows: [{ ...SCREEN, display: { name: 'Följ med', kind: 'public' } }] });
+
+    expect(now.showing).toEqual([{ name: 'Följ med', isPublic: true }]);
+  });
+
+  it('does not show on a chosen screen without contact, which is offline', () => {
+    const now = outputsNow({ ...NONE, rows: [{ ...SCREEN, sending: false, offline: true }] });
+
+    expect(now).toEqual({ showing: [], offline: [{ name: 'Stora salen', isPublic: false }] });
+  });
+
+  it('says nothing of a chosen screen that shows another presentation', () => {
+    const now = outputsNow({ ...NONE, rows: [{ ...SCREEN, sending: false, offline: true, elsewhere: 'Lördag' }] });
+
+    expect(now).toEqual({ showing: [], offline: [] });
+  });
+
+  it('shows on another screen while an output window is open that no switch knows of', () => {
+    const now = outputsNow({ ...NONE, windowOpen: true, own: [{ name: 'Annan skärm', on: false }] });
+
+    expect(now.showing).toEqual([{ name: 'Annan skärm', isPublic: false }]);
+  });
+
+  it('counts an output window once, that its switch knows of too', () => {
+    const now = outputsNow({ ...NONE, windowOpen: true, own: [{ name: 'EPSON PJ', on: true }] });
+
+    expect(now.showing).toHaveLength(1);
   });
 });
 

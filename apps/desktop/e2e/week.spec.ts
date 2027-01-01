@@ -167,14 +167,47 @@ test("a day of Vecka's all-day row clicked books an event without a time that da
   await shot(page, 'week-all-day');
 });
 
+test("a day of Vecka's all-day row with an event in it has 24 px free to click for another (WCAG 2.5.8)", async () => {
+  // Arrange: an event without a time on the week's first day.
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  const day = page.getByRole('button', { name: /, hela dagen$/ }).first();
+  await day.click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Tom händelse/ }).click();
+  await page.getByRole('dialog').getByLabel('Titel').fill('Läger');
+  await page.getByRole('button', { name: 'Skapa', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Läger/ })).toBeVisible();
+
+  // Act: the pixels in a row, down the day's middle, where the mouse reaches the button and not the event.
+  const free = await day.evaluate((el) => {
+    const { left, top, width, bottom } = el.getBoundingClientRect();
+    let run = 0;
+    let most = 0;
+    for (let y = Math.ceil(top); y < bottom; y++) {
+      run = document.elementFromPoint(left + width / 2, y) === el ? run + 1 : 0;
+      most = Math.max(most, run);
+    }
+    return most;
+  });
+
+  // Assert
+  expect(free).toBeGreaterThanOrEqual(24);
+});
+
 test("Vecka's title opens a month, and the day chosen there shows its week", async () => {
   // Arrange: Vecka (an event first: an empty church shows no views), and the 15th of next month, whose ISO week is expected.
+  // The month opens at the week's Monday, which in a week across two months is in the one before today's.
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await weekWithFika(page);
   const now = new Date();
-  const day = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 15));
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const day = new Date(Date.UTC(monday.getFullYear(), monday.getMonth() + 1, 15));
   const thursday = new Date(day.getTime() + (3 - ((day.getUTCDay() + 6) % 7)) * 86_400_000);
   const week = Math.ceil(((thursday.getTime() - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
 

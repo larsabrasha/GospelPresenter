@@ -47,6 +47,9 @@ export function ArrangementPills({ arrangements, chosen, onChoose, className }: 
  */
 const NARROW = 'max-lg:@min-[460px]:w-[calc((100%-1.75rem)/2)] max-lg:@min-[700px]:w-[calc((100%-3rem)/3)]';
 
+/** "Tryck Enter för att visa" goes while Tab has the focus on another slide of the item, the one ↵ then shows. */
+const NOT_ENTER = 'group-has-[[data-picked=false][data-focus-from=tab]:focus-visible]/slides:hidden';
+
 const FIT = 'lg:@min-[708px]:@max-[796px]:w-[calc((100%-1.75rem)/2)] lg:@min-[1068px]:@max-[1200px]:w-[calc((100%-3rem)/3)] lg:@min-[1428px]:@max-[1604px]:w-[calc((100%-4.25rem)/4)]';
 
 /**
@@ -95,7 +98,7 @@ export function SlideGrid({
   const size = column ? '' : `w-full ${NARROW} lg:w-96 m-1 ${FIT}`;
   if (shown || picked) {
     return (
-      <ol className="@container flex flex-wrap gap-3" aria-label={label}>
+      <ol className="group/slides @container flex flex-wrap gap-3" aria-label={label}>
         {slides.map((s, i) => {
           // After Släck nothing is shown: the slide last shown is only outlined in grey, where → goes on from.
           const here = !!shown && shown.pointer.itemId === shown.itemId && shown.pointer.partIndex === i;
@@ -119,7 +122,7 @@ export function SlideGrid({
               >
                 <SlideView slide={s} theme={theme} overlay={overlay} credits={false} />
                 {!media && <AudioMark slide={s} />}
-                {mark && <SlideMark kind={mark} className="absolute top-2 left-2 z-[3]" />}
+                {mark && <SlideMark kind={mark} className={`absolute top-2 left-2 z-[3] ${mark === 'enter' ? NOT_ENTER : ''}`} />}
                 {/* Its number, for a number and ↵ to show it while presenting (Lars, 2026-11-07); 6 px in and 10 round,
                     so its end follows the tile's 16 px corner, as the part's label does (SlideView). */}
                 {!media && (

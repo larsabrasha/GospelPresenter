@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { LiveSessionInfo } from '@gp/core';
 import { t } from '../../i18n.ts';
 import { useKioskHandOver } from '../../live/kioskHandOver.ts';
@@ -12,9 +12,9 @@ import { DesktopIcon } from '../../ui/icons.tsx';
 /**
  * The organisation's kiosks among Utgångar in Visning (spec 04 LIVE-R62; Lars, 2026-12-15): a free one offers Visa på
  * kiosken, which asks for the six digits it shows and hands this window's presentation over to it; a presenting one
- * says what it shows, an offline one says so. Rows of the outputs' list.
+ * says what it shows, an offline one says so. Rows of the outputs' list; `otherwise` with no kiosk.
  */
-export function KioskOutputRows({ link, live, sheet }: { link: LiveLink; live: LiveControl; sheet?: boolean }) {
+export function KioskOutputRows({ link, live, sheet, otherwise }: { link: LiveLink; live: LiveControl; sheet?: boolean; otherwise?: ReactNode }) {
   const { kiosks, waiting, failed, handOver, clearFailed } = useKioskHandOver(link, live);
   const [asking, setAsking] = useState<LiveSessionInfo | null>(null);
   const close = () => {
@@ -23,6 +23,7 @@ export function KioskOutputRows({ link, live, sheet }: { link: LiveLink; live: L
   };
   return (
     <>
+      {!kiosks.length && otherwise}
       {kiosks.map((k) => {
         const free = k.ownerOnline && k.presentationId === null;
         // Not a ToggleRow: there is no switch, and a button inside its label would be named by the label.

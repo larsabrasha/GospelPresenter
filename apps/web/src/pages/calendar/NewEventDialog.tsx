@@ -11,6 +11,7 @@ import { Dropdown } from '../../ui/Dropdown.tsx';
 import { CheckIcon, ChevronUpDownIcon, DesktopIcon, PlusIcon } from '../../ui/icons.tsx';
 import { RowChevron } from '../../ui/List.tsx';
 import { GROUP, ICON_GROUP, Sheet, SHEET_ROW } from '../../ui/Sheet.tsx';
+import { markCreated } from '../../ui/justCreated.ts';
 import { navigate } from '../../ui/router.ts';
 import { localClock } from '../dashboard.ts';
 import { CalendarChoices, CalendarDot, calendarOf, calendarsShown, useCalendars } from './CalendarPill.tsx';
@@ -166,7 +167,9 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
     // The template's rooms come with it; others chosen here take their place.
     if (ok && (roomIds.length || chosen.roomIds.length) && roomIds.join() !== chosen.roomIds.join()) await trySave(db.mutate('setEventRooms', { eventId: id, roomIds, at: stamp() }));
     setBusy(false);
-    if (ok) navigate({ page: 'event', id });
+    if (!ok) return;
+    markCreated(id); // the focus on its heading (EventHeader)
+    navigate({ page: 'event', id });
   };
 
   return (
