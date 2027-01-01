@@ -150,8 +150,10 @@ rendering as `/live`"), and like every output never shows an error or reconnecti
   (`SCREEN_GRACE_MS`): a TV whose Wi-Fi blinks reconnects within that and stays on, and Lars chose on
   2026-10-27 that a blink should not count as a closed page. Back within 5 minutes of dropping
   (`SCREEN_REJOIN_MS`, Lars 2026-12-14), it is bound to its session again, if that session goes on and no other took
-  the screen meanwhile (`apps/server/src/live-rejoin.ts`); its owner hears `rejoined` and switches it on. Unbound, it
-  shows its name. **When the server starts again** the bindings are in its database but who is connected is not, so
+  the screen meanwhile (`apps/server/src/live-rejoin.ts`); its owner hears `rejoined` and switches it on. A
+  window that had it chosen all along reports the same again (issue 124): until a report lists the screen, the server
+  takes one without it for sent before the window heard. An app older than 2027-01-01 does not, so there the first
+  switch-off may still come undone. Unbound, it shows its name. **When the server starts again** the bindings are in its database but who is connected is not, so
   the screens bound then are awaited (`OutputViewers`, `ownerBack`; issue 71, 2026-12-30): they count as online, and
   the 15 s start only once their session's owner has reported. Either may be back first: the TV gets its slide as it
   connects, and one the owner switched off meanwhile is missing from its report and let go. (The
@@ -271,7 +273,11 @@ lost socket for open, the window waits and the last slide stays, until the serve
 last slide change (LIVE-R42, LIVE-R43): only its owner may end it then, and a report to become that could take the
 session from a window going on with it just then. Presenting again in that window and stopping ends it at once. A
 window closed or reloaded before that ends nothing, nor does one that lost the server before it heard its newest slide
-back: the session is frozen, as any lost one. The device that owned it keeps its id (`gp.ownedSession`), and an app started again
+back: the session is frozen, as any lost one. Every tab that follows the presentation reports a session of its own, so
+a tab closed while it goes on leaves one frozen. Avsluta ends those as well, by the same rule (issue 116, 2027-01-01):
+the device keeps the ids of the sessions its windows presented (`gp.deviceSession:{id}`, a week; a key each, as two
+tabs adding to one list at once lose one), and the window that stops ends those of them that are frozen with the same
+presentation. Not as the tab closes: a reload looks the same, and a screen it had on would go black in the middle. The device that owned it keeps its id (`gp.ownedSession`), and an app started again
 there asks "Fortsätta presentationen?" (`ResumeOffer.tsx`, `resumableSession` in the core): yes reloads the window
 under that id, its slide and outputs, so the outputs are still its own and none asks "Ta över". Its pointer is newer
 than any the device's windows have, so one that stopped the presentation without the server does not stop it here. After 2 hours without its owner, or 4 hours without a report from it (LIVE-R42),

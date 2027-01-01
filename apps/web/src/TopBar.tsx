@@ -311,15 +311,16 @@ export function TopBar({ me, warnings }: { me: Me; warnings: boolean }) {
         {/* Cut short where the bar is too narrow (a phone-wide Mac window, its traffic lights at the left), never under
             Beta. */}
         {phone ? (
-          // The church's name and Beta the way to the start page, as a computer's (Lars, 2026-12-13).
-          <a href={href({ page: 'presentations' })} data-testid="home" className="flex items-center gap-3 min-w-0 no-underline">
+          // The church's name and Beta the way to the start page, as a computer's (Lars, 2026-12-13); 44 px high to a
+          // press in the bar's own height (issue 84).
+          <a href={href({ page: 'presentations' })} data-testid="home" className="h-11 flex items-center gap-3 min-w-0 no-underline">
             <span data-testid="church-name" className="min-w-0 text-[17px] font-semibold text-stone-900 dark:text-stone-100 truncate">{church}</span>
             {beta}
           </a>
         ) : (
           // The logo, the name, Beta and the church's name one way to the start page (Lars, 2026-12-13: the logo alone
           // was).
-          <a href={href({ page: 'presentations' })} data-testid="home" className="group/home flex items-center gap-3 min-w-0 no-underline">
+          <a href={href({ page: 'presentations' })} data-testid="home" className="group/home h-11 flex items-center gap-3 min-w-0 no-underline">
             <span className="flex items-center gap-2 shrink-0 text-sky-500 group-hover/home:text-sky-600">
               <LogoIcon className="size-6 shrink-0" />
               <span className="text-sm font-semibold uppercase tracking-wide whitespace-nowrap">

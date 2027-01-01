@@ -5,12 +5,15 @@ import { CONTEXT_ROW, ContextMenu } from './ContextMenu.tsx';
 import { Dropdown, MENU_ITEM_DANGER } from './Dropdown.tsx';
 import { EllipsisIcon, TrashIcon } from './icons.tsx';
 
-/** A file's "Fler val för …" menu with Radera (Images.razor), grey in a list's row. */
-export function RemoveMenu({ name, onRemove }: { name: string; onRemove: () => void }) {
+/**
+ * A file's "Fler val för …" menu with Radera (Images.razor), grey in a list's row. Its room to a press (issue 84) is 44 px
+ * in a row; over a `tile`'s picture 36, out to the corner, so a press on the picture still picks it.
+ */
+export function RemoveMenu({ name, tile, onRemove }: { name: string; tile?: boolean; onRemove: () => void }) {
   return (
     <Dropdown
       menuClassName="min-w-36"
-      button={{ className: 'size-7 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 cursor-pointer', 'aria-label': t('images.more', { name }) }}
+      button={{ className: `relative before:absolute ${tile ? 'before:-top-2 before:-right-2 before:bottom-0 before:left-0' : 'before:-inset-y-2 before:-right-4 before:left-0'} size-7 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 cursor-pointer`, 'aria-label': t('images.more', { name }) }}
       trigger={<EllipsisIcon className="size-4" />}
     >
       <AppButton variant="plain" role="menuitem" className={MENU_ITEM_DANGER} onClick={onRemove}>

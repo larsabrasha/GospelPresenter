@@ -641,6 +641,12 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   too. The arrows, ↵, Escape, Space, Page Up and Down, Delete, F5 and every shortcut with ⌘, Ctrl or ⌥ work all the
   same, and so do the letters in +'s menu, there only while it is open. ⌘K does not show the keys that are off. On or
   off, ⌘K and the desktop app's menu bar open the help of `?`, and the menu bar's Rensa blacks the screen.
+- **PLAT-R30** The small buttons have room for a press (issue 84; WCAG 2.5.8, Apple's 44 points): Markera's buttons, every
+  Fler val, Lista and Rutnät and the other views, the search fields of the start page and the libraries, Presentation on
+  the start page, Ta bort and the logo take a press 44 by 44 points round them, with a mouse and by touch, and are drawn
+  as small as before. None takes a press from a neighbour. Less where there is no room: Markera alla and Klar on a phone
+  lying down 36 high; with a mouse a running order's row's Fler val 40 high and a view between two others 40 wide;
+  Presentation in Tabell 36 high; Fler val over a picture in Lägg till 36 by 36.
 
 ## Edge cases
 

@@ -182,6 +182,7 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
           />
           <div className="flex-1" />
           <MoreMenu
+            room="before:-inset-x-1.5 before:-top-[9px] before:-bottom-[3px]"
             name={label?.text ?? `${t('song.parts')} ${i + 1}`}
             choices={[
               { label: t('common.moveUp'), icon: <ChevronUpIcon className="size-4" />, disabled: i === 0, onChoose: () => failing(db.mutate('moveSongPart', { id: p.id, toIndex: i - 1 })) },

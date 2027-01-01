@@ -1,6 +1,7 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { CalendarIcon, ChevronDownIcon, ClockIcon } from './icons.tsx';
 import { withMaxChars } from './maxChars.ts';
+import { SearchRoom } from './SearchRoom.tsx';
 
 /**
  * A small grey pill of a field, with an icon beside it: a calendar for a date,
@@ -9,13 +10,17 @@ import { withMaxChars } from './maxChars.ts';
  */
 export function SimpleInput({ icon, className, type = 'text', maxChars, onChange, ...rest }: InputHTMLAttributes<HTMLInputElement> & { icon?: ReactNode; maxChars?: number }) {
   const shown = icon ?? (type === 'date' ? <CalendarIcon className="size-4" /> : type === 'time' ? <ClockIcon className="size-4" /> : null);
+  const own = useId();
+  const id = rest.id ?? own;
   return (
     <div
-      className={`flex items-center gap-1.5 h-9 rounded-full bg-raised text-sm focus-within:ring-2 focus-within:ring-sky-500 ${shown ? 'pl-3 pr-4' : 'px-4'} ${className ?? ''}`}
+      className={`relative isolate flex items-center gap-1.5 h-9 rounded-full bg-raised text-sm focus-within:ring-2 focus-within:ring-sky-500 ${shown ? 'pl-3 pr-4' : 'px-4'} ${className ?? ''}`}
     >
       {shown && <span className="flex items-center shrink-0 pointer-events-none text-stone-400 dark:text-stone-500">{shown}</span>}
+      {type === 'search' && <SearchRoom htmlFor={id} className="-inset-y-1.5 touch:inset-y-0" />}
       <input
         {...rest}
+        id={id}
         onChange={withMaxChars(maxChars, onChange)}
         type={type}
         // flex-1: the field fills the pill, so a tap anywhere on a wide pill (the start page's search) lands in it.

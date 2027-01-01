@@ -75,7 +75,9 @@ export function TextSegmented<K extends string>({ label, options, value, onChang
 
 /**
  * A segmented control of icons, each named for screen readers and as its tooltip: the views above, the start page's. On a
- * touch screen 44 px high with its track, Apple's least for a finger, as the bar's other buttons (Lars, 2026-12-12).
+ * touch screen 44 px high with its track, Apple's least for a finger, as the bar's other buttons (Lars, 2026-12-12). A
+ * press has 44 px on a computer too, drawn as before (issue 84): over and under the track, and past it at its ends; a
+ * segment between two others keeps its 40 px of width.
  */
 export function IconSegmented<K extends string>({ label, options, value, onChange, className }: { label: string; options: { key: K; label: string; icon: ReactNode }[]; value: K; onChange: (key: K) => void; className?: string }) {
   return (
@@ -88,7 +90,7 @@ export function IconSegmented<K extends string>({ label, options, value, onChang
           aria-checked={value === o.key}
           aria-label={o.label}
           title={o.label}
-          className={`${segment(value === o.key)} h-8 w-10 touch:h-10 touch:w-12`}
+          className={`${segment(value === o.key)} h-8 w-10 touch:h-10 touch:w-12 relative before:absolute before:inset-x-0 before:-inset-y-1.5 first:before:-left-1 last:before:-right-1 touch:before:-inset-y-0.5`}
           onClick={() => onChange(o.key)}
         >
           {o.icon}

@@ -33,7 +33,7 @@ export function PickableFileRow({ nav, picked, name, icon, onToggle, onRemove, t
       )}
       {children}
       <span className={tile ? 'absolute top-2 right-2 z-10' : undefined} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <RemoveMenu name={name} onRemove={onRemove} />
+        <RemoveMenu name={name} tile={tile} onRemove={onRemove} />
       </span>
     </li>
   );
