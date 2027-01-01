@@ -19,6 +19,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Keep presenting through a reload; only Avsluta stops | `editor.spec.ts`: "a reload while presenting" |
 | Avsluta confirmed and the page left at once, by the way back, a reload or the phone locked: it is ended all the same | `end-presentation.spec.ts`: "going back while Avsluta still fades", `end-presentation.spec.ts`: "a reload while Avsluta still fades", `end-presentation.spec.ts`: "the page put in the background" |
 | Present from a phone: the picture, Släck, each item a row opened by a tap, and a song added after what is shown | `phone.spec.ts`: "on a phone the presentation is one column before and while presenting" |
+| Change the running order while presenting from a phone, or from another device meanwhile: the list goes on following what is shown | `phone-follow.spec.ts`: "on a phone the list follows the slide shown after an added song was removed", `phone-follow.spec.ts`: "on a phone what the user scrolled to stays in place" |
 | Present by someone who sees poorly, the browser zoomed to 400 %: the picture, Släck and the outputs are reached, and no button lies over the running order | `low-window.spec.ts`: "zoomed to 400 % the live picture", `low-window.spec.ts`: "zoomed to 400 % no round button" |
 | Change the running order while live | `editor.spec.ts`: "presenting keeps the running order" |
 | Change the running order while live on a computer: drag a row, its menu, Lägg till efter, Delete | `live-order.spec.ts`: "presenting on a computer" |
@@ -63,6 +64,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Print a körschema for those who lead or a programblad with the songs' texts for the congregation, or the coming events with who takes part, or save any as a PDF (docs/printing.md) | `print.spec.ts`: "Skriv ut in the info sheet prints a körschema", `print.spec.ts`: "Skriv ut on the event’s page prints its körschema", `print.spec.ts`: "A programblad prints the songs’ texts", `print.spec.ts`: "A programblad leaves out a picture", `print.spec.ts`: "A programblad prints a Bible reading’s verse numbers raised", `print.spec.ts`: "Skriv ut in the start page’s ⋯" |
 | Import songs from ProPresenter | `song-import.spec.ts`: "chosen .pro files become songs", `song-import.spec.ts`: "a name the library has" |
 | Write and edit a song; it saves as you type | `milestone2.spec.ts`: "the song saves 500 ms after typing" |
+| Have the songs in more languages: an Admin chooses them under Organisationen, the song is translated part by part on its page, and a visitor reads it in Följ med; a language removed and added again has its translations still | `translation-languages.spec.ts`: "a language chosen in the settings", `translations.spec.ts`: "a song is translated part by part" |
 | Arrangements | `milestone2.spec.ts`: "arrangements" |
 | A song's history, and a version restored | `song-history.spec.ts`: "a changed part is kept" |
 | Two people edit the same part | `song-clash.spec.ts`: "a part changed elsewhere" |

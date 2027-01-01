@@ -89,7 +89,7 @@ made from. The languages are the core's list (`LANGUAGES`, `packages/core/src/tr
 organisation uses, and which one its songs are written in, are two settings. Mutators `setPartTranslation`,
 `confirmPartTranslation`, `pasteTranslation`, `setSongLanguage`, `addTranslationLanguage` and
 `removeTranslationLanguage` (`packages/core/src/mutators/translations.ts`). Rules: SONG-R59 to R70. They are written on
-the song's page (`/admin/songs/{id}/translations/{lang}`); no page chooses the languages yet.
+the song's page (`/admin/songs/{id}/translations/{lang}`), in the languages chosen under Organisationens inställningar.
 
 Lifecycle of a song: created (manual / import / sync push) → edited (each edit may add a history
 version) → trashed (`DeletedAt` set) → restored, or purged permanently (manually, "empty trash", or
@@ -506,6 +506,16 @@ Translations (2.0, issue 68, Lars 2026-12-31)
   dialog opened stops it: nothing is written, the writer is told which, and the text stays in the box, divided between
   the parts that are left. Removed on another device, and not known here yet: the other parts are saved, and the one
   paragraph is refused on its own (SONG-R67).
+- **SONG-R71** The group **Översättningar** under Organisationens inställningar (`/admin/settings`), for those with
+  ManageOrganizationSettings only; the server refuses a change by anyone else. **Sångernas språk** is a choice of every
+  language there is. Under it stand the languages translated to, each by its name in the page's language and its own, in
+  the order they were added. **Lägg till språk** opens a sheet with the others by name, those there already ticked and
+  not to be pressed, the songs' own left out, and a search over their Swedish, English and own names; a press adds one
+  and closes it. Past 10 the page says that one must be removed first. **Ta bort språk** in a row's … asks first, and
+  says that the translations are kept (SONG-R64). The line under the group says that the organisation answers for the
+  right to translate and show the texts. It starts with none, and then neither a song's page nor Följ med is any
+  different. A language made the songs' own while it is in the list is not shown there, and is back when the songs'
+  own is another.
 
 ## Edge cases
 

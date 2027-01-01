@@ -6,7 +6,7 @@ import { t } from '../../../i18n.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
 import { FLOATING_EDGE, LIFTED } from '../../../ui/glass.ts';
 import { ChevronDownIcon, ChevronRightIcon, ChevronsApartIcon, ChevronsTogetherIcon, CommentIcon, ItemBadge, SquaresOverlapIcon } from '../../../ui/icons.tsx';
-import { scrollerOf } from '../followShown.ts';
+import { pictureSeen, scrollerOf } from '../followShown.ts';
 import { NOTE_CHIP, OVERLAY_CHIP } from '../OverlayChip.tsx';
 
 /**
@@ -14,12 +14,13 @@ import { NOTE_CHIP, OVERLAY_CHIP } from '../OverlayChip.tsx';
  * closes and moves under a finger (Lars, 2026-12-15: one at a time moved things unexpectedly, the slides being tall);
  * and the one shown while presenting, which closes again when the shown part moves on unless the user opened it. The
  * shown one closes by its chevron too, and opens again when the next item is shown. An item just added opens, as the
- * list goes to it. Fäll ihop alla closes every one, the shown one too; Fäll ut alla opens every one. On a computer
- * (`overview` false) every item shows its parts.
+ * list goes to it, but only a tap makes the list stay at an item (issue 138). Fäll ihop alla closes every one, the
+ * shown one too; Fäll ut alla opens every one. On a computer (`overview` false) every item shows its parts.
  */
-export function useItemOverview({ overview, shownId, toItem }: { overview: boolean; shownId: string | null; toItem: { id: string } | null }) {
+export function useItemOverview({ overview, items, shownId, toItem }: { overview: boolean; items: readonly { id: string }[]; shownId: string | null; toItem: { id: string } | null }) {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  // The item the user opened last, which the list keeps in place and does not follow away from (`hold`).
+  // The item the user opened last, which the list keeps in place and does not follow away from (`hold`), until the list
+  // goes to something added or the item is removed.
   const [last, setLast] = useState<string | null>(null);
   const [closedShown, setClosedShown] = useState<string | null>(null);
   const [lastTo, setLastTo] = useState(toItem);
@@ -27,11 +28,11 @@ export function useItemOverview({ overview, shownId, toItem }: { overview: boole
     setLastTo(toItem);
     if (toItem) {
       setOpened((o) => new Set(o).add(toItem.id));
-      setLast(toItem.id);
+      setLast(null);
     }
   }
   const isOpen = (itemId: string) => !overview || opened.has(itemId) || (itemId === shownId && itemId !== closedShown);
-  const anchor = overview && last !== null && opened.has(last) ? last : null;
+  const anchor = overview && last !== null && opened.has(last) && items.some((i) => i.id === last) ? last : null;
   return {
     isOpen,
     /** Opens an item, or closes it, the shown one too. */
@@ -81,23 +82,42 @@ export function FoldAllButton({ anyOpen, onFold }: { anyOpen: boolean; onFold: (
 /**
  * Keeps the item the user opened where it is on the screen while items above it open and close as the shown one moves
  * on (Safari has no scroll anchoring of its own): after each render, the list scrolls by as much as the item moved.
+ * Without one (`anchorId` null) it does so only when the running order changed (`order`, its ids; issue 138: another
+ * device adds, moves or removes an item): the slide shown stays where it is if it was in view, else what was in view
+ * does, by the item there that moved least, so one that was itself moved away is not gone after. Not while the whole
+ * page scrolls with the live picture in view, as Släck then stays in place. `order` is null on a computer: nothing.
  */
-export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: string | null, whole: boolean) {
-  const last = useRef<{ id: string; top: number } | null>(null);
+export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: string | null, order: string | null, whole: boolean) {
+  const last = useRef<{ anchorId: string | null; order: string; shown: string | undefined; tops: Map<string, number> } | null>(null);
   useLayoutEffect(() => {
     const el = scrollerOf(box.current, whole);
-    const section = el && anchorId ? el.querySelector<HTMLElement>(`[data-item="${anchorId}"]`) : null;
+    if (!el || order === null) return;
+    const sections = [...el.querySelectorAll<HTMLElement>('[data-item]')];
     const before = last.current;
-    if (el && section && before?.id === anchorId) {
-      const moved = section.getBoundingClientRect().top - before.top;
-      if (Math.abs(moved) > 0.5) el.scrollBy({ top: moved, behavior: 'instant' });
-    }
+    /** How far the items `ids` names have moved, the least moved first. */
+    const movedOf = (ids: (string | null | undefined)[]) =>
+      sections
+        .filter((s) => ids.includes(s.dataset.item) && before?.tops.has(s.dataset.item!))
+        .map((s) => s.getBoundingClientRect().top - before!.tops.get(s.dataset.item!)!)
+        .toSorted((a, b) => Math.abs(a) - Math.abs(b));
+    let moved: number | undefined;
+    if (anchorId) moved = before?.anchorId === anchorId ? movedOf([anchorId])[0] : undefined;
+    else if (before && before.order !== order && !(whole && pictureSeen(el))) moved = movedOf([before.shown])[0] ?? movedOf([...before.tops.keys()])[0];
+    if (moved && Math.abs(moved) > 0.5) el.scrollBy({ top: moved, behavior: 'instant' });
     const record = () => {
-      last.current = section && anchorId ? { id: anchorId, top: section.getBoundingClientRect().top } : null;
+      const view = el.getBoundingClientRect();
+      const inView = (x: Element) => x.getBoundingClientRect().bottom > view.top && x.getBoundingClientRect().top < view.bottom;
+      const slide = el.querySelector('[data-current="true"]');
+      last.current = {
+        anchorId,
+        order,
+        shown: slide && inView(slide) ? slide.closest<HTMLElement>('[data-item]')?.dataset.item : undefined,
+        tops: new Map(sections.filter((s) => s.dataset.item === anchorId || inView(s)).map((s) => [s.dataset.item!, s.getBoundingClientRect().top])),
+      };
     };
     record();
-    el?.addEventListener('scroll', record, { passive: true });
-    return () => el?.removeEventListener('scroll', record);
+    el.addEventListener('scroll', record, { passive: true });
+    return () => el.removeEventListener('scroll', record);
   });
 }
 

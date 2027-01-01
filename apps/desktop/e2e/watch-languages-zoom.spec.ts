@@ -3,7 +3,7 @@
 // and everything in the foot can be reached. The rest of the page is watch-languages.spec.ts. Every text is made up.
 import { chromium, expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
-import { area, LONG, PHONE, song, visitor } from './watch-visitor.ts';
+import { area, LONG, PHONE, SHORT, song, visitor } from './watch-visitor.ts';
 
 let host: Desktop;
 let browser: Browser;
@@ -27,11 +27,12 @@ const language = (page: Page) => page.getByTestId('watch-language');
 const original = (page: Page) => page.getByTestId('watch-original');
 const why = (page: Page) => page.getByTestId('watch-original-why');
 
-/** Whether `of` is whole on the page, and as wide as what is in it. */
+/** Whether `of` is whole on the page, pressed at its top and its bottom (not scrolled out of the foot), and as wide as what is in it. */
 const whole = (of: Locator) =>
   of.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth;
+    const pressed = [r.top + 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint((r.left + r.right) / 2, y)));
+    return pressed && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth;
   });
 /** How much of the song's place is seen, in px. */
 const room = (page: Page) => area(page).evaluate((el) => Math.min(innerHeight, el.getBoundingClientRect().bottom) - Math.max(0, el.getBoundingClientRect().top));
@@ -59,6 +60,42 @@ for (const [name, size, zoom] of pages) {
     await expect(why(page)).toBeVisible();
 
     expect([first, closed, await whole(why(page))]).toEqual([{ song: true, list: true }, { song: true, language: true, original: true }, true]);
+  });
+}
+
+const lowest: [name: string, size: { width: number; height: number }][] = [
+  ['568 × 320', { width: 284, height: 160 }],
+  ['667 × 331', { width: 333, height: 165 }],
+  ['320 × 454', { width: 160, height: 227 }],
+];
+for (const [name, size] of lowest) {
+  test(`where the whole foot has no room the globe is whole beside the song, and the rest is scrolled to, ${name} at 200 %`, async () => {
+    // Arrange
+    const { page, send } = await visit(size);
+    const now = async () => ({ song: (await room(page)) >= 72, language: await whole(language(page)) });
+    send(song(LONG, { credits: CREDITS }));
+
+    // Act: the list closed by a choice, closed from the start the next time, and at the slide after the explanation.
+    await list(page).getByRole('radio', { name: 'Українська' }).click();
+    await expect(language(page)).toBeFocused();
+    const chosen = await now();
+    await page.reload();
+    await expect(language(page)).toBeVisible();
+    send(song(LONG, { credits: CREDITS }));
+    await expect(original(page)).toBeVisible();
+    const again = await now();
+    await original(page).click();
+    await expect(why(page)).toBeVisible();
+    const explained = { song: (await room(page)) >= 72, original: await whole(original(page)), why: await whole(why(page)) };
+    send(song(SHORT, { credits: CREDITS }));
+    await expect(why(page)).toHaveCount(0);
+    const next = await now();
+    await language(page).click();
+    await expect(list(page)).toBeVisible();
+
+    // Assert
+    const both = { song: true, language: true };
+    expect([chosen, again, explained, next, await whole(list(page))]).toEqual([both, both, { song: true, original: true, why: true }, both, true]);
   });
 }
 

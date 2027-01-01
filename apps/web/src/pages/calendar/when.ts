@@ -34,6 +34,27 @@ export function whenToWrite(patch: Partial<When>, { from, made, stored }: { from
   return out;
 }
 
+/** A change written while its field was still typed in: the event as it was `before`, and as the last such write `made` it. */
+export interface HalfTyped {
+  before: When;
+  made: When;
+}
+
+/**
+ * What to write to take a half-typed change back: what it changed, as it was before, but not what someone else has
+ * changed since (`whenToWrite` tells the same way). An end that stays is named, or the core would move it with the
+ * start. Nothing where the event would then end before it starts.
+ */
+export function whenBack({ before, made }: HalfTyped, stored: When): Partial<When> {
+  const out: Partial<When> = {};
+  for (const k of ['date', 'endDate', 'time', 'endTime'] as const) {
+    if (before[k] !== made[k] && (stored[k] === made[k] || stored[k] === before[k])) out[k] = before[k];
+  }
+  if (out.time !== undefined && out.endTime === undefined) out.endTime = stored.endTime;
+  if (out.date !== undefined && out.endDate === undefined) out.endDate = stored.endDate;
+  return madeWrong(before, { ...stored, ...out }) ? {} : out;
+}
+
 /** The days from an event's first to its last. */
 const days = (w: When) => (w.date && w.endDate ? Date.parse(w.endDate) - Date.parse(w.date) : 0);
 

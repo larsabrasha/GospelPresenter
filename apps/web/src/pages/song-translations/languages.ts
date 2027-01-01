@@ -12,5 +12,14 @@ export function languageInText(code: string): string {
   return language() === 'sv' ? name.toLocaleLowerCase(locale()) : name;
 }
 
+/** Every language there is, by its name in the page's language. */
+export const languagesByName = () => LANGUAGES.toSorted((a, b) => a[language()].localeCompare(b[language()], locale()));
+
+/** Those of them `query` finds, by their name in Swedish, English or the language itself; all for none. */
+export function findLanguages(query: string) {
+  const sought = query.trim().toLowerCase();
+  return languagesByName().filter((l) => [l.sv, l.en, l.own].some((name) => name.toLowerCase().includes(sought)));
+}
+
 /** `names` as a sentence lists them: "Chorus, Verse 2 och Bridge". */
 export const listed = (names: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(names);

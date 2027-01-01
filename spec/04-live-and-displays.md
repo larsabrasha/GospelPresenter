@@ -625,7 +625,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   but is closed from the start where the browser's language so found is the original (Lars, 2027-01-01). Closed, a globe with the
   language's name opens it, whatever is shown: on the waiting screen and while it is black, and under a picture or a video's
   still, which then gives the foot its place (Lars, 2027-01-01: one can always change it later). The chosen language is in
-  sight in the list. Zoomed in or with larger text the song is always seen: the list takes what room is left and scrolls. The
+  sight in the list. Zoomed in or with larger text the song is always seen: the list takes what room is left and scrolls. On a page
+  lower than 300 px, a phone's zoomed in, the closed foot scrolls by itself too, from its top at each slide: the globe is first
+  in it, whole and seen beside the song, and "Visar originalet" last (Lars, 2027-01-01: the globe can always be reached). The
   page's own words are Swedish for Swedish, English for every other language, until someone who knows them has read them in those; where the browser's
   language is not offered, as on a page without languages. Arabic, Persian, Hebrew, Urdu and Sorani turn the page, and
   each text says its language and runs its own way: a translation its language's, whatever it begins with.
@@ -874,6 +876,11 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   always scrolled to, as the picture does not show it. A window zoomed in past the limit while
   presenting shows the live picture and Släck, as a start does; zoomed out past it, the list shows the slide shown.
   A phone lying down, 560 px wide or more, has its two columns.
+- **LIVE-R83** A phone's running order goes on following the slide shown as items come and go (issue 138). Something added
+  on the phone opens and the list goes to it; what the outputs show does not change, and the next slide shown is followed.
+  Only an item the user opened with a tap makes the list stay, until they add something or the item is removed.
+  Klar in Markera goes to the slide shown, or to what was added in Markera. When another device adds, moves or removes an
+  item, the slide shown stays where it is on the phone's screen if it was in view, else what the user had scrolled to does.
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
@@ -1137,6 +1144,10 @@ P's event in that room at 11:00 to 12:00 today.
 - **LIVE-A78** Given the same window, scrolled down until the live picture is out of view, When I show the next slide with
   the keys, Then that slide is in view; When the window becomes 390 × 844, Then it is in view
   still; When it is zoomed in again, Then the live picture and Släck are in view.
+- **LIVE-A79** Given P live on a phone, When I add a song, Then its row is in view and the outputs show the same slide; When I
+  remove the song and show the next slide with the keys, Then that slide is in view.
+- **LIVE-A80** Given P live on a phone, its list scrolled away from the slide shown, When another device adds, moves and
+  removes an item above, Then what I look at stays where it is on the screen.
 
 ## Implementation artefacts
 
