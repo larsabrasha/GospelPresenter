@@ -29,7 +29,7 @@ export interface SyncClientOptions {
    * Runs before each push with the pending queue, to send what a mutation
    * needs on the server first (a Bible text: `BibleTextUploads`). Returns how
    * many mutations, from the front, may go now; undefined is all of them.
-   * The rest wait for the next push.
+   * The rest wait for the next push, which comes by itself after a while (SYNC-R48).
    */
   beforePush?: (pending: PendingMutation[], client: SyncClient) => Promise<number | undefined>;
   /** After the sync on a connection and on each poll: fetch what a failed download left out (Bible texts, media). */
@@ -228,7 +228,7 @@ export class SyncClient {
     return this.send({ type: 'sync' }, { asked: true, wait: 'run' });
   }
 
-  /** A sync, coalesced with the one running: resolves when the device is idle again; never rejects (offline: the next poke or poll tries again). */
+  /** A sync, coalesced with the one running: resolves when the device is idle again; never rejects (a failed one is tried again by itself: SYNC-R48). */
   requestSync(): Promise<void> {
     return this.send({ type: 'sync' }, { asked: true, wait: 'idle' });
   }
@@ -384,7 +384,7 @@ export class SyncClient {
           // reads under the lock): one a transaction rolls back gives its id to the next.
           const pending = this.opts.beforePush ? await this.pending() : [];
           const limit = pending.length ? ((await this.opts.beforePush!(pending, this)) ?? pending.length) : 0;
-          await this.send({ type: 'pushLimit', limit });
+          await this.send({ type: 'pushLimit', limit, held: limit < pending.length });
         })().catch((err: unknown) => this.failed(run, err));
         return;
       case 'post':

@@ -2,7 +2,7 @@
 // the requests it hands the shell. Its rules alone are its Rust tests; push and pull against a server, the sync tests
 // of apps/server and crates/gp-core/parity/sync/check.mjs.
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PUSH_BATCH, SCHEMA_VERSION, type MutatorCtx } from '@gp/core';
 import { Core, type Rows } from '../../src/core.ts';
 
@@ -12,6 +12,8 @@ interface Effect {
   type: string;
   path?: string;
   body?: string;
+  name?: string;
+  ms?: number;
 }
 interface Step {
   state: unknown;
@@ -182,5 +184,186 @@ describe('syncStepView', () => {
     const closed = await d.step(opened.state, { type: 'socketClosed' });
 
     expect(closed.state).toMatchObject({ connected: false, unreachable: false });
+  });
+});
+
+// SYNC-R48, issue 135: with its socket open nothing else would wake the device before the poll.
+describe('a failed sync tried again', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  const offline = { type: 'failed', error: 'offline' };
+  const answered = (status: number, error = 'x') => ({ type: 'answer', status, body: { error } });
+  const lastPage = { type: 'answer', status: 200, body: { cookie: 'c1', lastMutationId: 0, more: false } };
+  const retryTimer = { type: 'timer', name: 'retry' };
+  /** How long the step says to wait before the next try; undefined when none is to come. */
+  const wait = (s: Step) => s.effects.find((e) => e.type === 'timer' && e.name === 'retry')?.ms;
+
+  /** A device whose socket is open and whose first sync went well, and `after`, which gives it events in turn and answers with the last step. */
+  async function online() {
+    const d = await device();
+    const after = async (state: unknown, ...events: object[]) => {
+      let s: Step = { state, effects: [] };
+      for (const e of events) s = await d.step(s.state, e);
+      return s;
+    };
+    const { state } = await after(d.state, { type: 'start' }, { type: 'socketOpened' }, lastPage, { type: 'rebased' });
+    return { ...d, state, after };
+  }
+
+  it.each([
+    ['the network was away', offline],
+    ['the server failed', answered(500)],
+    ['the server asked for a pause', answered(429)],
+  ])('comes within ten seconds when %s', async (_, failure) => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, failure);
+
+    expect(wait(s)).toBeGreaterThanOrEqual(5_000);
+    expect(wait(s)).toBeLessThan(10_000);
+  });
+
+  it('pushes the queue again when its time comes', async () => {
+    const d = await online();
+    queued(d.db, 1);
+
+    const s = await d.after(d.state, { type: 'sync' }, offline, retryTimer);
+
+    expect(posted(s)?.path).toBe('/api/sync/push');
+  });
+
+  it('waits twice as long each time, and leaves it to the poll after six tries', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    const waits: (number | undefined)[] = [];
+
+    let s = await d.after(d.state, { type: 'sync' }, offline);
+    for (waits.push(wait(s)); wait(s) !== undefined; waits.push(wait(s))) s = await d.after(s.state, retryTimer, offline);
+
+    expect(waits).toEqual([5_000, 10_000, 20_000, 40_000, 80_000, 160_000, undefined]);
+  });
+
+  it('waits up to half as much more by chance, so devices that failed together do not ask together', async () => {
+    const d = await online();
+    const failing = await d.after(d.state, { type: 'sync' });
+    const random = vi.spyOn(Math, 'random');
+
+    const waits = [];
+    for (const chance of [0, 0.5, 0.9]) {
+      random.mockReturnValue(chance);
+      waits.push(wait(await d.after(failing.state, offline)));
+    }
+
+    expect(waits).toEqual([5_000, 6_250, 7_250]);
+  });
+
+  const poll = { type: 'timer', name: 'poll' };
+
+  it.each([
+    ['a change or "Synka nu" asked for a sync', [{ type: 'sync' }]],
+    ['the server signalled a change', [{ type: 'poke' }]],
+    ['the socket was opened anew', [{ type: 'socketClosed' }, { type: 'timer', name: 'reconnect' }, { type: 'socketOpened' }]],
+    ['a sync went well', [poll, lastPage, { type: 'rebased' }, poll]],
+  ])('starts over from the shortest wait once %s', async (_, events) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    const long = await d.after(d.state, { type: 'sync' }, offline, retryTimer, offline, retryTimer, offline);
+
+    const s = await d.after(long.state, ...events, offline);
+
+    expect([wait(long), wait(s)]).toEqual([20_000, 5_000]);
+  });
+
+  it('comes again after a poll that failed, once a fault that used up every try is over', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    const tries = Array.from({ length: 6 }, () => [retryTimer, offline]).flat();
+    const usedUp = await d.after(d.state, { type: 'sync' }, offline, ...tries);
+
+    const s = await d.after(usedUp.state, poll, lastPage, { type: 'rebased' }, poll, offline);
+
+    expect([wait(usedUp), wait(s)]).toEqual([undefined, 5_000]);
+  });
+
+  it('goes on from the same wait after a poll that failed too', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    const long = await d.after(d.state, { type: 'sync' }, offline, retryTimer, offline, retryTimer, offline);
+
+    const s = await d.after(long.state, poll, offline);
+
+    expect(wait(s)).toBe(20_000);
+  });
+
+  it.each([
+    [400, 'mutation-gap'],
+    [403, 'client-belongs-to-another-user'],
+    [413, 'too-large'],
+  ])('does not come after a refusal (%i %s)', async (status, error) => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, answered(status, error));
+
+    expect([s.state, wait(s)]).toMatchObject([{ busy: false, failedRuns: 1 }, undefined]);
+  });
+
+  it('does not come once the server has stopped the device', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, answered(401, 'unauthenticated'));
+
+    expect(wait(s)).toBeUndefined();
+  });
+
+  it('does not come after a rebase that failed, which is no matter of the network', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, lastPage, { type: 'failed', error: 'constraint' });
+
+    expect(wait(s)).toBeUndefined();
+  });
+
+  it('leaves it to the reconnect when the socket is closed too', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, { type: 'socketClosed' }, offline);
+
+    expect(wait(s)).toBeUndefined();
+  });
+
+  it('starts no second sync when its time comes during another', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, offline, { type: 'sync' }, retryTimer);
+
+    expect([s.state, s.effects]).toMatchObject([{ busy: true, again: null }, []]);
+  });
+
+  it('asks for nothing when its time comes after a sync that went well', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, offline, { type: 'poke' }, lastPage, { type: 'rebased' }, retryTimer);
+
+    expect([s.state, s.effects]).toMatchObject([{ busy: false }, []]);
+  });
+
+  it('comes for changes whose files could not be sent, though the sync went well', async () => {
+    const d = await online();
+    queued(d.db, 1);
+
+    const s = await d.after({ ...(d.state as object), hooks: true }, { type: 'sync' }, { type: 'pushLimit', limit: 0, held: true }, lastPage, { type: 'rebased' });
+
+    expect(wait(s)).toBeLessThan(10_000);
+  });
+
+  it('waits longer each time also for such changes, though each sync went well', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    queued(d.db, 1);
+    const heldBack = [{ type: 'pushLimit', limit: 0, held: true }, lastPage, { type: 'rebased' }];
+
+    const s = await d.after({ ...(d.state as object), hooks: true }, { type: 'sync' }, ...heldBack, retryTimer, ...heldBack);
+
+    expect(wait(s)).toBe(10_000);
   });
 });

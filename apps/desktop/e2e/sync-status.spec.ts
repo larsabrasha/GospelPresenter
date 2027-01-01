@@ -39,6 +39,24 @@ test('the cloud shows in the bar only while changes wait past a moment, and the 
   await expect(cloud).toHaveCount(0);
 });
 
+test('a change whose push fails for a moment is sent by itself within ten seconds, with the connection open all along', async () => {
+  host = await launch();
+  await setUpHost(host);
+  const page = host.page;
+  const status = page.getByTestId('status');
+  await expect(status).toHaveText(/^Synkad$/, { timeout: 5_000 });
+  // The next push is lost on the way; the poke socket is another connection, and stays.
+  let pushes = 0;
+  await page.route('**/api/sync/push', (route) => (pushes++ === 0 ? route.abort() : route.continue()));
+
+  await newPresentation(page);
+  await page.getByRole('dialog', { name: 'Skapa presentation' }).getByLabel('Namn').press('Enter');
+
+  await expect(status).toContainText(/ändringa?r? väntar/);
+  await expect(status).toHaveText(/^Synkad$/, { timeout: 10_000 });
+  expect(pushes).toBe(2);
+});
+
 test('a change the server refuses is told in a toast, and the bar shows no warning for it', async () => {
   host = await launch();
   await setUpHost(host);
