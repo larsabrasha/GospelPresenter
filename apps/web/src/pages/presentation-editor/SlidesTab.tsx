@@ -9,6 +9,7 @@ import { newId } from '../../ids.ts';
 import { useDeckImport } from '../../media/deckImport.ts';
 import { DECK_ACCEPT } from '../../media/slides.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
+import { FileButton } from '../../ui/FileButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { DropZone } from '../../ui/DropZone.tsx';
 import { ArrowDownTrayIcon, PlusIcon, PresentationChartOutlineIcon } from '../../ui/icons.tsx';
@@ -128,20 +129,10 @@ export function SlidesTab({ presentationId, afterItemId, onAdded, onClose, activ
             <PlusIcon className="size-4" />
             <span className="max-sm:sr-only">{t('common.create')}</span>
           </AppButton>
-          <AppButton asLabel variant="secondary" disabled={importing} className="inline-flex items-center gap-1.5">
+          <FileButton variant="secondary" busy={importing} className="inline-flex items-center gap-1.5" accept={DECK_ACCEPT} testId="slides-file" onFiles={(files) => void importFile(files[0])}>
             <ArrowDownTrayIcon className="size-4 shrink-0" />
             <span className="max-sm:sr-only">{t('slides.import')}</span>
-            <input
-              type="file"
-              accept={DECK_ACCEPT}
-              hidden
-              data-testid="slides-file"
-              onChange={(e) => {
-                void importFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </AppButton>
+          </FileButton>
           <DeselectAll count={picked.length} onClear={() => setPicked([])} />
         </div>
         {importing && (

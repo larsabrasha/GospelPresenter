@@ -2,8 +2,9 @@ import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react
 import { t } from '../i18n.ts';
 import { Dialog } from './Dialog.tsx';
 import { CAPTION, GROUP_ROW } from './Group.tsx';
-import { SECTIONS } from './appKeys.ts';
+import { SECTIONS, useAppCommand } from './appKeys.ts';
 import { isMac, isTextEntry } from './shortcuts.ts';
+import { letterKeyOff } from './letterKeys.ts';
 
 // The keyboard help (KeyboardShortcuts.razor, ShortcutHelpDialog.razor): `?` opens a dialog that lists the
 // keys of what is on screen, one group per page or dialog, the topmost first, then "Överallt". A group
@@ -126,7 +127,7 @@ export function Keys({ spec, onBlue = false }: { spec: string; onBlue?: boolean 
   );
 }
 
-/** The `?` key and the dialog it opens; mounted once, in the signed-in app. */
+/** The `?` key and the dialog it opens, as ⌘K and the desktop app's menu bar do too; mounted once, in the signed-in app. */
 export function ShortcutHelp() {
   const [open, setOpen] = useState(false);
   const registered = useSyncExternalStore(
@@ -144,7 +145,7 @@ export function ShortcutHelp() {
       setOpen(false);
       return;
     }
-    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat || isTextEntry(e.target)) return;
+    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat || isTextEntry(e.target) || letterKeyOff(e)) return;
     e.preventDefault();
     e.stopPropagation();
     setOpen((o) => !o);
@@ -154,6 +155,7 @@ export function ShortcutHelp() {
     addEventListener('keydown', onKey, true);
     return () => removeEventListener('keydown', onKey, true);
   }, []);
+  useAppCommand('help', () => setOpen(true));
   if (!open) return null;
   return (
     <Dialog title={t('shortcuts.title')} onClose={() => setOpen(false)} maxWidthClass="max-w-3xl" showClose>

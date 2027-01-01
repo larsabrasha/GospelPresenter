@@ -1,6 +1,6 @@
 import { t } from '../i18n.ts';
-import { AppButton } from './AppButton.tsx';
 import { useRoundAdd } from './AddButton.tsx';
+import { FileButton } from './FileButton.tsx';
 import { ArrowDownTrayIcon, PlusIcon } from './icons.tsx';
 
 /**
@@ -14,28 +14,21 @@ export function ImportFilesButton(props: { accept: string; busy: boolean; testId
 
 function Picker({ accept, busy, testId, secondary, round, short, label, className, onFiles }: { accept: string; busy: boolean; testId: string; secondary?: boolean; round?: boolean; short?: boolean; label?: string; className?: string; onFiles: (files: File[]) => void }) {
   return (
-    <AppButton
+    <FileButton
       variant={round ? 'plain' : secondary ? 'secondary' : undefined}
-      asLabel
-      disabled={busy}
+      accept={accept}
+      multiple
+      busy={busy}
+      testId={testId}
+      onFiles={onFiles}
+      // The library's own, the + or an empty one's button, is what `n` presses (ui/appKeys.ts); not one beside a search.
+      data-new={secondary ? undefined : ''}
       aria-label={round ? t('images.import') : undefined}
       title={round ? t('images.import') : undefined}
       className={className ?? 'inline-flex items-center gap-1.5'}
     >
       {round ? <PlusIcon className="size-5" strokeWidth={2.25} /> : <ArrowDownTrayIcon className="size-4 shrink-0" />}
       {!round && <span className={short ? 'max-sm:sr-only' : undefined}>{label ?? t('images.import')}</span>}
-      <input
-        type="file"
-        accept={accept}
-        multiple
-        hidden
-        disabled={busy}
-        data-testid={testId}
-        onChange={(e) => {
-          onFiles([...(e.target.files ?? [])]);
-          e.target.value = '';
-        }}
-      />
-    </AppButton>
+    </FileButton>
   );
 }

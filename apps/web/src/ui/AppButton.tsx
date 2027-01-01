@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, LabelHTMLAttributes, Ref } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, Ref } from 'react';
 import { SpinnerIcon } from './icons.tsx';
 import { RED_TINT, SKY_TINT } from './glass.ts';
 
@@ -41,27 +41,22 @@ interface Common {
   filled?: boolean;
 }
 
-type AsButton = Common & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined; asLabel?: false; loading?: boolean; ref?: Ref<HTMLButtonElement> };
-type AsLink = Common & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; asLabel?: false };
-/** A label that looks like a button, e.g. around a hidden file input. */
-type AsLabel = Common & LabelHTMLAttributes<HTMLLabelElement> & { href?: undefined; asLabel: true; disabled?: boolean };
+type AsButton = Common & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined; loading?: boolean; ref?: Ref<HTMLButtonElement> };
+type AsLink = Common & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
 
 /**
  * The app's button, and the only place a <button> is made (ADR 0007,
  * decision 11; the lint rule refuses one anywhere else): a link with `href`,
- * a label with `asLabel`, otherwise a button (type "button" unless given).
+ * otherwise a button (type "button" unless given). One that picks files is
+ * FileButton.
  * `loading` disables it and shows a spinner.
  */
-export function AppButton(props: AsButton | AsLink | AsLabel) {
+export function AppButton(props: AsButton | AsLink) {
   if (props.href !== undefined) {
     const { variant, filled, className, ...rest } = props;
     return <a {...rest} className={join(buttonClasses(variant, filled), 'no-underline', className)} />;
   }
-  if (props.asLabel) {
-    const { variant, filled, className, asLabel: _, disabled, ...rest } = props;
-    return <label {...rest} className={join(buttonClasses(variant, filled), disabled && 'opacity-50 cursor-default! pointer-events-none', className)} />;
-  }
-  const { variant, filled, className, loading, disabled, children, type = 'button', asLabel: _, ...rest } = props;
+  const { variant, filled, className, loading, disabled, children, type = 'button', ...rest } = props;
   return (
     <button {...rest} type={type} disabled={disabled || loading} className={join(buttonClasses(variant, filled), loading && 'inline-flex items-center gap-2', className)}>
       {loading && <SpinnerIcon className="size-4" />}

@@ -113,11 +113,12 @@ export function DayColumn({ date, day, look, start, end, row, now, onSlot }: { d
 
 /**
  * The events of a day that have no time, as small links over its hours; with `onSlot` (a computer's Vecka) the room
- * around them a button that books an event without a time that day, as Apple's Calendar's all-day row (Lars, 2026-12-10).
+ * around them a button that books an event without a time that day, as Apple's Calendar's all-day row (Lars, 2026-12-10),
+ * 24 px of it free under the events, to be hit (issue 82; WCAG 2.5.8: 2 px were left beside one).
  */
 export function AllDay({ date, day, look, onSlot }: { date: string; day: Day; look: Look; onSlot?: (date: string) => void }) {
   return (
-    <div className="relative flex flex-col gap-0.5 p-0.5 min-w-0 min-h-6">
+    <div className={`relative flex flex-col gap-0.5 p-0.5 min-w-0 min-h-6 ${onSlot && day.allDay.length ? 'pb-6' : ''}`}>
       {onSlot && (
         <AppButton
           variant="plain"

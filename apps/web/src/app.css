@@ -276,24 +276,11 @@ input.native-picker-hidden::-webkit-calendar-picker-indicator {
   margin: 0;
 }
 
-/* The sign-in page's slowly moving blue blobs (Login.razor, tailwind-input.css). */
-@keyframes blob-1 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(30px, -50px) scale(1.1); }
-  66% { transform: translate(-20px, 20px) scale(0.9); }
-}
-
-@keyframes blob-2 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(-40px, 30px) scale(1.15); }
-  66% { transform: translate(20px, -40px) scale(0.95); }
-}
-
-@keyframes blob-3 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(20px, 40px) scale(0.95); }
-  66% { transform: translate(-30px, -20px) scale(1.1); }
-}
+/* The sign-in page's blue blobs (Login.razor, tailwind-input.css): they drift to rest where they stood in the old app,
+   within five seconds, and do not move at all where less motion is asked for (issue 82; WCAG 2.2.2). */
+@keyframes blob-1 { from { transform: translate(30px, -50px) scale(1.1); } }
+@keyframes blob-2 { from { transform: translate(-40px, 30px) scale(1.15); } }
+@keyframes blob-3 { from { transform: translate(20px, 40px) scale(0.95); } }
 
 /*
  * Each blob a radial gradient, not a blurred disc (Lars, 2026-11-26: the blur showed bands): a browser dithers a
@@ -315,9 +302,10 @@ input.native-picker-hidden::-webkit-calendar-picker-indicator {
     rgb(var(--blob) / 0) 100%
   );
 }
-.animated-bg::before { content: ""; --blob: 14 165 233; --alpha: 0.15; width: 1080px; height: 1080px; top: -440px; left: -340px; animation: blob-1 18s ease-in-out infinite; }
-.animated-bg::after { content: ""; --blob: 56 189 248; --alpha: 0.12; width: 980px; height: 980px; top: -340px; right: -340px; animation: blob-2 22s ease-in-out infinite; }
-.blob-3 { --blob: 14 165 233; --alpha: 0.1; width: 930px; height: 930px; top: -40px; left: 50%; transform: translateX(-50%); animation: blob-3 20s ease-in-out infinite; }
+.animated-bg::before { content: ""; --blob: 14 165 233; --alpha: 0.15; width: 1080px; height: 1080px; top: -440px; left: -340px; animation: blob-1 4.8s ease-out; }
+.animated-bg::after { content: ""; --blob: 56 189 248; --alpha: 0.12; width: 980px; height: 980px; top: -340px; right: -340px; animation: blob-2 4.8s ease-out; }
+.blob-3 { --blob: 14 165 233; --alpha: 0.1; width: 930px; height: 930px; top: -40px; left: 50%; animation: blob-3 4.8s ease-out; }
+@media (prefers-reduced-motion: reduce) { .animated-bg::before, .animated-bg::after, .blob-3 { animation: none; } }
 :where(.dark, .dark *) .animated-bg::before { --blob: 2 132 199; --alpha: 0.2; }
 :where(.dark, .dark *) .animated-bg::after { --blob: 14 165 233; --alpha: 0.15; }
 :where(.dark, .dark *) .blob-3 { --blob: 2 132 199; --alpha: 0.12; }

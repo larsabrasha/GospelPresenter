@@ -4,6 +4,7 @@ import { api } from '../auth/api.ts';
 import { t } from '../i18n.ts';
 import { AUTH_TEXT, AuthCard } from './AuthCard.tsx';
 import { SignInChoices } from './SignIn.tsx';
+import { useDocumentTitle } from '../ui/pageTitle.ts';
 
 /** A translation with `{value}` in it, the value in bold (LocalizedEmphasis.razor). */
 function Emphasis({ text, value }: { text: string; value: string }) {
@@ -50,6 +51,7 @@ function InvalidPicture() {
 
 /** An invite that cannot be used: a picture and the reason, without the logo (InvitePage.razor). */
 function Unusable({ picture, title, titleClassName, text }: { picture: ReactNode; title: string; titleClassName: string; text?: string }) {
+  useDocumentTitle(title);
   return (
     <main className="flex-1 flex flex-col items-center">
       <div className="flex flex-col items-center text-center px-4 pt-20 select-none">
@@ -76,7 +78,7 @@ export function Invite({ token, methods, onSignedIn }: { token: string; methods:
     );
   }, [token]);
 
-  if (state === null) return <AuthCard title={t('auth.loading')} titleClassName="loading-line text-base/6 font-normal text-stone-400" />;
+  if (state === null) return <AuthCard title={t('auth.loading')} titleClassName="loading-line text-base/6 font-normal text-stone-400" loading />;
   if (state === 'offline')
     return (
       <AuthCard title={t('auth.signIn')}>

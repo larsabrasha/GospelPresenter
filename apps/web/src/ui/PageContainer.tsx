@@ -9,6 +9,7 @@ import { ChevronDownIcon, ChevronLeftIcon } from './icons.tsx';
 import { Dropdown } from './Dropdown.tsx';
 import { ROUND_BACK } from './glass.ts';
 import { KeptScroll, useKeptScroll } from './keepScroll.ts';
+import { usePageName } from './pageTitle.ts';
 
 const Filled = createContext(false);
 
@@ -214,6 +215,8 @@ export function DetailHeader({
   saved?: ReactNode;
   className?: string;
 }) {
+  // The document's title too; not for one opened on top of its page, whose ‹ is a button.
+  usePageName(onBack ? undefined : title);
   const alone = useContext(Alone);
   const inBar = useContext(BackInBar);
   const slot = useContext(BarSlot);

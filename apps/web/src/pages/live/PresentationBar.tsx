@@ -1,4 +1,5 @@
 import type { Presentation } from '@gp/core';
+import { useEffect, useRef } from 'react';
 import { t } from '../../i18n.ts';
 import { outputWindow } from '../../live/outputWindow.ts';
 import type { LiveControl } from '../../live/remote.ts';
@@ -6,6 +7,7 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { ctrlLabel, isMac } from '../../ui/shortcuts.ts';
 import { useAppCommand } from '../../ui/appKeys.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
+import { handFocus } from '../../ui/focusFrom.ts';
 import { ChevronDownIcon, ChevronLeftIcon, CogIcon, PlayIcon, StopIcon } from '../../ui/icons.tsx';
 import { backToTemplates, cameFrom, href, parseRoute } from '../../ui/router.ts';
 import { markLiveStarting, playLiveLeaving } from './liveMotion.ts';
@@ -51,6 +53,15 @@ export function PresentationBar({
   onInfo: () => void;
 }) {
   const { dialog, ask } = useConfirm();
+  // Starta and Avsluta take each other's place, so the one pressed goes with the focus on it: pressed by a key
+  // (`detail` 0, no click of a mouse or finger) the other gets it, and one who uses the keyboard does not start over from
+  // the page's top (PLAT-R26). Not by the mouse, nor when the presentation starts or ends some other way.
+  const byKey = useRef(false);
+  const other = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (byKey.current) handFocus(other.current);
+    byKey.current = false;
+  }, [presenting]);
   // "2026-11-01 10:00 · Stora salen"; a phone has no room for the date, so it is a part of its own that hides there.
   const date = presentation.isTemplate ? null : presentation.eventDate;
   // A template has no time or place (Lars, 2026-12-07): those are an event template's.
@@ -62,7 +73,7 @@ export function PresentationBar({
   const fromPage = from ? parseRoute(new URL(from, location.href).pathname, new URL(from, location.href).search).page : null;
   const back = from && fromPage !== 'presentations' && fromPage !== 'presentation' ? from : null;
   const backLabel = presentation.isTemplate ? t('nav.backToTemplates') : back ? t('common.back') : t('nav.backToPresentations');
-  const end = async () => {
+  const end = async (pressedByKey = false) => {
     if (!owner) {
       if (onKioskEnd && (await ask({ title: t('live.end'), text: t('kiosk.page.endHere'), confirm: t('live.end'), compact: true }))) onKioskEnd();
       return;
@@ -74,6 +85,7 @@ export function PresentationBar({
     await playLiveLeaving();
     const shown = live.pointer.presentationId;
     if (shown && shown !== presentation.id) return;
+    byKey.current = pressedByKey;
     live.set({ presentationId: null, itemId: null, partIndex: 0, black: false });
     // The output window closes with the presentation (Live.razor, Lars 2026-10-29); the page stays, editing.
     outputWindow().turn(false);
@@ -150,8 +162,10 @@ export function PresentationBar({
         {/* Start and stop at the far right: ▶ before, ■ while presented (only this window's session ends). */}
         {!presenting && canStart && (
           <AppButton
+            ref={other}
             variant="plain"
-            onClick={() => {
+            onClick={(e) => {
+              byKey.current = e.detail === 0;
               markLiveStarting();
               onStart();
             }}
@@ -164,7 +178,16 @@ export function PresentationBar({
         )}
         {presenting && (owner || onKioskEnd) && (
           // Filled red as the question's own Avsluta presentation (Lars, 2026-11-02), as ▶ is filled green.
-          <AppButton variant="plain" onClick={() => void end()} title={`${t('live.end')} (${ctrlLabel('.')})`} className={`${BAR_BUTTON} bg-red-500 text-white hover:bg-red-600 ${RED_SHADOW}`}>
+          <AppButton
+            ref={other}
+            variant="plain"
+            onClick={(e) => {
+              // By the mouse it does not keep the focus: given back as the question is left, ↵ twice would end it all.
+              if (e.detail) e.currentTarget.blur();
+              void end(e.detail === 0);
+            }}
+            title={`${t('live.end')} (${ctrlLabel('.')})`}
+            className={`${BAR_BUTTON} bg-red-500 text-white hover:bg-red-600 ${RED_SHADOW}`}>
             <StopIcon className="size-5" />
             <span className="max-lg:sr-only">{t('live.end')}</span>
           </AppButton>

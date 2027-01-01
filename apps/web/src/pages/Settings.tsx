@@ -7,6 +7,7 @@ import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
 import { href } from '../ui/router.ts';
 import { getTheme, setTheme, type ThemeChoice } from '../ui/theme.ts';
 import { autoOutputsSetting, setAutoOutputsSetting } from '../live/autoOutputs.ts';
+import { setLetterKeys, useLetterKeys } from '../ui/letterKeys.ts';
 import { PLAYFUL_PAUSED, setPlayful, usePlayful } from '../ui/playful.ts';
 import { StorageRow } from './Storage.tsx';
 import { AccountRow, ListRows } from './settings/AccountPages.tsx';
@@ -152,14 +153,16 @@ export function Settings({ me }: { me: Me }) {
 
 /**
  * Den här enheten: Lagring, a page of its own as iOS's iPhone-lagring (Lars, 2026-11-03), in the desktop app its
- * switch, and Lekfullt läge (ui/playful.ts), while it is not paused.
+ * switch, Kortkommandon med ett tecken (ui/letterKeys.ts), and Lekfullt läge (ui/playful.ts), while it is not paused.
  */
 function DeviceGroup() {
   const on = usePlayful();
+  const letterKeys = useLetterKeys();
   return (
     <Group title={t('settings.thisDevice')}>
       <StorageRow />
       <AutoOutputs />
+      <SwitchRow title={t('settings.letterKeys')} description={t('settings.letterKeysDescription')} checked={letterKeys} onChange={setLetterKeys} />
       {!PLAYFUL_PAUSED && <SwitchRow title={t('settings.playful')} description={t('settings.playfulDescription')} checked={on} onChange={setPlayful} />}
     </Group>
   );
