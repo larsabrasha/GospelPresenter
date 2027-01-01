@@ -158,7 +158,8 @@ tapped shows nothing, and ▶ starts it.
   next item shown. A round button at the bottom left, the + at the right its pair, says Fäll ihop alla while any item
   is open, closing every one, the shown one too, and Fäll ut alla while none is, opening every one.
   While the user has
-  another item open the list neither follows the shown part nor moves what they look at; there is no button back to
+  another item open, one they tapped, the list neither follows the shown part nor moves what they look at, until they
+  add something or the item is removed (LIVE-R80); there is no button back to
   the shown part (a red "Till det som visas" was taken away, Lars, 2026-12-16). A part's number and VISAS are on its tile, as a
   computer's; a tap on a tile shows it. Each item is a
   section whose heading (name, LIVE dot, kind, …) sticks at the top until the next pushes it away. The shown part
@@ -170,6 +171,8 @@ tapped shows nothing, and ▶ starts it.
   someone controlling it remotely), and only when the part is out of view: nothing moves under a finger.
   Where the whole page scrolls (`low`) it follows only when the live picture is out of view too, so Släck stays in place;
   a start, and zooming in to there, scrolls up to them, and zooming out again goes to the shown part (LIVE-R79).
+  It goes on following after an item was added or removed, and another device's change moves nothing on a phone's
+  screen but to keep the shown part in view (LIVE-R80).
 - **Markera** in an item's … opens the computer's running order in its select mode (Lars, 2026-11-02: one list, as
   iOS's lists edit), that item ticked: one row per item, ticked to remove together after a question, moved by ≡; the
   shown item can move but not be ticked. Klar ends it.
