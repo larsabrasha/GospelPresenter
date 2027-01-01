@@ -384,3 +384,25 @@ import of a zip reach a page already open when it connects again. Tested in `app
 `slide-translations.test.ts` and `live-protocol.test.ts`, the web's `ownerTranslations.test.ts` (slow and failing reads), and
 `apps/desktop/e2e/watch-languages.spec.ts`, with `watch-languages-zoom.spec.ts` for a page zoomed in; the whole way from a
 song to a phone in `watch.spec.ts`. Not tried by hand on an iPhone, an older Android or with a screen reader.
+
+A Bible slide's text in the visitor's language (issue 99, LIVE-R84) is the server's to find, as it has every Bible's text and a
+device need not: `apps/server/src/live-bible.ts`, called by the hub. Which verses, and how they are the same in
+another Bible, is in [Bibles and themes](bibles-and-themes.md#a-guests-own-bible). The order is what matters here. The
+report is saved as it came and sent to every screen and phone; then, in a turn of its own (the hub's `later`, 0 ms), the item's
+verses are looked up, all its slides at once, and the slide is sent to the public outputs again with them. `live_sessions` never holds them, so
+nothing that reads the row (a screen's canvas, whether the slide changed) is any different. What is found is kept in memory for
+the last 8 items, by the item's title and content, the settings and the Bibles' rows, so a change of any of them is a new look-up; a
+Durable Object that slept looks up again. Nobody on a public output: nothing is looked up until someone comes. Without
+`watchBibles`, one read of three settings for a Bible slide is all there is. What fails is `live-bible-failed` in the log, by its kind and place alone.
+
+A changed client can choose among the slides of its own presentation and nothing else: the item named must be a Bible item of
+the presentation shown, its slide at that place must have the very text reported, and the text must be that of one of the organisation's
+Bibles. A row in `org_settings` that is changed while a slide is shown comes with the next slide; nothing tells the open pages, as no page
+of the app writes it yet. An item added a moment ago is the original until it has synced. Pages do not show `verses`, `credits` and
+`lang` yet either (the next part).
+
+Measured on workerd on Lars's Mac, which did other work meanwhile (2027-01-01): 90 passages, each its item's first slide, a Swedish Bible and five whole Bibles
+chosen (English, Russian, Arabic, Spanish, Polish). The slide itself reached a phone after 1.2–1.3 ms (median; 95 %: 1.7–2.0) against
+1.0–1.2 (1.4–1.8) with none chosen, a screen the same. The verses came 8.4 ms after the slide (95 %: 13.5, the very first 18, as the tables are read
+then); an item gone back to has them with the slide. Not measured at Cloudflare. Tested in `apps/server/test/watch-bibles.test.ts` (three adapters)
+and `live-bible.test.ts` (the order, and what fails).

@@ -406,6 +406,12 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   `GospelPresenter/GospelPresenter.Shared/Sync/SyncService.cs:360-380`).
   *The rewrite does not keep this* (D30): an import always goes to the server the device belongs to,
   and an offline import is uploaded when the device is connected again.
+- **BIBLE-R17** The same verses in another Bible, for a guest who reads another language (LIVE-R84). An item names no book, chapter or
+  verse but in its title, so they are read from it (R11) and hold only if the Bible the item is from has exactly the item's numbers and
+  words there; else its text is looked for in that whole Bible, and holds if it is there once. An item of 1.x does not say
+  which Bible it is from: each of the organisation's is tried, and they must all lead to the same verses. Bibles number
+  differently (Psalm 51:3 is 51:1 in English, 50:3 in Russian), so a verse's number is translated by the traditions' tables, never taken as it is;
+  where they do not say, say different things, or the verses' lengths speak against them, there is no answer.
 
 ### Themes
 - **THEME-R1** Resolution for a presentation: its `ThemeId` if set → else org `DefaultThemeId` → else

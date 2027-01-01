@@ -68,6 +68,48 @@ chapter split into slides with no word lost. It asserts no verse text. Without t
 skipped. Bibel 2000 (`b2000-sv-1.rvbible.zip`, a DBL zip) gave 66 books, 31 127 verses, 3.82 MB of
 JSON, 1 189 chapters and 15 034 slides, imported in about 180 ms on a laptop.
 
+### A guest's own Bible
+
+A guest who follows on a phone gets a Bible slide's verses out of the Bible an Admin has chosen for their language (LIVE-R84, BIBLE-R17; when
+and how it is sent: [Live](live.md)). `packages/core/src/bible-match.ts` does it in two steps, and each says nothing rather than guess:
+
+1. Which verses an item has. It keeps only its text, its verses' numbers and a title, so the title is read as a reference and the Bible the item
+   is from must have exactly those numbers and words there. With another title, the text must be in one place, and one only, in
+   that Bible. A passage over two books (a title of both) is not found.
+2. The same verses in the guest's Bible (`versification/`), below. They are shown whole, one after the other as they stand there; if one is missing, empty
+   or unsure, the slide is the original.
+
+The choice is the row `watchBibles` in `org_settings`, `{ lang: bibleId }`; no page writes it yet. A Bible's own language is as its file
+says it (`swe`, `en-GB`), read as the app's code; one without is taken to be in the language it is chosen for.
+
+### Verses that are numbered differently
+
+Psalm 51:3 in a Swedish Bible is 51:1 in an English one and 50:3 in a Russian. The same number is another verse in 28 to 62 % of
+the Psalms, by language. `versification/tables.ts` has how six traditions number the Bible: SIL's versification files, which Paratext reads too
+([libpalaso](https://github.com/sillsdev/libpalaso/tree/f1f70e93a79d55b1769a4e20fb36047f2fa08d99/SIL.Scripture/Resources)), under the MIT
+license (`versification/LICENSE`, beside them as the fonts' is). They are written shorter but say the same, a mistake in Isaiah 3
+of one of them too (no answer there). They are 28 kB, 7.5 gzipped; with the code 49 kB of the Worker's 2,449. Only the server loads
+them, through `@gp/core/bible-match` (`packages/architecture/test/boundaries.test.ts` holds it to that), and only when a Bible is chosen.
+
+A Bible does not say which tradition it follows. It is told by the last verse of each chapter of the book, or, where the whole book fits none,
+of the chapter and those beside it. All that fit must lead to the same verse. Not answered besides: Philippians 1:16–17, whose order differs
+between Bibles that number alike; a number the next one does not follow (a file's "5-6" in one is kept as 5); a chapter out of order.
+
+Some files have numbers of their own inside a chapter that ends as it should, so the verses' lengths are a guard: a long verse is long in every language.
+Where the verses one or two steps beside fit better for six in a row or for the whole chapter, or one verse is over twice as long or short as it
+should be, there is no answer (`same-verses.ts`). Tried with a Swedish Bible to eleven whole ones from eBible.org (not in the repository):
+
+| | NT | Psalms | The rest of the OT |
+| --- | --- | --- | --- |
+| Verses that are shown; the rest are the original | 89–96 % | 72–90 % | 87–98 % |
+| Stopped by the guard, of all | 1–3 % | 7–19 % | 1–7 % |
+
+With a fault made in every chapter (two verses joined, another split, all between them one off; four Bibles), 5 % of the moved verses were still shown, and
+under 1 % where nearly the whole chapter had moved; with the whole chapter's lengths alone to go by, it was over half of the first. Stretches of one or two
+verses are the weak place: a third of those pass. So a guest can get the verse beside the right one where a file is wrong in that very way. Files that are
+wrong exist: a Spanish one of the eleven has chapters with numbers of its own. Bibel 2000 has not been tried, and no one who reads the languages has
+looked at them.
+
 ## Themes
 
 Two built-in themes, Mörkt (`classic`) and Ljust (`light`), and the organisation's own: see [themes.md](themes.md).

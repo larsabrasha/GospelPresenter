@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
@@ -22,6 +23,8 @@ export interface Harness {
   mediaKeys(): Promise<string[]>;
   /** Removes a key from the media storage behind the server's back, as an interrupted clean-up leaves it. */
   dropMedia(key: string): Promise<void>;
+  /** Runs a statement in an organisation's database behind the server's back: a setting no page writes yet, a broken text. Not on a remote server. */
+  orgSql?(org: string, sql: string, ...params: string[]): Promise<void>;
   /** Runs the server's hourly work now: the Worker's trigger, the Node server's timer. */
   hour?(): Promise<void>;
   /** Node only: stops the server and starts it again on the same port and data, as a host restarted mid-Sunday. */
@@ -96,6 +99,14 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       url: s.url,
       mediaKeys: async () => media.keys(),
       dropMedia: (key) => media.delete(key),
+      async orgSql(org, sql, ...params) {
+        const db = new DatabaseSync(join(dataDir, `org-${encodeURIComponent(org)}.sqlite`));
+        try {
+          db.prepare(sql).run(...params);
+        } finally {
+          db.close();
+        }
+      },
       hour: () => s.refreshSubscriptions(),
       presenting: () => s.presenting(),
       async restart() {
@@ -174,6 +185,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     port: 0,
     // Not told of to other Workers on this machine (a `wrangler dev`), as it is by default.
     enableDevRegistry: false,
+    unsafeInspectDurableObjects: true, // `orgSql`
     ...(opts.dataDir ? { resourcePersistencePath: opts.dataDir } : {}),
     ...(opts.log || opts.line
       ? {
@@ -191,6 +203,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     url,
     mediaKeys: async () => (await bucket.list()).objects.map((o) => o.key),
     dropMedia: (key) => bucket.delete(key),
+    orgSql: async (org, sql, ...params) => void (await (await mf.unsafeGetDurableObjectStorage(WORKER, 'OrgDurableObject', { name: org })).exec(sql, ...params)),
     // The Worker's trigger, as wrangler's crons fire it.
     hour: async () => void (await (await mf.getWorker()).scheduled({ cron: '17 * * * *' })),
     close: () => mf.dispose(),
