@@ -16,7 +16,7 @@ import {
   type PublicTranslation,
   type WatchEvent,
 } from '@gp/core';
-import { BibleText, findPassage, guestSlides, passageOf, type Passage } from '@gp/core/bible-match';
+import { BibleText, guestSlides, passageAt, passageIn, passageOf, type Passage, type VerseRef } from '@gp/core/bible-match';
 import { bibleItemContent } from '@gp/core/core';
 import { sessionRow, slideEvent, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
 import type { OutputViewers } from './live-viewers.ts';
@@ -52,6 +52,13 @@ interface Found {
   slides: { reported: string; with: Pick<PublicSlide, 'translations' | 'lang'> }[];
 }
 
+/** A session's look-up under way: what of, and its work, a piece each turn. */
+interface LookUp {
+  asked: string;
+  work: Iterator<void>;
+  timer: unknown;
+}
+
 /** A Bible's language as the app names it: a file says `swe` or `en-GB` where the app says `sv` and `en`. */
 function appLanguage(language: string | null): string | null {
   try {
@@ -70,8 +77,8 @@ const wouldReport = (runs: BibleSlide) => reportedAs(toPublicSlide({ kind: 'bibl
 export class LiveBible {
   /** By item, the newest last. */
   private found = new Map<string, Found>();
-  /** The sessions to look up in a moment; an entry that was taken away is not. */
-  private waiting = new Map<string, { timer: unknown }>();
+  /** By session; one that another has taken the place of goes no further. */
+  private waiting = new Map<string, LookUp>();
 
   constructor(
     private store: LiveStore,
@@ -93,16 +100,22 @@ export class LiveBible {
   /** After the session's slide has gone out: looks its verses up, if it is a Bible's and a guest is there to read them. */
   follow(sessionId: string): void {
     this.quietly(() => {
-      if (this.waiting.has(sessionId) || !this.due(sessionId)) return;
-      const mark: { timer: unknown } = { timer: null };
-      this.waiting.set(sessionId, mark);
-      // In a moment of its own: what is sent leaves only when the work at hand is done.
-      mark.timer = this.later(() => {
-        if (this.waiting.get(sessionId) !== mark) return;
-        this.waiting.delete(sessionId);
-        this.quietly(() => this.lookUp(sessionId));
-      }, 0);
+      const due = this.due(sessionId);
+      if (!due || this.waiting.get(sessionId)?.asked === due.asked) return;
+      const lookUp: LookUp = { asked: due.asked, work: this.lookUp(sessionId), timer: null };
+      this.waiting.set(sessionId, lookUp);
+      this.nextTurn(sessionId, lookUp);
     });
+  }
+
+  /** In a turn of its own: what is sent leaves only when the work at hand is done, and a slide shown meanwhile goes before the rest of it. */
+  private nextTurn(sessionId: string, lookUp: LookUp): void {
+    lookUp.timer = this.later(() => {
+      if (this.waiting.get(sessionId) !== lookUp) return;
+      const more = this.quietly(() => !lookUp.work.next().done);
+      if (more) this.nextTurn(sessionId, lookUp);
+      else this.waiting.delete(sessionId);
+    }, 0);
   }
 
   /** Stops the timers: the database is about to close. */
@@ -136,19 +149,21 @@ export class LiveBible {
   }
 
   /** The item the session shows a slide of, when it is not looked up as it is now. */
-  private due(sessionId: string): { itemId: string; asked: Asked } | null {
+  private due(sessionId: string): { itemId: string; what: Asked; asked: string } | null {
     const row = sessionRow(this.store, sessionId);
     if (!row || slideOf(row)?.kind !== 'bible' || !this.guests(sessionId).length) return null;
     const { itemId } = pointerOf(row);
-    const asked = this.ask(row);
-    return itemId !== null && asked && this.found.get(itemId)?.asked !== JSON.stringify(asked) ? { itemId, asked } : null;
+    const what = this.ask(row);
+    const asked = JSON.stringify(what);
+    return itemId !== null && what && this.found.get(itemId)?.asked !== asked ? { itemId, what, asked } : null;
   }
 
-  private lookUp(sessionId: string): void {
+  private *lookUp(sessionId: string): Generator<void, void> {
     const due = this.due(sessionId); // it may show another slide by now
     if (!due) return;
+    const slides = yield* this.slidesOf(due.what);
     this.found.delete(due.itemId);
-    this.found.set(due.itemId, { asked: JSON.stringify(due.asked), slides: this.slidesOf(due.asked) });
+    this.found.set(due.itemId, { asked: due.asked, slides });
     for (const oldest of [...this.found.keys()].slice(0, -KEPT)) this.found.delete(oldest);
     const event = this.event(sessionRow(this.store, sessionId));
     if (event.type !== 'slide' || (!event.slide.translations && !event.slide.lang)) return;
@@ -189,17 +204,26 @@ export class LiveBible {
   }
 
   /** Every slide of the item with its verses in the chosen Bibles; a Bible that does not read is left out, and the rest go on. */
-  private slidesOf({ item, chosen, bibles }: Asked): Found['slides'] {
+  private *slidesOf({ item, chosen, bibles }: Asked): Generator<void, Found['slides']> {
     const content = bibleItemContent(item.content);
     const passage = content && passageOf(content);
     if (!passage) return [];
     const texts = new Map(bibles.map((b) => [b.id, this.textOf(b.hash)]));
     // 2.0's items name the Bible they are from, and one removed or changed since has no answer. 1.x's do not: each is tried.
     const may = content.translation === '' ? bibles : bibles.filter((b) => b.id === item.sourceId);
-    const sources = may.flatMap((bible) => {
-      const refs = this.quietly(() => findPassage(passage, item.title, texts.get(bible.id)!));
+    const from = (find: (text: BibleText) => VerseRef[] | null) => (bible: StoredBible) => {
+      const refs = this.quietly(() => find(texts.get(bible.id)!));
       return refs ? [{ bible, refs }] : [];
-    });
+    };
+    const sources = may.flatMap(from((text) => passageAt(passage, item.title, text)));
+    if (!sources.length) {
+      // No Bible has it where the title says: each is searched from end to end, one a turn.
+      for (const bible of may) {
+        yield;
+        sources.push(...from((text) => passageIn(passage, text))(bible));
+      }
+      yield;
+    }
     const lang = allAlike(sources.map((s) => s.bible.lang));
     const inTheirs = chosen.flatMap(({ lang: to, bible }) => {
       if (sources.some((s) => s.bible.hash === bible.hash || s.bible.lang === to)) return []; // what the guest reads already

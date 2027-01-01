@@ -640,8 +640,10 @@ verseSearchPlan (const)
 BibleText (re-export)
 GuestBible (type)
 Passage (type)
-findPassage (function)
+VerseRef (type)
 guestSlides (function)
+passageAt (function)
+passageIn (function)
 passageOf (function)
 
 ## @gp/core/scenarios

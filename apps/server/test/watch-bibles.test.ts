@@ -215,7 +215,38 @@ describe.each(adapters)('%s adapter: Bible texts in the guests’ languages', (a
     expect(await showThenSong(await presents(), v, [id], slide(runs(3, 4)))).toEqual([slide(runs(3, 4))]);
   });
 
-  it('are found for an item of 1.x too, which does not say which Bible it is from (LIVE-R84)', async () => {
+  it.each<[string, (c: Church) => Promise<unknown>, string[]]>([
+    ['nothing', async () => {}, ['Psalms 51:1-2 · EN', 'Psalms 50:3-4 · RU']],
+    ['the choice, to none', (c) => c.reads([], {}), []],
+    ['the choice, to one language', (c) => c.reads([], { ru: 'bible:ru' }), ['Psalms 50:3-4 · RU']],
+    ['the item’s text', (c) => h.orgSql!(c.org, `UPDATE presentation_items SET content = replace(content, 'sv ', 'xx ') WHERE id = 'I1'`), []],
+    ['a Bible, removed', (c) => c.push(['deleteBible', { id: 'bible:en' }]), ['Psalms 50:3-4 · RU']],
+    ['a Bible, to another text', (c) => c.bible('EN', 'eng', psalms('zz')), ['Psalms 51:1-2 · EN', 'Psalms 50:3-4 · RU']],
+    ['the languages, to none', (c) => c.push(['removeTranslationLanguage', { lang: 'en' }], ['removeTranslationLanguage', { lang: 'ru' }]), []],
+  ])('are not what was found before a change of %s (LIVE-R84)', async (what, change, expected) => {
+    await choose();
+    await church.passage('I1', 3, 4, SV);
+    const { id, code } = await church.output();
+    const v = await follow(code);
+    const owner = await presents();
+    owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide(runs(3, 4)), pointer: at('I1') }) });
+    await v.next(translated);
+
+    await change(church);
+    const before = slides(v).length;
+    owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide(runs(3, 4)), pointer: at('I1', 0, 2) }) });
+    await v.next((e) => e.type === 'slide' && e.rev === 2);
+    await showThenSong(owner, v, [id], slide(runs(3, 4)), at('I1', 0, 2));
+
+    const after = slides(v).slice(before).filter((s) => s.kind === 'bible');
+    const places = (s: PublicSlide | undefined) => (s?.translations ?? []).map((t) => t.credits);
+    expect(places(after.at(-1))).toEqual(expected);
+    // Nor for a moment: at first the slide alone, or all there is to have.
+    expect(after.filter((s) => s.translations && JSON.stringify(places(s)) !== JSON.stringify(expected))).toEqual([]);
+    if (what.includes('another text')) expect(JSON.stringify(after)).not.toContain('en 51.');
+  });
+
+  it('are found for an item of 1.x too,which does not say which Bible it is from (LIVE-R84)', async () => {
     await choose();
     await church.passage('I1', 3, 4, SV);
     await h.orgSql!(church.org, `UPDATE presentation_items SET source_id = 'I1', content = json_set(content, '$.translation', '') WHERE id = 'I1'`);

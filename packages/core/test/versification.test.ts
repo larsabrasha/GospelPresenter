@@ -44,6 +44,20 @@ describe('the same verse', () => {
     expect(ask(from, to, 'REV 12:18')).toEqual(['REV 13:1']);
   });
 
+  it('of Romans 15 is found where the file keeps empty verses at the end of 16, whose text stands after chapter 14', () => {
+    const books = madeBooks('en', { ROM: { ...ROMANS_MIDDLE.ROM, 16: things('Rom16', 27) } });
+    for (const verse of books[0]!.verses) if (verse[0] === 16 && verse[1] > 24) verse[2] = '';
+
+    expect(['ROM 15:13', 'ROM 16:25'].map((p) => ask(sv(ROMANS_END), textOf(books), p))).toEqual([['ROM 15:13'], ['ROM 14:24']]);
+  });
+
+  it('is found where a tradition’s last verse is there but empty, as a file that leaves its text out has it', () => {
+    const books = madeBooks('en', WITH_HEADINGS);
+    books[0]!.verses.find(([c, v]) => c === 51 && v === 21)![2] = '';
+
+    expect(ask(sv(), textOf(books), 'PSA 51:3')).toEqual(['PSA 51:3']);
+  });
+
   it('is not answered for the two that change places in Philippians 1', () => {
     const letter: Layout = { PHP: { 1: things('Php1', 30), 2: things('Php2', 30), 3: things('Php3', 21), 4: things('Php4', 23) } };
 
@@ -59,14 +73,15 @@ describe('a Bible with numbers of its own gets no answer', () => {
   });
 
   it('where two verses are joined and another is split, so that the chapter ends as it should', () => {
-    const verses = things('Ps50', 23);
-    const shifted = [[verses[2]!, verses[3]!], ...verses.slice(4, 20)];
-    // 50:3 and 4 in one, and the chapter's last halved: every verse between is one off.
-    const odd: Layout = { PSA: { ...WITH_HEADINGS.PSA, 50: [...verses.slice(0, 2), ...shifted, ...verses.slice(20), 'Ps50.24'] } };
+    const verses = WITH_HEADINGS.PSA![51]! as string[];
+    // 51:3 and 4 in one, and one more at the end: every verse between is one off. The traditions fit, so only the lengths tell.
+    const odd: Layout = { PSA: { ...WITH_HEADINGS.PSA, 51: [...verses.slice(0, 2), [verses[2]!, verses[3]!], ...verses.slice(4), 'Ps51.20'] } };
+    const places = Array.from({ length: 21 }, (_, i) => `PSA 51:${i + 1}`);
 
-    const answers = Array.from({ length: 16 }, (_, i) => ask(sv(), bible('en', odd), `PSA 50:${i + 5}`));
+    const answers = (layout: Layout) => places.map((p) => ask(sv(), bible('en', layout), p));
 
-    expect(answers.filter((a) => a !== null)).toEqual([]);
+    expect(answers(WITH_HEADINGS)).toEqual(places.map((p) => [p]));
+    expect(answers(odd).filter((a) => a !== null)).toEqual([]);
   });
 
   it('where the next number is skipped, as a file with “5-6” in one leaves it', () => {

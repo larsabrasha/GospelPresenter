@@ -3,10 +3,10 @@
 import { createRequire } from 'node:module';
 import type { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { bibleSlideText, type LiveOwnState, type PublicSlide, type WatchEvent } from '@gp/core';
+import { bibleSlideText, type BibleBookText, type LiveOwnState,type PublicSlide, type WatchEvent } from '@gp/core';
 import { LiveHub } from '../src/live-hub.ts';
 import type { LiveSocket } from '../src/live-socket.ts';
-import { psalms } from './church-bibles.ts';
+import { psalms, verse } from './church-bibles.ts';
 import { ownState } from './live-window.ts';
 
 const require = createRequire(import.meta.url);
@@ -49,6 +49,14 @@ function setup({ chosen = true, fail = /^$/ } = {}) {
     asked,
     logged,
     hub,
+    sql: (statements: string) => db.exec(statements),
+    /** One more Bible; its id is `bible:` and its language here, its text `books`'. */
+    bible: (id: string, language: string | null, [book]: BibleBookText[]) => {
+      db.prepare('INSERT INTO bibles VALUES (?, ?, ?, ?)').run(`bible:${id}`, id.toUpperCase(), language, `h-${id}`);
+      text.run(`h-${id}`, JSON.stringify(book!.verses));
+    },
+    /** One more item of the presentation, like the first. */
+    item: (id: string) => db.prepare(`INSERT INTO presentation_items SELECT ?, presentation_id, type, title, source_id, content FROM presentation_items WHERE id = 'I1'`).run(id),
     page,
     slides: () => page.flatMap((e) => (e.type === 'slide' ? [e.slide] : [])),
     watch: () => hub.watch('D', 'kyrkkaf', 'v1', { send: (e) => page.push(e), close: () => undefined }, { orgName: 'Kyrkan', outputName: 'Kyrkkaffet' }),
@@ -60,6 +68,13 @@ function setup({ chosen = true, fail = /^$/ } = {}) {
 }
 
 const readsBibles = (sql: string) => /bibles|bible_texts/.test(sql);
+/** A Bible's whole text searched. */
+const searches = (sql: string) => sql.includes('instr(chunk');
+const pointsAt = (itemId: string, rev: number) => ({ pointer: { itemId, partIndex: 0, black: false, overlayId: null, rev } });
+const places = (slide: PublicSlide | undefined) => slide?.translations?.map((t) => `${t.lang} ${t.credits}`);
+/** As 1.x's items are: it does not say which Bible it is from. */
+const OF_1X = `UPDATE presentation_items SET source_id = id, content = json_set(content, '$.translation', '')`;
+const RETITLED = `UPDATE presentation_items SET title = 'Läsning'`;
 
 describe('a Bible slide’s verses in the guests’ languages', () => {
   it('are not read before the slide is sent, and come when they are (LIVE-R84)', () => {
@@ -135,6 +150,37 @@ describe('a Bible slide’s verses in the guests’ languages', () => {
     expect(t.logged.filter((l) => l.event !== 'live-bible-failed' || JSON.stringify(l).includes('Markör'))).toEqual([]);
   });
 
+  it('come for the slide shown, while another’s are still being looked for (LIVE-R84)', () => {
+    const t = setup();
+    t.item('I2');
+    t.sql(`${OF_1X} WHERE id = 'I1'; ${RETITLED} WHERE id = 'I1'`);
+    t.watch();
+
+    t.show(SLIDE, pointsAt('I1', 1));
+    t.later();
+    t.show(SLIDE, pointsAt('I2', 2));
+    while (t.waiting()) t.later();
+
+    expect(t.page.flatMap((e) => (e.type === 'slide' ? [[e.rev, !!e.slide.translations]] : []))).toEqual([[1, false], [2, false], [2, true]]);
+  });
+
+  it('are kept for eight items, the one longest ago let go (LIVE-R84)', () => {
+    const t = setup();
+    const ids = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I9'];
+    for (const id of ids.slice(1)) t.item(id);
+    t.watch();
+    for (const [i, id] of ids.entries()) {
+      t.show(SLIDE, pointsAt(id, i + 1));
+      t.later();
+    }
+
+    t.show(SLIDE, pointsAt('I2', 10));
+    const second = [t.waiting(), places(t.slides().at(-1))];
+    t.show(SLIDE, pointsAt('I1', 11));
+
+    expect([second, [t.waiting(), places(t.slides().at(-1))]]).toEqual([[0, ['en Psalms 51:1-2 · EN']], [1, undefined]]);
+  });
+
   it('are not waited for once the hub is closed (LIVE-R84)', () => {
     const t = setup();
     t.watch();
@@ -144,5 +190,122 @@ describe('a Bible slide’s verses in the guests’ languages', () => {
     t.later();
 
     expect(t.slides()).toEqual([SLIDE]);
+  });
+});
+
+describe('the Bibles and languages a slide’s verses come in', () => {
+  /** What a guest has of the slide in the end. */
+  function shown(t: ReturnType<typeof setup>, slide = SLIDE) {
+    t.watch();
+    t.show(slide);
+    while (t.waiting()) t.later();
+    return places(t.slides().at(-1));
+  }
+
+  it('are none in the slide’s own language, though another Bible is chosen for it (LIVE-R84)', () => {
+    const t = setup();
+    t.bible('sv2', 'sv', psalms('ny', { headings: true }));
+    t.sql(`UPDATE org_settings SET value = '{"sv":"bible:sv2","en":"bible:en"}' WHERE id = 'watchBibles'`);
+
+    expect(shown(t)).toEqual(['en Psalms 51:1-2 · EN']);
+  });
+
+  it('are none while the church offers its guests no languages (LIVE-R84)', () => {
+    const english = `INSERT INTO org_settings VALUES ('songLanguage', 'en')`;
+    const [none, some] = [setup(), setup()];
+    none.sql(`${english}; UPDATE org_settings SET value = '[]' WHERE id = 'translationLanguages'`);
+    some.sql(`${english}; UPDATE org_settings SET value = '["de"]' WHERE id = 'translationLanguages'`);
+
+    expect([shown(none), shown(some)]).toEqual([undefined, ['en Psalms 51:1-2 · EN']]);
+  });
+
+  it('are as many as there is room for, the first ones whole (LIVE-R84)', () => {
+    const long = (books: BibleBookText[]) => books.map((b) => ({ ...b, verses: b.verses.map(([c, v, short]): [number, number, string] => [c, v, Array.from({ length: 26 }, () => short).join(' ')]) }));
+    const t = setup();
+    for (const [id, lang, books] of [['svl', 'sv', psalms('sv', { headings: true })], ['enl', 'en', psalms('en')], ['del', 'de', psalms('de', { headings: true })]] as const) t.bible(id, lang, long(books));
+    const runs = long(psalms('sv', { headings: true }))[0]!.verses.filter(([c, v]) => c === 51 && (v === 3 || v === 4)).map(([, n, t]) => ({ n, t }));
+    t.sql(`UPDATE presentation_items SET source_id = 'bible:svl', content = '${JSON.stringify({ translation: 'SVL', slides: [runs] })}';
+      UPDATE org_settings SET value = '["en","de"]' WHERE id = 'translationLanguages';
+      UPDATE org_settings SET value = '{"en":"bible:enl","de":"bible:del"}' WHERE id = 'watchBibles'`);
+
+    expect(shown(t, { ...SLIDE, text: bibleSlideText(runs), verses: runs })).toEqual(['en Psalms 51:1-2 · ENL']);
+  });
+
+  it('are none for an item that is no Bible text, whatever it holds (LIVE-R84)', () => {
+    const t = setup();
+    t.sql(`UPDATE presentation_items SET type = 'song'`);
+
+    expect(shown(t)).toBeUndefined();
+  });
+});
+
+describe('an item of 1.x, which does not say which Bible it is from', () => {
+  const textIn = (books: BibleBookText[], c: number, v: number) => books[0]!.verses.find((x) => x[0] === c && x[1] === v)!;
+  /** The Swedish Bible with Psalms 51:3–4 and 52:3–4 in each other's place. */
+  function swapped() {
+    const books = psalms('sv', { headings: true });
+    for (const v of [3, 4]) [textIn(books, 51, v)[2], textIn(books, 52, v)[2]] = [textIn(books, 52, v)[2], textIn(books, 51, v)[2]];
+    return withNext(books, 'sv', 7);
+  }
+  /** With Psalm 53 too: how 52 is numbered is known only with the chapters on both sides. */
+  function withNext(books: BibleBookText[], lang: string, last: number) {
+    for (let v = 1; v <= last; v++) books[0]!.verses.push([53, v, verse(lang, 53, v)]);
+    return books;
+  }
+  /** An English Bible whose Psalm 52:1–2 is as long as 51:1–2, so that the lengths speak against neither. */
+  function alike() {
+    const books = psalms('en');
+    for (const v of [1, 2]) textIn(books, 52, v)[2] = textIn(books, 51, v)[2].replace('51.', '52.');
+    return withNext(books, 'en', 6);
+  }
+
+  it('is not searched for where a Bible has it as the title says (LIVE-R84)', () => {
+    const t = setup();
+    t.sql(OF_1X);
+    t.bible('sv2', 'sv', swapped());
+    t.watch();
+
+    t.show(SLIDE);
+    t.later();
+
+    expect([places(t.slides().at(-1)), t.waiting(), t.asked.filter(searches)]).toEqual([['en Psalms 51:1-2 · EN'], 0, []]);
+  });
+
+  it('is the original where the Bibles that have it lead to different verses (LIVE-R84)', () => {
+    const t = setup();
+    t.sql(`${OF_1X}; ${RETITLED}; UPDATE org_settings SET value = '{"en":"bible:en2"}' WHERE id = 'watchBibles'`);
+    t.bible('en2', 'en', alike());
+    t.watch();
+    const shownNow = () => {
+      t.show(SLIDE);
+      while (t.waiting()) t.later();
+      return places(t.slides().at(-1));
+    };
+
+    const first = shownNow();
+    t.bible('sv2', 'sv', swapped());
+    const both = shownNow();
+    t.sql(`DELETE FROM bibles WHERE id = 'bible:sv'`);
+    const second = shownNow();
+
+    expect([first, both, second]).toEqual([['en Psalms 51:1-2 · EN2'], undefined, ['en Psalms 52:1-2 · EN2']]);
+  });
+
+  it('is searched for in one Bible at a time, and a slide shown meanwhile goes between them (LIVE-R84)', () => {
+    const t = setup();
+    t.sql(`${OF_1X}; ${RETITLED}`);
+    t.watch();
+    t.show(SLIDE, pointsAt('I1', 1));
+    const perTurn = [];
+    for (let i = 0; i < 2; i++) {
+      t.later();
+      perTurn.push(t.asked.filter(searches).length);
+    }
+
+    t.show(SONG, pointsAt('I2', 2));
+    const meanwhile = t.slides();
+    while (t.waiting()) t.later();
+
+    expect([perTurn, meanwhile, t.slides(), t.asked.filter(searches).length]).toEqual([[0, 1], [SLIDE, SONG], [SLIDE, SONG], 2]);
   });
 });

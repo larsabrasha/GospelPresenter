@@ -74,7 +74,7 @@ export interface SessionRow {
 }
 
 /** A session by its id; undefined where it has ended. */
-export const sessionRow =(store: LiveStore, id: string) => store.query('SELECT * FROM live_sessions WHERE id = ?', [id])[0] as SessionRow | undefined;
+export const sessionRow = (store: LiveStore, id: string) => store.query('SELECT * FROM live_sessions WHERE id = ?', [id])[0] as SessionRow | undefined;
 
 /** The session an output shows; undefined where it shows none. */
 export const boundRow = (store: LiveStore, displayId: string) =>

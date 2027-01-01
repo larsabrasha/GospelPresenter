@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
@@ -10,6 +9,7 @@ import { openWaSqlite } from '@gp/sync/wa-sqlite-node';
 import type { Dump, MutatorCtx, Role } from '@gp/core';
 import { memoryStorage } from '../src/media.ts';
 import type { PptxPages } from '../src/node.ts';
+import { openSqlite } from '../src/node-sqlite.ts';
 import { startNodeServer } from '@gp/server/node';
 import { Core } from '@gp/core/core';
 
@@ -100,9 +100,10 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
       mediaKeys: async () => media.keys(),
       dropMedia: (key) => media.delete(key),
       async orgSql(org, sql, ...params) {
-        const db = new DatabaseSync(join(dataDir, `org-${encodeURIComponent(org)}.sqlite`));
+        // With the server's own driver: what another SQLite in the same process writes, the server may not see.
+        const db = openSqlite(join(dataDir, `org-${encodeURIComponent(org)}.sqlite`), driver);
         try {
-          db.prepare(sql).run(...params);
+          db.run(sql, params);
         } finally {
           db.close();
         }

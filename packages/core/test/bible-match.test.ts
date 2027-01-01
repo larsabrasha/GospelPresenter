@@ -2,7 +2,7 @@
 // and whole verses or nothing for each slide.
 import { describe, expect, it } from 'vitest';
 import { bibleItemTitle, splitBibleSlides, type BibleBookText, type BibleItemContent } from '@gp/core';
-import { findPassage, guestSlides, passageOf } from '../src/bible-match.ts';
+import { guestSlides, passageAt, passageIn, passageOf, type BibleText, type Passage } from '../src/bible-match.ts';
 import { CHAPTER_BEFORE, madeBooks, said, textOf, WITH_HEADINGS, WITHOUT_HEADINGS } from './made-bible.ts';
 
 const SV = madeBooks('sv', WITH_HEADINGS);
@@ -15,6 +15,8 @@ function item(from: number, to: number, books: BibleBookText[] = SV, charsPerSli
   return { title: bibleItemTitle(verses), content: { translation: 'SV', slides: splitBibleSlides(verses, charsPerSlide) } satisfies BibleItemContent };
 }
 type Item = { title: string; content: BibleItemContent };
+/** As the server asks: where the title says, else in the whole Bible. */
+const findPassage = (passage: Passage, title: string, bible: BibleText) => passageAt(passage, title, bible) ?? passageIn(passage, bible);
 const found = ({ title, content }: Item, books: BibleBookText[] = SV) =>
   findPassage(passageOf(content)!, title, textOf(books))?.map((r) => `${r.b} ${r.c}:${r.v}`) ?? null;
 function inBible({ title, content }: Item, books: BibleBookText[], lang: string) {

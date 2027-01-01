@@ -409,9 +409,11 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
 - **BIBLE-R17** The same verses in another Bible, for a guest who reads another language (LIVE-R84). An item names no book, chapter or
   verse but in its title, so they are read from it (R11) and hold only if the Bible the item is from has exactly the item's numbers and
   words there; else its text is looked for in that whole Bible, and holds if it is there once. An item of 1.x does not say
-  which Bible it is from: each of the organisation's is tried, and they must all lead to the same verses. Bibles number
+  which Bible it is from: those of the organisation's that have it where the title says are taken, or, where none does, those
+  whose text holds it, and they must all lead to the same verses. Bibles number
   differently (Psalm 51:3 is 51:1 in English, 50:3 in Russian), so a verse's number is translated by the traditions' tables, never taken as it is;
-  where they do not say, say different things, or the verses' lengths speak against them, there is no answer.
+  where they do not say, say different things, or the verses' lengths speak against them, there is no answer. Nor is there for a few verses known to be
+  divided or ordered otherwise in Bibles that number alike (John 10:11–12 and 11:34–37 among them; the list is in `versification/corrections.ts`).
 
 ### Themes
 - **THEME-R1** Resolution for a presentation: its `ThemeId` if set → else org `DefaultThemeId` → else

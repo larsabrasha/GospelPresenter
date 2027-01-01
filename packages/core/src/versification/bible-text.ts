@@ -9,6 +9,8 @@ interface Book {
   verses: readonly StoredVerse[];
   /** The last verse of each chapter, from chapter 1; 0 for a chapter that is not there. */
   last: number[];
+  /** The same of the verses that are not empty. */
+  lastWithText: number[];
   /** Where each chapter begins in `verses`. */
   start: Map<number, number>;
   /** Chapters whose verses do not come in order, each once: what a number means there is not known. */
@@ -18,9 +20,9 @@ interface Book {
 function readBook(chunk: string | null): Book | null {
   if (chunk === null) return null;
   const verses = JSON.parse(chunk) as StoredVerse[];
-  const book: Book = { verses, last: [], start: new Map(), disordered: new Set() };
+  const book: Book = { verses, last: [], lastWithText: [], start: new Map(), disordered: new Set() };
   let [chapter, before] = [0, -1];
-  for (const [i, [c, v]] of verses.entries()) {
+  for (const [i, [c, v, text]] of verses.entries()) {
     if (c !== chapter) {
       if (c < chapter || book.start.has(c)) book.disordered.add(c).add(chapter);
       else book.start.set(c, i);
@@ -28,8 +30,10 @@ function readBook(chunk: string | null): Book | null {
     }
     if (v <= before) book.disordered.add(c);
     before = v;
-    while (book.last.length < c) book.last.push(0);
-    if (c > 0) book.last[c - 1] = Math.max(book.last[c - 1]!, v);
+    for (const last of text.trim() === '' ? [book.last] : [book.last, book.lastWithText]) {
+      while (last.length < c) last.push(0);
+      if (c > 0) last[c - 1] = Math.max(last[c - 1]!, v);
+    }
   }
   return book;
 }
@@ -62,9 +66,13 @@ export class BibleText {
     return this.book(code)?.verses ?? [];
   }
 
-  /** The last verse of each chapter of a book, from chapter 1; none for a book that is not there. */
-  last(code: string): readonly number[] {
-    return this.book(code)?.last ?? [];
+  /**
+   * The last verse of each chapter of a book, from chapter 1, in the two ways a file may mean it: of those with a text,
+   * and of all. Some files keep an empty verse for a number they do not use, others for a text they leave out.
+   */
+  last(code: string): readonly (readonly number[])[] {
+    const book = this.book(code);
+    return book ? [book.lastWithText, book.last] : [];
   }
 
   /** Where a verse is in its book (`verses`); -1 where it is not there, or its chapter's numbers are out of order. */

@@ -392,7 +392,8 @@ report is saved as it came and sent to every screen and phone; then, in a turn o
 verses are looked up, all its slides at once, and the slide is sent to the public outputs again with them. `live_sessions` never holds them, so
 nothing that reads the row (a screen's canvas, whether the slide changed) is any different. What is found is kept in memory for
 the last 8 items, by the item's title and content, the settings and the Bibles' rows, so a change of any of them is a new look-up; a
-Durable Object that slept looks up again. Nobody on a public output: nothing is looked up until someone comes. Without
+Durable Object that slept looks up again. A look-up is one turn, but for an item no Bible has where its title says: then whole Bibles are
+searched, one a turn, so a slide shown meanwhile goes between them, and another item's takes its place. Nobody on a public output: nothing is looked up until someone comes. Without
 `watchBibles`, one read of three settings for a Bible slide is all there is. What fails is `live-bible-failed` in the log, by its kind and place alone.
 
 A changed client can choose among the slides of its own presentation and nothing else: the item named must be a Bible item of
@@ -401,8 +402,16 @@ Bibles. A row in `org_settings` that is changed while a slide is shown comes wit
 of the app writes it yet. An item added a moment ago is the original until it has synced. Pages do not show `verses`, `credits` and
 `lang` yet either (the next part).
 
-Measured on workerd on Lars's Mac, which did other work meanwhile (2027-01-01): 90 passages, each its item's first slide, a Swedish Bible and five whole Bibles
-chosen (English, Russian, Arabic, Spanish, Polish). The slide itself reached a phone after 1.2–1.3 ms (median; 95 %: 1.7–2.0) against
-1.0–1.2 (1.4–1.8) with none chosen, a screen the same. The verses came 8.4 ms after the slide (95 %: 13.5, the very first 18, as the tables are read
-then); an item gone back to has them with the slide. Not measured at Cloudflare. Tested in `apps/server/test/watch-bibles.test.ts` (three adapters)
+Measured on workerd on Lars's Mac (2027-01-01), ten whole Bibles stored, five chosen (English, Russian, Arabic, Spanish, Polish), each slide its item's
+first, so that all are looked up; ms, median / 95 %. The slide's own time varies as much between runs as between the rows.
+
+| | The slide at a phone | Its verses after it |
+| --- | --- | --- |
+| None chosen, a slide each 30 ms (each 150 ms) | 3.2 / 5.2 (4.5 / 7.7) | – |
+| Five languages | 1.4 / 2.1 (2.4 / 6.7) | 8.7 / 12.9 (11.4 / 22.6) |
+| Items of 1.x, each 60 ms (each 400 ms) | 2.1 / 5.9 (6.7 / 9.5) | 18 / 27 (19 / 27) |
+| The same, with a title that does not say the place | 9.8 / 23.5 (5.8 / 10.5) | – (101 / 117) |
+
+So only an item of 1.x that someone has given another title holds the next slide up, by one Bible's search, 30 ms at most here; before the search was divided
+it was 42 ms in the middle and 81 at most for every item of 1.x. An item gone back to has its verses with the slide. Not measured at Cloudflare. Tested in `apps/server/test/watch-bibles.test.ts` (three adapters)
 and `live-bible.test.ts` (the order, and what fails).

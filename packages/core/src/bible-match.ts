@@ -10,7 +10,7 @@ import { SameVerses } from './versification/same-verses.ts';
 import type { VerseRef } from './versification/schemes.ts';
 import { verseSearchPlanView } from './views/slides-bible.ts';
 
-export { BibleText };
+export { BibleText, type VerseRef };
 
 /** An item's verses, each whole though it is split over two slides, and which of them each slide shows some of. */
 export interface Passage {
@@ -44,25 +44,29 @@ type Stored = readonly [chapter: number, verse: number, text: string];
 const isPassage = (stored: readonly Stored[], at: number, { verses }: Passage) =>
   at + verses.length <= stored.length && verses.every(({ v, t }, i) => stored[at + i]![1] === v && plain(stored[at + i]![2]) === t);
 
-/**
- * Which verses of `bible` the passage is: those its title names, where they have its very text; else, for an item that
- * has another title, the one place in the whole Bible that has it. Null where the text is not there, or is in two places.
- */
-export function findPassage(passage: Passage, title: string, bible: BibleText): VerseRef[] | null {
-  const refs = (b: string, at: number) => bible.verses(b).slice(at, at + passage.verses.length).map(([c, v]) => ({ b, c, v }));
+const refsAt = (bible: BibleText, b: string, at: number, { verses }: Passage): VerseRef[] => bible.verses(b).slice(at, at + verses.length).map(([c, v]) => ({ b, c, v }));
+
+/** The verses of `bible` that an item's title names; null where they do not have the passage's very numbers and text. Reads one book. */
+export function passageAt(passage: Passage, title: string, bible: BibleText): VerseRef[] | null {
   const named = verseSearchPlanView({ query: title, available: bible.books });
-  if (named?.codes.length === 1) {
-    const [b, [chapter, verse]] = [named.codes[0]!, named.from as [number, number]];
-    const at = bible.verses(b).findIndex(([c, v]) => c > chapter || (c === chapter && v >= verse));
-    if (at >= 0 && isPassage(bible.verses(b), at, passage)) return refs(b, at);
-  }
+  if (named?.codes.length !== 1) return null;
+  const [b, [chapter, verse]] = [named.codes[0]!, named.from as [number, number]];
+  const at = bible.verses(b).findIndex(([c, v]) => c > chapter || (c === chapter && v >= verse));
+  return at >= 0 && isPassage(bible.verses(b), at, passage) ? refsAt(bible, b, at, passage) : null;
+}
+
+/**
+ * For an item whose title does not say: the one place in `bible` that has the passage. Null where the text is not there,
+ * or is in two places. Searches the whole Bible, which takes some 8 ms.
+ */
+export function passageIn(passage: Passage, bible: BibleText): VerseRef[] | null {
   const longest = passage.verses.reduce((a, { t }) => (t.length > a.length ? t : a), '');
   if (!longest) return null;
   const found = bible.holding(longest).flatMap((b) => {
     const stored = bible.verses(b);
     return stored.flatMap((_, at) => (isPassage(stored, at, passage) ? [[b, at] as const] : []));
   });
-  return found.length === 1 ? refs(...found[0]!) : null;
+  return found.length === 1 ? refsAt(bible, ...found[0]!, passage) : null;
 }
 
 /** The Bible a guest reads in, and how its verses are signed. */

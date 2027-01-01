@@ -2,10 +2,8 @@
 // are numbered differently"). Never a guess: where the traditions do not say, say different things, or the verses'
 // lengths speak against them, there is no answer, and whoever asks shows the original.
 import type { BibleText } from './bible-text.ts';
+import { DIVIDED_OTHERWISE } from './corrections.ts';
 import { allSchemes, fromOrg, toOrg, type Scheme, type VerseRef } from './schemes.ts';
-
-/** Verses whose order differs between Bibles that number alike: the two halves of Philippians 1:16–17 changed places in the later Greek text. */
-const SWAPPED = new Set(['PHP 1:16', 'PHP 1:17']);
 
 /** Verses in a row whose lengths are held against those of the verses beside them. */
 const WINDOW = 6;
@@ -57,11 +55,12 @@ export class SameVerses {
     const at = `${bible === this.from ? 'from' : 'to'} ${book} ${chapter}`;
     const known = this.fitting.get(at);
     if (known) return known;
-    const mine = bible.last(book);
-    const same = (s: Scheme, c: number) => (s.last.get(book)?.[c - 1] ?? 0) === (mine[c - 1] ?? 0);
-    const whole = allSchemes().filter((s) => s.last.get(book)?.length === mine.length && mine.every((_, i) => same(s, i + 1)));
-    const near = () => allSchemes().filter((s) => mine[chapter - 1] && same(s, chapter) && (chapter === 1 || same(s, chapter - 1)) && same(s, chapter + 1));
-    const fitting = whole.length ? whole : near();
+    const same = (s: Scheme, mine: readonly number[], c: number) => (s.last.get(book)?.[c - 1] ?? 0) === (mine[c - 1] ?? 0);
+    const whole = (mine: readonly number[]) => allSchemes().filter((s) => s.last.get(book)?.length === mine.length && mine.every((_, i) => same(s, mine, i + 1)));
+    const near = (mine: readonly number[]) =>
+      allSchemes().filter((s) => mine[chapter - 1] && same(s, mine, chapter) && (chapter === 1 || same(s, mine, chapter - 1)) && same(s, mine, chapter + 1));
+    const ends = bible.last(book);
+    const fitting = [...ends.map(whole), ...ends.map(near)].find((list) => list.length) ?? [];
     this.fitting.set(at, fitting);
     return fitting;
   }
@@ -125,11 +124,10 @@ export class SameVerses {
    * where that is not sure, or `to` does not have them.
    */
   of(ref: VerseRef): VerseRef[] | null {
-    if (SWAPPED.has(key(ref))) return null;
     const index = this.from.indexOf(ref);
     if (index < 0 || !this.from.alone(ref.b, index)) return null;
     const there = this.numbered(ref);
-    if (!there || this.doubts(ref.b, ref.c).has(ref.v)) return null;
+    if (!there || [ref, ...there].some((r) => DIVIDED_OTHERWISE.has(key(r))) || this.doubts(ref.b, ref.c).has(ref.v)) return null;
     for (const r of there) {
       const at = this.to.indexOf(r);
       if (at < 0 || !this.to.alone(r.b, at) || this.to.verses(r.b)[at]![2].trim() === '') return null;

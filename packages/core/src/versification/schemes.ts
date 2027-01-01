@@ -1,5 +1,6 @@
-// The traditions of tables.ts, read: each one's chapters, and its verses' numbers in `org`, which the others are told
+// The traditions of tables.ts, with what corrections.ts adds, read: each one's chapters, and its verses' numbers in `org`, which the others are told
 // apart by. Read the first time they are needed, so a server no one has chosen a Bible on never does.
+import { ADDED } from './corrections.ts';
 import { VERSIFICATIONS } from './tables.ts';
 
 /** A verse by its place: book code (USX), chapter and verse. */
@@ -69,7 +70,8 @@ export function allSchemes(): readonly Scheme[] {
   if (schemes) return schemes;
   const { org, ...others } = VERSIFICATIONS;
   const base = read('org', org, new Map());
-  return (schemes = [base, ...Object.entries(others).map(([name, text]) => read(name, text, base.last))]);
+  const whole = (name: keyof typeof others) => [others[name], ADDED[name] ?? []].flat().join('\n');
+  return (schemes = [base, ...(Object.keys(others) as (keyof typeof others)[]).map((name) => read(name, whole(name), base.last))]);
 }
 
 const covers = (r: Run | null, ref: VerseRef) => r !== null && r.b === ref.b && r.c === ref.c && ref.v >= r.v && ref.v < r.v + r.n;
