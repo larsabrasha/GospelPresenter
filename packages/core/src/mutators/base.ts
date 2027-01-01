@@ -69,14 +69,17 @@ export function clampChangeTime<T>(args: T, ctx: MutatorCtx): T {
   return { ...args, at: Math.min(args.at, ctx.now + CLOCK_AHEAD_MS) };
 }
 
-/** Pages (a slideshow's) or a page (an overlay's) as stored, refused as `too-large` past CUSTOM_LIMITS.bytes. */
-export function storedPages(pages: unknown): string {
-  const json = JSON.stringify(pages);
+/** `what` as its JSON is stored in one value, refused as `too-large` past the bytes that the database and an import take in one. */
+export function storedJson(value: unknown, what: string): string {
+  const json = JSON.stringify(value);
   // A UTF-16 unit is one to three bytes in UTF-8, so only a length between the two bounds needs its bytes counted.
   const max = CUSTOM_LIMITS.bytes;
-  if (json.length > max || (json.length * 3 > max && utf8Encode(json).length > max)) throw new MutationError('too-large', `pages of more than ${CUSTOM_LIMITS.bytes} bytes`);
+  if (json.length > max || (json.length * 3 > max && utf8Encode(json).length > max)) throw new MutationError('too-large', `${what} of more than ${max} bytes`);
   return json;
 }
+
+/** Pages (a slideshow's) or a page (an overlay's) as stored (`storedJson`). */
+export const storedPages = (pages: unknown): string => storedJson(pages, 'pages');
 
 /**
  * A change of a row whose every field keeps its own time (`{field}_at`, schema 27): the newest change of a field wins,

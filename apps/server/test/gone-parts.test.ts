@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseSongSnapshot, PROTOCOL_VERSION, SCHEMA_VERSION, type MutatorCtx, type SeenPart } from '@gp/core';
 import { handlePush } from '@gp/sync/server';
 import { nodeOrgStore, openSqlite } from '@gp/server/node';
-import type { Device } from './harness.ts';
+import { device, type Device } from './harness.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
 
 describe('a text that the history cannot take', () => {
@@ -108,6 +108,24 @@ describe.each(adapters)('%s adapter: a text for a part that is gone', (adapterNa
 
     const after = await versions(fx.alice);
     expect([after.length - before, after[0]!.parts[1]]).toEqual([1, ['PB', 'Chorus', 'Ny text här']]);
+  });
+
+  it('written on two devices of one person is in the history as both wrote it', async () => {
+    await withParts();
+    const phone = await device(fx.h, fx.org, 'bob', 'user');
+    fx.track(phone);
+    await phone.client.sync();
+    await bobWrites('Från datorn');
+    await phone.client.mutate('updateSongPart', { id: 'PB', content: 'Från telefonen', seen });
+    await fx.alice.client.mutate('removeSongPart', { id: 'PB' });
+
+    await fx.syncAll(fx.alice, fx.bob, phone);
+
+    const texts = (await versions(fx.alice)).slice(0, 2).map((v) => v.parts[1]);
+    expect(texts).toEqual([
+      ['PB', 'Chorus', 'Från telefonen'],
+      ['PB', 'Chorus', 'Från datorn'],
+    ]);
   });
 
   it("lets the writer's other changes through, those before it and those after", async () => {

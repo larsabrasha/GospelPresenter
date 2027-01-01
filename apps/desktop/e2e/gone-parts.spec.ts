@@ -22,6 +22,7 @@ const openSong = async (page: Page) => {
   await openAdmin(page, 'Sånger');
   await page.getByRole('link', { name: 'Båten vid bron' }).click();
 };
+const verse = (page: Page) => page.getByLabel('Delar 1', { exact: true });
 const chorus = (page: Page) => page.getByLabel('Delar 2', { exact: true });
 const strip = (page: Page) => page.getByTestId('sync-warnings');
 
@@ -61,6 +62,8 @@ test('a text written offline in a part removed meanwhile is told of once, and co
     await chorus(bo).blur();
     await expect(bo.getByTestId('saved')).toBeVisible();
   }
+  await verse(bo).fill('En båt låg still vid bryggan'); // after the Chorus: a restore is to leave it
+  await verse(bo).blur();
   await (await askToRemoveChorus(anna)).confirm();
   await expect(chorus(anna)).toHaveCount(0);
 
@@ -75,6 +78,26 @@ test('a text written offline in a part removed meanwhile is told of once, and co
   await bo.getByRole('dialog', { name: 'Återställ version' }).getByRole('button', { name: 'Återställ', exact: true }).click();
   await expect(chorus(bo)).toHaveValue('Ro hem till land');
   await expect(chorus(anna)).toHaveValue('Ro hem till land', { timeout: 10_000 });
+  for (const page of [bo, anna]) await expect(verse(page)).toHaveValue('En båt låg still vid bryggan');
+});
+
+test('where the song is in the trash too, the line says so and leads there', async () => {
+  const { anna, bo } = await bothInTheSong();
+  net!.cut();
+  await expect(bo.getByTestId('status')).toContainText('Offline', { timeout: 15_000 });
+  await chorus(bo).fill('Ro hem');
+  await chorus(bo).blur();
+  await expect(bo.getByTestId('saved')).toBeVisible();
+  await (await askToRemoveChorus(anna)).confirm();
+  await expect(chorus(anna)).toHaveCount(0);
+  await anna.getByRole('button', { name: 'Radera sång' }).click();
+  await anna.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+
+  net!.restore();
+
+  await expect(strip(bo)).toContainText('Sången ligger i papperskorgen. Återställ den först.', { timeout: 45_000 });
+  await strip(bo).getByRole('button', { name: 'Visa papperskorgen' }).click();
+  await expect(bo.getByRole('list', { name: 'Papperskorg' }).getByRole('listitem')).toContainText('Båten vid bron');
 });
 
 test('someone online who is writing in the part as it is removed is told too, and nothing says that the text was saved', async () => {

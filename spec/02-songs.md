@@ -351,11 +351,18 @@ History
   2.0: changes land one by one, and what one writes over is in the history (docs/assumptions.md, "30 minutes per person"),
   so only a text whose part is gone has nowhere to go (issue 137, 2027-01-01). The server refuses it (`part-gone`) and
   keeps it as a version: the song as it is then, with the part where its writer saw it, in no arrangement. What the same
-  person wrote so within 30 minutes is one version, each part with its last text. Restoring the version brings the part
-  back. The writer's other changes go through. The writer's device says so in the yellow strip under the bar, one line a
-  song, until it is closed or the app is started again: "Texten du skrev i Chorus (del 2) i ”{song}” sparades inte, för
-  delen är borttagen. Texten finns i sångens historik." with **Visa historiken** and **Stäng**. This holds for who writes
-  online too, as the part goes. A song deleted for good has no history: the text is refused (`not-found`), and the line
+  person wrote so within 30 minutes is one version, each part with its last text from one device; a text for the same
+  part from another device of theirs, or for a part that the version has as the song had it, makes a new version, so that
+  neither text goes. Where the rest of the same push changed the song, a version of the same texts in the song as it is
+  then goes on top, so that restoring it takes back nothing the writer's queue brought (a queue of over 500 changes comes
+  in several pushes, and what others change after it is in none). A version has no more parts than a song may (SONG-R8)
+  and always fits in one value (SONG-R66): a text past that is not kept, and the line then says only that it was not
+  saved. The part's label is shortened to what a label may be (SONG-R10). Restoring the version brings the part back. The
+  writer's other changes go through. The writer's device says so in the yellow strip under the bar, one line a song,
+  until it is closed or the app is started again: "Texten du skrev i Chorus (del 2) i ”{song}” sparades inte, för delen
+  är borttagen. Texten finns i sångens historik." with **Visa historiken** and **Stäng**. Where the song is in the trash
+  as well, it adds "Sången ligger i papperskorgen. Återställ den först." and has **Visa papperskorgen** in place of the
+  history. This holds for who writes online too, as the part goes. A song deleted for good has no history: the text is refused (`not-found`), and the line
   says that the song is deleted. In a song in the trash the text is saved, and so it is where the part is back by then.
   A blank text and a part's label are passed over without a word, and so is everything from an older app, which does not
   send what its writer saw (`seen`). `updateSongPart`.

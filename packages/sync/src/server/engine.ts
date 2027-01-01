@@ -7,9 +7,11 @@ import {
   MutationError,
   PROTOCOL_VERSION,
   PUSH_MAX,
+  safeError,
   SCHEMA_VERSION,
   tableByName,
   tableInfo,
+  type Kept,
   type MutationResult,
   type MutatorCtx,
   type PatchOp,
@@ -81,6 +83,17 @@ function clientRow(store: OrgStore, clientId: string) {
 const errorOf = (e: unknown) => (e instanceof MutationError ? e.code : `error: ${(e as Error).message}`);
 
 /**
+ * The same of what a refused change was to keep (`MutationError.keep`) and could not: never the error's own words, as
+ * Drizzle's hold every value of the statement, here the whole song, and a bug report carries what the client is told.
+ * What went wrong is its cause's code, as a log has it: `error: not kept (Error, disk-full)`.
+ */
+function notKept(e: unknown): string {
+  if (e instanceof MutationError) return e.code;
+  const { error, code } = safeError(e instanceof Error && e.cause !== undefined ? e.cause : e);
+  return `error: not kept (${error}, ${code})`;
+}
+
+/**
  * Applies a push. Each mutation runs in its own transaction together with the
  * client's new last mutation id (Replicache's atomicity rule). A mutation that
  * throws is rolled back, recorded, and still consumed (SYNC-R28).
@@ -102,6 +115,7 @@ export async function handlePush(store: OrgStore, ctx: MutatorCtx, req: PushRequ
   let last = existing?.last_mutation_id ?? 0;
   let applied = 0;
   const results: MutationResult[] = [];
+  const kept = new Map<string, Kept>();
   const setLast = (id: number) => store.query('UPDATE sync_client SET last_mutation_id = ?, last_seen = ? WHERE client_id = ?', [id, Date.now(), req.clientId]);
 
   for (const m of req.mutations) {
@@ -113,24 +127,31 @@ export async function handlePush(store: OrgStore, ctx: MutatorCtx, req: PushRequ
       if (!isMutatorName(m.name)) throw new MutationError('unknown-mutator', m.name);
       if (m.v > MUTATOR_VERSIONS[m.name]) throw new MutationError('unknown-version', `${m.name} v${m.v}`);
       await store.transaction(async () => {
-        await runMutation(store, m.name, m.args, { ...ctx, now: Date.now() }); // the server's clock (see MutatorCtx)
+        await runMutation(store, m.name, m.args, { ...ctx, now: Date.now(), device: req.clientId }); // the server's clock (see MutatorCtx)
         setLast(m.id);
       });
     } catch (e) {
+      const keep = e instanceof MutationError ? e.keep : undefined;
       let error = errorOf(e);
-      if (e instanceof MutationError && e.keep) {
-        // Sent again after a crash between the two transactions, it keeps the same once more, in place of the first. What
-        // could not be kept is not told of as kept, and never holds the queue up.
-        await store.transaction(e.keep).catch((kept: unknown) => (error = errorOf(kept)));
-      }
-      await store.transaction(async () => {
-        store.query('INSERT OR REPLACE INTO sync_mutation_result (client_id, mutation_id, error) VALUES (?, ?, ?)', [req.clientId, m.id, error]);
-        setLast(m.id);
+      const refuse = (keeping?: typeof keep) =>
+        store.transaction(async () => {
+          const done = await keeping?.();
+          store.query('INSERT OR REPLACE INTO sync_mutation_result (client_id, mutation_id, error) VALUES (?, ?, ?)', [req.clientId, m.id, error]);
+          setLast(m.id);
+          if (done) kept.set(done.of, done);
+        });
+      // What could not be kept is not told of as kept, and never holds the queue up.
+      await refuse(keep).catch((failed: unknown) => {
+        if (!keep) throw failed;
+        error = notKept(failed);
+        return refuse();
       });
       results.push({ id: m.id, error });
     }
     last = m.id;
   }
+  // One that fails here loses nothing: what it settles is kept already.
+  for (const { settle } of kept.values()) await store.transaction(() => settle(Date.now())).catch(() => undefined);
   return { status: 200, body: { lastMutationId: last, results } };
 }
 

@@ -12,6 +12,8 @@ export interface MutatorCtx {
    * (`purgeExpiredTrash`) and a change's time from running ahead of it (`clampChangeTime`).
    */
   now?: number;
+  /** The device whose push the server runs, by its sync client's id; absent on clients. */
+  device?: string;
 }
 
 /**
@@ -20,14 +22,20 @@ export interface MutatorCtx {
  */
 export const CLOCK_AHEAD_MS = 10 * 60_000;
 
+/** What a refused change has kept (`MutationError.keep`): `settle` runs once the rest of its push has, of several for one `of` only the last one's. */
+export interface Kept {
+  of: string;
+  settle: (now: number) => Promise<void>;
+}
+
 /**
  * Thrown for an expected refusal; the server records `code` and moves on. `keep` writes what of the refused change is
- * kept all the same: the server runs it in a transaction of its own, once the change's has been rolled back.
+ * kept all the same: the server runs it in a transaction with the refusal, once the change's has been rolled back.
  */
 export class MutationError extends Error {
   readonly code: string;
-  readonly keep: (() => Promise<void>) | undefined;
-  constructor(code: string, message = code, keep?: () => Promise<void>) {
+  readonly keep: (() => Promise<Kept>) | undefined;
+  constructor(code: string, message = code, keep?: () => Promise<Kept>) {
     super(message);
     this.code = code;
     this.keep = keep;
@@ -123,7 +131,17 @@ const snapshotSchema = z.object({
   publisher: z.string().nullable(),
   year: z.number().nullable(),
   ccli: z.string().nullable(),
-  parts: z.array(z.object({ id: z.string(), labelId: z.string().nullable(), labelText: z.string().nullable(), labelColor: z.string().nullable(), content: z.string() })),
+  parts: z.array(
+    z.object({
+      id: z.string(),
+      labelId: z.string().nullable(),
+      labelText: z.string().nullable(),
+      labelColor: z.string().nullable(),
+      content: z.string(),
+      /** Only of a part that was gone from the song when its text came (SONG-R24): its place as the writer saw it, and their device, hashed. */
+      gone: z.object({ index: z.number(), device: z.string() }).optional(),
+    }),
+  ),
   arrangements: z.array(z.object({ id: z.string(), name: z.string().nullable(), partIds: z.array(z.string()) })),
   /** The parts' translations; `sourceText` null where it is the part's text in this version. Absent before schema 39. */
   translations: z.array(z.object({ partId: z.string(), lang: z.string(), content: z.string(), sourceText: z.string().nullable() })).optional(),

@@ -1,11 +1,13 @@
 import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
-import { SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, parseSongSnapshot, type SongSnapshot } from '../mutation.ts';
+import { SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, parseSongSnapshot, type Kept, type SongSnapshot } from '../mutation.ts';
 import { z } from 'zod';
+import { sha256HexSync } from '../platform.ts';
 import type { SeenPart } from '../protocol.ts';
 import { labels, songArrangements, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
 import { parsePartIds } from '../slides.ts';
+import { readStoredJson } from '../stored-json.ts';
 import { translationId, translationSchema, translationsFit, type TranslationRow } from '../translations.ts';
-import { id, MutationError, requirePermission, type MutatorCtx, type Tx, isNewArrangement, keepOriginal } from './base.ts';
+import { id, LIMITS, limit, MutationError, requirePermission, storedJson, type MutatorCtx, type Tx, isNewArrangement, keepOriginal } from './base.ts';
 import { ensureLabel, labelWith } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
 import { keepVersion, type VersionRows } from './versions.ts';
@@ -88,25 +90,65 @@ async function insertVersion(tx: Tx, songId: string, snapshot: SongSnapshot, ctx
 /** The end of the id of a version that holds texts whose parts were gone: the next such text may go in it too. */
 const GONE_MARK = ':gone';
 
+type SnapshotPart = SongSnapshot['parts'][number];
+
+const goneOf = (song: SongSnapshot) => song.parts.filter((p) => p.gone);
+
+/**
+ * `song` with `gone` as its parts that are gone, in place of those it has: each where its writer saw it, the first place
+ * first, but none that the song has again. No more parts than a song may have (`limit`).
+ */
+function withGone(song: SongSnapshot, gone: SnapshotPart[]): SongSnapshot {
+  const parts = song.parts.filter((p) => !p.gone);
+  const own = new Set(parts.map((p) => p.id));
+  const added = gone.filter((p) => !own.has(p.id)).toSorted((a, b) => a.gone!.index - b.gone!.index);
+  limit(parts.length + added.length > LIMITS.partsPerSong, 'parts');
+  for (const p of added) parts.splice(p.gone!.index, 0, p);
+  return { ...song, parts };
+}
+
+/** A version's JSON, refused where it takes more bytes than one value may (`too-large`) or would not read (`invalid`). */
+function versionJson(song: SongSnapshot): string {
+  const data = storedJson(song, 'a version');
+  // A text for a part that is gone has been through no column, where SQLite mends half a surrogate pair.
+  if (readStoredJson(data) === undefined) throw new MutationError('invalid', 'the version would not read');
+  return data;
+}
+
 /**
  * Keeps a text written for a part that is gone (SONG-R24) as a version of its song: the song as it is, with the part
  * where its writer saw it. What the same person wrote so within the window goes in one version, each part with its last
- * text: a field saves as it is typed in, and a device that was offline sends every step.
+ * text: a field saves as it is typed in, and a device that was offline sends every step. A text takes the place of an
+ * earlier one from the same device only. Where the open version has the part as the song had it, or as the person wrote
+ * it on another device, a new one is made, as that text may be nowhere else.
+ *
+ * The rest of the writer's queue may change the song further, so once the push has run (`settle`) a version of the same
+ * texts in the song as it is then goes on top: a restore of that takes back nothing the queue brought. The first one
+ * stays, as it may be all that has what the queue wrote over.
  */
-export async function keepGoneText(tx: Tx, part: { id: string; content: string }, seen: SeenPart, ctx: MutatorCtx) {
-  if (ctx.now === undefined) return;
+export async function keepGoneText(tx: Tx, part: { id: string; content: string }, seen: SeenPart, ctx: MutatorCtx & { now: number }): Promise<Kept> {
+  const device = sha256HexSync(ctx.device ?? '').slice(0, 16); // every device gets the version, and need not know this one's id
   const newest = await newestVersion(tx, seen.songId);
-  const open = newest?.id.endsWith(GONE_MARK) && newest.userId === ctx.userId && ctx.now - newest.createdAt < SONG_VERSION_WINDOW_MS ? newest : undefined;
-  const snapshot = open ? parseSongSnapshot(open.data) : await snapshotOf(tx, seen.songId);
-  if (!snapshot) return;
-  const there = snapshot.parts.find((p) => p.id === part.id);
-  if (there) there.content = part.content;
-  else {
-    const label = seen.labelText ? await labelWith(tx, seen.labelText) : undefined;
-    snapshot.parts.splice(seen.index, 0, { id: part.id, labelId: label?.id ?? null, labelText: label?.text ?? seen.labelText, labelColor: label?.color ?? null, content: part.content });
-  }
-  if (open) await tx.update(songVersions).set({ data: JSON.stringify(snapshot) }).where(eq(songVersions.id, open.id));
-  else await insertVersion(tx, seen.songId, snapshot, ctx, { always: true, mark: GONE_MARK });
+  const open = newest?.id.endsWith(GONE_MARK) && newest.userId === ctx.userId && ctx.now - newest.createdAt < SONG_VERSION_WINDOW_MS ? { ...newest, song: parseSongSnapshot(newest.data) } : undefined;
+  const earlier = open?.song.parts.find((p) => p.id === part.id);
+  const into = !earlier || (earlier.gone && (earlier.gone.device === device || earlier.content === part.content)) ? open : undefined;
+  const song = into?.song ?? (await snapshotOf(tx, seen.songId));
+  if (!song) throw new MutationError('not-found', 'the song is gone');
+
+  const label = seen.labelText ? await labelWith(tx, seen.labelText) : undefined;
+  const added = { id: part.id, labelId: label?.id ?? null, labelText: label?.text ?? seen.labelText, labelColor: label?.color ?? null, content: part.content, gone: { index: seen.index, device } };
+  const version = withGone(song, [...(open ? goneOf(open.song).filter((p) => p.id !== part.id) : []), added]);
+  const data = versionJson(version);
+  if (!into) await insertVersion(tx, seen.songId, version, ctx, { always: true, mark: GONE_MARK });
+  else if (data !== into.data) await tx.update(songVersions).set({ data }).where(eq(songVersions.id, into.id));
+
+  const settle = async (now: number) => {
+    const after = await snapshotOf(tx, seen.songId);
+    const settled = after && withGone(after, goneOf(version));
+    if (!settled || !goneOf(settled).length || versionJson(settled) === data) return;
+    await insertVersion(tx, seen.songId, settled, { ...ctx, now }, { always: true, mark: GONE_MARK });
+  };
+  return { of: seen.songId, settle };
 }
 
 /** `keepSongVersion` for a change that names a part. */
