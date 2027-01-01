@@ -46,7 +46,7 @@ export const PageIntroProvider = Intro.Provider;
 
 /**
  * A page's scrolling area and its centred column (Components/PageContainer.razor):
- * 720 px wide from the `sm` size, the full width below it; in a `PageFill`, the full width. Its scroll is kept while
+ * the window's width up to 720 px; in a `PageFill`, the full width. Its scroll is kept while
  * the page is left and come back to, `scrollPart` naming a part of a page that has its own (keepScroll.ts).
  */
 export function PageContainer({ children, maxWidthClass, className, scrollPart }: { children: ReactNode; maxWidthClass?: string; className?: string; scrollPart?: string }) {
@@ -56,7 +56,7 @@ export function PageContainer({ children, maxWidthClass, className, scrollPart }
   // sides and between groups as iOS's inset grouped lists have it (Lars, 2026-11-03: too little white space). One room
   // between groups on every page, phone and computer (Lars, 2026-12-12: an event's groups too close on a phone; 20 px
   // outside Inställningar, 28 in it, before).
-  const column = filled ? 'px-5 pt-5 pb-24 space-y-8' : `pt-8 pb-24 lg:pb-3 ${maxWidthClass ?? 'sm:w-180'} mx-auto space-y-8`;
+  const column = filled ? 'px-5 pt-5 pb-24 space-y-8' : `pt-8 pb-24 lg:pb-3 ${maxWidthClass ?? 'max-w-180'} mx-auto space-y-8`;
   // A StickyBar's height: what scrolls into view (a jump, a focused tile) stops below it, and `--bar` places the
   // sticky things under it (LetterIndex).
   const [bar, setBar] = useState(0);

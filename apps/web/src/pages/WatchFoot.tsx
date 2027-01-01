@@ -31,16 +31,16 @@ export function WatchFoot({ credits, style, children }: { credits: string | null
  */
 export function LanguageFoot({ choice, dark, original, slide, credits, style, children }: { choice: LanguageChoice; dark: boolean; original: 'shown' | 'kept' | 'none'; slide: string; credits: string | null; style: Css | undefined; children: ReactNode }) {
   // Lying down the button is in the middle of the page, the sides as wide as each other until the right one needs more.
-  const columns = original === 'none' ? 'lying:grid-cols-[minmax(0,1fr)_auto]' : 'lying:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]';
+  const columns = original === 'none' ? 'foot-row:grid-cols-[minmax(0,1fr)_auto]' : 'foot-row:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]';
   return (
     <div className={`relative min-h-0 flex flex-col gap-[8px] px-[5vw] pt-[8px] pb-[16px] ${LOW}`} data-testid="watch-foot">
-      <div className={`shrink-0 flex flex-wrap lying:grid ${columns} items-center gap-[8px] ${choice.open ? '[@media(height<300px)]:hidden' : ''}`}>
+      <div className={`shrink-0 flex flex-wrap foot-row:grid ${columns} items-center gap-[8px] ${choice.open ? '[@media(height<300px)]:hidden' : ''}`}>
         <WatchOriginal place={original} slide={slide} choice={choice} dark={dark} />
-        <div className="flex-1 basis-[7em] min-w-0 break-words lying:order-first [@media(width<300px)]:max-h-[25vh] [@media(width<300px)]:overflow-y-auto" style={style}>
+        <div className="flex-1 basis-[7em] min-w-0 break-words foot-row:order-first [@media(width<300px)]:max-h-[25vh] [@media(width<300px)]:overflow-y-auto" style={style}>
           <bdi lang={choice.original}>{credits}</bdi>
         </div>
         {/* Standing, the two go to a row of their own one by one, where the page is too narrow for them. */}
-        <div className="contents lying:flex items-center justify-end gap-[8px]" lang={choice.words}>
+        <div className="contents foot-row:flex items-center justify-end gap-[8px]" lang={choice.words}>
           {children}
           {!choice.open && <LanguageButton choice={choice} dark={dark} />}
         </div>

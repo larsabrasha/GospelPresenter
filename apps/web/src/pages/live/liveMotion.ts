@@ -85,7 +85,7 @@ export function useLiveMotion(area: RefObject<HTMLElement | null>, { side = fals
     const a = area.current;
     if (!shown || !a) return;
     const p = a.querySelector<HTMLElement>('[data-live-picture]');
-    const across = side || matchMedia('(orientation: landscape)').matches;
+    const across = side || matchMedia('(orientation: landscape) and (width >= 560px)').matches;
     let moving: Animation[] = [];
     if (starting && !still()) {
       moving = move(a, across, true, OPEN_MS);

@@ -215,7 +215,7 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   Lista and Tabell show what is to come; the past is reached through Vecka, Datum and the search, which finds it too
   (Lars, 2026-12-07: a list of the past grows long; "Tidigare händelser (n)" at the list's end before). An event's page (Lars, 2026-12-02, from a mockup:
   the narrow form left most of a computer's screen empty, and told the time and the place in a dozen rows), in the
-  page's column of 720 px: a header of the title, typed in where it stands as the heading ("Lägg till titel", focused,
+  page's column of at most 720 px: a header of the title, typed in where it stands as the heading ("Lägg till titel", focused,
   while empty; under ‹, which stands alone on its row as iOS 27's large title has it, the title and the chips in line
   with the cards below: Lars, 2026-12-07), and under it a chip for each thing told of the event as a whole, which wrap: the
   day and the times, which open a sheet Tid (Hela dagen, Börjar, Slutar), the place, which opens Plats (the rooms,

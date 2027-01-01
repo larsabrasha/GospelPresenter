@@ -402,8 +402,10 @@ test('Markera alla under Lokaler unticks every room, so one ticked then shows al
   await expect(page.getByRole('button', { name: /^Lokaler:/ })).toContainText('Utan lokal');
 });
 
-test('the filters wrap on a narrow computer, so Rensa after them is whole', async () => {
-  test.skip(process.platform === 'linux', 'the 720 px column is wider than the window from 640 to 719 px; with narrower letters than a Mac’s, Rensa fits in it, past the window’s edge (#104)');
+/** From Tailwind's `sm` to the last width under the pages' column of 720 px (issue 104). */
+const NARROW_COMPUTER = [640, 660, 719];
+
+test('the filters wrap on a narrow computer, so Rensa after them is whole, and + and the search with it', async () => {
   // Arrange: Lista, with Datum, a room's long name in the chip, and Rensa after it.
   host = await launch();
   const page = host.page;
@@ -413,11 +415,36 @@ test('the filters wrap on a narrow computer, so Rensa after them is whole', asyn
   await untickRoom(page, 'Utan lokal');
   await page.keyboard.press('Escape');
 
-  // Act
-  await page.setViewportSize({ width: 660, height: 900 });
+  for (const view of ['Lista', 'Vecka', 'Tabell'])
+    for (const width of NARROW_COMPUTER) {
+      // Act
+      await page.getByRole('radio', { name: view }).click();
+      await page.setViewportSize({ width, height: 900 });
 
-  // Assert
-  await expect(page.getByRole('button', { name: 'Rensa' })).toBeInViewport({ ratio: 1 });
+      // Assert
+      await expect(startPage(page), `+ in ${view} at ${width} px`).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('searchbox', { name: 'Sök' }), `the search in ${view} at ${width} px`).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('button', { name: 'Rensa' }), `Rensa in ${view} at ${width} px`).toBeInViewport({ ratio: 1 });
+    }
+});
+
+test("an event's page is no wider than a narrow computer's window", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+  await page.getByRole('link', { name: /^Fika/ }).click();
+  const print = page.getByRole('button', { name: 'Skriv ut…' });
+  await expect(print).toBeVisible();
+
+  for (const width of NARROW_COMPUTER) {
+    // Act
+    await page.setViewportSize({ width, height: 900 });
+
+    // Assert
+    await expect(print, `at ${width} px`).toBeInViewport({ ratio: 1 });
+  }
 });
 
 /** Vecka's next week, an event booked in it at 14:00, its page open; the week's title ("Vecka 51"). */

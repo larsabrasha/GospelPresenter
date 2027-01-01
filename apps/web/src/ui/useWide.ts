@@ -31,3 +31,10 @@ const lowQuery = matchMedia('(height < 500px)');
 export function useLow(): boolean {
   return useMedia(lowQuery);
 }
+
+const wholePageQuery = matchMedia('(width < 560px) and (height < 345px)');
+
+/** Whether a presentation scrolls as one page (the `low` variant in app.css): a window zoomed in a lot (issue 80). */
+export function useWholePage(): boolean {
+  return useMedia(wholePageQuery);
+}
