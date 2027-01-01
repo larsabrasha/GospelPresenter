@@ -2,9 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api } from './auth/api.ts';
 import { forgetSession, saveDeviceToken, SIGN_IN_RETURN } from './auth/session.ts';
 import { REPAIR_KEY } from './Boot.tsx';
-import { useDbStatus } from './db/react.tsx';
+import { useDataReading, useDbStatus } from './db/react.tsx';
+import { getSong } from './db/views.ts';
 import { t } from './i18n.ts';
 import { AppButton } from './ui/AppButton.tsx';
+import { lostTexts, type LostText } from './ui/lostTexts.ts';
+import { navigate } from './ui/router.ts';
 import { syncNotice } from './ui/syncState.ts';
 import { WarningIcon } from './ui/icons.tsx';
 import { isHostWindow } from './hostWindow.ts';
@@ -44,13 +47,43 @@ function pairAgain() {
   location.reload();
 }
 
+/** The refused texts (`lostTexts`) the person has closed the line of; the worker's list only grows. */
+const closedTexts = new Set<number>();
+
+/** A text that was not saved, with the way to the song's history; to the trash where the song is there, as its history opens first when it is back. */
+function LostTextLine({ lost, close }: { lost: LostText; close: () => void }) {
+  const song = useDataReading((d) => getSong(d, lost.songId), [lost.songId], ['songs']);
+  const trashed = lost.kept && !!song && song.deletedAt !== null;
+  const show = () => {
+    close();
+    navigate(trashed ? { page: 'trash', kind: 'Song' } : { page: 'songHistory', id: lost.songId });
+  };
+  // The two buttons together, beside the text or under it.
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <span role="alert">{trashed ? `${lost.text} ${t('lost.songTrashed')}` : lost.text}</span>
+      <span className="flex gap-1">
+        {lost.kept && (
+          <AppButton variant="secondary" onClick={show}>
+            {t(trashed ? 'lost.showTrash' : 'lost.showHistory')}
+          </AppButton>
+        )}
+        <AppButton variant="cancel" onClick={close}>
+          {t('common.close')}
+        </AppButton>
+      </span>
+    </div>
+  );
+}
+
 /**
  * What needs the user's attention (sign in again, pair again, data only in
- * memory), in a strip under the bar until it is dealt with. In the page's
+ * memory, a text that was not saved as its part was gone), in a strip under the bar until it is dealt with. In the page's
  * flow, so it never covers a button.
  */
 export function SyncWarnings() {
   const s = useDbStatus();
+  const [, setClosed] = useState(0);
   // What the sync needs of the person, as the core says it (`syncStatusView`); the words and buttons are the web's.
   const notice = syncNotice(s ?? null);
   const warnings: ReactNode[] = [];
@@ -74,6 +107,13 @@ export function SyncWarnings() {
         </AppButton>
       </>,
     );
+  for (const lost of lostTexts(s?.rejected.filter((r) => !closedTexts.has(r.id)) ?? [])) {
+    const close = () => {
+      for (const id of lost.ids) closedTexts.add(id);
+      setClosed(closedTexts.size);
+    };
+    warnings.push(<LostTextLine lost={lost} close={close} />);
+  }
   if (!warnings.length) return null;
   return (
     <div
@@ -95,11 +135,12 @@ let rejectionsToasted = 0;
 
 /**
  * A change the server refused, told in a toast. Mounted once at the root, on every page: in the bar it missed a
- * refusal that came while a page without the bar showed, such as a refused new presentation's "not found".
+ * refusal that came while a page without the bar showed, such as a refused new presentation's "not found". Not a text
+ * whose part was gone: that stays in the strip until it is closed (`SyncWarnings`).
  */
 export function RejectedChanges() {
   const toast = useToast();
-  const list = useDbStatus()?.rejected;
+  const list = useDbStatus()?.rejected.filter((r) => !r.of);
   const rejected = list?.length ?? 0;
   // A change refused because another device changed the same thing later (SYNC-R23) says so: it is not a fault.
   const newer = !!list?.slice(rejectionsToasted).some((r) => r.error === 'newer-change');

@@ -35,20 +35,24 @@ async function nextSort(tx: Tx): Promise<number> {
   return m?.m == null ? 0 : m.m + 1;
 }
 
+/** The label with `text`, if there is one. */
+export async function labelWith(tx: Tx, text: string) {
+  const key = labelKey(text);
+  // Most labels still have the id their text gives; only a renamed one needs the scan.
+  const [direct] = await tx.select().from(labels).where(eq(labels.id, labelId(text)));
+  if (direct && labelKey(direct.text) === key) return direct;
+  return (await allLabels(tx)).find((l) => labelKey(l.text) === key);
+}
+
 /**
  * The label with `text`, made when there is none (a song's part, an import:
  * SONG-R43): appended to the order, in the default label's colour or grey.
  */
 export async function ensureLabel(tx: Tx, text: string | null | undefined): Promise<string | null> {
   if (!text?.trim()) return null;
-  const key = labelKey(text);
-  // Most labels still have the id their text gives; only a renamed one needs the scan.
-  const [direct] = await tx.select({ id: labels.id, text: labels.text }).from(labels).where(eq(labels.id, labelId(text)));
-  if (direct && labelKey(direct.text) === key) return direct.id;
-  const all = await allLabels(tx);
-  const found = all.find((l) => labelKey(l.text) === key);
+  const found = await labelWith(tx, text);
   if (found) return found.id;
-  const lid = freeLabelId(text, new Set(all.map((l) => l.id)));
+  const lid = freeLabelId(text, new Set((await allLabels(tx)).map((l) => l.id)));
   await tx
     .insert(labels)
     .values({ id: lid, text: text.trim(), color: labelDefaults(text).color, sort: await nextSort(tx) })
