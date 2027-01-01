@@ -625,7 +625,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   but is closed from the start where the browser's language so found is the original (Lars, 2027-01-01). Closed, a globe with the
   language's name opens it, whatever is shown: on the waiting screen and while it is black, and under a picture or a video's
   still, which then gives the foot its place (Lars, 2027-01-01: one can always change it later). The chosen language is in
-  sight in the list. Zoomed in or with larger text the song is always seen: the list takes what room is left and scrolls. The
+  sight in the list. Zoomed in or with larger text the song is always seen: the list takes what room is left and scrolls. On a page
+  lower than 300 px, a phone's zoomed in, the closed foot scrolls by itself too, from its top at each slide: the globe is first
+  in it, whole and seen beside the song, and "Visar originalet" last (Lars, 2027-01-01: the globe can always be reached). The
   page's own words are Swedish for Swedish, English for every other language, until someone who knows them has read them in those; where the browser's
   language is not offered, as on a page without languages. Arabic, Persian, Hebrew, Urdu and Sorani turn the page, and
   each text says its language and runs its own way: a translation its language's, whatever it begins with.
