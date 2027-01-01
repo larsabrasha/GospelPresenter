@@ -264,8 +264,10 @@ nothing failed either (slowest pull 1.5 s); past about 115 the Mac ran out of lo
 not the Worker's. Found: the Worker throws on a socket closed without a close frame (code 1006, `webSocketClose` in
 apps/server/src/worker.ts), logged as an uncaught exception; not fixed.
 
-Left out: how late a slide reaches a phone (k6 holds a stream open but does not read its events without an extension),
-pictures, video and media uploads, sign-in (the sessions come from the debug route), and the run on a trial account,
+Since 2027-01-01 `WATCHERS` sets how many phones a church has, `LANGUAGES` how many languages each slide is also sent in
+(issue 68), and how late a slide reaches a phone is measured, as k6 reads the sockets that took the streams' place.
+
+Left out: pictures, video and media uploads, sign-in (the sessions come from the debug route), and the run on a trial account,
 which is Lars's to set up (docs/cloudflare.md, "Load", says what it needs).
 
 ## 9. Mutation testing (Stryker), now and then: built

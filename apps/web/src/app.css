@@ -16,6 +16,8 @@
    (Lars, 2026-11-02). useSplit in ui/useWide.ts asks the same. */
 @custom-variant split (@media (width >= 680px) and (height >= 500px));
 @custom-variant max-split (@media not ((width >= 680px) and (height >= 500px)));
+/* A public output's foot on one row: a phone lying down, unless the browser's own text is so large that it does not fit. */
+@custom-variant foot-row (@media (height < 500px) and (width >= 34rem));
 /* A phone lying down, where the presentation has two columns: not every window wider than it is tall, as a computer's
    zoomed to 400 % is 320 × 256 and has no room for two (issue 80). The smallest phone lying down is 568 px.
    liveMotion.ts asks the same. */

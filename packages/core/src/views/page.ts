@@ -12,6 +12,7 @@ import {
   liveTargetsView,
   overlayView,
   remoteControlView,
+  slideTranslationsView,
 } from './page-live.ts';
 import { presentationPageView } from './page-presentation.ts';
 import { pageEventView, pageModelView } from './page-state.ts';
@@ -19,6 +20,7 @@ import type { PureView, View } from './sql.ts';
 
 export const pageViews: Record<string, View> = {
   liveSlideView,
+  slideTranslationsView,
   overlayView,
   itemOverlaysView,
   liveTargetsView,

@@ -81,6 +81,14 @@ export function translationLanguages(value: string | null | undefined): string[]
   return codes.success ? [...new Set(codes.data.flatMap((c) => languageSchema.safeParse(c).data ?? []))] : [];
 }
 
+/** What the two settings say (SONG-R59), from their rows [id, value]: the songs' language, and the others they are translated to. */
+export function songLanguages(rows: readonly (readonly unknown[])[]): { original: string; translated: string[] } {
+  const value = (id: string) => rows.find((r) => r[0] === id)?.[1];
+  const original = languageSchema.safeParse(value(SONG_LANGUAGE_SETTING)).data ?? 'sv';
+  const listed = value(TRANSLATION_LANGUAGES_SETTING);
+  return { original, translated: translationLanguages(typeof listed === 'string' ? listed : null).filter((l) => l !== original) };
+}
+
 /** Whether `value` is a `translationLanguages` as its mutators write it: known codes, each once, not too many. */
 export function isTranslationLanguages(value: string): boolean {
   const codes = translationLanguages(value);

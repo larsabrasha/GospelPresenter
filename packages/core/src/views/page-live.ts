@@ -3,6 +3,8 @@
 // audio to play, a song to count for CCLI, the outputs and the remote control policy, as the web's reads gave them.
 import { type CustomPage, parseCustomPage } from '../custom-slides.ts';
 import { CCLI_COLLECTION_SETTING, GUEST_CONTROL_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from '../mutation.ts';
+import type { PublicTranslation } from '../live-protocol.ts';
+import { SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, translationState } from '../translations.ts';
 import type { RunSql } from './sql.ts';
 import { argsOf, asStr, idOf, optId } from './serde.ts';
 import { type Args, columns, ITEM, itemKind, itemRow, jsString, langOf, select, SONG, sortRows } from './lists-rows.ts';
@@ -58,6 +60,26 @@ export async function liveSlideView(args: unknown, sql: RunSql) {
     theme,
     overlay: await shownOverlay(sql, asStr(a.overlayId)),
   };
+}
+
+/**
+ * `slideTranslationsView` {key, text}: the shown song slide's text in the languages the organisation translates to
+ * (LIVE-R81), [{lang, text}] in their order; `key` and `text` are the slide's (liveSlideView), a repeated part's key
+ * `id#n`. Only a translation that goes with that very text is there: one to be looked over (SONG-R62) never leaves the
+ * device. A view of its own, which only the report to the server reads, so the projector reads nothing more.
+ */
+export async function slideTranslationsView(args: unknown, sql: RunSql): Promise<PublicTranslation[]> {
+  const a = argsOf(args);
+  const partId = idOf(a, 'key').replace(/#\d+$/, '');
+  const text = asStr(a.text) ?? '';
+  const { translated } = songLanguages(await sql('SELECT id, value FROM org_settings WHERE id IN (?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING]));
+  if (!translated.length || text.trim() === '') return [];
+  const rows = await sql('SELECT lang, content, source_text FROM song_part_translations WHERE part_id = ?', [partId]);
+  return translated.flatMap((lang) => {
+    const r = rows.find((x) => x[0] === lang);
+    const content = asStr(r?.[1]) ?? '';
+    return r && content.trim() !== '' && translationState(text, { sourceText: asStr(r[2]) ?? '' }) === 'ready' ? [{ lang, text: content }] : [];
+  });
 }
 
 /** `itemOverlaysView` {presentationId}: each item's overlay, [[itemId, overlayId]...] in the running order. */

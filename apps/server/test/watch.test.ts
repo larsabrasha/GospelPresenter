@@ -81,7 +81,7 @@ describe.each(adapters)('%s adapter: public outputs', (adapterName) => {
     await new Promise((r) => setTimeout(r, 15_000)); // local workerd lets an object with nothing to do sleep after about 10 s
     owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Efter') }) });
 
-    expect(await v.next((e) => e.type === 'slide' && e.slide.text === 'Efter')).toEqual({ type: 'slide', slide: slide('Efter') });
+    expect(await v.next((e) => e.type === 'slide' && e.slide.text === 'Efter')).toEqual({ type: 'slide', slide: slide('Efter'), rev: 1 });
   }, 40_000);
 
   it.runIf(adapterName === 'workers')('a viewer the server let go does not come back as one after the organisation’s object slept (LIVE-R35)', async () => {
@@ -116,7 +116,7 @@ describe.each(adapters)('%s adapter: public outputs', (adapterName) => {
     await v.next((e) => e.type === 'idle');
     const owner = track(await Window.open(h, org, 'anna'));
     owner.send({ type: 'own', state: ownState('S1', { outputs: ['D1'], slide: slide('Härlig är jorden') }) });
-    expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide('Härlig är jorden') });
+    expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide('Härlig är jorden'), rev: 1 });
     // The viewer is counted where the operators see it.
     const [s] = await owner.sessions((x) => x[0]?.outputs[0]?.viewers === 1);
     expect(s!.outputs).toEqual([{ id: 'D1', viewers: 1 }]);
