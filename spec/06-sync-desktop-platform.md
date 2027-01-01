@@ -442,8 +442,9 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   failed retries by itself, whatever asked for it, also while the doorbell is connected: no network, a 5xx or a 429,
   and a change held back because its file could not be uploaded. The first retry comes after 5 s, then 10, 20, 40, 80
   and 160 s, each up to half as much longer by chance so that devices do not ask together; after these six the
-  5-minute poll is enough (SYNC-R43). Another trigger syncs at once and starts the waits over. What the server refuses
-  (any other 4xx) and a failure in the device's own database are not retried this way, only at the next trigger.
+  5-minute poll is enough (SYNC-R43). Another trigger syncs at once and starts the waits over, and so does a sync
+  that went well and held nothing back; the 5-minute poll by itself does not. What the server refuses (any other 4xx)
+  and a failure in the device's own database are not retried this way, only at the next trigger.
   Without the doorbell the retry is its reconnect.
 - **SYNC-R49** Failures never surface as exceptions: not signed in or no network → Offline; unreachable
   server → Offline; 401 → AuthRequired (doorbell stops retrying); anything else → Error. Next trigger

@@ -67,7 +67,8 @@ export interface DriverState {
   reconnect: boolean;
   /**
    * The run left changes of the queue out because what they need could not be sent (`beforePush`); whether a timer to
-   * try again is waited for; and how many such tries have been made since something else last asked for a sync.
+   * try again is waited for; and how many such tries have been made since something else last asked for a sync (the poll does
+   * not count) or one went well.
    */
   held: boolean;
   retry: boolean;
@@ -183,6 +184,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
     case 'rebased':
       if (s.phase === 'rebase') {
         s.failedRuns = 0;
+        if (!s.held) s.retries = 0; // the fault is over; files that could not be sent are one still
         end(s, out, null);
       }
       break;

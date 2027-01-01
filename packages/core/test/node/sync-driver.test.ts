@@ -257,14 +257,42 @@ describe('a failed sync tried again', () => {
     expect(waits).toEqual([5_000, 6_250, 7_250]);
   });
 
-  it('starts over from the shortest wait once something else asked for a sync', async () => {
+  const poll = { type: 'timer', name: 'poll' };
+
+  it.each([
+    ['a change or "Synka nu" asked for a sync', [{ type: 'sync' }]],
+    ['the server signalled a change', [{ type: 'poke' }]],
+    ['the socket was opened anew', [{ type: 'socketClosed' }, { type: 'timer', name: 'reconnect' }, { type: 'socketOpened' }]],
+    ['a sync went well', [poll, lastPage, { type: 'rebased' }, poll]],
+  ])('starts over from the shortest wait once %s', async (_, events) => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const d = await online();
     const long = await d.after(d.state, { type: 'sync' }, offline, retryTimer, offline, retryTimer, offline);
 
-    const s = await d.after(long.state, { type: 'sync' }, offline);
+    const s = await d.after(long.state, ...events, offline);
 
     expect([wait(long), wait(s)]).toEqual([20_000, 5_000]);
+  });
+
+  it('comes again after a poll that failed, once a fault that used up every try is over', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    const tries = Array.from({ length: 6 }, () => [retryTimer, offline]).flat();
+    const usedUp = await d.after(d.state, { type: 'sync' }, offline, ...tries);
+
+    const s = await d.after(usedUp.state, poll, lastPage, { type: 'rebased' }, poll, offline);
+
+    expect([wait(usedUp), wait(s)]).toEqual([undefined, 5_000]);
+  });
+
+  it('goes on from the same wait after a poll that failed too', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    const long = await d.after(d.state, { type: 'sync' }, offline, retryTimer, offline, retryTimer, offline);
+
+    const s = await d.after(long.state, poll, offline);
+
+    expect(wait(s)).toBe(20_000);
   });
 
   it.each([
@@ -326,5 +354,16 @@ describe('a failed sync tried again', () => {
     const s = await d.after({ ...(d.state as object), hooks: true }, { type: 'sync' }, { type: 'pushLimit', limit: 0, held: true }, lastPage, { type: 'rebased' });
 
     expect(wait(s)).toBeLessThan(10_000);
+  });
+
+  it('waits longer each time also for such changes, though each sync went well', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const d = await online();
+    queued(d.db, 1);
+    const heldBack = [{ type: 'pushLimit', limit: 0, held: true }, lastPage, { type: 'rebased' }];
+
+    const s = await d.after({ ...(d.state as object), hooks: true }, { type: 'sync' }, ...heldBack, retryTimer, ...heldBack);
+
+    expect(wait(s)).toBe(10_000);
   });
 });
