@@ -142,6 +142,35 @@ describe('presentationTableView', () => {
   });
 });
 
+describe('moveChosenView', () => {
+  const order = ['welcome', 'song', 'reading', 'sermon', 'blessing'];
+  const moves = (chosen: string[], by: number) => new Core().pure('moveChosenView', { order, chosen, by });
+
+  it('moves the chosen items up from the top of the order, whichever was chosen first', () => {
+    expect(moves(['sermon', 'song'], -1)).toEqual(['song', 'sermon']);
+  });
+
+  it('moves the chosen items down from the foot of the order, so neighbours never pass each other', () => {
+    expect(moves(['song', 'reading'], 1)).toEqual(['reading', 'song']);
+  });
+
+  it('moves none up when one of them is first, so the distances between them are kept', () => {
+    expect(moves(['welcome', 'sermon'], -1)).toEqual([]);
+  });
+
+  it('moves none down when one of them is last', () => {
+    expect(moves(['song', 'blessing'], 1)).toEqual([]);
+  });
+
+  it('leaves out an item that is gone', () => {
+    expect(moves(['removed', 'reading'], -1)).toEqual(['reading']);
+  });
+
+  it('moves nothing when nothing is chosen', () => {
+    expect(moves([], 1)).toEqual([]);
+  });
+});
+
 describe('addPositionView', () => {
   it('adds after the last thing added while that is still ahead of the shown item', () => {
     const place = { order: ['welcome', 'song', 'added', 'reading'], shownId: 'song', lastAddedId: 'added', chosenId: null };

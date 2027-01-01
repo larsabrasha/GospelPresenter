@@ -23,6 +23,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Present by someone who sees poorly, the browser zoomed to 400 %: the picture, Släck and the outputs are reached, and no button lies over the running order | `low-window.spec.ts`: "zoomed to 400 % the live picture", `low-window.spec.ts`: "zoomed to 400 % no round button" |
 | Change the running order while live | `editor.spec.ts`: "presenting keeps the running order" |
 | Change the running order while live on a computer: drag a row, its menu, Lägg till efter, Delete | `live-order.spec.ts`: "presenting on a computer" |
+| Move one or several items without dragging: Flytta upp and Flytta ned in Markera, on a computer, on a phone while presenting and in an event's Program | `move-ticked.spec.ts`: "one ticked item moves", `move-ticked.spec.ts`: "several ticked items", `move-ticked.spec.ts`: "on a phone the slide shown stays shown", `move-ticked.spec.ts`: "in an event's Program" |
 | Make the running order the whole service with points that show nothing, and leave a comment for those running it; presenting, the arrows land on a point and nothing shows it | `programme-points.spec.ts`: "a programme point from +", "an item's comment" |
 | Present from an iPad lying down, by touch | `live-order.spec.ts`: "on an iPad lying down" |
 | A TV in the hall as a saved screen: added under Lägg till enhet by the code it shows at /display, then named | `screens.spec.ts`: "a saved screen added by its code" |

@@ -870,7 +870,8 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
 - **LIVE-R79** A window zoomed in a lot can present (issue 80; WCAG 1.4.10): down to 320 × 256, a screen of 1280 × 1024
   at 400 %, the presentation is a phone's upright layout, in one column. In a window under 560 px wide and under 345 px high all
   under the bar scrolls as one page: the live picture with Släck and the outputs, the running order, and at its foot
-  Fäll ut alla and Lägg till, which lie over nothing. No item's row sticks at the top there. Starta presentation scrolls
+  Fäll ut alla and Lägg till, which lie over nothing. In Markera its buttons (PRES-R44) stay at the window's foot, so an
+  item is moved several steps without scrolling back to them. No item's row sticks at the top there. Starta presentation scrolls
   to the live picture and Släck. A slide shown by the keys or from elsewhere does not scroll the page while the live picture
   is in view, so Släck stays where it is; with the picture out of view the page scrolls to the slide. One made ready is
   always scrolled to, as the picture does not show it. A window zoomed in past the limit while

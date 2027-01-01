@@ -207,8 +207,9 @@ pointer events (`ui/sortable.ts`, no library): the mouse drags at once; a finger
 scrolls; Escape cancels. A drop is saved by the mutators the ↑ ↓ buttons used before (`moveItem`,
 `moveArrangementPart`, moved `by` the places it passed), so sync is as before. The current app has no keyboard
 way; here Alt+↑/↓ moves the selected item in the running order, and the focused chip in an arrangement (Tab
-reaches each chip). Tested in e2e: the mouse and the keys (`milestone2.spec.ts`), and touch through Chromium's
-touch input (`drag.spec.ts`); not on a real tablet or in Safari.
+reaches each chip). Without a drag or a keyboard, Flytta upp and Flytta ned in Markera move the ticked items of the
+running order (PRES-R44). Tested in e2e: the mouse and the keys (`milestone2.spec.ts`), touch through Chromium's
+touch input (`drag.spec.ts`), and the two buttons (`move-ticked.spec.ts`); not on a real tablet or in Safari.
 
 The move went in steps, and is finished: 1 the frame, the components and the start page; 2 the presentation
 (editor, live, Lägg till); 3 songs; 4 the admin pages; 5 sign-in, setup, pairing, `/display`,
