@@ -1,4 +1,4 @@
-import { beforeLeaving } from '../db/db.ts';
+import { beforeLeaving, type Flush } from '../leaving.ts';
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { t } from '../i18n.ts';
 import { AppButton } from './AppButton.tsx';
@@ -33,23 +33,24 @@ export function useTrySave(): (write: Promise<unknown>) => Promise<boolean> {
 
 /**
  * Writes what is not yet written when the page is left or the component goes: a sheet closed by Escape, a click beside
- * it or Back. Also when the page goes out of sight (`hidden`), as a phone may end it there without a word.
+ * it or Back. Also when the page goes out of sight (`hidden`), as a phone may end it there without a word. `flush`
+ * answers whether what was there to write is stored, which a closing window waits for (leaving.ts).
  */
-export function useFlushOnLeaving(flush: (why: 'gone' | 'hidden') => void) {
+export function useFlushOnLeaving(flush: (why: 'gone' | 'hidden') => ReturnType<Flush>) {
   const now = useEffectEvent(flush);
   useEffect(() => {
     const run = () => now('gone');
-    const hide = () => document.visibilityState === 'hidden' && now('hidden');
+    const hide = () => void (document.visibilityState === 'hidden' && now('hidden'));
     // On its way down (`true`), so before the database lets go of its file at the same event (db.ts).
     addEventListener('visibilitychange', hide, true);
-    // On leaving, before the database worker ends (db.ts `beforeLeaving`); `beforeunload` too, where a browser sends it.
+    // On leaving, before the database worker ends (leaving.ts `beforeLeaving`); `beforeunload` too, where a browser sends it.
     beforeLeaving.add(run);
     addEventListener('beforeunload', run);
     return () => {
       beforeLeaving.delete(run);
       removeEventListener('beforeunload', run);
       removeEventListener('visibilitychange', hide, true);
-      run();
+      void run();
     };
   }, []);
 }
@@ -234,7 +235,8 @@ export function AutoSaveField({
     else if (warnOnClash && focused && !typed && !saver.busy && clash === null) setDraft(value);
   }
 
-  useFlushOnLeaving(() => void saver.flush());
+  // Text that was refused, or waits for a choice, is only here: leaving loses it.
+  useFlushOnLeaving(() => (saver.busy || saver.failed || clash !== null ? saver.flush().then(() => !saver.failed && clash === null) : undefined));
 
   const shown = draft ?? value;
   const onFocus = () => {

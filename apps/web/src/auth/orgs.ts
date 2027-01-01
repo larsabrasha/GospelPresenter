@@ -1,5 +1,6 @@
 import type { SignInResponse } from '@gp/core';
 import { t } from '../i18n.ts';
+import { leaveWhenSaved } from '../leaving.ts';
 import { api } from './api.ts';
 import { errorText } from './errors.ts';
 import { saveSession } from './session.ts';
@@ -19,9 +20,11 @@ export async function sessionIn(orgId: string, token?: string): Promise<SignInRe
 
 /** Keeps `s` on this device and loads `path` with it. */
 export function enterWith(s: SignInResponse, path = '/') {
-  saveSession(s);
-  history.replaceState(null, '', path);
-  location.reload();
+  void leaveWhenSaved(() => {
+    saveSession(s);
+    history.replaceState(null, '', path);
+    location.reload();
+  });
 }
 
 /** Switches to `orgId` and opens `path` there; a refusal is the text returned. */

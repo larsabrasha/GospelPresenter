@@ -19,6 +19,11 @@ interface Window {
     macFrame?: boolean;
     /** A choice in the menu bar the page has no key for (Inställningar…). Returns an unsubscribe. */
     onMenu?(cb: (command: string) => void): () => void;
+    /**
+     * Called before the window closes, which waits a few seconds for the answer: whether everything is saved
+     * (leaving.ts). One per page. Absent before this version.
+     */
+    onSaveNow?(cb: () => Promise<boolean>): void;
     /** This app runs the host (the embedded server), rather than being a client of another machine's server. */
     isHost: boolean;
     /** Our cloud's address, which the first start offers first. Absent before this version. */

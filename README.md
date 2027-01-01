@@ -178,7 +178,7 @@ The rest is in `docs/`, one file per topic; read the one your task touches.
 | [kiosk.md](docs/kiosk.md) | Planned, not built: a computer at the projector that a member's phone controls after scanning its QR code; the kiosk as a device of its own, its mode in the desktop app, the phone's choice of today's presentation, the Linux machine, the order of work |
 | [demo.md](docs/demo.md) | The demo at demo.gospelpresenter.com: the web app with no server, its build, boot, content and Bibles, what says it needs an account, its hosting on Cloudflare |
 | [lan-https-and-addresses.md](docs/lan-https-and-addresses.md) | A tablet over plain http, https on the LAN, the service worker that starts the app without the host, a reverse proxy, and the app's addresses |
-| [desktop-app.md](docs/desktop-app.md) | The desktop app's packages: making them, what they hold, signing, what was tried and what is left |
+| [desktop-app.md](docs/desktop-app.md) | The desktop app's packages: making them, what they hold, signing, updates, saving before it closes, what was tried and what is left |
 | [phone-app.md](docs/phone-app.md) | The Capacitor app for iOS and Android: which server it talks to and how a church changes it, CORS for its origins, its sign-in, and updates from the server outside the App Store |
 | [import-from-1x.md](docs/import-from-1x.md) | The one-way import from the current app: the export zip, the import in Inställningar, and what maps to what |
 | [self-hosting.md](docs/self-hosting.md) | Running it on a church's own machine with Docker Compose: the image, Caddy, the settings, updates and backups |

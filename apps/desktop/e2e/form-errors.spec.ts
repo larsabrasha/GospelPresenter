@@ -2,7 +2,7 @@
 // Skapa användare without a name, and a song's year that cannot be used.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { createSong, openAdmin, openPresentations, pair, setUpHost, startPage } from './flows.ts';
+import { createSong, openAdmin, openPresentations, pair, reloadSaved, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 let second: Desktop | undefined;
@@ -91,7 +91,7 @@ test("an event's Tid keeps an end before the start out of the calendar, and save
 
   // Assert: both saved.
   await expectRight(sheet.getByLabel('Sluttid'));
-  await page.reload();
+  await reloadSaved(host);
   await expect(chip).toContainText(/22:00.*01:00/);
 });
 

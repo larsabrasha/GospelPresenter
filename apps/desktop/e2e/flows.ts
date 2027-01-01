@@ -142,6 +142,23 @@ export async function signOut(page: Page, { toSignIn = true } = {}) {
   if (toSignIn) await toHostSignIn(page);
 }
 
+/**
+ * Loads the window's page again as the app itself does (apps/web leaving.ts), once it has saved. `page.reload()` just
+ * after a change takes the change with it when the computer is busy: in a host's window it is then only in the page's
+ * memory (issue 150). For a desktop app with its main window alone.
+ */
+export async function reloadSaved(d: Desktop) {
+  const saved = await d.app.evaluate(
+    ({ BrowserWindow, ipcMain }) =>
+      new Promise((resolve) => {
+        ipcMain.once('save-now-done', (_e, answer) => resolve(answer));
+        BrowserWindow.getAllWindows()[0]!.webContents.send('save-now');
+      }),
+  );
+  expect(saved).toBe(true);
+  await d.page.reload();
+}
+
 /** Sånger's + (Ny sång), or Skriv in en sång while the list is empty: the song is made at once and opens with its name picked. */
 export async function newSong(page: Page) {
   await page.getByRole('button', { name: /^(Ny sång|Skriv in en sång)$/ }).click();

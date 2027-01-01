@@ -5,6 +5,7 @@ import { REPAIR_KEY } from './Boot.tsx';
 import { useDataReading, useDbStatus } from './db/react.tsx';
 import { getSong } from './db/views.ts';
 import { t } from './i18n.ts';
+import { saveNow } from './leaving.ts';
 import { AppButton } from './ui/AppButton.tsx';
 import { lostTexts, type LostText } from './ui/lostTexts.ts';
 import { navigate } from './ui/router.ts';
@@ -37,6 +38,7 @@ export function signInAgain() {
  * the session is only forgotten here), and this device forgets it.
  */
 export async function signOut() {
+  await saveNow(); // while the server still takes this session's changes
   await api('POST', '/api/auth/signout', undefined, { timeoutMs: 3000 }).catch(() => undefined);
   toSignIn();
 }

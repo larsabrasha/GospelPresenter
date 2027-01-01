@@ -65,6 +65,24 @@ on the host while its server has a live session (`RunningServer.presenting`). A 
 (`latest*.yml`, `beta*.yml`) and the Windows blockmap with the packages; a draft is not seen until it is published.
 A development build never checks.
 
+**Closing** (issue 150; spec 06 DESK-R18). A change is first only in the page (a field waits 500 ms after the last key),
+then in the page's database worker, and about 10 ms later where it is safe: on the server's disk from a host's window,
+whose database is in memory; in the device's own file (OPFS) from a client of a server and a browser tab, and from
+there to the server when it answers. The page and its worker end together, and nothing in a page can hold that back: a
+window closed just after the last key lost the change in every one of these. So the main process holds back `close` and
+`before-quit`, as [Electron lets it](https://www.electronjs.org/docs/latest/api/browser-window#event-close), and asks
+the page to save (`save-now`; `apps/desktop/src/closing.ts`). The page writes its fields, waits for the worker and, with
+the database in memory, for the server (`apps/web/src/leaving.ts`), and answers; with nothing to save that takes some
+milliseconds. Not answered in 3 s, the window is destroyed, which a hanging page cannot stop. Answered "not saved", the
+app asks; not while the computer is being turned off (`powerMonitor`'s `shutdown`), when it closes as before. Outputs
+stay until the page has answered. "Starta om för att uppdatera" saves the same way before it restarts; a kiosk is not
+asked, as nothing is typed there. The app's own reloads wait too. A browser waits for nothing, so there its own question
+(`beforeunload`) shows while something is unsaved: for half a second after the last key, or as long as a browser without
+a file of its own cannot reach the server. iPhones and iPads never show it; there the page saves as it goes out of
+sight. Windows tells an app nothing it can wait on when it is turned off, so there the last half second can still be
+lost. Tested in `apps/desktop/e2e/closing.spec.ts` and `apps/web/test/leaving.test.ts`, on a Mac; the question itself is
+stood in for, and Alt+F4 on Windows, which gives the same `close`, is not tried.
+
 **Not done yet.** "2.0" in the version the app shows (today the commit alone). Updating has not run end to end: it
 needs two published releases with the feed. The Windows and Linux packages are built only in GitHub Actions and not tried on those
 systems; the AppImage runs without `--no-sandbox`, which 1.x's needed on some distributions.
