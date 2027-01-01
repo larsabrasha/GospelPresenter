@@ -90,6 +90,7 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
     known.current = when;
     const ok = await trySave(savePages(db, edits, id, next, when));
     if (ok) saved.show();
+    else dirty.current = true; // refused, it is only here: tried again at the next change, and told of when the page leaves
     return ok;
   };
   useEffect(() => {

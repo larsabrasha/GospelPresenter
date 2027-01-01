@@ -2,7 +2,7 @@
 // (issue 150; docs/desktop-app.md, "Closing"; spec 06 DESK-R18), and the app always closes.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { launch, MUTED, type Desktop } from './apps.ts';
-import { addSongs, addToSlide, createPresentation, createSong, nameNew, openAdmin, pair, setUpHost } from './flows.ts';
+import { addSongs, addToSlide, createPresentation, createSong, FIRST_START_MS, nameNew, newEventFrom, openAdmin, pair, setUpHost, typePastLimit } from './flows.ts';
 
 let host: Desktop | undefined;
 let second: Desktop | undefined;
@@ -44,6 +44,9 @@ async function startAgain(d: Desktop, server?: string): Promise<Desktop> {
   const url = d.page.url();
   const again = await launch({ dataDir: d.dataDir, port: d.port, server });
   await again.page.goto(url);
+  // Its data read: on a busy computer that took longer than an assertion waits.
+  await again.page.getByTestId('status').waitFor({ state: 'attached', timeout: FIRST_START_MS });
+  await expect(again.page.locator('.loading-line')).toHaveCount(0, { timeout: FIRST_START_MS });
   return again;
 }
 
@@ -168,6 +171,94 @@ test('with text that cannot be saved the app asks: Fortsätt redigera keeps it a
   await exited;
 });
 
+test('text that was refused is asked about when the window is closed, and is still in its field for the one who stays', async () => {
+  // Arrange: a CCLI number is at most 20 characters; past the field's own limit, the write is refused.
+  host = await hostWithSong();
+  const ccli = host.page.getByLabel('CCLI');
+  await ccli.focus();
+  await typePastLimit(ccli, '1'.repeat(21));
+  await ccli.blur();
+  await expect(host.page.getByRole('alert').getByText('Kunde inte spara')).toBeVisible();
+  const questions = await takeQuestions(host);
+
+  // Act
+  await leave(host, 'close');
+  await expect.poll(questions.asked).toBe(1);
+  await questions.answer('Fortsätt redigera');
+
+  // Assert: there, and asked about at the next try too.
+  await expect(ccli).toHaveValue('1'.repeat(21));
+  const { exited } = await leave(host, 'close');
+  await expect.poll(questions.asked).toBe(2);
+  await questions.answer('Stäng ändå');
+  await exited;
+});
+
+test('a change to a slideshow that was refused is asked about when the window is closed', async () => {
+  // Arrange: a text on a slide is at most 2000 characters.
+  host = await launch();
+  await setUpHost(host);
+  await openAdmin(host.page, 'Bildspel');
+  await host.page.getByRole('button', { name: /^(Nytt bildspel|Gör ett bildspel)$/ }).click();
+  await nameNew(host.page, 'Kollekt');
+  await addToSlide(host.page, 'Text');
+  await host.page.getByTestId('slide-canvas').locator('[data-element]').dblclick();
+  const text = host.page.locator('textarea[data-writing]');
+  await typePastLimit(text, 'a'.repeat(2001));
+  await expect(host.page.getByRole('alert').getByText('Kunde inte spara')).toBeVisible();
+  const questions = await takeQuestions(host);
+
+  // Act
+  await leave(host, 'close');
+
+  // Assert
+  await expect.poll(questions.asked).toBe(1);
+  await questions.answer('Stäng ändå');
+});
+
+/** A host with a new event's page open, made from Gudstjänst with its five fields. */
+async function hostWithEvent(): Promise<Desktop> {
+  const d = await launch();
+  await setUpHost(d);
+  await d.page.getByRole('button', { name: 'Ny händelse' }).first().click();
+  await newEventFrom(d.page, /^Gudstjänst/);
+  return d;
+}
+
+const inField = (page: Page, name: string) => page.getByRole('button', { name: `Ta bort ${name}` });
+
+test("a name typed in an event's field and not added yet is kept when the window is closed", async () => {
+  host = await hostWithEvent();
+  await host.page.getByRole('combobox', { name: 'Mötesledning' }).fill('Berit Ek');
+
+  await (await leave(host, 'close')).exited;
+
+  host = await startAgain(host);
+  await expect(inField(host.page, 'Berit Ek')).toBeVisible();
+});
+
+test("a new row's name typed on an event and not added yet is kept when the window is closed", async () => {
+  host = await hostWithEvent();
+  await host.page.getByRole('button', { name: 'Lägg till medverkande' }).click();
+  await host.page.getByLabel('Medverkar som').fill('Kaffe');
+
+  await (await leave(host, 'close')).exited;
+
+  host = await startAgain(host);
+  await expect(host.page.getByRole('combobox', { name: 'Kaffe' })).toBeVisible();
+});
+
+test("a name typed in an event's field and not added yet is kept when one goes back, and added once", async () => {
+  host = await hostWithEvent();
+  await host.page.getByRole('combobox', { name: 'Mötesledning' }).fill('Berit Ek');
+
+  await host.page.evaluate(() => history.back());
+  await expect(host.page.getByRole('combobox', { name: 'Mötesledning' })).toHaveCount(0);
+
+  await host.page.evaluate(() => history.forward());
+  await expect(inField(host.page, 'Berit Ek')).toHaveCount(1);
+});
+
 test('the computer being turned off closes the app without a question, though text could not be saved', async () => {
   host = await hostWithSong();
   await cutSync(host);
@@ -202,14 +293,35 @@ test('with nothing to save the app closes at once', async () => {
   expect(host.events.find((e) => e.event === 'closing')).toMatchObject({ answer: 'saved' });
 });
 
+/** The server takes its time with the page's changes. */
+const slowSync = (d: Desktop) =>
+  d.app.context().route('**/api/sync/push', async (r) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500)); // longer than a reload takes, shorter than the page waits
+    await r.continue().catch(() => undefined);
+  });
+
+test('"Ladda om" after an unexpected error waits for a change on its way to the server', async () => {
+  // On an event's page: a song's is in Inställningar's dialog, which what is under it cannot be pressed through.
+  host = await hostWithEvent();
+  const page = host.page;
+  const description = page.getByRole('textbox', { name: 'Beskrivning' });
+  const reload = page.getByRole('button', { name: 'Ladda om' });
+  await slowSync(host);
+  await page.evaluate(() => void setTimeout(() => { throw new Error('made by the test'); }));
+  await expect(reload).toBeVisible();
+  await description.fill('Kaffe efteråt');
+
+  await reload.click();
+
+  await expect(reload).toHaveCount(0);
+  await expect(description).toHaveValue('Kaffe efteråt');
+});
+
 test('the app loading its page again, for a language chosen, waits for a change on its way to the server', async () => {
   host = await hostWithSong();
   const page = host.page;
   const song = page.url();
-  await host.app.context().route('**/api/sync/push', async (r) => {
-    await new Promise((resolve) => setTimeout(resolve, 1_500)); // a server that takes its time
-    await r.continue().catch(() => undefined);
-  });
+  await slowSync(host);
   await author(page).fill('Lina Sandell');
   await openAdmin(page, 'Mina inställningar');
 

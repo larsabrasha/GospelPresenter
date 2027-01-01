@@ -543,9 +543,13 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   with or without an account and without a network. It never keeps the app open: a page that does not answer within
   **3 s** is closed. What could not be saved within **2 s** is told before anything closes ("Allt är inte sparat":
   **Fortsätt redigera**, **Stäng ändå**), except while the computer is being turned off. Outputs show on until the app
-  closes. The app's own reloads (language, organisation, signing out) wait the same. In a browser the browser's own
-  question about leaving the page shows while something is not saved (`apps/desktop/src/closing.ts`,
-  `apps/web/src/leaving.ts`).
+  closes. Before the app loads its page again itself (language, organisation, superadminläge, "Ladda om") it saves the
+  same way, and asks when something could not be saved, before anything is changed: the one who stays is in the same
+  organisation, with the same session. Signing out does so in a browser; in the desktop app it saves for up to 2 s and
+  then signs out without a question, so what could not be saved in a host's window is lost (issue 160). When a browser's
+  page is closed or loaded again, the browser's own question shows while something is not saved. A text written whole,
+  by Enter or as its field is left (a name in an event's field, a new row's name), is saved too as the page leaves, and
+  is not saved until then (`apps/desktop/src/closing.ts`, `apps/web/src/leaving.ts`, `apps/web/src/ui/wholeText.ts`).
 
 ### Platform / operations
 

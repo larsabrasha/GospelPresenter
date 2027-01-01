@@ -76,11 +76,15 @@ the database in memory, for the server (`apps/web/src/leaving.ts`), and answers;
 milliseconds. Not answered in 3 s, the window is destroyed, which a hanging page cannot stop. Answered "not saved", the
 app asks; not while the computer is being turned off (`powerMonitor`'s `shutdown`), when it closes as before. Outputs
 stay until the page has answered. "Starta om för att uppdatera" saves the same way before it restarts; a kiosk is not
-asked, as nothing is typed there. The app's own reloads wait too. A browser waits for nothing, so there its own question
-(`beforeunload`) shows while something is unsaved: for half a second after the last key, or as long as a browser without
-a file of its own cannot reach the server. iPhones and iPads never show it; there the page saves as it goes out of
+asked, as nothing is typed there. The app's own reloads wait too, and ask in the page (`okToLeave`) when something could
+not be saved: before the session is changed, as a browser's question came after it and the one who stayed then had the
+other organisation's session under the old page. Signing out asks so in a browser only; the desktop app saves for up to
+2 s and signs out, and what a host's window could not save is then lost (issue 160). A browser closing a page waits for
+nothing, so there its own question (`beforeunload`) shows while something is unsaved: for half a second after the last
+key, while a name typed in an event's field is not added, or as long as a browser without a file of its own cannot reach
+the server. iPhones and iPads never show it; there the page saves as it goes out of
 sight. Windows tells an app nothing it can wait on when it is turned off, so there the last half second can still be
-lost. Tested in `apps/desktop/e2e/closing.spec.ts` and `apps/web/test/leaving.test.ts`, on a Mac; the question itself is
+lost. Tested in `apps/desktop/e2e/closing.spec.ts`, `leaving.spec.ts` beside it and `apps/web/test/leaving.test.ts`; the question itself is
 stood in for, and Alt+F4 on Windows, which gives the same `close`, is not tried.
 
 **Not done yet.** "2.0" in the version the app shows (today the commit alone). Updating has not run end to end: it

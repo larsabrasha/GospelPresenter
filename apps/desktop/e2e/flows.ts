@@ -350,7 +350,7 @@ export async function pickItem(page: Page, name: string | RegExp) {
  * The most a device's first start takes, when its page makes its database: a second or two, but past Playwright's own
  * five on a computer that runs e2e for several worktrees at once (GP_E2E_BLOCK).
  */
-const FIRST_START_MS = 15_000;
+export const FIRST_START_MS = 15_000;
 
 /** Google accounts for the people in the tests. */
 export const ANNA: FakeAccount = { sub: 'google-anna', email: 'anna@kyrkan.se', name: 'Anna' };

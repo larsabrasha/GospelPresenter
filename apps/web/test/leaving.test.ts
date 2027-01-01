@@ -85,12 +85,43 @@ describe('leaving the page', () => {
     expect([go.mock.calls.length, p.confirm.mock.calls.length]).toEqual([1, 0]);
   });
 
-  it.each([true, false])('in the desktop app, unsaved, goes only if told to: %s', async (confirm) => {
-    page({ desktop: true, saved: async () => false, confirm });
+  it.each([
+    ['the desktop app', true, true],
+    ['the desktop app', true, false],
+    ['a browser', false, true],
+    ['a browser', false, false],
+  ])('in %s (desktop: %s), unsaved, goes only if told to: %s', async (_, desktop, confirm) => {
+    page({ desktop, saved: async () => false, unsaved: true, confirm });
     const go = vi.fn();
 
     await leaveWhenSaved(go);
 
     expect(go).toHaveBeenCalledTimes(confirm ? 1 : 0);
+  });
+
+  it('asks nothing when the database does not answer but has nothing to save, as on a page that did not start', async () => {
+    const p = page({ saved: async () => false, unsaved: false });
+    const go = vi.fn();
+
+    await leaveWhenSaved(go);
+
+    expect([go.mock.calls.length, p.confirm.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  it('has the browser ask no second time once told to go', async () => {
+    const p = page({ saved: async () => false, unsaved: true, confirm: true });
+    let asked: boolean | undefined;
+
+    await leaveWhenSaved(() => void (asked = p.asksOnLeaving()));
+
+    expect(asked).toBe(false);
+  });
+
+  it('has the browser ask as before once told to stay', async () => {
+    const p = page({ saved: async () => false, unsaved: true, confirm: false });
+
+    await leaveWhenSaved(() => undefined);
+
+    expect(p.asksOnLeaving()).toBe(true);
   });
 });

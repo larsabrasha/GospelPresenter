@@ -79,6 +79,7 @@ export function ThemeEditor({ id }: { id: string }) {
     known.current = at;
     const ok = await trySave(db.mutate('updateTheme', { id, definition: next, at }));
     if (ok) saved.show();
+    else dirty.current = true; // refused, it is only here: tried again at the next change, and told of when the page leaves
     return ok;
   };
   useEffect(() => {

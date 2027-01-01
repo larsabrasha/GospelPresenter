@@ -68,6 +68,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Import songs from ProPresenter | `song-import.spec.ts`: "chosen .pro files become songs", `song-import.spec.ts`: "a name the library has" |
 | Write and edit a song; it saves as you type | `milestone2.spec.ts`: "the song saves 500 ms after typing" |
 | Close or quit the desktop app just after typing: the text is there at the next start, or the app asks first (docs/desktop-app.md, "Closing") | `closing.spec.ts`: "text typed on a computer whose server does not answer is kept", `closing.spec.ts`: "with text that cannot be saved the app asks" |
+| Switch organisation or sign out in a browser with something not saved: asked first, and the one who stays is where they were | `leaving.spec.ts`: "switching organisation in a browser with something not saved, and staying", `leaving.spec.ts`: "signing out in a browser with something not saved, and staying" |
 | Have the songs in more languages: an Admin chooses them under Organisationen, the song is translated part by part on its page, and a visitor reads it in Följ med; a language removed and added again has its translations still | `translation-languages.spec.ts`: "a language chosen in the settings", `translations.spec.ts`: "a song is translated part by part" |
 | Arrangements | `milestone2.spec.ts`: "arrangements" |
 | A song's history, and a version restored | `song-history.spec.ts`: "a changed part is kept" |

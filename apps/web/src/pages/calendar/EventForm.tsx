@@ -1,5 +1,5 @@
 import { EVENT_LIMITS, FIELD_RULES, type FieldEntry } from '@gp/core';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
@@ -10,6 +10,7 @@ import { PlusIcon } from '../../ui/icons.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { MoreMenu } from '../../ui/MoreMenu.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
+import { useWholeText } from '../../ui/wholeText.ts';
 import { eventSuggestions, usePeople, type EventField, type EventPage as Page } from './data.ts';
 import { useEventSave } from './EventWhen.tsx';
 import { FieldEntries } from './FieldEntries.tsx';
@@ -57,15 +58,14 @@ function Fields({ page }: { page: Page }) {
   const people = usePeople();
   const suggestions = useDataReading(eventSuggestions, [], ['events', 'event_fields']);
   const [renaming, setRenaming] = useState<EventField | null>(null);
-  // The new row's name while it is typed (null: no new row); Escape closes it unsaved, the blur that follows skipped.
-  const [adding, setAdding] = useState<string | null>(null);
-  const escaped = useRef(false);
-  const add = (name: string) => {
-    const n = name.trim().slice(0, EVENT_LIMITS.fieldName);
-    setAdding(null);
-    if (n) void trySave(db.mutate('addEventField', { id: newId(), eventId: page.id, name: n }));
+  // The new row, and its name while it is typed: back with it if it is refused. Escape closes the row unsaved.
+  const [adding, setAdding] = useState(false);
+  const newName = useWholeText((text) => trySave(db.mutate('addEventField', { id: newId(), eventId: page.id, name: text.slice(0, EVENT_LIMITS.fieldName) })));
+  const add = () => {
+    setAdding(false);
+    void newName.done();
   };
-  const setEntries = (f: EventField, entries: FieldEntry[]) => void trySave(db.mutate('updateEventField', { id: f.id, entries }));
+  const setEntries = (f: EventField, entries: FieldEntry[]) => trySave(db.mutate('updateEventField', { id: f.id, entries }));
   const full = page.fields.length >= EVENT_LIMITS.fieldsPerEvent;
   return (
     <section aria-label={t('event.who')} className="space-y-1.5">
@@ -90,27 +90,27 @@ function Fields({ page }: { page: Page }) {
         ))}
         {/* Lägg till medverkande, a link (Lars, 2026-12-07, variant 1 of a mockup): a new row above it, its name typed where
             the others' stand; Enter or leaving it adds it, empty or Escape takes it away, and the link stays under it. */}
-        {adding !== null && (
+        {(adding || newName.text) && (
           <div className="flex items-center gap-3 pl-4 pr-1 min-h-11 bg-sky-500/10">
             <input
               // eslint-disable-next-line jsx-a11y/no-autofocus -- the link was pressed for this
               autoFocus
               aria-label={t('event.fieldName')}
               list={`names-${page.id}`}
-              value={adding}
-              onChange={withMaxChars(EVENT_LIMITS.fieldName, (e) => setAdding(e.target.value))}
+              value={newName.text}
+              onChange={withMaxChars(EVENT_LIMITS.fieldName, (e) => newName.type(e.target.value))}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  add(adding);
+                  add();
                 } else if (e.key === 'Escape') {
                   e.preventDefault();
                   e.stopPropagation(); // one step: this row, not the page or the sheet
-                  escaped.current = true;
-                  setAdding(null);
+                  newName.type('');
+                  setAdding(false);
                 }
               }}
-              onBlur={() => (escaped.current ? (escaped.current = false) : add(adding))}
+              onBlur={add}
               className="w-28 sm:w-36 shrink-0 -ml-1 px-1 rounded bg-surface text-row text-stone-900 dark:text-stone-100 outline-none ring-1 ring-sky-500"
             />
             <datalist id={`names-${page.id}`}>{(suggestions?.fieldNames ?? []).filter((n) => !page.fields.some((f) => f.name === n)).map((n) => <option key={n} value={n} />)}</datalist>
@@ -118,7 +118,7 @@ function Fields({ page }: { page: Page }) {
           </div>
         )}
         {!full && (
-          <AppButton variant="plain" className="w-full flex items-center gap-2 px-4 min-h-11 text-left text-row text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer" onClick={() => ((escaped.current = false), setAdding(''))}>
+          <AppButton variant="plain" className="w-full flex items-center gap-2 px-4 min-h-11 text-left text-row text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer" onClick={() => setAdding(true)}>
             <PlusIcon className="size-4 shrink-0" />
             {t('event.addField')}
           </AppButton>

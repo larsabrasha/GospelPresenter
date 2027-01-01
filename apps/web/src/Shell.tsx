@@ -5,7 +5,7 @@ import { REPAIR_KEY } from './Boot.tsx';
 import { useDataReading, useDbStatus } from './db/react.tsx';
 import { getSong } from './db/views.ts';
 import { t } from './i18n.ts';
-import { saveNow } from './leaving.ts';
+import { leaveNow, leaveWhenSaved, okToLeave, saveNow } from './leaving.ts';
 import { AppButton } from './ui/AppButton.tsx';
 import { lostTexts, type LostText } from './ui/lostTexts.ts';
 import { navigate } from './ui/router.ts';
@@ -29,25 +29,29 @@ function toSignIn(ended = false) {
  * session the server has ended (OAuthAllow, the kiosk's page).
  */
 export function signInAgain() {
-  sessionStorage.setItem(SIGN_IN_RETURN, location.pathname + location.search);
-  void signOut();
+  void signOut(location.pathname + location.search);
 }
 
 /**
  * Signs out: the server revokes the session (if it can be reached; offline,
- * the session is only forgotten here), and this device forgets it.
+ * the session is only forgotten here), and this device forgets it. `backTo`, the page to open once signed in again.
+ * It saves first, while the server still takes this session's changes. With something not saved a browser asks, and
+ * one who stays is signed in as before; the desktop app signs out all the same (its question is issue 160).
  */
-export async function signOut() {
-  await saveNow(); // while the server still takes this session's changes
+export async function signOut(backTo?: string) {
+  if (window.gpDesktop) await saveNow();
+  else if (!(await okToLeave())) return;
+  if (backTo) sessionStorage.setItem(SIGN_IN_RETURN, backTo);
   await api('POST', '/api/auth/signout', undefined, { timeoutMs: 3000 }).catch(() => undefined);
-  toSignIn();
+  leaveNow(toSignIn);
 }
 
-function pairAgain() {
-  saveDeviceToken(null);
-  sessionStorage.setItem(REPAIR_KEY, '1');
-  location.reload();
-}
+const pairAgain = () =>
+  leaveWhenSaved(() => {
+    saveDeviceToken(null);
+    sessionStorage.setItem(REPAIR_KEY, '1');
+    location.reload();
+  });
 
 /** The refused texts (`lostTexts`) the person has closed the line of; the worker's list only grows. */
 const closedTexts = new Set<number>();
@@ -95,7 +99,7 @@ export function SyncWarnings() {
     warnings.push(
       <>
         {t('status.notPaired')}
-        <AppButton variant="secondary" className="ml-3 py-1.5!" onClick={pairAgain}>
+        <AppButton variant="secondary" className="ml-3 py-1.5!" onClick={() => void pairAgain()}>
           {t('status.pairAgain')}
         </AppButton>
       </>,
@@ -104,7 +108,7 @@ export function SyncWarnings() {
     warnings.push(
       <>
         {t('status.authRequired')}
-        <AppButton variant="secondary" className="ml-3 py-1.5!" onClick={() => toSignIn(true)}>
+        <AppButton variant="secondary" className="ml-3 py-1.5!" onClick={() => void leaveWhenSaved(() => toSignIn(true))}>
           {t('status.signInAgain')}
         </AppButton>
       </>,
@@ -179,7 +183,7 @@ export function UnexpectedError() {
     <div role="alert" className="fixed left-0 bottom-0 w-full z-[1000] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-yellow-50 dark:bg-yellow-950 text-stone-900 dark:text-stone-100">
       {t('layout.unexpectedError')}
       {/* A real reload: a link to "." was the page's own address, which the router took as a move to where it was. */}
-      <AppButton variant="plain" className="bg-green-500 text-white mx-3 px-3 py-2 rounded-xl cursor-pointer" onClick={() => location.reload()}>
+      <AppButton variant="plain" className="bg-green-500 text-white mx-3 px-3 py-2 rounded-xl cursor-pointer" onClick={() => void leaveWhenSaved(() => location.reload())}>
         {t('layout.reload')}
       </AppButton>
     </div>

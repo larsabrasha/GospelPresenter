@@ -61,10 +61,13 @@ export function CalendarTable({ scope, keep, today, emptyText, emptyClassName }:
     (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => {
       const key = `${eventId}\u0000${name}`;
       const id = cellId ?? made.current.get(key);
-      if (id) return void trySave(db.mutate('updateEventField', { id, entries }));
+      if (id) return trySave(db.mutate('updateEventField', { id, entries }));
       const fresh = newId();
       made.current.set(key, fresh);
-      void trySave(db.mutate('addEventField', { id: fresh, eventId, name, entries })).then((ok) => ok || made.current.delete(key));
+      return trySave(db.mutate('addEventField', { id: fresh, eventId, name, entries })).then((ok) => {
+        if (!ok) made.current.delete(key);
+        return ok;
+      });
     },
     [db, trySave],
   );
@@ -125,7 +128,7 @@ type Row = TableData['rows'][number];
  * An event as a row of Tabell: its date and time, its title, a cell per column, its presentation last. Memoised, so a
  * change synced to one event, or a filter that keeps the rest, draws no other row again (2026-12-09).
  */
-const TableRow = memo(function TableRow({ e, columns, where, today, people, texts, onSave, calendar }: { e: Row; columns: string[]; where: boolean; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined }) {
+const TableRow = memo(function TableRow({ e, columns, where, today, people, texts, onSave, calendar }: { e: Row; columns: string[]; where: boolean; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => Promise<boolean>; calendar: Calendar | undefined }) {
   const tile = e.date ? tileOf(e.date) : null;
   // A subscribed calendar's event opens nothing (docs/calendars.md).
   const Cell = (e.subscribed ? 'span' : 'a') as 'a';

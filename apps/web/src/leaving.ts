@@ -42,10 +42,29 @@ export async function saveNow(withinMs = SAVE_WITHIN_MS): Promise<boolean> {
   }
 }
 
+/** Whether leaving now would lose something. */
+const unsaved = (): boolean => flushAll().length > 0 || !!saves?.unsaved;
+
+/**
+ * Saves, and answers whether the page may go: asks when something could not be saved. To be asked before anything is
+ * done that a page that stays should not have: a session ended or changed, at the server or here.
+ */
+export async function okToLeave(): Promise<boolean> {
+  return (await saveNow()) || !unsaved() || window.confirm(t('leaving.unsaved'));
+}
+
+/** Set once the page goes with what it has: asked already, a browser does not ask again. */
+let going = false;
+
+/** Runs `go`, a reload or another page loaded, once `okToLeave` has said yes. */
+export function leaveNow(go: () => void): void {
+  going = true;
+  go();
+}
+
 /** Saves, then runs `go`, a reload or another page loaded; asks first when something could not be saved. */
 export async function leaveWhenSaved(go: () => void): Promise<void> {
-  // A browser asks by itself, at its `beforeunload`.
-  if ((await saveNow()) || !window.gpDesktop || window.confirm(t('leaving.unsaved'))) go();
+  if (await okToLeave()) leaveNow(go);
 }
 
 /** Once per window that edits, with its database. */
@@ -53,8 +72,9 @@ export function installLeaving(database: Saves): void {
   saves = database;
   // The desktop app's window waits for the answer before it closes, so no `beforeunload`: Electron cancels silently.
   if (window.gpDesktop) return window.gpDesktop.onSaveNow?.(() => saveNow());
+  going = false;
   // The save goes on while the browser asks, so staying a moment is enough.
   addEventListener('beforeunload', (e) => {
-    if (flushAll().length > 0 || database.unsaved) e.preventDefault();
+    if (!going && unsaved()) e.preventDefault();
   });
 }
