@@ -239,12 +239,12 @@ const shows: [what: string, slides: WatchEvent[]][] = [
   ['on a picture or a video’s still', [PICTURE]],
   ['while it is black', [song(SHORT), { type: 'idle' }]],
 ];
-for (const [what, slides] of shows) {
+for (const [what, events] of shows) {
   test(`the language can be changed again after it was chosen and the page opened anew, ${what}`, async () => {
     const { page, drop } = await visit({ locale: 'sv-SE', chosen: 'uk' });
-    await drop(slides); // and so is every page opened from here on told of them
+    await drop(events); // every page opened from here on is told of them
     await page.reload();
-    await expect(page.getByTestId(slides.length && slides.at(-1)!.type === 'slide' ? 'watch-slide' : 'watch-waiting')).toBeVisible();
+    await expect(page.getByTestId(events.at(-1)?.type === 'slide' ? 'watch-slide' : 'watch-waiting')).toBeVisible();
     await expect(language(page)).toHaveAccessibleName('Choose language: Українська');
     expect(await misplaced(page)).toEqual([]);
 
