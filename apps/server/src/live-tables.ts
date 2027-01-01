@@ -1,4 +1,4 @@
-import { canvasOfPublicSlide, type Canvas, type LiveOwnState, type LiveSessionInfo, type LiveVideoState, type PublicSlide } from '@gp/core';
+import { canvasOfPublicSlide, type Canvas, type LiveOwnState, type LiveSessionInfo, type LiveVideoState, type PublicSlide, type WatchEvent } from '@gp/core';
 
 // The live hub's server-only tables (spec 04), and how a session's row reads.
 
@@ -76,6 +76,12 @@ export interface SessionRow {
 /** The public slide a session shows (LIVE-R32); null without a session, or black. */
 export function slideOf(row: SessionRow | undefined): PublicSlide | null {
   return row?.slide ? (JSON.parse(row.slide) as PublicSlide) : null;
+}
+
+/** What a public output's page is sent of it: the slide with its pointer's `rev`, or that it waits (LIVE-R14). */
+export function slideEvent(row: SessionRow | undefined): WatchEvent {
+  const slide = slideOf(row);
+  return slide ? { type: 'slide', slide, rev: (JSON.parse(row!.pointer) as LiveOwnState['pointer']).rev } : { type: 'idle' };
 }
 
 /**

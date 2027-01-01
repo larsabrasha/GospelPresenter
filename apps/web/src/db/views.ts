@@ -9,6 +9,7 @@ import type {
   Overlay,
   Presentation,
   PresentationItem,
+  PublicTranslation,
   Slide,
   Song,
   SongArrangement,
@@ -72,6 +73,9 @@ export const LIVE_SLIDE_READS = [...SLIDE_READS, 'presentations', 'presentation_
 export function liveSlide(db: ReadDb, p: { presentationId: string; itemId: string | null; partIndex: number; overlayId: string | null }) {
   return db.view<{ name: string | null; slide: Slide | null; theme: Theme; overlay: CustomPage | null }>('liveSlideView', p);
 }
+
+/** A shown song slide's text in the organisation's other languages, those that go with it (slideTranslationsView). */
+export const slideTranslations = (db: ReadDb, slide: Pick<Slide, 'key' | 'text'>) => db.view<PublicTranslation[]>('slideTranslationsView', { key: slide.key, text: slide.text });
 
 /** What the overlay `id` shows (overlayView), null for none or one deleted meanwhile. */
 export const shownOverlay = (db: ReadDb, id: string | null) => db.view<CustomPage | null>('overlayView', { id });
