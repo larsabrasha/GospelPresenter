@@ -416,6 +416,8 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   divided or ordered otherwise in Bibles that number alike, unless the lengths show that both Bibles have them as most do (John 10:11–12 and 11:34–37 among
   them; the lists are in `versification/corrections.ts`). And there is none at all to or from a Bible whose own words show that it orders or divides verses in
   its own way: Schlachter 1951, the Douay-Rheims, the Vulgate, the néo-Crampon, Wycliffe's and the English Septuagints, whatever the import is called.
+  The guest sees them in Följ med with that Bible's own numbers, drawn as an item's are, signed with the place and its abbreviation ("Psalms 51:1 · WEB");
+  without an answer, the item's own text and place.
 
 ### Themes
 - **THEME-R1** Resolution for a presentation: its `ThemeId` if set → else org `DefaultThemeId` → else

@@ -311,8 +311,8 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
   Bible text larger (LIVE-R31). Aa is there only with such a text: not on the waiting screen, nor with a picture, a video's still
   or an overlay on its own. It is drawn in the text's colour, shadow and outline, so it is seen in every theme.
 - Where the organisation translates its songs (spec 02 SONG-R59), the foot has the **language** too, furthest to the right
-  and on the waiting screen and under a picture as well (LIVE-R80), a song comes in it (LIVE-R81), and **Visar originalet** stands over the
-  foot's row when it does not (LIVE-R82). Otherwise nothing on the page is different.
+  and on the waiting screen and under a picture as well (LIVE-R80), a song comes in it (LIVE-R81), a Bible text too (LIVE-R84), and
+  **Visar originalet** stands over the foot's row when it does not (LIVE-R82). Otherwise nothing on the page is different.
 - Over the cap: "För många enheter tittar just nu. Försök igen om en liten stund." and the stream stops.
 - Localised per request (Accept-Language); slide fragments are not localised.
 
@@ -652,6 +652,16 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
     the presentation shown, with the very text reported. Nothing a client sends with a Bible slide in these fields goes on.
   - The slide never waits: it is sent first, as it came, and again with the verses, with the same `rev`. The item's other slides then
     have them from the start. A Bible that does not read is left out, and the rest come. Screens and the projector get nothing of it.
+  - One choice of language is for songs and Bible texts alike. The page shows the verses with their numbers as on the original (small, raised, held to
+    the first word) and `credits` in the foot's place for them, in the theme's own colours. Not there in the guest's language: the original, with
+    "Visar originalet" (LIVE-R82).
+  - The original is not seen for a moment first: `meta`'s `languages` has `bibles`, those of the languages with a Bible chosen that the
+    organisation has, and in one of them the page keeps what it showed until the verses come, 150 ms at most as for a song, counted from the first slide that waits.
+    Then the original is shown, and the verses when they come. Everything else is shown at once: a slide that has its verses or is
+    told to have none (`lang` alone), a song, black, and every Bible text from a server that says nothing of `bibles`.
+  - Each text says its own language and runs its way: the verses the guest's; an original its Bible's (`lang`), or the songs' where that is not known, and
+    so for "the original" in LIVE-R82. The place is in the language its book is named in. So where an English Bible is on the screen, one
+    who reads Swedish gets the Swedish Bible chosen, and one who reads English reads the original without the button.
 - **LIVE-R82** "Visar originalet" with an ⓘ (Lars, 2026-12-31), in the middle of the page on a row over the credits and the
   buttons, on a phone lying down on their row: when the slide has text, is no picture or video, and the language read is not the
   original and has no translation here; for a Bible text too. A press opens a box: "Det finns ingen översättning att visa
