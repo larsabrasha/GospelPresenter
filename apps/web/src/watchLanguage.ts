@@ -23,11 +23,11 @@ export function setWatchLanguage(code: string): void {
   }
 }
 
-/** A browser language's code as LANGUAGES has it: its region dropped, an old code as the one in its place. */
+/** A browser language's code as LANGUAGES has it: its region dropped, and Norwegian, whichever it is, as the one there is. */
 function languageOf(tag: string): string {
   try {
     const { language } = new Intl.Locale(tag);
-    return language === 'no' ? 'nb' : language;
+    return language === 'no' || language === 'nn' ? 'nb' : language;
   } catch {
     return ''; // no language tag at all
   }

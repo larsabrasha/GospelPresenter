@@ -7,8 +7,10 @@ export const PHONE = { width: 390, height: 664 };
 export const SHORT = 'Ljuset vaknar över staden\noch vi samlas här igen\nVarje morgon bär ett löfte\nom en framtid och en vän';
 export const LONG = `${SHORT}\nNär vi går på mörka vägar\noch när natten känns för lång\nlyser barmhärtigheten för oss\noch vi sjunger samma sång`;
 
-export const song = (text: string, more: Partial<PublicSlide> = {}): WatchEvent => ({
+/** A song's slide; `rev`, which one it is, where it matters. */
+export const song = (text: string, more: Partial<PublicSlide> = {}, rev?: number): WatchEvent => ({
   type: 'slide',
+  rev,
   slide: { kind: 'song', text, verses: null, image: null, credits: 'Text: Anna Exempel', themeId: 'classic', overlay: null, ...more },
 });
 

@@ -131,6 +131,21 @@ test('the explanation is closed by another slide, and is not there when the firs
   await expect(why(page)).toHaveCount(0);
 });
 
+test('the explanation stays when the slide is told again, and is closed by the same chorus once more', async () => {
+  const { page, send } = await visit({ chosen: 'uk' });
+  send(song(SHORT, {}, 4));
+  await original(page).click();
+  await expect(why(page)).toBeVisible();
+
+  send(song(SHORT, { credits: 'Musik: Bertil Påhittad' }, 4));
+  await expect(foot(page)).toContainText('Bertil');
+  await expect(why(page)).toBeVisible();
+  send(song(SHORT, { credits: 'Musik: Bertil Påhittad' }, 5));
+
+  await expect(why(page)).toHaveCount(0);
+  await expect(original(page)).toBeVisible();
+});
+
 for (const [name, size, height] of [
   ['standing', PHONE, 120],
   ['lying down', LYING, 52],
@@ -306,6 +321,16 @@ test('Arabic is read from the right, and the page with it; a Swedish song in it 
   expect([arabic, await ownWay()]).toEqual(['rtl', 'ltr']);
   expect(button.x + button.width / 2).toBeLessThan(PHONE.width / 2);
   expect(credits.x).toBeGreaterThan(button.x + button.width);
+});
+
+test('an Arabic translation that begins with a Latin word is read from the right', async () => {
+  const { page, send } = await visit({ locale: 'ar-EG', chosen: 'ar' });
+  const mixed = `Halleluja!\n${AR}`;
+
+  send(song(SHORT, { translations: [{ lang: 'ar', text: mixed }] }));
+  await expect(text(page)).toHaveText(mixed);
+
+  expect(await text(page).evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
 });
 
 test('the keyboard opens the list, goes through it and closes it, the focus with it', async () => {

@@ -138,7 +138,7 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
     await v.next((e) => e.type === 'idle', from);
     const late = await follow(code);
 
-    expect(shown).toEqual({ type: 'slide', slide: slide({ translations: [UK] }) });
+    expect(shown).toEqual({ type: 'slide', slide: slide({ translations: [UK] }), rev: 1 });
     expect([v.last(), late.last()]).toEqual([{ type: 'idle' }, { type: 'idle' }]);
   });
 
@@ -153,7 +153,21 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
 
     owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide({ translations }) }) });
 
-    expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide() });
+    expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide(), rev: 1 });
+  });
+
+  it('two slides with the same text are told apart, and one told again is the same (LIVE-R82)', async () => {
+    const { id, code } = await output(admin);
+    const v = await follow(code);
+    const owner = await presents();
+    const chorus = (partIndex: number, rev: number) => owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide(), pointer: { itemId: 'I1', partIndex, black: false, overlayId: null, rev } }) });
+
+    chorus(1, 4);
+    chorus(1, 4);
+    chorus(2, 5);
+    await v.next((e) => e.type === 'slide' && e.rev === 5);
+
+    expect(new Set(v.events.flatMap((e) => (e.type === 'slide' ? [`${e.slide.text} ${e.rev}`] : []))).size).toBe(2);
   });
 
   it("are not in what a screen gets, whose slide is the projector's (LIVE-R81)", async () => {

@@ -25,6 +25,7 @@ describe('the language of a public output', () => {
     ['the original, where there is none of them', null, ['pl', 'de-DE'], { lang: 'sv', from: 'none' }],
     ['the original, where the browser says nothing it can read', null, ['', '!'], { lang: 'sv', from: 'none' }],
     ['Norwegian under its older code', null, ['no'], { lang: 'nb', from: 'browser' }],
+    ['Nynorsk, which there is none of', null, ['nn-NO'], { lang: 'nb', from: 'browser' }],
   ])('is %s', (_what, chosen, browser, expected) => {
     expect(pickLanguage(LANGUAGES, chosen, browser)).toEqual(expected);
   });

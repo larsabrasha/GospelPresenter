@@ -1,4 +1,4 @@
-import { SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, type WatchEvent } from '@gp/core';
+import { SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, type WatchEvent, type WatchLanguages } from '@gp/core';
 import type { LiveStore } from './live-tables.ts';
 import type { OutputViewers } from './live-viewers.ts';
 
@@ -11,15 +11,24 @@ import type { OutputViewers } from './live-viewers.ts';
  */
 export function metaEvent(store: LiveStore, names: { orgName: string; outputName: string }, screen: boolean): WatchEvent {
   const plain: WatchEvent = { type: 'meta', orgName: names.orgName, outputName: names.outputName };
-  if (screen) return plain;
-  const rows = store.query('SELECT id, value FROM org_settings WHERE id IN (?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING]);
-  const languages = songLanguages(rows.map((r) => [r.id, r.value]));
-  return languages.translated.length ? { ...plain, languages } : plain;
+  return screen ? plain : { ...plain, ...offered(store) };
 }
 
-/** Every viewer of the organisation's outputs is told its `meta` again; `publicOnly`, a change that screens have nothing of. */
+/** The languages a public output's visitor may choose between, none where the songs are not translated. */
+function offered(store: LiveStore): { languages?: WatchLanguages } {
+  const rows = store.query('SELECT id, value FROM org_settings WHERE id IN (?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING]);
+  const languages = songLanguages(rows.map((r) => [r.id, r.value]));
+  return languages.translated.length ? { languages } : {};
+}
+
+/**
+ * Every viewer of the organisation's outputs is told its `meta` again; `publicOnly`, a change that screens have nothing
+ * of. The languages are read once, however many phones there are.
+ */
 export function tellMeta(store: LiveStore, viewers: OutputViewers, orgName: string, publicOnly = false): void {
+  const languages = offered(store);
   for (const d of store.query('SELECT id, name FROM displays') as { id: string; name: string }[]) {
-    for (const w of viewers.of(d.id)) if (!(publicOnly && w.screen)) w.viewer.send(metaEvent(store, { orgName, outputName: d.name }, w.screen));
+    const plain: WatchEvent = { type: 'meta', orgName, outputName: d.name };
+    for (const w of viewers.of(d.id)) if (!(publicOnly && w.screen)) w.viewer.send(w.screen ? plain : { ...plain, ...languages });
   }
 }
