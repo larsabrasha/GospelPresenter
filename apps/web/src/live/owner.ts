@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { customPageText, toCanvas, toPublicSlide, type LiveVideoState, type Canvas, type LiveOwnState, type LivePointer, type LiveSessionInfo, type PublicSlide } from '@gp/core';
+import { customPageText, fitTranslations, toCanvas, toPublicSlide, type LiveVideoState, type Canvas, type LiveOwnState, type LivePointer, type LiveSessionInfo, type PublicSlide } from '@gp/core';
 import { deviceName } from '../auth/session.ts';
 import { followItemOverlay } from '@gp/core/core';
 import { listDisplays } from '../db/queries.ts';
 import type { ReadDb } from '../db/share.ts';
-import { itemOverlays, liveSlide, liveTargets } from '../db/views.ts';
+import { itemOverlays, liveSlide, liveTargets, slideTranslations } from '../db/views.ts';
 import type { LiveChannel } from './live.ts';
 import type { Playback, PlaybackVideo } from './playback.ts';
 import type { VideoControl } from './video.ts';
@@ -114,6 +114,20 @@ function shownOnOutputs(p: LivePointer, shown: Shown, video: PlaybackVideo): { s
   };
 }
 
+/**
+ * The public slide with the song's text in the organisation's other languages (LIVE-R81); as it was where there are
+ * none, or they cannot be read: a fault in them never holds the picture back.
+ */
+export async function withTranslations(db: ReadDb, slide: PublicSlide | null, shown: Shown['slide']): Promise<PublicSlide | null> {
+  if (!slide || shown?.kind !== 'song' || shown.custom) return slide;
+  try {
+    const translations = fitTranslations(await slideTranslations(db, shown));
+    return translations.length ? { ...slide, translations } : slide;
+  } catch {
+    return slide;
+  }
+}
+
 /** The video as a controller sees it: the item, playing or not, where and how long. */
 function videoState(video: VideoControl): LiveVideoState | null {
   const s = video.state();
@@ -148,7 +162,8 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
       // The slide and its overlay only when an output is chosen to show them: the name always (liveSlideView).
       const outputs = chosen.length > 0;
       const shown = await liveSlide(db, { presentationId: p.presentationId, itemId: outputs ? p.itemId : null, partIndex: p.partIndex, overlayId: outputs ? p.overlayId : null });
-      const { slide, canvas } = outputs ? shownOnOutputs(p, shown, video) : { slide: null, canvas: null };
+      const { slide: original, canvas } = outputs ? shownOnOutputs(p, shown, video) : { slide: null, canvas: null };
+      const slide = await withTranslations(db, original, shown.slide);
       if (mine !== current) return; // a newer pointer is on its way
       link.own({
         sessionId,

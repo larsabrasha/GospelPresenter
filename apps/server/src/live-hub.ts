@@ -19,6 +19,7 @@ import { canvasOf, prepareLiveTables, saveSession, sessionInfoOf, slideOf, type 
 import { bindOutputs, boundScreens, firstScreenActive, idleScreenBindings } from './live-bind.ts';
 import { GuestDesk } from './live-guest.ts';
 import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentationOpenable, restartSockets } from './live-kiosk.ts';
+import { metaEvent, tellMeta } from './live-meta.ts';
 import { commandFor, relay } from './live-relay.ts';
 import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
 import type { LiveSocket } from './live-socket.ts';
@@ -343,7 +344,7 @@ export class LiveHub {
     if (!this.viewers.add(displayId, viewerId, { viewer, code, screen, address })) return false;
     // A saved screen back from a break goes on with its session (LIVE-R24): its owner switches it on again.
     const back = screen ? rejoinScreen(this.store, displayId, this.now(), (id) => !!this.row(id)) : null;
-    viewer.send({ type: 'meta', ...meta });
+    viewer.send(metaEvent(this.store, meta, screen));
     viewer.send(this.shown(displayId, screen));
     this.viewers.changed();
     if (!back) return true;
@@ -393,15 +394,19 @@ export class LiveHub {
    * and loses its binding (spec 04 §7). With `orgName`, after a rename, every viewer is told its output's name again.
    */
   displaysChanged(orgName?: string) {
-    const rows = this.store.query('SELECT id, code, name FROM displays') as { id: string; code: string; name: string }[];
-    const codes = new Map(rows.map((d) => [d.id, d.code]));
-    if (orgName !== undefined) for (const d of rows) for (const w of this.viewers.of(d.id)) w.viewer.send({ type: 'meta', orgName, outputName: d.name });
+    const codes = new Map((this.store.query('SELECT id, code FROM displays') as { id: string; code: string }[]).map((d) => [d.id, d.code]));
+    if (orgName !== undefined) tellMeta(this.store, this.viewers, orgName);
     this.store.query(`DELETE FROM live_bindings WHERE display_id NOT IN (SELECT id FROM displays UNION SELECT id FROM live_screens)`);
     forgetStaleAway(this.store);
     // A temporary screen is no row in displays; one paired by QR may not be in live_screens yet either.
     this.viewers.closeIf((displayId, w, all) => !this.screen(displayId) && !all.every((v) => v.code === displayId) && codes.get(displayId) !== w.code);
     this.viewers.changed();
     this.broadcast();
+  }
+
+  /** The languages to translate to changed: every public output's page offers the new ones at once (LIVE-R80). */
+  languagesChanged(orgName: string) {
+    tellMeta(this.store, this.viewers, orgName, true);
   }
 
   private pushTo(displayId: string, ended = false) {

@@ -369,3 +369,15 @@ text once (LIVE-R76); two slides in a row with the very same text are one to it,
 and its title is the organisation's name. Tested in `apps/server/test/watch.test.ts` (three adapters),
 `apps/desktop/e2e/watch.spec.ts` (a phone played by Playwright's Chromium) and `watch-text.spec.ts` beside it (the
 sizes, the scrolling and what is read aloud, on slides the test sends). Not tried with a screen reader.
+
+In the visitor's language (issue 68; LIVE-R80 to R82): the server reads the two settings in the organisation's own
+database and puts `languages` in `meta` (`apps/server/src/live-meta.ts`), again after a push that changed them
+(`LANGUAGE_MUTATORS`). The translations go with the slide from the presenting window: `withTranslations` in
+`live/owner.ts` reads them with the core's `slideTranslationsView`, apart from `liveSlideView`, so neither the projector
+nor the canvas has them, and a translation being written makes the projector read nothing. If that read fails, or the
+field is wrong as the server gets it, the slide goes on without them (`publicSlideSchema`, `.catch(undefined)`): a slide
+refused would leave every phone and screen standing. All languages go to every phone, which picks one
+(`watchLanguage.ts`; the button and the list in `WatchLanguage.tsx`, "Visar originalet" in `WatchOriginal.tsx`). Languages that come by an
+import of a zip reach a page already open when it connects again. Tested in `apps/server/test/watch-languages.test.ts`, the core's
+`slide-translations.test.ts` and `live-protocol.test.ts`, and `apps/desktop/e2e/watch-languages.spec.ts`; the whole way from a
+song to a phone in `watch.spec.ts`. Not tried by hand on an iPhone, an older Android or with a screen reader.

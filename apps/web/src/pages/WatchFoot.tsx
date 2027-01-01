@@ -1,8 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Css } from '@gp/core';
-import { t, type TextKey } from '../i18n.ts';
+import { language, texts, type Language, type TextKey } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import type { TextSize } from '../watchTextSize.ts';
+import { LanguageButton, LanguageList, type LanguageChoice } from './WatchLanguage.tsx';
+import { WatchOriginal } from './WatchOriginal.tsx';
+
+const LOW = '[@media(height<500px)]:pt-0 [@media(height<500px)]:pb-[8px]';
 
 /**
  * The foot of a public output (spec 04 §6): the credits at the left, the page's buttons at the right. It stands still
@@ -10,7 +14,7 @@ import type { TextSize } from '../watchTextSize.ts';
  */
 export function WatchFoot({ credits, style, children }: { credits: string | null; style: Css; children: ReactNode }) {
   return (
-    <div className="shrink-0 flex items-center gap-[8px] px-[5vw] pt-[8px] pb-[16px] [@media(height<500px)]:pt-0 [@media(height<500px)]:pb-[8px]">
+    <div className={`shrink-0 flex items-center gap-[8px] px-[5vw] pt-[8px] pb-[16px] ${LOW}`}>
       <div className="flex-1 min-w-0 break-words" style={style}>
         {credits}
       </div>
@@ -19,15 +23,42 @@ export function WatchFoot({ credits, style, children }: { credits: string | null
   );
 }
 
+/**
+ * The foot where there are languages to choose between: "Visar originalet" on a row of its own over the credits and the
+ * buttons, 120 high, and on a phone lying down between them, 52 high (LIVE-R82). Everything else in it is as above.
+ */
+export function LanguageFoot({ choice, dark, original, slide, credits, style, children }: { choice: LanguageChoice; dark: boolean; original: 'shown' | 'kept' | 'none'; slide: string; credits: string | null; style: Css | undefined; children: ReactNode }) {
+  // Lying down the button is in the middle of the page, the sides as wide as each other until the right one needs more.
+  const columns = original === 'none' ? 'lying:grid-cols-[minmax(0,1fr)_auto]' : 'lying:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]';
+  return (
+    <div className={`relative shrink-0 flex flex-wrap lying:grid ${columns} items-center gap-[8px] px-[5vw] pt-[8px] pb-[16px] ${LOW}`} data-testid="watch-foot">
+      <WatchOriginal place={original} slide={slide} words={choice.words} dark={dark} next={choice.target} />
+      <div className="flex-1 basis-[7em] min-w-0 break-words lying:order-first" style={style}>
+        <bdi lang={choice.original}>{credits}</bdi>
+      </div>
+      <div className="ms-auto flex items-center gap-[8px]" lang={choice.words}>
+        {children}
+        {!choice.open && <LanguageButton choice={choice} dark={dark} />}
+      </div>
+      {choice.open && (
+        // w-0: lying down the columns over it are as wide as what stands in them, not as the list.
+        <div className="@container basis-full w-0 min-w-full col-span-full">
+          <LanguageList choice={choice} dark={dark} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 const NAMES: Record<TextSize, TextKey> = { 1: 'watch.textNormal', 1.5: 'watch.textLarger', 2: 'watch.textLargest' };
 
 /** Aa: the song larger, and round to its own size again. Drawn as the song's text (`text`), so it is seen in every theme the song is. */
-export function TextSizeButton({ size, text, onClick }: { size: TextSize; text: Css; onClick: () => void }) {
+export function TextSizeButton({ size, text, words = language(), onClick }: { size: TextSize; text: Css; words?: Language; onClick: () => void }) {
   const { color, textShadow, WebkitTextStroke, paintOrder } = text as CSSProperties;
   return (
     <AppButton
       variant="plain"
-      aria-label={t(NAMES[size])}
+      aria-label={texts[words][NAMES[size]]}
       onClick={onClick}
       className="shrink-0 size-[44px] rounded-full border border-current/30 bg-current/15 text-[18px] font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
       style={{ color, textShadow, WebkitTextStroke, paintOrder }}

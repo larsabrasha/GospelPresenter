@@ -310,6 +310,9 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
 - The foot, still under the text that scrolls: the credits at the left, **Aa** at the right, which makes the song or the
   Bible text larger (LIVE-R31). Aa is there only with such a text: not on the waiting screen, nor with a picture, a video's still
   or an overlay on its own. It is drawn in the text's colour, shadow and outline, so it is seen in every theme.
+- Where the organisation translates its songs (spec 02 SONG-R59), the foot has the **language** too, furthest to the right
+  and on the waiting screen as well (LIVE-R80), a song comes in it (LIVE-R81), and **Visar originalet** stands over the
+  foot's row when it does not (LIVE-R82). Otherwise nothing on the page is different.
 - Over the cap: "För många enheter tittar just nu. Försök igen om en liten stund." and the stream stops.
 - Localised per request (Accept-Language); slide fragments are not localised.
 
@@ -613,6 +616,26 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   (`aria-live="polite"`, `aria-atomic`) that stays for as long as the page and whose text alone changes: the slide's, the waiting
   screen's, "För många enheter…" or a code that does not exist. The same text told again (a new connection, a change of overlay or
   size) is not read again. The organisation's name, the credits and Aa are outside it; an overlay's text has an element of its own.
+- **LIVE-R80** The visitor's language (issue 68). With translation languages chosen (SONG-R59), `meta` has
+  `languages: { original, translated }`, before the first slide, and is sent again to open pages when an Admin changes them.
+  Only public outputs get it, never a screen. The page offers the original and the translated ones, each by its own name.
+  It is read in the language chosen on the device (`localStorage['watch-language']`) if it is offered; else the first of
+  the browser's languages that is, the region aside; else the original. One chosen that is not offered here stays kept.
+  The list is open until something has been chosen; then a button with the language's name opens it. The page's own words are
+  Swedish for Swedish, English for every other language, until someone who knows them has read them in those; where the browser's
+  language is not offered, as on a page without languages. Arabic, Persian, Hebrew, Urdu and Sorani turn the page, and
+  each text says its language and runs its own way.
+- **LIVE-R81** A song's slide carries `translations: [{ lang, text }]`, every chosen language's, so the language is changed without
+  a network. Only a translation that goes with the original as it is now (SONG-R62): one to be looked over never leaves the
+  presenting device. They take at most 12,288 characters as JSON; where they do not all have room, whole ones are left out,
+  the last language first. Anything wrong with them leaves them out and never holds the slide back. The projector, the
+  screens and the presenter get nothing of them.
+- **LIVE-R82** "Visar originalet" with an ⓘ (Lars, 2026-12-31), in the middle of the page on a row over the credits and the
+  buttons, on a phone lying down on their row: when the slide has text, is no picture or video, and the language read is not the
+  original and has no translation here; for a Bible text too. A press opens a box: "Det finns ingen översättning att visa
+  just nu. Du ser texten på det språk den är skriven på." It is closed by the button, a press beside it, Escape, and always when
+  the slide changes. With a translation the button is not seen but keeps its place, so the foot stands still. It is never
+  there for one who reads the original, has chosen it or not.
 
 ### Remote control
 - **LIVE-R38** Remote control requires: same active organisation, session active, presenter's toggle
