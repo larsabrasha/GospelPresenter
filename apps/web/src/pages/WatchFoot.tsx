@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { Css } from '@gp/core';
 import { language, texts, type Language, type TextKey } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
@@ -27,16 +27,23 @@ export function WatchFoot({ credits, style, children }: { credits: string | null
  * The foot where there are languages to choose between: "Visar originalet" on a row of its own over the credits and the
  * buttons, 120 high, and on a phone lying down between them, 52 high (LIVE-R82). Everything else in it is as above. On a
  * page zoomed in there is little room: the list gets what the song leaves and scrolls, alone in the foot where it is
- * lowest, and long credits scroll as well.
+ * lowest, and long credits scroll as well. There the closed foot scrolls too, by itself, so that nothing in it is out of
+ * reach and the song stays; its rows come the other way up, the language first, which is seen without scrolling.
  */
 export function LanguageFoot({ choice, dark, original, slide, credits, style, children }: { choice: LanguageChoice; dark: boolean; original: 'shown' | 'kept' | 'none'; slide: string; credits: string | null; style: Css | undefined; children: ReactNode }) {
   // Lying down the button is in the middle of the page, the sides as wide as each other until the right one needs more.
   const columns = original === 'none' ? 'foot-row:grid-cols-[minmax(0,1fr)_auto]' : 'foot-row:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]';
+  const row = useRef<HTMLDivElement>(null);
+  // From its top at each slide, as the song: the language is seen again after "Visar originalet" was scrolled to.
+  useLayoutEffect(() => {
+    row.current!.scrollTop = 0;
+  }, [slide]);
   return (
     <div className={`relative min-h-0 flex flex-col gap-[8px] px-[5vw] pt-[8px] pb-[16px] ${LOW}`} data-testid="watch-foot">
-      <div className={`shrink-0 flex flex-wrap foot-row:grid ${columns} items-center gap-[8px] ${choice.open ? '[@media(height<300px)]:hidden' : ''}`}>
+      {/* The 4 px where it scrolls are for the focus ring, which it would cut off. */}
+      <div ref={row} className={`shrink-0 flex flex-wrap foot-row:grid ${columns} items-center gap-[8px] foot-low:shrink foot-low:min-h-0 foot-low:overflow-y-auto foot-low:flex-row-reverse foot-low:-m-[4px] foot-low:p-[4px] ${choice.open ? '[@media(height<300px)]:hidden' : ''}`}>
         <WatchOriginal place={original} slide={slide} choice={choice} dark={dark} />
-        <div className="flex-1 basis-[7em] min-w-0 break-words foot-row:order-first [@media(width<300px)]:max-h-[25vh] [@media(width<300px)]:overflow-y-auto" style={style}>
+        <div className="flex-1 basis-[7em] min-w-0 break-words foot-row:order-first foot-low:order-1 [@media(width<300px)]:max-h-[25vh] [@media(width<300px)]:overflow-y-auto" style={style}>
           <bdi lang={choice.original}>{credits}</bdi>
         </div>
         {/* Standing, the two go to a row of their own one by one, where the page is too narrow for them. */}

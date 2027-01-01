@@ -30,7 +30,7 @@ export function WatchOriginal({ place, slide, choice, dark }: { place: 'shown' |
     setOpenOn(open ? null : slide);
   };
   return (
-    <div className={place === 'none' ? 'hidden' : 'basis-full flex justify-center min-w-0'}>
+    <div className={place === 'none' ? 'hidden' : 'basis-full flex justify-center min-w-0 foot-low:order-2'}>
       <AppButton
         ref={button}
         variant="plain"

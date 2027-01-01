@@ -519,6 +519,9 @@ Milestone 3 (sign-in, membership, pairing):
 - **The language on a public output** (issue 68, LIVE-R80 to R82), where the sketches say nothing: a phone in Norwegian
   (`no`) or nynorsk (`nn`) is taken as bokmål (`nb`); the arrow keys choose in the list as they go, as radio
   buttons do, and only a press or Escape closes it; and the page's side margins stay 5 %.
+- **Choosing the songs' languages** (issue 68, SONG-R71), where the sketches say nothing: a press in Lägg till språk adds
+  the language and closes the sheet; the songs' own language is not in it; a language whose own name is the same word as
+  the page's has it once; and an eleventh is refused with a line that says why.
 - **Rapportera fel (Lars, 2026-11-05)** is not in the spec; docs/bug-reports.md has it whole. The choices made there:
   everyone signed in may report, only a Superadmin reads; the reports are the server's, across organisations, not
   synced; a desktop host keeps its own and sends nothing on (Lars: only those signed in may send); no video yet (Lars's

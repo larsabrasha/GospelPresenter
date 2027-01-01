@@ -85,7 +85,7 @@ export function LanguageButton({ choice, dark }: { choice: LanguageChoice; dark:
       aria-expanded={false}
       aria-label={`${texts[choice.words]['watch.chooseLanguage']}: ${ownName(choice.lang)}`}
       onClick={() => choice.setOpen(true)}
-      className={`ms-auto foot-row:ms-0 ${footButton(dark)} ${surface(dark)}`}
+      className={`ms-auto foot-row:ms-0 foot-low:ms-0 foot-low:order-first ${footButton(dark)} ${surface(dark)}`}
       data-testid="watch-language"
     >
       <GlobeIcon className="size-5 shrink-0" />

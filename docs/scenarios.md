@@ -63,6 +63,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Print a körschema for those who lead or a programblad with the songs' texts for the congregation, or the coming events with who takes part, or save any as a PDF (docs/printing.md) | `print.spec.ts`: "Skriv ut in the info sheet prints a körschema", `print.spec.ts`: "Skriv ut on the event’s page prints its körschema", `print.spec.ts`: "A programblad prints the songs’ texts", `print.spec.ts`: "A programblad leaves out a picture", `print.spec.ts`: "A programblad prints a Bible reading’s verse numbers raised", `print.spec.ts`: "Skriv ut in the start page’s ⋯" |
 | Import songs from ProPresenter | `song-import.spec.ts`: "chosen .pro files become songs", `song-import.spec.ts`: "a name the library has" |
 | Write and edit a song; it saves as you type | `milestone2.spec.ts`: "the song saves 500 ms after typing" |
+| Have the songs in more languages: an Admin chooses them under Organisationen, the song is translated part by part on its page, and a visitor reads it in Följ med; a language removed and added again has its translations still | `translation-languages.spec.ts`: "a language chosen in the settings", `translations.spec.ts`: "a song is translated part by part" |
 | Arrangements | `milestone2.spec.ts`: "arrangements" |
 | A song's history, and a version restored | `song-history.spec.ts`: "a changed part is kept" |
 | Two people edit the same part | `song-clash.spec.ts`: "a part changed elsewhere" |
