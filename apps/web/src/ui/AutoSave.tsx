@@ -67,7 +67,8 @@ export function useSavedIndicator(): { node: ReactNode; show: () => void } {
  * write, or nothing when the value is not to be written (a blank name, say):
  * the field then shows the stored value again once the user leaves it.
  * `onSaved` hears of each write that succeeded; a refused write shows
- * "Kunde inte spara", and the field keeps what the user typed.
+ * "Kunde inte spara", and the field keeps what the user typed. What `check` finds wrong is not written either: the
+ * field keeps it, with what is wrong under it (a year that could not be used went without a word).
  * With `warnOnClash` (a song part, D18), a stored value that changes from elsewhere while the user is typing in
  * the field, to something else than they have, stops the saving and shows a warning with the other text, and the
  * choice to keep theirs (written at once) or take the other.
@@ -76,6 +77,7 @@ export function AutoSaveField({
   label,
   value,
   onSave,
+  check,
   onSaved,
   multiline,
   warnOnClash,
@@ -85,9 +87,8 @@ export function AutoSaveField({
   className,
   maxChars,
   type,
-  min,
-  max,
-  hasError,
+  inputMode,
+  error,
   autoSelect,
   placeholder,
   inputClassName,
@@ -95,6 +96,8 @@ export function AutoSaveField({
   label: string;
   value: string;
   onSave: (v: string) => Promise<unknown> | undefined;
+  /** What is wrong with a value, in words; null for one to write. */
+  check?: (v: string) => string | null;
   onSaved?: () => void;
   multiline?: boolean;
   /** Warns when another device changes the value while the user types in it (D18). */
@@ -106,13 +109,13 @@ export function AutoSaveField({
   /** Written straight into its card, without a box of its own: a part's text, or a row of a card of fields. */
   bare?: boolean;
   className?: string;
-  /** The field's limits (AppConstraints): its most characters (ui/maxChars.ts), and for a number its type and range. */
+  /** The field's most characters (AppConstraints; ui/maxChars.ts). */
   maxChars?: number;
-  type?: 'text' | 'number' | 'email';
-  min?: number;
-  max?: number;
-  /** A red border, for an error shown under the field (an e-mail that is taken). */
-  hasError?: boolean;
+  type?: 'text' | 'email';
+  /** The keyboard a phone shows, digits for a year. */
+  inputMode?: 'numeric';
+  /** An error the page finds itself, shown under the field (an e-mail that is taken). */
+  error?: string | null;
   /** Focused with its text picked as it first shows, to type over: the name of what was just made. */
   autoSelect?: boolean;
   /** A one-line field without its floating name, this text shown while it is empty (an event's title as its heading). */
@@ -147,6 +150,10 @@ export function AutoSaveField({
         // Typed back to what is stored (or to this field's last write): nothing to write.
         if (baseline.unchanged(v, value)) {
           refused.current = false;
+          return undefined;
+        }
+        if (check?.(v)) {
+          refused.current = false; // the field keeps it, with what is wrong
           return undefined;
         }
         const write = onSave(v);
@@ -232,10 +239,9 @@ export function AutoSaveField({
       label={label}
       bare={bare}
       type={type}
-      min={min}
-      max={max}
+      inputMode={inputMode}
       maxChars={maxChars}
-      hasError={hasError}
+      error={error ?? (draft === null ? null : check?.(draft))}
       hideLabel={placeholder !== undefined}
       placeholder={placeholder}
       inputClassName={inputClassName}

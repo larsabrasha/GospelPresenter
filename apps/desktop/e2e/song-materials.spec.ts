@@ -76,7 +76,7 @@ test("a song's only material shows its ⋯ menu whole, not cut to its row", asyn
   await page.getByRole('button', { name: 'Alternativ för Piano' }).click();
 
   // Assert: in view whole, its box clipped by no group (a click would scroll a cut menu to it, and pass).
-  await expect(page.getByRole('menuitem', { name: 'Radera' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('menuitem', { name: 'Ta bort' })).toBeInViewport({ ratio: 1 });
 });
 
 test('another computer fetches a song\'s PDF when it is opened, and not before', async () => {

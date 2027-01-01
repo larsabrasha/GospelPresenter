@@ -185,9 +185,9 @@ nothing.
   highlighted and gets a "⋯" menu with **Ta bort** (opens confirm dialog). Every row has a drag handle;
   drag-and-drop reorders (persisted immediately).
 - Multi-select mode: checkboxes per row, Shift+click selects a range from the last toggled row,
-  **Markera alla** toggles all/none, **Klar** exits. Bottom shows "Välj objekt att radera" or a red
-  **Ta bort markerade (n)** → confirm dialog ("Vill du ta bort detta objekt?" / "Vill du ta bort {n}
-  objekt?") → toast "Objekt borttaget" / "{n} objekt borttagna". Leaving the presentation resets the mode.
+  **Markera alla** toggles all/none, **Klar** exits. Bottom shows "Välj objekt att ta bort" or a red
+  **Ta bort markerade (n)** → confirm dialog (one: as in 2e; several: "Vill du ta bort {n}
+  objekt? Sånger, bilder och filer finns kvar på sina egna sidor.") → toast "Objekt borttaget" / "{n} objekt borttagna". Leaving the presentation resets the mode.
 - Bottom (normal mode): sticky **Lägg till** button → Add modal.
 - Selecting an item: closes the mobile menu, scrolls the slide grid to top.
 - Keyboard in the list: ↑/↓/Home/End *select* (not just focus) the previous/next item (no wrap);
@@ -309,8 +309,9 @@ item's name in the slide list, in grey with a speech bubble, and as a grey secon
 order, never on a screen (PRES-R43).
 
 #### 2e. Remove item
-"⋯ → Ta bort" or **Delete** key on the selected item → dialog titled "Radera" / "Vill du ta bort
-**{title}**?" with **Avbryt** / **Radera** (bulk removal uses the same buttons). Removal is permanent (no trash for items). Removing a Slides item
+"⋯ → Ta bort" or **Delete** key on the selected item → dialog titled "Ta bort" / "Vill du ta bort
+**{title}**?" and what is kept ("Sången finns kvar i Sånger."; a picture, sound, video or slideshow alike; nothing for a
+Bible text, a heading or a song in the trash), with **Avbryt** / **Ta bort** (bulk removal uses the same buttons). Removal is permanent (no trash for items). Removing a Slides item
 also deletes its deck and page files.
 
 ### 3. Templates — `/templates` (`S/Pages/Admin/Templates.razor`)
@@ -358,9 +359,9 @@ ManageOrganizationAudios), newest deletion first (tie → id).
 - Row: kind icon, name, "Kind · detail · days" where days = "{n} dagar kvar", "1 dag kvar" (red) or
   "Raderas snart" (red, 0 days). **Återställ** (disabled while busy) → toast "{name} återställd".
   Trash-can button "Radera permanent" → confirm with kind-specific text:
-  - Presentation: "Vill du ta bort {0} permanent? Sånger, bibelord och bilder i den följer med."
+  - Presentation: "Vill du radera {0} permanent? Sånger, bibelord och bilder i den följer med."
   - Template: "…Presentationer som redan skapats från den påverkas inte."
-  - Song: "Vill du ta bort {0} permanent?"
+  - Song: "Vill du radera {0} permanent?"
   - Image/Audio: "…Presentationer som fortfarande använder den tappar den."
 - **Töm papperskorgen** → confirm "Vill du ta bort alla {n} saker i papperskorgen permanent?" — always
   the whole (permitted) trash, not the filtered view.
@@ -630,7 +631,7 @@ ManageOrganizationAudios), newest deletion first (tie → id).
   direkt…" (D29). Since 2026-11-20 a .pptx on a desktop host becomes a "Slides" item with a page a click
   (PRES-R11), and is refused only where no host draws it.
 - PRES-A16 Given a selected item, when the user presses Delete, then the confirm dialog "Vill du ta bort
-  **{title}**?" opens; Avbryt keeps it; Radera removes it permanently (not in the trash).
+  **{title}**?" opens; Avbryt keeps it; Ta bort removes it permanently (not in the trash).
 - PRES-A17 Given multi-select mode, when the user clicks item 1 and Shift+clicks item 3, then items 1–3
   are checked and the button reads "Ta bort markerade (3)"; confirming shows toast "3 objekt borttagna".
 - PRES-A18 Given a selected item on a desktop viewport, when the user presses F2, types a new name and

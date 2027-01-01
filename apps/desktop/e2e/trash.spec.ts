@@ -42,7 +42,7 @@ test('Välj in Papperskorg restores the marked together, and purges them after a
   await page.getByRole('button', { name: 'Markera alla' }).click();
   await bar.getByRole('button', { name: 'Radera' }).click();
   const purge = page.getByRole('dialog', { name: 'Radera permanent' });
-  await expect(purge).toContainText('Vill du ta bort Tre permanent?');
+  await expect(purge).toContainText('Vill du radera Tre permanent?');
   await page.keyboard.press('Escape');
   await expect(purge).toHaveCount(0);
   await expect(bar).toBeVisible();

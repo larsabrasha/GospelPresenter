@@ -153,8 +153,8 @@ test('an overlay is one page in the editor, shown in the list, and deleted from 
 
   // Deleting is permanent, after a question (PRES-R29).
   await card.getByRole('link', { name: 'Kollekt' }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Radera' }).click();
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('menuitem', { name: 'Ta bort' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(page.getByText('Inga överlägg')).toBeVisible();
   await expect(page.getByText('Kollekt borttaget')).toBeVisible();
 });
@@ -180,13 +180,13 @@ test("on a phone an item's overlay is a row of its sheet, the chosen one in grey
   await expect(order.getByRole('region', { name: 'Sång A' })).toContainText('Kollekt');
 });
 
-test('the overlay is edited over a song, a Bible text or nothing, a checkerboard, as chosen under Exempelslide', async () => {
+test('the overlay is edited over a song, a Bible text or nothing, a checkerboard, as chosen under Exempelbild', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await createOverlay(page, 'Kollekt', 'Swish 123 45');
   const canvas = page.getByTestId('slide-canvas');
-  const behind = page.getByRole('radiogroup', { name: 'Exempelslide' });
+  const behind = page.getByRole('radiogroup', { name: 'Exempelbild' });
 
   await expect(canvas).toContainText('Amazing grace');
   await behind.getByRole('radio', { name: 'Bibeltext' }).click();
@@ -198,7 +198,7 @@ test('the overlay is edited over a song, a Bible text or nothing, a checkerboard
   await expect(canvas).toContainText('Swish 123 45');
 });
 
-test('a point of Placering på sliden puts the picked text there, as far from the top as from the side, lined up to that side', async () => {
+test('a point of Placering på bilden puts the picked text there, as far from the top as from the side, lined up to that side', async () => {
   host = await launch();
   const page = host.page;
   await setUpHost(host);

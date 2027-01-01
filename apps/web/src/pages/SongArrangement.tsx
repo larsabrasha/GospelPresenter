@@ -6,7 +6,7 @@ import { loadingText } from '../ui/playful.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { AutoSaveField, useSaveFailed, useSavedIndicator } from '../ui/AutoSave.tsx';
 import { afterWrite } from '../ui/debounce.ts';
-import { deleteAsk, useConfirm } from '../ui/Dialog.tsx';
+import { removeAsk, useConfirm } from '../ui/Dialog.tsx';
 import { DANGER_ROW, Group } from '../ui/Group.tsx';
 import { GripIcon, MinusIcon, PlusIcon } from '../ui/icons.tsx';
 import { DetailHeader, PageContainer } from '../ui/PageContainer.tsx';
@@ -23,7 +23,7 @@ const ROUND = 'shrink-0 size-5 rounded-full flex items-center justify-center tex
  * One arrangement (spec 02 "Arrangemang"), pushed in from Arrangemang (Lars, 2026-11-03), as iOS lays out a list in
  * edit mode: its name when the song has two or more (SONG-A11); its parts, each with a red ⊖ and dragged by the row;
  * every part of the song under them with a green ⊕ that adds it last, so a chorus is repeated by adding it again; and
- * Radera arrangemang as a red row. Removed, here or elsewhere, Arrangemang takes its place.
+ * Ta bort arrangemang as a red row. Removed, here or elsewhere, Arrangemang takes its place.
  */
 export function SongArrangement({ id, arrangementId }: { id: string; arrangementId: string }) {
   const data = useArrangementData(id);
@@ -165,7 +165,7 @@ function ArrangementEditor({
         <AppButton
           variant="plain"
           className={DANGER_ROW}
-          onClick={() => void ask(deleteAsk(t('song.removeArrangementConfirm'), undefined, async () => saving(db.mutate('removeArrangement', { id: arrangement.id }))))}
+          onClick={() => void ask(removeAsk(t('song.removeArrangementConfirm'), undefined, async () => saving(db.mutate('removeArrangement', { id: arrangement.id }))))}
         >
           {t('song.removeArrangement')}
         </AppButton>

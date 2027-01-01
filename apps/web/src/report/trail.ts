@@ -65,7 +65,7 @@ function label(el: Element): string {
 
 /**
  * The name of what a press was on, as a screen reader says it (a button, link, menu row, tab or option), and the part
- * of the page it is in, so that "Radera" says which: "Radera · Felrapport". Null for anything else (a field, the page)
+ * of the page it is in, so that "Ta bort" says which: "Ta bort · Felrapport". Null for anything else (a field, the page)
  * and inside `data-private`. A button without a name is named by its test id, else its tag: a screen reader has
  * nothing better to say of it either.
  */

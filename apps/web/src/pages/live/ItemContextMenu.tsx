@@ -117,7 +117,7 @@ function Choices({ choices, chosen, onChoose }: { choices: { id: string; title: 
  * An item's menu, one and the same from its row at the left and its heading's … (Lars, 2026-11-03), grouped as Apple
  * groups one: opening the item (Redigera: a song's page, or a picture item's pictures; a heading's Byt namn; and
  * Kommentar); how it shows, its arrangement and its overlay as rows with the chosen one in grey whose choices open
- * beside them; the list around it, Lägg till efter (the kinds and Programpunkt; nothing is added above, Lars 2026-11-18) and Markera; and Radera last, in red, which the shown item cannot. No Flytta upp or ned: a row is dragged, or
+ * beside them; the list around it, Lägg till efter (the kinds and Programpunkt; nothing is added above, Lars 2026-11-18) and Markera; and Ta bort last, in red, which the shown item cannot. No Flytta upp or ned: a row is dragged, or
  * moved with Alt+↑ and ↓ (Lars, 2026-11-03: as Apple's lists have it). An empty group leaves no line.
  */
 export function ItemContextMenu({ menu, source, onClose }: { menu: OpenItemMenu; source: ItemMenuSource; onClose: () => void }) {
@@ -186,7 +186,7 @@ export function ItemContextMenu({ menu, source, onClose }: { menu: OpenItemMenu;
   const removing = (
     <AppButton variant="plain" role="menuitem" className={`${CONTEXT_ROW} text-red-600 dark:text-red-400`} disabled={!offered.removable} onClick={() => source.onRemove(item)}>
       <TrashIcon className="size-4" strokeWidth={1.5} />
-      {offered.removable ? t('common.delete') : t('live.shownCannotRemove')}
+      {offered.removable ? t('common.remove') : t('live.shownCannotRemove')}
     </AppButton>
   );
 

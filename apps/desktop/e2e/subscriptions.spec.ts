@@ -91,8 +91,8 @@ test('a subscription whose address gives no calendar says so, and an Admin remov
 
   // Act
   await list.getByRole('button', { name: /Skollov/ }).click();
-  await page.getByRole('menuitem', { name: 'Radera' }).click();
-  await page.getByRole('dialog', { name: 'Ta bort Skollov?' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('menuitem', { name: 'Ta bort' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort Skollov?' }).getByRole('button', { name: 'Ta bort' }).click();
 
   // Assert: only the row that adds one is left.
   await expect(list.getByRole('listitem')).toHaveText(['Prenumerera på kalender']);

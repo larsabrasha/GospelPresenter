@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type InputHTMLAttributes, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, useLayoutEffect, useRef, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { ChevronDownIcon } from './icons.tsx';
 import { withMaxChars } from './maxChars.ts';
 
@@ -7,12 +7,22 @@ import { withMaxChars } from './maxChars.ts';
 
 const LABEL =
   'pointer-events-none absolute left-4 top-1 text-xs text-stone-500 dark:text-stone-400 transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-sm peer-focus:top-1 peer-focus:text-xs';
+/** What is wrong with a field, in red under it; the field names it by `id` (`aria-describedby`), so a screen reader says it there too. */
+export function FieldError({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
+  return (
+    <p id={id} className={`text-sm text-red-500 dark:text-red-400 ${className ?? 'mt-1'}`} role="alert">
+      {children}
+    </p>
+  );
+}
+
 const BOX = 'rounded-lg border dark:bg-raised dark:scheme-dark focus:outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20';
 
 export function FloatingInput({
   label,
   hideLabel,
   hasError,
+  error,
   bare,
   className,
   inputClassName,
@@ -27,14 +37,19 @@ export function FloatingInput({
   /** The most characters it takes, as the core counts them (ui/maxChars.ts). */
   maxChars?: number;
   hideLabel?: boolean;
+  /** A red border, for an error the form shows itself; `error` shows it under the field. */
   hasError?: boolean;
+  /** What is wrong with what is typed, in red under the field and tied to it for a screen reader. */
+  error?: string | null;
   /** A row of a card of fields (ui/Group.tsx): no box of its own, its name still moving up as it is typed in. */
   bare?: boolean;
   inputClassName?: string;
 }) {
   const own = useId();
   const inputId = id ?? own;
-  const border = hasError ? 'border-red-500' : 'border-stone-200 dark:border-stone-600';
+  const errorId = `${inputId}-error`;
+  const wrong = hasError || !!error;
+  const border = wrong ? 'border-red-500' : 'border-stone-200 dark:border-stone-600';
   const box = bare ? 'bg-transparent outline-none dark:scheme-dark' : `${BOX} ${border}`;
   return (
     <div className={`relative ${className ?? ''}`}>
@@ -44,6 +59,8 @@ export function FloatingInput({
         id={inputId}
         placeholder={hideLabel ? (placeholder ?? label) : ' '}
         aria-label={hideLabel ? label : undefined}
+        aria-invalid={wrong || undefined}
+        aria-describedby={error ? errorId : rest['aria-describedby']}
         className={`peer w-full h-12 px-4 ${hideLabel ? 'py-0' : 'pt-4 pb-0 placeholder-transparent'} ${box} ${bare ? 'text-row' : ''} disabled:opacity-50 disabled:cursor-default ${inputClassName ?? ''}`}
       />
       {!hideLabel && (
@@ -51,6 +68,11 @@ export function FloatingInput({
         <label htmlFor={inputId} className={bare ? LABEL.replace('peer-placeholder-shown:text-sm', 'peer-placeholder-shown:text-row') : LABEL}>
           {label}
         </label>
+      )}
+      {error && (
+        <FieldError id={errorId} className={bare ? 'px-4 pb-2' : undefined}>
+          {error}
+        </FieldError>
       )}
     </div>
   );

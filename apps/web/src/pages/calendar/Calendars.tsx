@@ -73,7 +73,7 @@ export function Calendars() {
                 choices={[
                   { label: t('calendars.edit'), onChoose: () => setEditing(c) },
                   // The last one stays: every event is in one.
-                  ...(list.length > 1 ? [{ label: t('common.delete'), danger: true, onChoose: () => setRemoving(c) }] : []),
+                  ...(list.length > 1 ? [{ label: t('common.remove'), danger: true, onChoose: () => setRemoving(c) }] : []),
                 ]}
               />
             </li>
@@ -185,7 +185,7 @@ function RemoveDialog({ calendar, others, submit, onClose }: { calendar: Calenda
               setBusy(false);
             }}
           >
-            {t('common.delete')}
+            {t('common.remove')}
           </AppButton>
         </DialogButtons>
       </div>

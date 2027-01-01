@@ -6,7 +6,7 @@ import { t, type TextKey } from '../i18n.ts';
 import { loadingText } from '../ui/playful.ts';
 import type { StepKind } from '../report/trail.ts';
 import { AppButton } from '../ui/AppButton.tsx';
-import { deleteAsk, useConfirm } from '../ui/Dialog.tsx';
+import { removeAsk, useConfirm } from '../ui/Dialog.tsx';
 import { ACTION_ROW, DANGER_ROW, GROUP_ROW, Group } from '../ui/Group.tsx';
 import { DetailHeader, PageContainer } from '../ui/PageContainer.tsx';
 import { href, navigate } from '../ui/router.ts';
@@ -16,7 +16,7 @@ import { reportedAt } from './BugReports.tsx';
 import { load } from './Orgs.tsx';
 
 // One bug report (docs/bug-reports.md): what the user wrote, who and where, the thread with them, the screenshot, the
-// steps before it, and the whole state; Markera som klar and Radera.
+// steps before it, and the whole state; Markera som klar and Ta bort.
 
 const STEP: Record<StepKind, TextKey> = {
   page: 'reports.step.page',
@@ -139,14 +139,14 @@ export function BugReportDetail({ id }: { id: string }) {
           className={DANGER_ROW}
           onClick={() =>
             void ask(
-              deleteAsk(t('reports.deleteText'), undefined, async () => {
+              removeAsk(t('reports.deleteText'), undefined, async () => {
                 const r = await api('DELETE', path);
                 if (!r.error) navigate({ page: 'reports' });
               }),
             )
           }
         >
-          {t('common.delete')}
+          {t('common.remove')}
         </AppButton>
       </Group>
       {dialog}

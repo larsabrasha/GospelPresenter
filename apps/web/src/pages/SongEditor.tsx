@@ -9,7 +9,7 @@ import { AppButton } from '../ui/AppButton.tsx';
 import { AutoSaveField, useSaveFailed, useSavedIndicator } from '../ui/AutoSave.tsx';
 import { useJustCreated } from '../ui/justCreated.ts';
 import { afterWrite } from '../ui/debounce.ts';
-import { deleteAsk, useConfirm } from '../ui/Dialog.tsx';
+import { removeAsk, useConfirm } from '../ui/Dialog.tsx';
 import { ChevronDownIcon, ChevronUpIcon, ClockIcon, PlusIcon, QueueListIcon, TrashIcon } from '../ui/icons.tsx';
 import { DANGER_ROW, Group, OpeningRow } from '../ui/Group.tsx';
 import { MoreMenu } from '../ui/MoreMenu.tsx';
@@ -36,6 +36,9 @@ export interface NewSong {
   /** A draft left behind and taken up again: it has text, so Avbryt asks before it goes. */
   resumed: boolean;
 }
+
+/** What is wrong with a year as typed: it is none, or up to four digits. A text field, as a number field hides what it cannot read. */
+const wrongYear = (typed: string) => (/^\d{0,4}$/.test(typed.trim()) ? null : t('song.badYear'));
 
 /**
  * The song editor (spec 02, `/admin/songs/{id}`; Pages/Admin/SongDetail.razor), one page wherever a song is edited.
@@ -108,7 +111,7 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
 
   const removePart = async (p: SongPart) => {
     const label = p.labelId ? (labels.get(p.labelId)?.text ?? t('song.noLabel')) : t('song.noLabel');
-    await ask(deleteAsk(t('song.removePartConfirm', { label }), label, async () => failing(db.mutate('removeSongPart', { id: p.id }))));
+    await ask(removeAsk(t('song.removePartConfirm', { label }), label, async () => failing(db.mutate('removeSongPart', { id: p.id }))));
   };
 
   const trash = async () => {
@@ -240,14 +243,10 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
           <AutoSaveField
             bare
             label={t('song.year')}
-            type="number"
-            min={0}
-            max={9999}
+            inputMode="numeric"
             value={song.year === null ? '' : String(song.year)}
-            onSave={(v) => {
-              const year = v.trim() === '' ? null : Number(v);
-              return year === null || (Number.isInteger(year) && year >= 0 && year <= 9999) ? update({ year }) : undefined;
-            }}
+            check={wrongYear}
+            onSave={(v) => update({ year: v.trim() ? Number(v) : null })}
             onSaved={saved.show}
           />
           <AutoSaveField bare label={t('song.ccli')} maxChars={FIELD_RULES.ccli.max} value={song.ccli ?? ''} onSave={(v) => update({ ccli: v })} onSaved={saved.show} />
@@ -272,7 +271,7 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
         </AppButton>
         {/* What is done to a song less often, as rows that push a page in, as iOS's Settings (Lars, 2026-11-03): its
             arrangements, its sheet music and links, its history, each with its symbol on a coloured square as Inställningar's
-            rows (Lars, 2026-11-25); then Ta bort sång as a red row of its own. A song just
+            rows (Lars, 2026-11-25); then Radera sång as a red row of its own. A song just
             made in the add dialog has none of them: a page pushed in would leave the dialog. */}
         {!adding && (
           <div className="pt-4">

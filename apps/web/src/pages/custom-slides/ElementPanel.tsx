@@ -58,7 +58,7 @@ const ACROSS: Record<Across, string> = { left: '14%', center: '50%', right: '86%
 const DOWN: Record<Down, string> = { top: '20%', middle: '50%', bottom: '80%' };
 
 /**
- * Placering på sliden: a small slide with a point at each of the nine places, the element's own filled, its name under
+ * Placering på bilden: a small slide with a point at each of the nine places, the element's own filled, its name under
  * it; a press puts the element there (Lars, 2026-11-26: as Keynote's and Figma's, plainer than arrows).
  */
 function PlacePad({ element, onPlace }: { element: CustomElement; onPlace: (place: Place) => void }) {

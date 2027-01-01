@@ -97,7 +97,7 @@ test("a saved screen's page has Namn and Ta bort enhet, and no Kiosk row; remove
   await expect(device.getByText('Den behöver vara en kiosk.', { exact: false })).toBeVisible();
   await expect(device.getByText('Kiosk', { exact: true })).toHaveCount(0);
   await device.getByRole('button', { name: 'Ta bort enhet' }).click();
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
 
   await expect(page.getByRole('list', { name: 'Enheter' })).toHaveCount(0);
   // The TV asks three times, 5 s apart, before it forgets its code (stillGone in Display.tsx): 15 s and more.

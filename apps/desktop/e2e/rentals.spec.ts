@@ -58,7 +58,7 @@ test('a Superadmin turns Uthyrning on; an Admin makes an event a rental, Lista n
   await shot(page, 'rental-list');
 });
 
-test('a user sees a rental as text, without its fields or Ta bort', async () => {
+test('a user sees a rental as text, without its fields or Radera', async () => {
   // Arrange
   host = await launch();
   const page = host.page;
@@ -77,6 +77,6 @@ test('a user sees a rental as text, without its fields or Ta bort', async () => 
   await expect(second.page.getByText('En uthyrning ändras bara av en Admin.')).toBeVisible();
   await expect(second.page.getByText('Familjen Berg').first()).toBeVisible();
   await expect(second.page.getByLabel('Titel')).toHaveCount(0);
-  await expect(second.page.getByRole('button', { name: 'Ta bort händelsen' })).toHaveCount(0);
+  await expect(second.page.getByRole('button', { name: 'Radera händelsen' })).toHaveCount(0);
   await shot(second.page, 'rental-locked');
 });

@@ -54,6 +54,7 @@ export type EventPage = Omit<EventRow, 'presentation'> & {
   presentation: { id: string; name: string; items: number } | null;
   isTemplate: boolean;
   deletedAt: number | null;
+  updatedAt: number | null;
   fields: EventField[];
 };
 export type Suggestions = { titles: string[]; places: string[]; fieldNames: string[]; texts: Record<string, string[]> };

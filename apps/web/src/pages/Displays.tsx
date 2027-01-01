@@ -10,7 +10,7 @@ import { useWaitedLong } from '../ui/syncState.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { useTrySave } from '../ui/AutoSave.tsx';
 import { CopyField } from '../ui/CopyField.tsx';
-import { deleteAsk, Dialog, DialogButtons, useConfirm } from '../ui/Dialog.tsx';
+import { removeAsk, Dialog, DialogButtons, useConfirm } from '../ui/Dialog.tsx';
 import { FloatingInput } from '../ui/Floating.tsx';
 import { ACTION_ROW, DANGER_ROW, Group } from '../ui/Group.tsx';
 import { AddButton } from '../ui/AddButton.tsx';
@@ -101,7 +101,7 @@ function LinkDialog({ title, url, download, renew, onRemove, onClose }: { title:
           {t('displays.newCode')}
         </AppButton>
       </div>
-      {/* Radera in a group of its own, as every page has it. */}
+      {/* Ta bort in a group of its own, as every page has it. */}
       <div className="mt-6!">
         <Group>
           <AppButton variant="plain" className={DANGER_ROW} onClick={onRemove}>
@@ -163,7 +163,7 @@ function deviceLine(d: Device, sessions: LiveSessionInfo[], on: boolean, known: 
  * Utgångar (spec 04 §7) as iOS's Bluetooth and AirPlay (Lars, 2026-11-04): where the presentation shows, on one
  * page. Enheter (§7b), the saved screens and the kiosks in one list, each what it shows or Offline, added by the code
  * the device shows; and Följ med, the links and QR codes for phones, each what it sends and to how many. A tap opens a
- * device's page, or an output's link and QR code with Radera. Admins only.
+ * device's page, or an output's link and QR code with Ta bort. Admins only.
  */
 export function Displays({ link }: { link: LiveLink }) {
   const db = useDb();
@@ -208,7 +208,7 @@ export function Displays({ link }: { link: LiveLink }) {
   };
 
   const remove = async (d: Display) => {
-    if (await ask(deleteAsk(t('displays.deleteConfirm', { name: d.name }), d.name, () => trySave(db.mutate('deleteDisplay', { id: d.id }))))) setShowing(null);
+    if (await ask(removeAsk(t('displays.deleteConfirm', { name: d.name }), d.name, () => trySave(db.mutate('deleteDisplay', { id: d.id }))))) setShowing(null);
   };
 
   return (

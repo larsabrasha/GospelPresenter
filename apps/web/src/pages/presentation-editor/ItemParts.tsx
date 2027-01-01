@@ -78,10 +78,10 @@ export function ImageItemEditor({ item, slides, theme, onAddImages }: { item: Pr
             <AppButton
               variant="plain"
               className="absolute top-2 right-2 z-10 bg-red-500 hover:bg-red-600 text-white rounded-full size-6 flex items-center justify-center cursor-pointer"
-              title={t('common.delete')}
+              title={t('common.remove')}
               aria-label={t('presentation.removeImage', { n: i + 1 })}
               onClick={async () => {
-                const ok = await ask({ title: t('common.delete'), text: t('presentation.removeImageConfirm'), confirm: t('common.delete'), compact: true });
+                const ok = await ask({ title: t('common.remove'), text: t('presentation.removeImageConfirm'), confirm: t('common.remove'), compact: true });
                 if (ok) failing(db.mutate('removeItemImage', { itemId: item.id, index: i }));
               }}
             >
