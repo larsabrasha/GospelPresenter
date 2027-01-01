@@ -102,6 +102,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Scenario | Tests |
 | --- | --- |
 | Work while the church computer is down; the changes land when it is back | `milestone1.spec.ts`: "the second client keeps working" |
+| The server answers with errors for a while: the app says that the changes are kept here, the outputs go on, and it is synced again by itself | `sync-status.spec.ts`: "a server that answers each sync with an error" |
 | Keep a presentation offline, and present it with the host gone | `offline.spec.ts`: "a presentation kept offline" |
 | Keep the coming week offline | `offline.spec.ts`: "\"Spara kommande presentationer offline\"" |
 | A phone or tablet over https on the LAN | `https.spec.ts`: "a device that trusts the host's certificate" |

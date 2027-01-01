@@ -1,46 +1,9 @@
 // The core's sync driver (`syncStepView`, crates/gp-core/src/sync_driver.rs) where it reads the device's database:
 // the requests it hands the shell. Its rules alone are its Rust tests; push and pull against a server, the sync tests
 // of apps/server and crates/gp-core/parity/sync/check.mjs.
-import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PUSH_BATCH, SCHEMA_VERSION, type MutatorCtx } from '@gp/core';
-import { Core, type Rows } from '../../src/core.ts';
-
-const admin: MutatorCtx = { userId: 'u', role: 'admin', now: 1000 };
-
-interface Effect {
-  type: string;
-  path?: string;
-  body?: string;
-  name?: string;
-  ms?: number;
-}
-interface Step {
-  state: unknown;
-  effects: Effect[];
-}
-
-/** A device's database, opened for sync as the shells open it, and the driver's first state. */
-async function device() {
-  const db = new DatabaseSync(':memory:');
-  const rows = (sql: string, params: unknown[] = []) => {
-    const st = db.prepare(sql);
-    st.setReturnArrays(true);
-    return st.all(...(params as never[])) as unknown as Rows;
-  };
-  const core = new Core();
-  core.runSync('migrateOrgSchema', rows);
-  await core.run('syncOpen', { clientId: 'device-1' }, admin, rows);
-  const step = (state: unknown, event: object) => core.view<Step>('syncStepView', { state, event }, rows);
-  const { state } = await core.view<Step>('syncStepView', { init: {} }, rows);
-  return { db, core, rows, step, state };
-}
-
-/** `n` changes in the queue, written as the core queues them. */
-function queued(db: DatabaseSync, n: number) {
-  const insert = db.prepare('INSERT INTO _mutation (id, name, v, args) VALUES (?, ?, 1, ?)');
-  for (let id = 1; id <= n; id++) insert.run(id, 'createPresentation', JSON.stringify({ id: `p${id}`, name: `P${id}` }));
-}
+import { PUSH_BATCH, SCHEMA_VERSION } from '@gp/core';
+import { admin, answered, device, lastPage, offline, online, queued, type Step } from './sync-device.ts';
 
 const posted = (s: Step) => {
   const post = s.effects.find((e) => e.type === 'post');
@@ -191,24 +154,9 @@ describe('syncStepView', () => {
 describe('a failed sync tried again', () => {
   afterEach(() => void vi.restoreAllMocks());
 
-  const offline = { type: 'failed', error: 'offline' };
-  const answered = (status: number, error = 'x') => ({ type: 'answer', status, body: { error } });
-  const lastPage = { type: 'answer', status: 200, body: { cookie: 'c1', lastMutationId: 0, more: false } };
   const retryTimer = { type: 'timer', name: 'retry' };
   /** How long the step says to wait before the next try; undefined when none is to come. */
   const wait = (s: Step) => s.effects.find((e) => e.type === 'timer' && e.name === 'retry')?.ms;
-
-  /** A device whose socket is open and whose first sync went well, and `after`, which gives it events in turn and answers with the last step. */
-  async function online() {
-    const d = await device();
-    const after = async (state: unknown, ...events: object[]) => {
-      let s: Step = { state, effects: [] };
-      for (const e of events) s = await d.step(s.state, e);
-      return s;
-    };
-    const { state } = await after(d.state, { type: 'start' }, { type: 'socketOpened' }, lastPage, { type: 'rebased' });
-    return { ...d, state, after };
-  }
 
   it.each([
     ['the network was away', offline],
