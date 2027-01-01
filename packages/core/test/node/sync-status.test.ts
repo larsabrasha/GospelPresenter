@@ -9,7 +9,12 @@ const rebased = { type: 'rebased' };
 const retry = { type: 'timer', name: 'retry' };
 /** The fault has lasted as long as it may before it is said. */
 const lasted = { type: 'timer', name: 'fault' };
+/** A failing server has answered well for long enough to be believed. */
+const well = { type: 'timer', name: 'well' };
 const refusedSocket = { type: 'socketClosed' };
+/** A push the server took, and a page with more after it: the sync goes on. */
+const taken = { type: 'answer', status: 200, body: { lastMutationId: 1, results: [] } };
+const morePages = { type: 'answer', status: 200, body: { cookie: 'c2', lastMutationId: 0, more: true } };
 
 /** The codes shown after `s`, with `pending` changes in the queue, once the short grace after a save or a load is over. */
 function shown(s: Step, pending = 0) {
@@ -120,6 +125,78 @@ describe('the sync status', () => {
     const s = await d.after(d.state, sync, offline, lasted, retry, answered(503));
 
     expect(shown(s, 1)).toEqual(['pendingOne']);
+  });
+
+  it('is no longer offline once the connection is open again, while a file is uploaded', async () => {
+    const d = await online();
+    const withFiles = { ...(d.state as object), hooks: true };
+    const away = await d.after(withFiles, refusedSocket, { type: 'timer', name: 'reconnect' }, refusedSocket, { type: 'pushLimit', limit: 1 }, offline, lasted);
+
+    const back = await d.after(away.state, { type: 'timer', name: 'reconnect' }, { type: 'socketOpened' });
+
+    expect([shown(away, 1), shown(back, 1)]).toEqual([['offline', 'pendingOne'], ['pendingOne']]);
+  });
+
+  it('is no longer offline once the server has answered, before the whole sync is done', async () => {
+    const d = await online();
+    queued(d.db, 1);
+    const away = await d.after(d.state, sync, offline, lasted);
+
+    const back = await d.after(away.state, retry, taken);
+
+    expect([shown(away, 1), shown(back, 1)]).toEqual([['offline', 'pendingOne'], ['pendingOne']]);
+  });
+
+  it('syncs again, rather than cannot, when the server has answered well for five seconds and the sync goes on', async () => {
+    const d = await online();
+
+    const answer = await d.after(d.state, sync, answered(503), lasted, retry, morePages);
+    const later = await d.after(answer.state, well);
+
+    expect(answer.effects).toContainEqual(expect.objectContaining({ type: 'timer', name: 'well', ms: 5_000 }));
+    expect([shown(later), shown(later, 2)]).toEqual([['syncing'], ['pending']]);
+  });
+
+  it('does not count the five seconds anew for each page of a long sync', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, sync, answered(503), lasted, retry, morePages, morePages);
+
+    expect(s.effects).not.toContainEqual(expect.objectContaining({ name: 'well' }));
+  });
+
+  it('syncs again after five seconds of a file being uploaded, when the connection a failing server had closed is open', async () => {
+    const d = await online();
+    const withFiles = { ...(d.state as object), hooks: true };
+    const failing = await d.after(withFiles, refusedSocket, { type: 'timer', name: 'reconnect' }, refusedSocket, { type: 'pushLimit', limit: 1 }, answered(503), lasted);
+
+    const s = await d.after(failing.state, { type: 'timer', name: 'reconnect' }, { type: 'socketOpened' }, well);
+
+    expect([shown(failing, 1), shown(s, 1)]).toEqual([['failing', 'keptOne'], ['pendingOne']]);
+  });
+
+  it('goes on saying that it cannot sync when the server takes the push and fails the pull, try after try', async () => {
+    const d = await online();
+    queued(d.db, 1);
+    const failing = await d.after(d.state, sync, answered(503), lasted);
+
+    const pushed = await d.after(failing.state, retry, taken);
+    const failed = await d.after(pushed.state, answered(503));
+    const nextTry = await d.after(failed.state, retry);
+    const late = await d.after(nextTry.state, well); // the five seconds of the try before
+
+    const same = ['failing', 'keptOne'];
+    expect([pushed, failed, nextTry, late].map((s) => shown(s, 1))).toEqual([same, same, same, same]);
+  });
+
+  it('waits fifteen seconds again when the server fails after having answered well for a while', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, sync, answered(503), lasted, retry, morePages, well, answered(503));
+    const later = await d.after(s.state, lasted);
+
+    expect(s.effects).toContainEqual(expect.objectContaining({ type: 'timer', name: 'fault', ms: 15_000 }));
+    expect([shown(s), shown(later)]).toEqual([['syncing'], ['failing']]);
   });
 
   it('is synced after a change the server refused, which is told of by itself', async () => {

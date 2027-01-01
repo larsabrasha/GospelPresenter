@@ -97,7 +97,7 @@ test('a server that answers each sync with an error is never Synkad: once it has
   await expect(status).toHaveText('Kan inte synka just nu', { timeout: 25_000 });
   await expect(page.getByTestId('sync-line')).toHaveCount(0);
   await addSongs(page, ['Sång A']);
-  await expect(page.getByTestId('sync-line')).toHaveText('Kan inte synka just nu · 1 ändring finns kvar på enheten');
+  await expect(page.getByTestId('sync-line')).toHaveText('Kan inte synka just nu · 1 ändring är sparad på enheten');
   await page.keyboard.press('PageDown');
   await expect(tv.getByTestId('slide-text')).toHaveText('Vers två');
   await expect(tv.getByText(/synka/i)).toHaveCount(0);

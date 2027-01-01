@@ -79,10 +79,10 @@ In the rewrite (issue 69, 2027-01-01) the status says whether the changes have r
 | Status | When |
 |---|---|
 | Synkad | The last sync went all the way, nothing waits and the doorbell is connected |
-| Synkar… | A sync is under way, the page is still connecting, or the last sync failed and it has not lasted 15 s |
+| Synkar… | A sync is under way, also the first one after a fault once the server is reached (SYNC-R49), the page is still connecting, or the last sync failed and it has not lasted 15 s |
 | N ändringar väntar | Changes have waited 1.5 s |
 | Offline [ · N ändringar väntar] | The doorbell was refused and the sync after it got no answer either; or syncs have got no answer for 15 s though the doorbell seems connected |
-| Kan inte synka just nu [ · N ändringar finns kvar på enheten] | For 15 s the server has answered with an error (5xx, 429, or a refusal of the whole sync), a file has not been possible to upload, or the device's own database has failed |
+| Kan inte synka just nu [ · N ändringar är sparade på enheten] | For 15 s the server has answered with an error (5xx, 429, or a refusal of the whole sync), a file has not been possible to upload, or the device's own database has failed |
 | Synkfel | The server needs a newer app; the yellow line says so |
 | Logga in igen för att synka | Signed out with nothing waiting; the yellow line says so |
 
@@ -472,7 +472,10 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   latter shows once the fault has lasted **15 s** without a sync that went all the way, past the first retry
   (SYNC-R48), so a slow sync or a single failed try never flashes it; until then Synkar… or the changes that wait. A
   fault of another kind (the network back, the server failing) counts its 15 s anew. The first sync that goes all the way
-  and holds nothing back ends it at once.
+  and holds nothing back ends it at once. A long sync is not waited for: Offline ends as soon as the doorbell opens or
+  the server answers, and "Kan inte synka just nu" once the server has gone **5 s** without failing since it opened the
+  doorbell or answered well in the sync under way. Then Synkar… or the changes that wait show until the sync is done. A
+  server that takes each push and fails each pull within 5 s keeps its text, so it does not flash.
 - **SYNC-R50** Doorbell reconnects forever (0, 2, 5, 10, then every 30 s; initial connect backoff
   1→32 s capped at 30 s); a 401 stops it only if the sync engine also says AuthRequired; signing in
   again restarts it; reconnect counts as an announcement (`GospelPresenter/GospelPresenter.Client/Sync/OrganizationChangesClient.cs:126-281`;
@@ -748,7 +751,7 @@ Device scenarios assume the new local-first client (desktop/PWA) with a "simulat
 - **SYNC-A25** Given a pinned Bible translation updated on the server, When the device syncs, Then the
   new verses are downloaded; unpinned translations are never downloaded.
 - **SYNC-A26** Given the server answers every sync with 503 while the doorbell is connected, When a change is made, Then
-  the status goes from "1 ändring väntar" to "Kan inte synka just nu · 1 ändring finns kvar på enheten" after 15 s, the
+  the status goes from "1 ändring väntar" to "Kan inte synka just nu · 1 ändring är sparad på enheten" after 15 s, the
   outputs go on, and it becomes Synkad by itself once the server works.
 - **DESK-A1** Given the Prod build with an update downloaded and no active presentation, Then "Starta om
   för att uppdatera" is visible; When a presentation starts, Then it disappears; When it ends, it returns.

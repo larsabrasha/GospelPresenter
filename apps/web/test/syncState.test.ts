@@ -28,14 +28,14 @@ describe('syncState', () => {
   it('a server that goes on failing says so, and that the changes are kept here; the bar has room for the first only', () => {
     expect(syncState({ ...synced, fault: 'failed', failing: true, pending: 3 }, true)).toEqual({
       problem: true,
-      text: 'Kan inte synka just nu · 3 ändringar finns kvar på enheten',
+      text: 'Kan inte synka just nu · 3 ändringar är sparade på enheten',
       short: 'Kan inte synka just nu',
       quiet: false,
     });
   });
 
   it('one change kept here is said in the singular', () => {
-    expect(syncState({ ...synced, fault: 'failed', failing: true, pending: 1 }, true).text).toBe('Kan inte synka just nu · 1 ändring finns kvar på enheten');
+    expect(syncState({ ...synced, fault: 'failed', failing: true, pending: 1 }, true).text).toBe('Kan inte synka just nu · 1 ändring är sparad på enheten');
   });
 
   it('a server that fails with nothing waiting is a problem, and never said to be synced', () => {

@@ -1,5 +1,5 @@
 // When a device syncs, and what it does next (ADR 0008; ported back from crates/gp-core/src/sync_driver.rs; the
-// requests themselves are sync-wire.ts): one reducer every shell runs. The shell sends what happened (asked to sync, a poke, the socket opened
+// requests themselves, and what an answer means, are sync-wire.ts): one reducer every shell runs. The shell sends what happened (asked to sync, a poke, the socket opened
 // or closed, a timer, the server's answer) with the state the core last gave it, and does what the core answers, in
 // order: send this request, keep this page, rebase, open or close the poke socket, set a timer. A sync is push (in
 // pushes of PUSH_BATCH, each after what the server took of the last), then pull with every page, then the rebase; runs
@@ -8,10 +8,10 @@
 // failed while the socket stays open, or that left changes here whose files could not be sent, is tried again by itself,
 // a few times and ever further apart (SYNC-R48); what the server refuses is not.
 import { MutationError } from './mutation.ts';
-import { byUnits, isObj } from './views/serde.ts';
+import { isObj } from './views/serde.ts';
 import type { RunSql } from './views/sql.ts';
 import { PROTOCOL_VERSION } from './protocol.ts';
-import { pullBody, pushBody } from './sync-wire.ts';
+import { pullBody, pushBody, read } from './sync-wire.ts';
 
 /** How long after a closed or refused poke socket the next try waits, and the backstop poll. */
 const RECONNECT_MS = 3_000;
@@ -25,8 +25,8 @@ const RETRY_MS = 5_000;
 const RETRIES = 6;
 /** How long a fault lasts before it is said (sync-status.ts): past the first new try, so a single one that failed is never seen. */
 const FAULT_MS = 15_000;
-/** The refusals of credentials that stop syncing (401 or 403 with one of them as `error`). */
-const SIGNED_OUT = ['unauthenticated', 'not-a-member', 'device-not-paired'];
+/** How long a server that failed answers well, in a sync that goes on, before it is believed: one that takes each push and fails each pull is not. */
+const WELL_MS = 5_000;
 
 type Socket = 'closed' | 'opening' | 'open';
 type Phase = 'idle' | 'beforePush' | 'push' | 'pull' | 'rebase';
@@ -79,9 +79,13 @@ export interface DriverState {
   retries: number;
   /** The runs that ended with an error since one last went all the way: what tells a server that answers but refuses each sync (sync-stall.ts). */
   failedRuns: number;
-  /** What the last run failed by, null once one went all the way and held nothing back; and whether it has lasted FAULT_MS. */
+  /**
+   * What the last run failed by, null once one went all the way and held nothing back, or the server is reached again
+   * (`reached`); whether it has lasted FAULT_MS; and whether the server, which had failed, has answered well in this run.
+   */
   fault: Fault | null;
   failing: boolean;
+  well: boolean;
 }
 
 /** One thing for the shell to do, in order, before a push or pull is made into its request. */
@@ -121,22 +125,8 @@ function fresh(protocol: number, hooks: boolean): DriverState {
   return {
     protocol, hooks, started: false, socket: 'closed', connected: false, unreachable: false, stopped: null, busy: false, phase: 'idle',
     parts: { ...BOTH }, run: 0, again: null, pushedTo: 0, pushMore: false, media: false, reconnect: false,
-    held: false, retry: false, retries: 0, failedRuns: 0, fault: null, failing: false,
+    held: false, retry: false, retries: 0, failedRuns: 0, fault: null, failing: false, well: false,
   };
-}
-
-/** JSON's text with every object's keys in order, as the Rust core wrote an answer into a failure's words. */
-function sortedJson(v: unknown): string {
-  return JSON.stringify(v ?? null, (_, x: unknown) => (isObj(x) ? Object.fromEntries(Object.entries(x).toSorted(([a], [b]) => byUnits(a, b))) : x));
-}
-
-/** What an answer of the server's to `what` ("push" or "pull") means: a page, a stop, or a failed try, and whether it may pass by itself (`passes`) or was refused. */
-function read(what: string, status: number, body: unknown): { ok: unknown } | { stop: string } | { failed: string; passes: boolean } {
-  const error = body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : undefined;
-  if (status === 426 && error === 'update-required') return { stop: 'update-required' };
-  if ((status === 401 || status === 403) && error !== undefined && SIGNED_OUT.includes(error)) return { stop: error };
-  if (status === 200) return { ok: body };
-  return { failed: `${what} failed: ${status} ${sortedJson(body)}`, passes: status === 429 || status >= 500 };
 }
 
 /** The state after `ev`, and what to do. */
@@ -169,6 +159,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
         fail(s, out, 'failed');
         end(s, out, answer.failed, answer.passes);
       } else if (pushing) {
+        reached(s, out);
         // A push cut at PUSH_BATCH that the server took: the rest of the queue next, then the pull.
         const taken = (answer.ok as { lastMutationId?: unknown } | null)?.lastMutationId;
         if (s.pushMore && typeof taken === 'number' && taken > s.pushedTo) {
@@ -176,6 +167,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
           push(s, out);
         } else afterPush(s, out);
       } else {
+        reached(s, out);
         out.push({ type: 'keepPage' });
         const page = answer.ok as { more?: unknown; cookie?: unknown } | null;
         if (page?.more === true) out.push({ type: 'pull', cookie: page.cookie ?? null });
@@ -227,6 +219,7 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
         s.unreachable = false;
         s.retries = 0;
         sync(s, out, BOTH, true); // to catch up on what happened while disconnected
+        reached(s, out);
       }
       break;
     case 'poke':
@@ -258,6 +251,10 @@ function step(st: DriverState, ev: Event): [DriverState, Do[]] {
         s.retries++;
         sync(s, out, BOTH, false);
       } else if (ev.name === 'fault') s.failing = s.fault !== null;
+      else if (ev.name === 'well' && s.well && s.busy) {
+        s.fault = null; // it has not failed since: a new failure has FAULT_MS of its own
+        s.failing = false;
+      }
       break;
   }
   s.connected = s.socket === 'open';
@@ -285,6 +282,7 @@ function begin(s: DriverState, out: Do[]): void {
   s.pushMore = false;
   s.held = false;
   s.retry = false;
+  s.well = false;
   if (!s.parts.push) return afterPush(s, out);
   push(s, out);
 }
@@ -312,10 +310,25 @@ function afterPush(s: DriverState, out: Do[]): void {
  * (the timers are cancelled).
  */
 function fail(s: DriverState, out: Do[], fault: Fault) {
+  s.well = false;
   if (s.fault === fault) return;
   s.fault = fault;
   s.failing = false;
   if (s.started) out.push({ type: 'timer', name: 'fault', ms: FAULT_MS });
+}
+
+/**
+ * The socket opened, or the server answered a request well, with the sync still to go on (files to upload, pages to
+ * fetch): no longer offline, at once; a server that failed is believed after WELL_MS, so its words do not flash by.
+ */
+function reached(s: DriverState, out: Do[]) {
+  if (s.fault === 'offline') {
+    s.fault = null;
+    s.failing = false;
+  } else if (s.fault === 'failed' && !s.well) {
+    s.well = true;
+    if (s.started) out.push({ type: 'timer', name: 'well', ms: WELL_MS });
+  }
 }
 
 /** The run ended, well or with `error`, which may pass by itself (`passes`): the next one asked for meanwhile begins, or the device is idle. */
@@ -392,6 +405,7 @@ function stateOf(o: unknown): DriverState {
     failedRuns: int(o.failedRuns) ?? 0,
     fault: faultOf(o.fault),
     failing: bool(o, 'failing', false),
+    well: bool(o, 'well', false),
   };
 }
 
