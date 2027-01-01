@@ -23,6 +23,7 @@ import type { LiveControl, LiveLink } from '../../live/remote.ts';
 import { useLivePointer } from '../../live/useLive.ts';
 import { PresentationBar } from '../live/PresentationBar.tsx';
 import { useWide } from '../../ui/useWide.ts';
+import { usePageName } from '../../ui/pageTitle.ts';
 import { useWakeLock } from '../../ui/useWakeLock.ts';
 import { useEditorKeys } from './useEditorKeys.ts';
 import { BackToPresentations } from '../../TopBar.tsx';
@@ -104,6 +105,7 @@ export function PresentationEditor({
   const failing = (write: Promise<void>) => afterWrite(write, () => {}, saveFailed);
   // The page's data from the core (presentationPageView), read again when a table it reads changes.
   const data = useDataReading((d) => presentationPage(d, id), [id], PRESENTATION_PAGE_READS);
+  usePageName(data?.presentation?.name);
   // This window's live slide: its item is marked in the running order and selected on open.
   const pointer = useLivePointer(live);
   const liveItemId = pointer.presentationId === id ? pointer.itemId : null;
@@ -237,6 +239,8 @@ export function PresentationEditor({
   useShortcutGroup(KEYS);
   // Starta presentation by the desktop app's menu bar, as by F5 and ⌥⌘P.
   useAppCommand('start', start);
+  // Its Rensa, as B.
+  useAppCommand('black', () => send({ type: 'black' }));
   useEditorKeys({ ticking, page, shown: presenting && pointer.itemId ? { itemId: pointer.itemId, partIndex: pointer.partIndex } : null, onCommand });
 
   if (!data) return null;

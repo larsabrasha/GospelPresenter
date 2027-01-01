@@ -9,6 +9,7 @@ import { ModalLayer } from '../../ui/modal.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { ArrowUturnLeftIcon, ArrowsRightLeftIcon, CheckIcon, CloseIcon } from '../../ui/icons.tsx';
 import { CropFrame } from './CropFrame.tsx';
+import { letterKeyOff } from '../../ui/letterKeys.ts';
 import { errorText } from '../../ui/playful.ts';
 
 // A library picture's editor (MEDIA-R19, docs/media-and-files.md "Editing a picture"), as Photos' crop view on an
@@ -138,7 +139,7 @@ export function ImageEditor({ image, onClose }: { image: LibraryImage; onClose: 
     if (e.key === 'Escape') {
       e.stopPropagation();
       onClose();
-    } else if (e.key.toLowerCase() === 'm' && !e.repeat) setShowingOriginal(e.type === 'keydown');
+    } else if (e.key.toLowerCase() === 'm' && !e.repeat && !letterKeyOff(e)) setShowingOriginal(e.type === 'keydown');
   });
   useEffect(() => {
     const on = (e: KeyboardEvent) => key(e);

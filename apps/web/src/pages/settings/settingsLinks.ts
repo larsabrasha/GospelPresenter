@@ -145,6 +145,7 @@ const GROUPS: { title: TextKey | null; rows: Row[] }[] = [
 const MY_ROWS: Row[] = [
   row('settings', 'settings.theme', AdjustmentsIcon, 'bg-blue-500', 'search.theme'),
   row('settings', 'settings.language', GlobeIcon, 'bg-sky-600', 'search.language'),
+  row('settings', 'settings.letterKeys', AdjustmentsIcon, 'bg-stone-500', 'search.letterKeys'),
   row('storage', 'storage.title', ArrowDownTrayIcon, 'bg-stone-500', 'search.storage'),
   row('logins', 'logins.title', UserIcon, 'bg-stone-500', 'search.logins'),
   row('myReports', 'myReports.title', BugIcon, 'bg-red-500', 'search.myReports'),

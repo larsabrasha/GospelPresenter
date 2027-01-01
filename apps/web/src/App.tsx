@@ -78,6 +78,7 @@ import { useAppKeys } from './ui/appKeys.ts';
 import { CommandPalette } from './ui/CommandPalette.tsx';
 import { adminBack, aloneInSettings, closeAdmin, href, isAdminPage, SONG_PAGES, useRoute, type Route } from './ui/router.ts';
 import { ScrollPage } from './ui/keepScroll.ts';
+import { PageTitle } from './ui/pageTitle.ts';
 import { ToastProvider } from './ui/Toast.tsx';
 
 /**
@@ -200,6 +201,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
   const ownBar = under.page === 'presentation' || under.page === 'template';
   return (
     <ToastProvider>
+      <PageTitle path={pagePath(route)} name={adminOpen ? settingsPageTitle(route, me, host) : pageTitle(route, me)} />
       <ShortcutHelp />
       <CommandPalette me={me} host={host} />
       <UnexpectedError />
@@ -282,6 +284,32 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
 
 /** A page's path without its query, the key its scroll is kept under: the start page's filters do not move it. */
 const pagePath = (r: Route) => href(r).split('?')[0]!;
+
+/** What a page outside Inställningar is, for the document's title, until it says the name of what it shows (pageTitle.ts). */
+function pageTitle(route: Route, me: Me): string {
+  switch (route.page) {
+    case 'presentation':
+      return t('start.presentation');
+    case 'event':
+      return t('calendar.column.title');
+    case 'eventHistory':
+    case 'presentationHistory':
+      return t('history.title');
+    case 'eventTemplates':
+      return t('eventTemplates.title');
+    case 'person':
+      return t('person.title');
+    case 'templates':
+    case 'template':
+      return t('nav.templates');
+    case 'kiosk':
+      return t('kiosk.page.title');
+    case 'kioskAdd':
+      return t('kiosk.admin.addTitle');
+    default:
+      return me.orgName;
+  }
+}
 
 /**
  * The dialog's title: Inställningar, or what a page opened straight from outside it is (a song from a presentation's

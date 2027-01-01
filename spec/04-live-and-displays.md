@@ -426,6 +426,8 @@ just nu". A phone signed in as a member, or any phone while Styrning utan konto 
 kiosk's page (§12), which on a free kiosk takes the six digits under its QR code in place of the link's code.
 
 ### Keyboard shortcuts during live
+A letter, a number and `.` do nothing where one-character shortcuts are turned off (PLAT-R29); the rest work always.
+
 | Where | Key | Effect | Source |
 |---|---|---|---|
 | Presentation page | `a` / `F2` / `Delete` | add item / rename / remove (with confirm) | `Presentation.razor:991-996` |
@@ -433,6 +435,7 @@ kiosk's page (§12), which on a free kiosk takes the six digits under its QR cod
 | Slide grid | arrows (all four step one tile), Home/End | move focus only | `SlideGrid.razor:394-403` |
 | Slide grid | Enter (focused tile) | put slide live | `SlideGrid.razor:366-369` |
 | Live page (2.0) | ↵ (on the page, a row or a slide; anywhere once a slide is ready) | the slide made ready, outlined in blue, the outline gone after; with none ready, the next slide (Lars, 2026-11-07: an outline always there that moved by itself was hard to follow) | `pages/presentation-editor/useEditorKeys.ts` |
+| Live page (2.0) | ↵ after Tab | the slide Tab went to, whichever is made ready ("Tryck Enter för att visa" is not shown meanwhile), or the button Tab went to, pressed; → ← ↑ ↓, a number or a clicker's key after Tab give ↵ back to the page. Never Avsluta where Starta put the focus (PLAT-R26): ↵ there is the page's until Tab is used (issue 76) | same, `ui/focusFrom.ts` |
 | Live page (2.0) | → ← ↑ ↓ | make a slide ready and move it, a slide sideways, a row up or down as the slides stand (as Finder's icons); nothing shows until ↵; on the slide shown the blue wins, VISAS still says it | same |
 | Live page (2.0) | ⌘↑ ⌘↓ (Ctrl on Windows) | mark the previous or next item, as the sidebar's (not live), its first slide made ready | same |
 | Live page (2.0) | a number | that slide of the marked item made ready, "Tryck Enter för att visa" on it and its number lit; each tile shows its number (as ProPresenter's and PowerPoint's number and ↵). A digit within a second of the one before joins it, as a TV's remote, unless the item has no slide of that number: then it starts over (3, 5 is slide 5); a number with no slide makes none ready | same |

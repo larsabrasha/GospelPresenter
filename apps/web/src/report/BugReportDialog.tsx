@@ -5,6 +5,7 @@ import { useDbStatus } from '../db/react.tsx';
 import { t } from '../i18n.ts';
 import type { LiveChannel } from '../live/live.ts';
 import { AppButton } from '../ui/AppButton.tsx';
+import { FileButton } from '../ui/FileButton.tsx';
 import { withMaxChars } from '../ui/maxChars.ts';
 import { useAppCommand } from '../ui/appKeys.ts';
 import { Dialog, DialogButtons } from '../ui/Dialog.tsx';
@@ -103,27 +104,23 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
             <SwitchRow title={t('report.withShot')} checked={withShot} onChange={setWithShot} />
           </Group>
         )}
-        <AppButton asLabel variant="secondary" className="inline-flex items-center gap-1.5">
+        <FileButton
+          variant="secondary"
+          className="inline-flex items-center gap-1.5"
+          accept="image/*"
+          testId="report-file"
+          onFiles={([file]) =>
+            void fitShot(file!).then((url) => {
+              if (!url) return setPhase('badPicture');
+              setShot(url);
+              setWithShot(true);
+              setPhase('write');
+            })
+          }
+        >
           <PhotoIcon className="size-4 shrink-0" />
           {shot ? t('report.otherShot') : t('report.addShot')}
-          <input
-            type="file"
-            accept="image/*"
-            hidden
-            data-testid="report-file"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (!file) return;
-              void fitShot(file).then((url) => {
-                if (!url) return setPhase('badPicture');
-                setShot(url);
-                setWithShot(true);
-                setPhase('write');
-              });
-            }}
-          />
-        </AppButton>
+        </FileButton>
         <details className="text-sm">
           <summary className="cursor-pointer text-sky-600 dark:text-sky-400">{t('report.showSent')}</summary>
           <p className="mt-2 text-stone-500 dark:text-stone-400">{t('report.never')}</p>

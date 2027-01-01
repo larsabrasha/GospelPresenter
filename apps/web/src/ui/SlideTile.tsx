@@ -11,6 +11,11 @@ import type { SlideMarkKind } from '@gp/core';
 // (its number, VISAS, the black cover) stack within the tile, so a sticky heading scrolled over it stays on top.
 const BASE = 'block relative isolate aspect-video rounded-2xl overflow-hidden border-t-[0.5px] border-stone-800/90 outline-4 dark:ring-[0.5px] dark:ring-white/15';
 
+// The focus Tab moved there: a list's focused row's blue ring, 2 px outside the outline that marks a slide shown or made
+// ready, so the two are told apart and both are seen on the same slide. Not after a click (ui/focusFrom.ts).
+const FOCUS =
+  'data-[focus-from=tab]:focus-visible:ring-2 data-[focus-from=tab]:focus-visible:ring-sky-500 data-[focus-from=tab]:focus-visible:ring-offset-[6px] data-[focus-from=tab]:focus-visible:ring-offset-ground';
+
 /**
  * The classes of a slide tile. `selected` is the chosen slide; `live` that the
  * presentation is showing (not the black screen), which turns the marks red.
@@ -22,7 +27,7 @@ export function tileClass({ selected, live, rested, interactive = true }: { sele
   const mark = selected ? (live ? 'outline-red-500' : 'outline-sky-500') : rested ? 'outline-stone-400 dark:outline-stone-500' : 'outline-transparent';
   // Nothing under the mouse but the pointer, as Keynote's slides and Photos' pictures: red is what shows, blue what ↵
   // shows, grey where → goes on after Släck, and a red ring on hover looked like the slide shown (Lars, 2026-11-07).
-  return `${BASE} cursor-pointer ${mark}`;
+  return `${BASE} cursor-pointer ${mark} ${FOCUS}`;
 }
 
 /**

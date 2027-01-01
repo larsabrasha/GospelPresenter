@@ -100,7 +100,7 @@ test('on a phone the band leaves the presentation’s bar uncovered', async () =
   await openDemo(page);
 
   // Act
-  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('link', { name: 'Presentation Familjegudstjänst' }).click();
 
   // Assert
   const back = page.getByRole('link', { name: 'Tillbaka till presentationerna' });
@@ -113,7 +113,7 @@ test('a song of today’s service is presented live to an output window', async 
   // Arrange
   const { page } = await visitor();
   await openDemo(page);
-  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('link', { name: 'Presentation Familjegudstjänst' }).click();
   await page.getByRole('button', { name: 'Starta presentation' }).click();
   const [output] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
@@ -131,7 +131,7 @@ test('the Bible picker fetches the demo’s Bibles the first time and opens on S
   // Arrange
   const { page, asked } = await visitor();
   await openDemo(page);
-  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('link', { name: 'Presentation Familjegudstjänst' }).click();
   expect(asked.some((url) => url.includes('/bibles/'))).toBe(false);
 
   // Act
@@ -150,7 +150,7 @@ test('in English a Bible reading is named with English book names, today’s and
   // Arrange: a visitor in English, as the synthetic Sunday's visitor was (docs/synthetic-sunday.md).
   const { page } = await visitor('en-GB');
   await page.goto(base + '/');
-  await page.getByRole('link', { name: 'Open the presentation Family Service' }).click();
+  await page.getByRole('link', { name: 'Presentation Family Service' }).click();
   const items = page.getByRole('list', { name: 'Items' });
   await expect(items.getByRole('button', { name: /^John 1:1-5/ })).toBeVisible();
 
@@ -168,7 +168,7 @@ test('the demo’s Svenska 1917 shows the corpus’s words and marks as running 
   // Arrange
   const { page } = await visitor();
   await openDemo(page);
-  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('link', { name: 'Presentation Familjegudstjänst' }).click();
   await page.getByRole('button', { name: 'Lägg till', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Bibeltext', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Lägg till' });
@@ -218,7 +218,7 @@ test('while presenting, remote control and a temporary output say they are not i
   // Arrange
   const { page } = await visitor();
   await openDemo(page);
-  await page.getByRole('link', { name: 'Öppna presentationen Familjegudstjänst' }).click();
+  await page.getByRole('link', { name: 'Presentation Familjegudstjänst' }).click();
   await page.getByRole('button', { name: 'Starta presentation' }).click();
 
   // Act

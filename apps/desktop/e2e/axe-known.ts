@@ -12,12 +12,12 @@ export type AxeRun = { name: string; results: Awaited<ReturnType<AxeBuilder['ana
  * the most elements it finds in any one run. Each is a change to the UI, for Lars to decide.
  */
 const KNOWN: Record<string, Record<string, number>> = {
-  'start page': { 'color-contrast': 7, 'label-content-name-mismatch': 1 },
+  'start page': { 'color-contrast': 7 },
   event: { 'color-contrast': 11 },
   presentation: { 'color-contrast': 4 },
   live: { 'color-contrast': 6, 'label-content-name-mismatch': 1 },
-  song: { 'color-contrast': 7, 'label-content-name-mismatch': 1 },
-  Inställningar: { 'color-contrast': 10, 'label-content-name-mismatch': 1 },
+  song: { 'color-contrast': 7 },
+  Inställningar: { 'color-contrast': 10 },
   // The credits, in the theme's own colour.
   'Följ med, a song': { 'color-contrast': 1 },
 };

@@ -5,6 +5,7 @@ import { useDataReading, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
+import { FileButton } from '../../ui/FileButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
 import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
 import { SimpleInput, SimpleSelect } from '../../ui/SimpleInput.tsx';
@@ -87,10 +88,9 @@ export function IcsImportDialog({ today, admin, onClose }: { today: string; admi
     setSources(await Promise.all(urls.map(fetched)));
     setBusy(false);
   };
-  const readFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const readFiles = async (files: File[]) => {
     setProblem(null);
-    setSources(await Promise.all([...files].map(async (f) => source(f.name, await f.text(), null))));
+    setSources(await Promise.all(files.map(async (f) => source(f.name, await f.text(), null))));
   };
   const change = (i: number, to: Partial<Source>) => setSources((all) => all.map((s, j) => (j === i ? { ...s, ...to } : s)));
 
@@ -122,10 +122,9 @@ export function IcsImportDialog({ today, admin, onClose }: { today: string; admi
           {busy && !sources.length ? t('icsImport.reading') : t('icsImport.read')}
         </AppButton>
       </form>}
-      <AppButton asLabel variant="secondary" disabled={!zone || busy}>
+      <FileButton variant="secondary" busy={!zone || busy} multiple accept=".ics,text/calendar" testId="ics-file" onFiles={(files) => void readFiles(files)}>
         {t('icsImport.pick')}
-        <input type="file" data-testid="ics-file" multiple accept=".ics,text/calendar" className="sr-only" disabled={!zone || busy} onChange={(e) => void readFiles(e.target.files)} />
-      </AppButton>
+      </FileButton>
       {problem && <p className="text-sm text-red-600 dark:text-red-400">{problem}</p>}
       {sources.length > 0 && calendars && (
         <ul aria-label={t('icsImport.title')} className="space-y-3">
