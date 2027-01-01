@@ -160,6 +160,40 @@ test('a whole text pasted in is divided at its blank lines, and says when it has
   await expect(partOf(page, 'P3')).toContainText('Saknas');
 });
 
+test('a part removed while a text is pasted in stops it: nothing is saved, it says so, and the text stays to be used for the rest', async () => {
+  const page = await withSong(['uk']);
+  await openLanguage(page);
+  await page.getByRole('button', { name: 'Klistra in hela texten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Klistra in hela texten' });
+  const text = dialog.getByRole('textbox', { name: 'Hela texten' });
+  await text.fill('один\n\nдва\n\nтри');
+  await push(page, [{ name: 'removeSongPart', args: { id: 'P2' } }], 'translations-removed');
+  await expect(partOf(page, 'P2')).toHaveCount(0);
+  await expect(dialog.getByTestId('pasted-part')).toHaveCount(3);
+
+  await dialog.getByRole('button', { name: 'Använd texten' }).click();
+
+  await expect(dialog.getByRole('alert')).toHaveText('Chorus finns inte längre i sången. Inget är sparat. Texten är nu delad på de delar som finns kvar.');
+  await expect(dialog.getByTestId('pasted-part')).toHaveCount(2);
+  await expect(text).toHaveValue('один\n\nдва\n\nтри');
+  await expect(partOf(page, 'P1')).toContainText('Saknas');
+  await text.fill('один\n\nтри');
+  await dialog.getByRole('button', { name: 'Använd texten' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(field(page, 'Verse 1')).toHaveValue('один');
+  await expect(field(page, 'Verse 2')).toHaveValue('три');
+});
+
+test("a song's two Chorus are told apart by their place for a screen reader", async () => {
+  const page = await withSong(['uk']);
+  await push(page, [{ name: 'addSongPart', args: { id: 'P4', songId: 'S', labelText: 'Chorus', content: 'Ro hem igen' } }], 'translations-chorus');
+  await openLanguage(page);
+
+  await expect(field(page, 'Chorus (del 2)')).toBeVisible();
+  await expect(field(page, 'Chorus (del 4)')).toBeVisible();
+  await expect(field(page, 'Verse 1')).toBeVisible();
+});
+
 test('"Ersätt texten" right after a text was written leaves it in the history, and a restore says that the translations go back', async () => {
   const page = await withSong(['uk']);
   await openLanguage(page);
@@ -235,6 +269,38 @@ test('a translation changed elsewhere while I type in it warns me, and neither t
   await warning.getByRole('button', { name: 'Behåll min text' }).click();
 
   await expect(field(theirs, 'Chorus')).toHaveValue('Моє', { timeout: 5_000 });
+});
+
+test('"Behåll min text" stores my text also when the other has emptied the field, and when they wrote my text back to what it was', async () => {
+  const mine = await withSong(['uk']);
+  const theirs = await secondOnThePage(mine);
+  const myChorus = field(mine, 'Chorus');
+  const keep = partOf(mine, 'P2').getByRole('button', { name: 'Behåll min text' });
+  /** Types on in my field, and waits until the other computer has the whole text. */
+  const typeOn = async (letters: string, whole: string) => {
+    await mine.keyboard.type(letters);
+    await expect(field(theirs, 'Chorus')).toHaveValue(whole, { timeout: 5_000 });
+  };
+  /** They change the text and leave the field: still in it, they would be warned of mine in their turn. */
+  const theyWrite = async (text: string) => {
+    await field(theirs, 'Chorus').fill(text);
+    await field(theirs, 'Chorus').blur();
+  };
+  await myChorus.click();
+  await typeOn('Моє', 'Моє');
+
+  await theyWrite('');
+  await keep.click({ timeout: 5_000 });
+  await expect(field(theirs, 'Chorus')).toHaveValue('Моє', { timeout: 5_000 });
+
+  await myChorus.click();
+  await mine.keyboard.press('End');
+  await typeOn(' світло', 'Моє світло');
+  await typeOn(' тут', 'Моє світло тут');
+  await theyWrite('Моє світло');
+  await keep.click({ timeout: 5_000 });
+  await expect(field(theirs, 'Chorus')).toHaveValue('Моє світло тут', { timeout: 5_000 });
+  await expect(myChorus).toHaveValue('Моє світло тут');
 });
 
 test('of two texts written for the same part without a network, the one written over is in the history', async () => {

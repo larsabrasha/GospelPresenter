@@ -1,13 +1,14 @@
-import { charsAtMost, FIELD_RULES, pastedParagraphs, type Label, type SongPart } from '@gp/core';
+import { charsAtMost, FIELD_RULES, pasteChanges, pastedParagraphs, type Label, type SongPart } from '@gp/core';
 import { useState } from 'react';
 import { useDb } from '../../db/react.tsx';
+import { songPage } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { Dialog, DialogButtons } from '../../ui/Dialog.tsx';
 import { FloatingTextarea } from '../../ui/Floating.tsx';
-import { languageInText } from './languages.ts';
+import { languageInText, listed } from './languages.ts';
 import { pasteFitText } from './pasteFit.ts';
-import { AMBER_BOX, maxCharsText, nameOf, notSavedText, PartLabel, QUIET } from './TranslationPart.tsx';
+import { AMBER_BOX, maxCharsText, notSavedText, PartLabel, QUIET } from './TranslationPart.tsx';
 
 /** A text's first line, to know it by. */
 const firstLine = (text: string) => text.split('\n').find((l) => l.trim() !== '') ?? '';
@@ -21,7 +22,7 @@ export function PasteTranslation({
   songId,
   lang,
   original,
-  parts,
+  parts: atFirst,
   translated,
   text,
   onText,
@@ -31,8 +32,8 @@ export function PasteTranslation({
   songId: string;
   lang: string;
   original: string;
-  /** The song's parts with text, each with its place in the song. */
-  parts: { part: SongPart; index: number; label: Label | undefined }[];
+  /** The song's parts with text, as they are when the dialog opens. */
+  parts: { part: SongPart; name: string; label: Label | undefined }[];
   /** The ids of the parts that have a translation already. */
   translated: ReadonlySet<string>;
   text: string;
@@ -43,19 +44,32 @@ export function PasteTranslation({
   const db = useDb();
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Those the text was divided for, whatever happens to the song meanwhile: a part removed by someone else would otherwise
+  // move the paragraphs after it to other parts, unseen.
+  const [parts, setParts] = useState(atFirst);
   const paragraphs = pastedParagraphs(text);
-  const filled = parts.slice(0, paragraphs.length).map(({ part }, i) => ({ part, content: paragraphs[i]! }));
+  const filled = parts.slice(0, paragraphs.length).map(({ part, name }, i) => ({ part, name, content: paragraphs[i]! }));
   const tooLong = filled.findIndex((f) => !charsAtMost(f.content, FIELD_RULES.partContent.max));
   const fit = pasteFitText(
     paragraphs.length,
-    parts.map(({ label, index }) => nameOf(label, index)),
+    parts.map(({ name }) => name),
   );
   const wrong = tooLong >= 0 ? t('translation.longParagraph', { n: tooLong + 1, max: maxCharsText() }) : problem;
 
   const use = async () => {
     setSaving(true);
     try {
-      await db.mutate('pasteTranslation', { songId, lang, parts: filled.map(({ part, content }) => ({ partId: part.id, content, sourceText: part.content })) });
+      const here = new Set((await songPage(db, songId)).parts.map((p) => p.id));
+      const gone = filled.filter((f) => !here.has(f.part.id));
+      if (gone.length) {
+        // Nothing is written: the text stays, divided anew for the parts there are.
+        setParts(parts.filter((p) => here.has(p.part.id)));
+        setProblem(t('translation.gone', { parts: listed(gone.map((f) => f.name)) }));
+        return setSaving(false);
+      }
+      const { paste, each } = pasteChanges(songId, lang, filled.map(({ part, content }) => ({ partId: part.id, content, sourceText: part.content })));
+      await db.mutate('pasteTranslation', paste);
+      await Promise.all(each.map((one) => db.mutate('setPartTranslation', one)));
     } catch (e) {
       console.error('save failed', e);
       setProblem(notSavedText(e));
@@ -89,10 +103,10 @@ export function PasteTranslation({
         <div className="min-w-0 space-y-2">
           <h3 className="px-1 text-sm/5 font-semibold text-stone-600 dark:text-stone-400">{t('translation.divided')}</h3>
           <ol className="rounded-xl border-[0.5px] border-separator divide-y-[0.5px] divide-separator">
-            {parts.map(({ part, index, label }, i) => (
+            {parts.map(({ part, name, label }, i) => (
               <li key={part.id} data-testid="pasted-part" className="px-3 py-2.5 space-y-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <PartLabel label={label} index={index} />
+                  <PartLabel label={label} name={name} />
                   <span lang={original} className={`min-w-0 truncate text-xs ${QUIET}`}>
                     {firstLine(part.content)}
                   </span>

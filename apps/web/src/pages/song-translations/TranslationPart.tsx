@@ -24,17 +24,14 @@ export const maxCharsText = () => MAX.toLocaleString(locale());
 /** Why a translation was not saved, in words that say what to do. */
 export const notSavedText = (e: unknown) => t(e instanceof MutationError && e.code === 'limit' ? 'translation.full' : 'translation.notSaved');
 
-/** A part's name: its label, else its place in the song ("Del 2"), as its text is shown beside it. */
-export const nameOf = (label: Label | undefined, index: number) => label?.text ?? t('translation.part', { n: index + 1 });
-
-/** A part's name as its label's coloured pill, or in grey without one. */
-export function PartLabel({ label, index }: { label: Label | undefined; index: number }) {
+/** A part's label as its coloured pill, or its name (partNames.ts) in grey without one. */
+export function PartLabel({ label, name }: { label: Label | undefined; name: string }) {
   return label ? (
     <span className={`${PILL} shrink-0`} style={{ background: label.color }}>
       {label.text}
     </span>
   ) : (
-    <span className={`shrink-0 text-xs font-semibold ${QUIET}`}>{nameOf(label, index)}</span>
+    <span className={`shrink-0 text-xs font-semibold ${QUIET}`}>{name}</span>
   );
 }
 
@@ -43,7 +40,7 @@ export function PartLabel({ label, index }: { label: Label | undefined; index: n
  * page is narrow. Where the original has changed since, what it said and "Översättningen stämmer": a change of the
  * text alone does not do, as it saves itself while it is typed (SONG-R61).
  */
-export function TranslationPart({ part, index, label, lang, original, translation, onSaved }: { part: SongPart; index: number; label: Label | undefined; lang: string; original: string; translation: TranslationRow | undefined; onSaved: () => void }) {
+export function TranslationPart({ part, name, label, lang, original, translation, onSaved }: { part: SongPart; name: string; label: Label | undefined; lang: string; original: string; translation: TranslationRow | undefined; onSaved: () => void }) {
   const db = useDb();
   const row = useRef<HTMLLIElement>(null);
   const field = useRef<AutoSaveControl>(null);
@@ -94,12 +91,11 @@ export function TranslationPart({ part, index, label, lang, original, translatio
     row.current?.focus(); // the button pressed is gone
   };
 
-  const name = nameOf(label, index);
   const column = `px-4 pt-2 text-xs ${QUIET} @md:hidden`;
   return (
     <li ref={row} tabIndex={-1} data-translation-of={part.id} className="space-y-1 outline-none">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 min-h-8">
-        <PartLabel label={label} index={index} />
+        <PartLabel label={label} name={name} />
         {state === 'missing' && <span className={`text-xs ${QUIET}`}>{t('translation.missing')}</span>}
         {state === 'review' && <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{t('translation.review')}</span>}
       </div>

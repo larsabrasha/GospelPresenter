@@ -9,6 +9,7 @@ import { loadingText } from '../../ui/playful.ts';
 import { href } from '../../ui/router.ts';
 import { useGoneSong, useGoneTo } from '../songPage.ts';
 import { languageName } from './languages.ts';
+import { partNames } from './partNames.ts';
 import { PasteTranslation } from './PasteTranslation.tsx';
 import { QUIET, TranslationPart, WRAPPING } from './TranslationPart.tsx';
 
@@ -37,8 +38,10 @@ export function SongTranslation({ id, lang }: { id: string; lang: string }) {
       </PageContainer>
     );
   const own = new Map(data.translations.filter((x) => x.lang === lang).map((x) => [x.partId, x]));
-  // Each with its place in the song. One without text has nothing to translate, but what was written for it still shows.
-  const parts = page.parts.map((part, index) => ({ part, index, label: part.labelId ? page.labels.get(part.labelId) : undefined })).filter(({ part }) => part.content.trim() !== '' || own.has(part.id));
+  const labels = page.parts.map((part) => (part.labelId ? page.labels.get(part.labelId) : undefined));
+  const names = partNames(labels.map((l) => l?.text));
+  // One without text has nothing to translate, but what was written for it still shows.
+  const parts = page.parts.map((part, i) => ({ part, name: names[i]!, label: labels[i] })).filter(({ part }) => part.content.trim() !== '' || own.has(part.id));
   const withText = parts.filter(({ part }) => part.content.trim() !== '');
   return (
     <PageContainer className="pb-8">
@@ -56,8 +59,8 @@ export function SongTranslation({ id, lang }: { id: string; lang: string }) {
               <span className="px-4">{languageName(lang)}</span>
             </div>
             <ol className="space-y-4">
-              {parts.map(({ part, index, label }) => (
-                <TranslationPart key={part.id} part={part} index={index} label={label} lang={lang} original={data.original} translation={own.get(part.id)} onSaved={saved.show} />
+              {parts.map(({ part, name, label }) => (
+                <TranslationPart key={part.id} part={part} name={name} label={label} lang={lang} original={data.original} translation={own.get(part.id)} onSaved={saved.show} />
               ))}
             </ol>
             <p className={`px-4 text-secondary ${QUIET}`}>{t('translation.foot')}</p>
