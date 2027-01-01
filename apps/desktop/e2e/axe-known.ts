@@ -13,6 +13,8 @@ export type AxeRun = { name: string; results: Awaited<ReturnType<AxeBuilder['ana
  */
 const KNOWN: Record<string, Record<string, number>> = {
   'start page': { 'color-contrast': 7 },
+  // The same as the start page's (the logo, Beta, a week's heading, the line under a row's name), with five weeks shown.
+  'start page, earlier': { 'color-contrast': 13 },
   event: { 'color-contrast': 11 },
   presentation: { 'color-contrast': 4 },
   live: { 'color-contrast': 6, 'label-content-name-mismatch': 1 },

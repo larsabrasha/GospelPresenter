@@ -62,6 +62,23 @@ export function byWeek<R extends { date?: string | null }>(rows: R[]): { monday:
 /** A group's heading from byWeek: its week's, or Utan datum. */
 export const groupTitle = (monday: string, today: string) => (monday ? weekTitle(monday, today) : t('presentations.undated'));
 
+/** What has been of this week under a heading of its own, as the days to come have the week's; an older week its own. */
+export const earlierTitle = (monday: string, today: string) => (monday === mondayOf(today) ? t('start.earlierThisWeek') : groupTitle(monday, today));
+
+const startOf = (r: { date?: string | null; time?: string | null }) => `${r.date ?? ''} ${r.time ?? ''}`;
+
+/**
+ * The `count` weeks nearest today among what has been (`past`, latest first, as the core's view has it), those with
+ * nothing in them skipped (issue 156: a press never gives an empty gap, not even after the summer): oldest first, each
+ * week's events as they came. `more` while an older week is left.
+ */
+export function earlierWeeks<R extends { date?: string | null; time?: string | null }>(past: R[], count: number): { weeks: { monday: string; rows: R[] }[]; more: boolean } {
+  const all = byWeek(past);
+  const inOrder = (a: R, b: R) => (startOf(a) < startOf(b) ? -1 : startOf(a) > startOf(b) ? 1 : 0);
+  const weeks = all.slice(0, count).map((w) => ({ monday: w.monday, rows: w.rows.toSorted(inOrder) }));
+  return { weeks: weeks.toReversed(), more: all.length > count };
+}
+
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** An event as Vecka has it: Lista's row, with its filled fields for its card (WeekHoverCard.tsx), or a bare one. */

@@ -38,15 +38,20 @@ function focusNavItem(container: HTMLElement, index: number): void {
  * A list Tab reaches as one stop, the arrows moving within it (a roving
  * tabindex, as the current app's lists): put `onKeyDown` on the container and
  * `item(i)` on each row. Focus by click or Tab moves the stop too.
+ *
+ * `before` rows stand over the first one, numbered -1 and on upwards (the start page's earlier events), so a row keeps
+ * its number, and is not drawn again, as they come and go; Tab still enters at row 0 until a row has had the focus.
  */
-export function useRovingList(count: number, orientation: ListOrientation = 'vertical') {
-  const [index, setIndex] = useState(-1);
+export function useRovingList(count: number, orientation: ListOrientation = 'vertical', before = 0) {
+  const [index, setIndex] = useState<number | null>(null);
+  const all = before + Math.max(count, 0);
   // A list that shrank (a sync removed rows) keeps its stop on a row that is still there.
-  const stop = count <= 0 ? -1 : Math.min(Math.max(index, 0), count - 1);
+  const stop = all === 0 ? -1 : Math.min(Math.max(index ?? 0, -before), count - 1);
   return {
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-      const next = listMove(e, index < 0 ? -1 : stop, count, orientation);
-      if (next === null) return;
+      const moved = listMove(e, index === null ? -1 : stop + before, all, orientation);
+      if (moved === null) return;
+      const next = moved - before;
       e.preventDefault();
       setIndex(next);
       focusNavItem(e.currentTarget, next);

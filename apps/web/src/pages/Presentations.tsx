@@ -13,6 +13,7 @@ import { ChevronRightIcon } from '../ui/icons.tsx';
 import { CARD, ROW_HOVER } from '../ui/List.tsx';
 import { useStoredChoice } from '../ui/SortMenu.tsx';
 import { PageContainer, PageHeader } from '../ui/PageContainer.tsx';
+import { startAfresh } from '../ui/cameBack.ts';
 import { currentRoute, href, navigate } from '../ui/router.ts';
 import { usePageKeys } from '../ui/shortcuts.ts';
 import { useShortcutGroup, type ShortcutGroup } from '../ui/ShortcutHelp.tsx';
@@ -29,6 +30,8 @@ import { NewEventDialog } from './calendar/NewEventDialog.tsx';
 import { mondayOf, weekNumber } from './calendar/week.ts';
 import { WeekView, type SlotAt } from './calendar/WeekView.tsx';
 import { EventsPrint } from './calendar/EventsPrint.tsx';
+import { ShowEarlier } from './calendar/EarlierRows.tsx';
+import { earlierToPrint, usePast } from './calendar/usePast.ts';
 import { usePrint } from '../ui/print.tsx';
 import { dateLabel, localToday, monthTitle } from './dashboard.ts';
 import { DateChip } from './DateChip.tsx';
@@ -166,6 +169,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const chosen = namedView ?? (stored as StartView);
   const view: StartView = noTable && chosen === 'table' ? 'list' : chosen;
   const setView = (v: string) => {
+    startAfresh();
     setNamedView(undefined);
     storeView(v);
   };
@@ -188,8 +192,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const searching = query.trim() !== '';
   // Kalender has no say in Vecka, which has its own days.
   const pickingDay = flags.calendar && view !== 'week';
-  // Vecka's week, a month's events under Kalender, every event while searching, else the coming: the past is reached
-  // through Vecka, Datum and the search, not a list of its own (Lars, 2026-12-07: it grows long).
+  // Vecka's week, a month's events under Kalender, every event while searching, else the coming, and over it, asked for
+  // by Visa tidigare, the weeks that have been (usePast).
   const scope: Scope = view === 'week' ? { week } : pickingDay ? { month } : searching ? { all: true } : { today };
   // Uthyrningar counts only while the church has rentals on (calendar/Rentals.tsx).
   const rentals = useRentals().on;
@@ -215,6 +219,7 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Read again only when a presentation changes, not at every change in the church (2026-12-09).
   const page = useDataReading((db) => startPage(db, today), [today], ['presentations']);
   const counts = useDataReading((db) => eventCounts(db, today), [today], CALENDAR_READS);
+  const past = usePast(view, view === 'list' && !pickingDay && !searching, !!counts?.past);
   const templates = useDataReading(recentTemplates, [], ['presentations']);
   const { sessions } = useLiveSessions(link);
   // Skapa's two steps, each with the step before it, if any, for its ‹ (Lars, 2026-12-07).
@@ -227,11 +232,11 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   const [importing, setImporting] = useState<false | 'sheet' | 'calendar'>(false);
   const { print, printing } = usePrint();
   const store = useDb();
-  // Skriv ut…: what the list shows, its filters and month too, as the church's sheet (EventsPrint).
+  // Skriv ut…: what the list shows, its filters, its month and its earlier weeks too, as the church's sheet (EventsPrint).
   const printList = async () => {
-    const all = await calendarTable(store, scope);
-    const what = view === 'week' ? t('week.title', { n: weekNumber(week) }) : pickingDay ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : t('print.coming');
-    print(<EventsPrint title={`${orgName} · ${what}`} today={today} data={{ columns: all.columns, rows: all.rows.filter(keep) }} />);
+    const [all, been] = await Promise.all([calendarTable(store, scope), earlierToPrint(store, today, past.weeks, keep)]);
+    const what = view === 'week' ? t('week.title', { n: weekNumber(week) }) : pickingDay ? monthTitle(month, today, true) : searching ? `”${query.trim()}”` : t(been.rows.length ? 'print.earlierAndComing' : 'print.coming');
+    print(<EventsPrint title={`${orgName} · ${what}`} today={today} data={{ columns: [...new Set([...all.columns, ...been.columns])], rows: [...been.rows, ...all.rows.filter(keep)] }} />);
   };
   const livePresentation = sessions.find((s) => s.id === ownSessionId)?.presentationId ?? undefined;
   // What this window presents may be past, or another month's: looked up among all.
@@ -246,6 +251,16 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // Nothing ahead in the plain list or table: a picture, as an empty page has, and the way to the next (Lars, 2026-12-07).
   const nothingAhead = plain && !flags.presentation && !!counts && counts.coming + counts.subscribed === 0 && !page?.undated.length;
   const emptyText = plain ? t('start.noMatch') : pickingDay && !searching && !flags.presentation && !flags.mine && !onlyRentals && !hidden.size && !hiddenRooms.size ? t('presentations.noneThen') : t('start.noMatch');
+  // In place of the rows there are none of; nothing ahead but something behind, the way there too (issue 156).
+  const nothing = (open: boolean) =>
+    nothingAhead ? (
+      <EmptyPicture picture={<CalendarPicture />} title={t('calendar.noComing')} text={t('calendar.noComingText')}>
+        <AppButton onClick={() => setNewEvent(true)}>{t('calendar.new')}</AppButton>
+        {past.offered && !open && <ShowEarlier plain onClick={past.more} />}
+      </EmptyPicture>
+    ) : (
+      <p className="px-5 text-sm text-stone-400">{emptyText}</p>
+    );
   const startCreating = (back?: () => void) => (templates?.length ? setPicking({ back }) : setCreating({ template: null, back }));
   // On a phone the search shows while opened, and while a filter is on, so a narrowed list says why; on a computer
   // always (Lars, 2026-12-08); in any view but
@@ -403,13 +418,8 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
       {ready && !empty && (
         <div className={sheet ? 'flex-1 min-h-0 flex flex-col space-y-4' : 'space-y-4'}>
           {view === 'list' && plain && !flags.presentation && <UndatedRows rows={page.undated} today={today} liveId={livePresentation} />}
-          {view === 'list' && !!shown?.length && <EventList rows={shown} today={today} liveId={livePresentation} />}
-          {nothingAhead && (
-            <EmptyPicture picture={<CalendarPicture />} title={t('calendar.noComing')} text={t('calendar.noComingText')}>
-              <AppButton onClick={() => setNewEvent(true)}>{t('calendar.new')}</AppButton>
-            </EmptyPicture>
-          )}
-          {view === 'list' && shown && !shown.length && !nothingAhead && <p className="px-5 text-sm text-stone-400">{emptyText}</p>}
+          {view === 'list' && shown && <EventList rows={shown} today={today} liveId={livePresentation} past={past} keep={keep} empty={nothing} nothingAhead={nothingAhead} />}
+          {view === 'table' && nothingAhead && nothing(true)}
           {view === 'table' && !nothingAhead && <CalendarTable today={today} scope={scope} keep={keep} emptyText={emptyText} emptyClassName={column} />}
           {view === 'week' && shown && <WeekView rows={shown} day={weekDay ?? today} onDay={(d) => setWeekDay(d === today ? null : d)} today={today} onSlot={setNewEvent} hidden={hiddenRooms} />}
         </div>

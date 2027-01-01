@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '../src/pages/calendar/data.ts';
-import { byWeek, dayOf, mondayOf, morningOf, NO_ROOM, weekdayColour, weekDays, weekendTint, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
+import { byWeek, dayOf, earlierTitle, earlierWeeks, mondayOf, morningOf, NO_ROOM, weekdayColour, weekDays, weekendTint, weekNumber, weekTitle } from '../src/pages/calendar/week.ts';
 
 // Vecka's days and blocks (docs/planning.md, "Vecka"); the week's events are the core's `calendarListView` {week},
 // tested in packages/core/test/node/calendar.test.ts.
@@ -154,6 +154,71 @@ describe('rows by week, for Lista and Tabell', () => {
       ['2026-12-14', 1],
       ['', 2],
     ]);
+  });
+});
+
+describe('the weeks before today, for Visa tidigare', () => {
+  /** What has been, latest first, as the core's view has it: an event a day, by its date. */
+  const past = (...dates: string[]) => dates.map((date) => ({ date, time: '11:00' }));
+
+  it('takes the four nearest weeks with something in them, past a gap, oldest first', () => {
+    // Arrange: nothing between 20 December and 29 November.
+    const rows = past('2027-01-12', '2027-01-06', '2026-12-31', '2026-12-20', '2026-11-29', '2026-11-22');
+
+    // Act
+    const { weeks, more } = earlierWeeks(rows, 4);
+
+    // Assert
+    expect([weeks.map((w) => w.monday), more]).toEqual([['2026-12-14', '2026-12-28', '2027-01-04', '2027-01-11'], true]);
+  });
+
+  it('gives those there are when fewer than asked for are left, and says so', () => {
+    // Arrange
+    const rows = past('2027-01-06', '2026-12-20');
+
+    // Act
+    const { weeks, more } = earlierWeeks(rows, 4);
+
+    // Assert
+    expect([weeks.map((w) => w.monday), more]).toEqual([['2026-12-14', '2027-01-04'], false]);
+  });
+
+  it('keeps week 53 whole over the turn of the year, before week 1', () => {
+    // Arrange: a Thursday in December and the Sunday after it in January, one week; then the week after.
+    const rows = past('2027-01-04', '2027-01-03', '2026-12-31');
+
+    // Act
+    const { weeks } = earlierWeeks(rows, 4);
+
+    // Assert
+    expect(weeks.map((w) => [weekNumber(w.monday), w.rows.map((r) => r.date)])).toEqual([
+      [53, ['2026-12-31', '2027-01-03']],
+      [1, ['2027-01-04']],
+    ]);
+  });
+
+  it('has a week’s events in the order they came, one all day before the day’s others', () => {
+    // Arrange: one Sunday, latest first.
+    const rows = [
+      { id: 'kväll', date: '2026-12-20', time: '18:00' },
+      { id: 'dag a', date: '2026-12-20', time: '11:00' },
+      { id: 'dag b', date: '2026-12-20', time: '11:00' },
+      { id: 'heldag', date: '2026-12-20', time: null },
+    ];
+
+    // Act
+    const { weeks } = earlierWeeks(rows, 4);
+
+    // Assert
+    expect(weeks[0]?.rows.map((r) => r.id)).toEqual(['heldag', 'dag a', 'dag b', 'kväll']);
+  });
+
+  it('calls this week’s days that have been Tidigare denna vecka, and an older week by its number', () => {
+    // Act
+    const titles = [earlierTitle('2027-01-11', '2027-01-13'), earlierTitle('2027-01-04', '2027-01-13')];
+
+    // Assert
+    expect(titles).toEqual(['Tidigare denna vecka', 'Vecka 1 · 4–10 jan']);
   });
 });
 
