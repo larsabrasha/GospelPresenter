@@ -72,6 +72,13 @@ async function pending(sql: RunSql) {
   return (await sql('SELECT id, name, v, args FROM _mutation ORDER BY id', [])).map((r) => ({ id: r[0], name: r[1], v: r[2], args: r[3] }));
 }
 
+/** Gives a refused change what its arguments say of the part its text was for (`RefusedChange`), while it is still in the queue. */
+async function nameRefused(result: Record<string, unknown>, sql: RunSql) {
+  const [queued] = await sql('SELECT args FROM _mutation WHERE id = ?', [result.id ?? null]);
+  const args = queued && readStoredJson(String(queued[0]));
+  if (isObj(args) && isObj(args.seen)) result.of = { ...args.seen, partId: args.id };
+}
+
 /**
  * Every optimistic write undone, the server's pages applied, what the server has consumed dropped, and the rest of
  * the queue replayed on top, each in a savepoint: one that no longer applies here stays queued, the server decides.
@@ -112,6 +119,7 @@ async function rebase(a: Args, ctx: MutatorCtx, sql: RunSql, run: RunMutator) {
     if (Array.isArray(page.results)) results.push(...page.results);
   }
   await flush();
+  for (const r of results) if (isObj(r)) await nameRefused(r, sql);
 
   const last = pages.at(-1) as PullPage;
   await sql('DELETE FROM _mutation WHERE id <= ?', [last.lastMutationId ?? null]);

@@ -5,6 +5,7 @@
 import type { FieldEntry, Visibility } from './calendar.ts';
 import type { CustomPage } from './custom-slides.ts';
 import type { ImageEdit } from './mutation.ts';
+import type { SeenPart } from './protocol.ts';
 import type { ThemeDefinition } from './themes.ts';
 
 /** Each mutator's version, which a push carries. The server takes from this version up: none has a second yet. */
@@ -86,7 +87,7 @@ interface AllMutatorArgs {
   updateLabel: { id: string; text?: string; color?: string };
   deleteLabel: { id: string };
   moveLabel: { id: string; toIndex: number };
-  updateSongPart: { id: string; content?: string; labelText?: string | null };
+  updateSongPart: { id: string; content?: string; labelText?: string | null; seen?: SeenPart };
   removeSongPart: { id: string };
   moveSongPart: { id: string; toIndex: number };
   createArrangement: { id: string; songId: string; name?: string | null; partIds: string[] };

@@ -69,6 +69,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Arrangements | `milestone2.spec.ts`: "arrangements" |
 | A song's history, and a version restored | `song-history.spec.ts`: "a changed part is kept" |
 | Two people edit the same part | `song-clash.spec.ts`: "a part changed elsewhere" |
+| Write in a part that someone else removes meanwhile | `gone-parts.spec.ts`: "a text written offline in a part removed meanwhile" |
 | A presentation from a template | `templates.spec.ts`: "PRES-A30, A3, A31" |
 | Bible readings | `milestone4.spec.ts`: "a Bible reading, imported from a zip" |
 | Pictures, PDF slides, audio and video in a presentation | `milestone5.spec.ts`: "a picture is imported", `slides.spec.ts`: "a three-page PDF", `audio.spec.ts`: "an audio file is imported", `video.spec.ts`: "a video is imported" |

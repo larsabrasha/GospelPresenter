@@ -185,9 +185,12 @@ Song history (spec 02 `/admin/songs/{id}/history`, SONG-R20–R24, D9; built 202
 - **30 minutes per person** (Lars chose "Per person"): a change keeps no new version when the same person made
   the newest one under 30 minutes ago; anyone else's change does keep one. So an edit sent later by a device
   that was offline never hides another's text: that is SONG-R24 here, where the sync does not refuse such a
-  push. The window runs from the newest version, not from the last change, so a long session keeps one version
-  per half hour; the current app moved the newest version's time on with each change, which would send the
-  whole version over the sync with every save.
+  push; one for a part that is gone is refused, and kept as a version the song never was (issue 137). Such a part says so
+  in the version (`gone` in `SongSnapshot`: its place as its writer saw it, and their device, hashed), so that only the
+  same device's text takes its place, and two such parts stand in the song's order; an older app passes it over. The
+  window runs from the newest version, not from the last change, so a long session keeps one version per half hour;
+  the current app moved the newest version's time on with each change, which would send the whole version over the sync
+  with every save.
 - **30 minutes for everyone, for translations** (issue 68, 2026-12-31): a change of one translation, or its confirmation,
   keeps no version when anyone made the newest under 30 minutes ago. Several people translate a song at once, each to
   a language of their own, and a version at each turn between them would push the older history out within minutes. So
