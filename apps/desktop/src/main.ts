@@ -338,9 +338,7 @@ app.whenReady().then(async () => {
   if (!kioskMode)
     setAppMenu(
       () => mainWindow,
-      // As a key or a click in the page itself, which a choice in the menu is to the user: Chromium opens a file picker
-      // (Ny in Bilder) only for one just made, and `true` counts as one.
-      (command) => void mainWindow?.webContents.executeJavaScript('0', true).then(() => mainWindow?.webContents.send('menu', command)),
+      (command) => mainWindow?.webContents.send('menu', command),
     );
   // On a Mac the title bar is hidden and the window's buttons sit in the page's own bar, which reaches the top, as
   // macOS's own apps (Lars, 2026-11-02); the page leaves room for them and lets its bar move the window.

@@ -1,5 +1,5 @@
 // The menu bar (apps/desktop/src/menu.ts): its choices do what the page's own keys do, and Inställningar… opens the dialog.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
 import { addSongs, adminDialog, createPresentation, createSong, setUpHost } from './flows.ts';
 
@@ -14,9 +14,10 @@ async function choose(app: Desktop['app'], id: string) {
   await app.evaluate(({ Menu }, menuId) => Menu.getApplicationMenu()?.getMenuItemById(menuId)?.click(), id);
 }
 
-test('the menu bar steps through the slides and blacks the output as the keys do', async () => {
+/** A host presenting Sång A, its first slide on an output. */
+async function presenting(): Promise<{ app: Desktop['app']; page: Page; output: Page }> {
   host = await launch();
-  const page = host.page;
+  const { app, page } = host;
   await setUpHost(host);
   await createSong(page, 'Sång A', [
     ['Verse 1', 'A ett'],
@@ -25,16 +26,63 @@ test('the menu bar steps through the slides and blacks the output as the keys do
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A']);
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
+  const [output] = await Promise.all([app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   await page.getByRole('button', { name: 'Sång A 1' }).click();
   await expect(output.getByTestId('slide-text')).toHaveText('A ett');
+  return { app, page, output };
+}
 
-  await choose(host.app, 'next-slide');
+/** From now on no request of this type whose address has `part` in it is answered, as by a server that hangs. */
+const neverAnswer = (app: Desktop['app'], type: string, part: string) =>
+  app.evaluate(
+    ({ session }, held) =>
+      session.defaultSession.webRequest.onBeforeRequest((request, answer) => {
+        if (request.resourceType !== held.type || !request.url.includes(held.part)) answer({});
+      }),
+    { type, part },
+  );
+
+/** Waits until the app's window, not the output's, is loading its page. */
+const untilLoading = (app: Desktop['app'], page: Page) =>
+  expect
+    .poll(() => app.evaluate(({ webContents }, url) => webContents.getAllWebContents().some((w) => w.getURL() === url && w.isLoadingMainFrame()), page.url()))
+    .toBe(true);
+
+test('the menu bar steps through the slides and blacks the output as the keys do', async () => {
+  const { app, output } = await presenting();
+
+  await choose(app, 'next-slide');
   await expect(output.getByTestId('slide-text')).toHaveText('A två');
-  await choose(host.app, 'previous-slide');
+  await choose(app, 'previous-slide');
   await expect(output.getByTestId('slide-text')).toHaveText('A ett');
-  await choose(host.app, 'black');
+  await choose(app, 'black');
+  await expect(output.getByTestId('slide-text')).toHaveCount(0);
+});
+
+test('Rensa in the menu bar blacks the output while the page is reloaded from a server that does not answer', async () => {
+  const { app, page, output } = await presenting();
+  await neverAnswer(app, 'mainFrame', '');
+  await page.evaluate(() => void setTimeout(() => location.reload(), 0)); // the page stays, and works, until an answer comes
+  await untilLoading(app, page);
+
+  await choose(app, 'black');
+
+  await expect(output.getByTestId('slide-text')).toHaveCount(0);
+});
+
+test('Rensa in the menu bar blacks the output while the page still loads', async () => {
+  const { app, page, output } = await presenting();
+  await neverAnswer(app, 'image', 'never-answered');
+  await page.addInitScript(() =>
+    addEventListener('DOMContentLoaded', () => document.body.append(Object.assign(new Image(), { src: '/never-answered.png' }))),
+  );
+  await page.reload({ waitUntil: 'commit' });
+  await expect(page.getByTestId('live-panel')).toBeVisible();
+  await untilLoading(app, page);
+
+  await choose(app, 'black');
+
   await expect(output.getByTestId('slide-text')).toHaveCount(0);
 });
 
