@@ -44,11 +44,17 @@ const WEEK = 'sticky top-8 z-[15] text-left text-sm/5 font-semibold text-stone-5
 const ACROSS = 'bg-ground p-0';
 const DIVIDER = `${ACROSS} sticky top-8 z-[15]`;
 
-/** Where Lokal stands: after the title, or after the fields, where only what has been has a place; null, nowhere. */
+/** Where Lokal stands: after the title, or last of all, where only what has been has a place; null, nowhere. */
 type Where = 'first' | 'last' | null;
 
 /** The columns of `all` that a row of `rows` has a field for. */
 const columnsIn = (all: TableData | undefined, rows: Row[]) => all?.columns.filter((c) => rows.some((r) => r.cells[c])) ?? [];
+
+/** `names`, the same array while they are the same names, so the memoised rows are not drawn again. */
+function useSameNames(names: string[]): string[] {
+  const key = names.join('\u0000');
+  return useMemo(() => (key ? key.split('\u0000') : []), [key]);
+}
 
 /**
  * The card the table scrolls in, both ways, a sheet's frozen panes (Lars, 2026-12-10: the columns' names kept in view):
@@ -82,9 +88,10 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
   const been = usePastRead(past, today, calendarTable);
   const earlier = useEarlier(past, been?.rows, keep, !rows?.length);
   const earlierRows = earlier.weeks.flatMap((w) => w.rows);
-  // A column only what has been has comes after the others, so none of them moves as it shows.
-  const names = [...new Set([...columnsIn(all, rows ?? []), ...columnsIn(been, earlierRows)])].join('\u0000');
-  const columns = useMemo(() => (names ? names.split('\u0000') : []), [names]);
+  // A column only what has been has comes last of all, after Presentation, so none of the others moves as it shows.
+  const beenColumns = columnsIn(been, earlierRows);
+  const columns = useSameNames(rows?.length ? columnsIn(all, rows) : beenColumns);
+  const lastColumns = useSameNames(beenColumns.filter((c) => !columns.includes(c)));
   // Lokal, after the title, while a row shown has a room or a place (Lars, 2026-12-13), as a field's column shows.
   const where: Where = rows?.some((r) => r.where) ? 'first' : !earlierRows.some((r) => r.where) ? null : rows?.length ? 'last' : 'first';
   const allCalendars = useStartCalendars();
@@ -132,7 +139,7 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
         <div ref={earlier.room} aria-hidden="true" />
       </div>
     );
-  const across = columns.length + 3 + (where ? 1 : 0);
+  const across = columns.length + lastColumns.length + 3 + (where ? 1 : 0);
   // By week, as Lista (Lars, 2026-12-10): a row of the week's heading, kept at the left as the table scrolls sideways,
   // over the week's events.
   const heading = (id: string, text: string, more = '') => (
@@ -158,7 +165,7 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
           </th>
         </tr>
         {w.rows.map((e) => (
-          <TableRow key={e.id} e={e} columns={columns} where={where} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} past={gone} year={!gone || listing === 'found'} />
+          <TableRow key={e.id} e={e} columns={columns} lastColumns={lastColumns} where={where} today={today} people={people} texts={suggestions?.texts} onSave={save} calendar={calendars && calendarOf(calendars, e.calendarId)} past={gone} year={!gone || listing === 'found'} />
         ))}
       </tbody>
     ));
@@ -166,15 +173,16 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
     <div ref={earlier.root} className="min-h-0 flex flex-col">
       <EarlierCount earlier={earlier} />
       <Sheet>
-        <table ref={list} className="w-full text-sm border-collapse" style={{ minWidth: `${28 + (columns.length + (where ? 1 : 0)) * 10}rem` }}>
+        <table ref={list} className="w-full text-sm border-collapse" style={{ minWidth: `${28 + (across - 3) * 10}rem` }}>
           <thead>
             <tr>
               {heading('when', t('calendar.column.when'), `left-0 z-30 ${EDGE}`)}
               {heading('title', t('calendar.column.title'))}
               {where === 'first' && heading('where', t('calendar.column.where'))}
               {columns.map((c) => heading(`field ${c}`, c))}
-              {where === 'last' && heading('where', t('calendar.column.where'))}
               {heading('screen', t('calendar.column.screen'))}
+              {lastColumns.map((c) => heading(`field ${c}`, c))}
+              {where === 'last' && heading('where', t('calendar.column.where'))}
             </tr>
           </thead>
           {withTop && (
@@ -223,10 +231,11 @@ export function CalendarTable({ scope, listing, keep, today, past, empty, nothin
 type Row = TableData['rows'][number];
 
 /**
- * An event as a row of Tabell: its date and time, its title, a cell per column, its presentation last. Memoised, so a
+ * An event as a row of Tabell: its date and time, its title, a cell per column, its presentation, and then a cell for
+ * each of `lastColumns`, which only what has been has. Memoised, so a
  * change synced to one event, or a filter that keeps the rest, draws no other row again (2026-12-09).
  */
-const TableRow = memo(function TableRow({ e, columns, where, today, people, texts, onSave, calendar, past, year }: { e: Row; columns: string[]; where: Where; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined; past: boolean; year: boolean }) {
+const TableRow = memo(function TableRow({ e, columns, lastColumns, where, today, people, texts, onSave, calendar, past, year }: { e: Row; columns: string[]; lastColumns: string[]; where: Where; today: string; people: Person[]; texts: Record<string, string[]> | undefined; onSave: (eventId: string, name: string, cellId: string | undefined, entries: FieldEntry[]) => void; calendar: Calendar | undefined; past: boolean; year: boolean }) {
   const tile = e.date ? tileOf(e.date) : null;
   // A subscribed calendar's event opens nothing (docs/calendars.md).
   const Cell = (e.subscribed ? 'span' : 'a') as 'a';
@@ -239,6 +248,34 @@ const TableRow = memo(function TableRow({ e, columns, where, today, people, text
       </Cell>
     </td>
   );
+  const fieldCell = (c: string) => {
+    // A subscribed calendar's event has no fields to write in (docs/calendars.md).
+    if (e.subscribed) return <td key={c} className={TD} />;
+    const cell = e.cells[c];
+    // One element whether the event has the field or not, so the focus stays as the first name typed
+    // makes the field (Lars, 2026-12-07: every cell alike, no + where it is missing, no dash where empty).
+    // The whole cell is where one writes, as a sheet's (Lars, 2026-12-08: an empty cell did not show it could
+    // be written in): a click anywhere in it but on a chip goes to its field, hovered it lightens, and
+    // written in it has a sheet's frame.
+    return (
+      <td
+        key={c}
+        className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
+        onClick={(ev) => {
+          if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
+        }}
+      >
+        <FieldEntries
+          compact
+          label={`${c}, ${e.title || t('calendar.untitled')}`}
+          entries={cell?.entries ?? []}
+          people={people}
+          texts={texts?.[c] ?? []}
+          onChange={(entries) => onSave(e.id, c, cell?.id, entries)}
+        />
+      </td>
+    );
+  };
   // The whole row lightly tinted under the mouse, as a sheet's row, so the event is followed across its columns (Lars,
   // 2026-12-13); an image over each cell's colour, so the sticky date's own white stays under it.
   return (
@@ -267,41 +304,14 @@ const TableRow = memo(function TableRow({ e, columns, where, today, people, text
         </Cell>
       </td>
       {where === 'first' && place}
-      {/* A subscribed calendar's event has no fields to write in (docs/calendars.md). */}
-      {e.subscribed && columns.map((c) => <td key={c} className={TD} />)}
-      {!e.subscribed && columns.map((c) => {
-        const cell = e.cells[c];
-        const label = `${c}, ${e.title || t('calendar.untitled')}`;
-        // One element whether the event has the field or not, so the focus stays as the first name typed
-        // makes the field (Lars, 2026-12-07: every cell alike, no + where it is missing, no dash where empty).
-        // The whole cell is where one writes, as a sheet's (Lars, 2026-12-08: an empty cell did not show it could
-        // be written in): a click anywhere in it but on a chip goes to its field, hovered it lightens, and
-        // written in it has a sheet's frame.
-        return (
-          <td
-            key={c}
-            className={`${TD} px-2 min-w-40 cursor-text hover:bg-stone-100/70 dark:hover:bg-white/[0.04] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_2px] focus-within:shadow-sky-500`}
-            onClick={(ev) => {
-              if (!(ev.target as HTMLElement).closest('a, button, input')) ev.currentTarget.querySelector('input')?.focus();
-            }}
-          >
-            <FieldEntries
-              compact
-              label={label}
-              entries={cell?.entries ?? []}
-              people={people}
-              texts={texts?.[c] ?? []}
-              onChange={(entries) => onSave(e.id, c, cell?.id, entries)}
-            />
-          </td>
-        );
-      })}
-      {where === 'last' && place}
-      {/* The last column (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
+      {columns.map(fieldCell)}
+      {/* After the fields (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
           fields' chips are (Lars, 2026-11-30). */}
       <td className={`${TD} px-2`}>
         <PresentationButton e={e} inTable />
       </td>
+      {lastColumns.map(fieldCell)}
+      {where === 'last' && place}
     </tr>
   );
 });

@@ -33,13 +33,14 @@ export interface Past {
 
 /**
  * How many weeks of what has been view `view` shows, `on` while it lists what is coming (not Vecka, Datum or a search)
- * and `any` while there is something behind it. None as the page opens, as another view is chosen and as the start page
- * is pressed on itself (the church's name): a list opened to show today's service starts at today. As many as when the
- * page was left, on going back to it from an event.
+ * and `any` while there is something behind it. None as the page opens, as another view or another filter (`filters`, a
+ * text that changes with them) is chosen and as the start page is pressed on itself (the church's name): a list opened to
+ * show today's service starts at today, and the weeks another filter lets through would push today out of view. As many
+ * as when the page was left, on going back to it from an event.
  */
-export function usePast(view: string, on: boolean, any: boolean): Past {
-  const [open, setOpen] = useState(() => ({ view, weeks: cameBack() ? (kept.get(view)?.weeks ?? 0) : 0, hold: false }));
-  if (open.view !== view || (!on && open.weeks)) setOpen({ view, weeks: 0, hold: false });
+export function usePast(view: string, filters: string, on: boolean, any: boolean): Past {
+  const [open, setOpen] = useState(() => ({ view, filters, weeks: cameBack() ? (kept.get(view)?.weeks ?? 0) : 0, hold: false }));
+  if (open.view !== view || open.filters !== filters || (!on && open.weeks)) setOpen({ view, filters, weeks: 0, hold: false });
   useEffect(() => {
     const home = () => {
       if (currentRoute().page === 'presentations' && !cameBack()) setOpen((o) => (o.weeks ? { ...o, weeks: 0, hold: false } : o));
@@ -47,10 +48,10 @@ export function usePast(view: string, on: boolean, any: boolean): Past {
     addEventListener(NAVIGATED, home);
     return () => removeEventListener(NAVIGATED, home);
   }, []);
-  const weeks = on && open.view === view ? open.weeks : 0;
+  const weeks = on && open.view === view && open.filters === filters ? open.weeks : 0;
   const set = (n: number) => {
     startAfresh();
-    setOpen({ view, weeks: n, hold: true });
+    setOpen({ view, filters, weeks: n, hold: true });
   };
   return { offered: on && any, view, weeks, hold: open.hold, more: () => set(weeks + WEEKS), hide: () => set(0) };
 }

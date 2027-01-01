@@ -248,14 +248,14 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   week's days that have been are under Tidigare denna vecka, and a past event's date has no white sheet, its name and
   buttons as clear as any. What one looks at stays where it is on the screen as the weeks come and go (`usePast.ts`:
   the place of what is under them is measured before they are drawn, and the page scrolled by as much as it moved).
-  Back from an event the same weeks stand where they stood; a reload, another view, or the church's name pressed starts
+  Back from an event the same weeks stand where they stood; a reload, another view, another filter, or the church's name pressed starts
   at today, so the page opened for today's service never opens at Christmas. With Datum on or a word in the search the
   button is not there. "Inget planerat framåt" has it beside Ny händelse. By the keyboard the focus goes to the latest
   of the weeks that came, and ↑ goes on back. Skriv ut… takes the weeks shown with it. All that has been is read, but
   only while some of it is shown ([performance.md](performance.md), "The start page"). Tabell has the same, the button a
   row under the columns' names, which stays at the left as the table scrolls sideways; a column only the weeks that have
-  been have a field for (or Lokal, when only they have a place) comes after those there were, before Presentation, and
-  none of those gets narrower (`heldWidths.ts`), so no row to come gets higher: the table scrolls sideways when they do
+  been have a field for (or Lokal, when only they have a place) comes last of all, after Presentation, and none of
+  those there were moves or gets narrower (`heldWidths.ts`), so no row to come gets higher: the table scrolls sideways when they do
   not all fit. An earlier week's rows leave the year to its heading.
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Rentals** (Uthyrning; Lars, 2026-11-30, from a mockup; schema 33): an experiment, off for every church until a

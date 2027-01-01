@@ -35,11 +35,11 @@ test('Visa tidigare in Tabell: what was there stands still, its columns too, and
   // Act
   await press(more(page));
 
-  // Assert: four weeks, today's row where it was, the columns in their order, the past's own after them.
+  // Assert: four weeks, today's row where it was, the columns in their order, the past's own last.
   await expect(hide(page)).toBeVisible();
   await expect(old(page)).toHaveText(['Förra 5', 'Förra 4', 'Förra 2', 'Förra 1']);
   expect(Math.abs((await top(today)) - before)).toBeLessThanOrEqual(1);
-  await expect(columns(page)).toHaveText(['Datum och tid', 'Händelse', 'Predikan', 'Ljud', 'Kaffe', 'Lokal', 'Presentation']);
+  await expect(columns(page)).toHaveText(['Datum och tid', 'Händelse', 'Predikan', 'Ljud', 'Presentation', 'Kaffe', 'Lokal']);
   await expect(row(page, 'Förra 1')).toBeFocused();
 
   // Act: up to the button, and four more.
@@ -60,7 +60,7 @@ test('no row or column to come moves in Tabell as the past brings a column of it
   const places = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('[data-event^="k"], th[data-column]')]
-        .filter((el) => !['field Kaffe', 'where', 'screen'].includes(el.getAttribute('data-column') ?? ''))
+        .filter((el) => !['field Kaffe', 'where'].includes(el.getAttribute('data-column') ?? ''))
         .map((el) => [Math.round(el.getBoundingClientRect().top), Math.round(el.getBoundingClientRect().left)]),
     );
   const before = await places();
@@ -78,6 +78,24 @@ test('no row or column to come moves in Tabell as the past brings a column of it
     });
   expect(await onTop(hide(page))).toBe(true);
   expect(await onTop(page.getByRole('heading', { name: 'Idag och framåt' }))).toBe(true);
+});
+
+test('today’s Presentation button stays where it is in a window 1280 px wide, as the past brings columns of its own', async () => {
+  // Arrange
+  const [first, ...rest] = COMING_WITH_FIELDS;
+  const page = await sheet([{ ...first!, presentation: true }, ...rest, ...PAST_WITH_MORE]);
+  const button = page.getByRole('link', { name: 'Presentation Kommande 0', exact: true });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  const place = () => button.evaluate((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().top].map(Math.round));
+  const before = await place();
+
+  // Act
+  await press(more(page));
+  await expect(hide(page)).toBeVisible();
+
+  // Assert
+  expect(await place()).toEqual(before);
+  await expect(button).toBeInViewport({ ratio: 1 });
 });
 
 test('Dölj tidigare in Tabell takes the earlier weeks away, what is below standing still', async () => {

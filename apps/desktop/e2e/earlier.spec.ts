@@ -139,11 +139,29 @@ test('the filters hold for what has been: only what fits them, and Inget tidigar
 
   // Act: Mina, which fits none of them.
   await page.getByRole('button', { name: 'Mina' }).click();
+  await press(more(page));
 
   // Assert
   await expect(old(page)).toHaveCount(0);
   await expect(page.getByText('Inget tidigare.')).toBeVisible();
   await expect(hide(page)).toHaveCount(0);
+});
+
+test('a filter changed while the earlier weeks show starts at today again, today’s event in view', async () => {
+  // Arrange: every earlier event with a presentation, and the filter on.
+  const page = await church([...coming(20), ...PAST.map((e) => ({ ...e, presentation: true }))]);
+  const filter = page.getByRole('button', { name: 'Med presentation' });
+  await filter.click();
+  await press(more(page));
+  await expect(old(page)).toHaveCount(4);
+
+  // Act: off again.
+  await filter.click();
+
+  // Assert
+  await expect(row(page, 'Kommande 0')).toBeInViewport({ ratio: 1 });
+  await expect(old(page)).toHaveCount(0);
+  await expect(more(page)).toBeVisible();
 });
 
 test('with Datum on or a word in the search there is no Visa tidigare', async () => {
