@@ -4,6 +4,7 @@ import { useDb } from '../../../db/react.tsx';
 import { t } from '../../../i18n.ts';
 import { addAfter } from '../../../live/liveList.ts';
 import type { PageControl } from '../../../live/pageState.ts';
+import { removeItemsAsk } from '../../../live/removeItem.ts';
 import type { LiveControl } from '../../../live/remote.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
 import { useConfirm } from '../../../ui/Dialog.tsx';
@@ -129,7 +130,7 @@ export function PhoneLive({
 
   const remove = async (item: PresentationItem) => {
     setOpen(null);
-    const ok = await ask({ title: t('common.delete'), text: t('presentation.removeConfirm', { title: item.title }), bold: item.title, confirm: t('common.delete'), compact: true });
+    const ok = await ask(await removeItemsAsk(db, [item], songs));
     if (ok) await db.mutate('removeItem', { itemId: item.id });
   };
 

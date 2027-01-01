@@ -37,7 +37,7 @@ takes one from anyone signed in; `GET /api/reports`, `GET`, `PATCH {done}` and
 
 **Felrapporter** (`/admin/reports`, `apps/web/src/pages/BugReports.tsx` and `BugReportDetail.tsx`), in Inställningar
 for the Superadmin: newest first, a dot on those not done; one opened shows the text, who and where, the screenshot,
-the steps before it with their seconds, and the whole state, with Markera som klar and Radera.
+the steps before it with their seconds, and the whole state, with Markera som klar and Ta bort.
 
 **The thread** (Lars, 2026-11-05: answer the one who reported, as a chat). Each report has a thread between the
 Superadmin and the one who reported (`bug_report_messages`, at most 200 a report), shown as a chat on both sides

@@ -113,7 +113,7 @@ As Keynote's (Lars, 2026-11-04), in `apps/web/src/pages/custom-slides/`:
   rektangel, ellips, linje) or a picture (of Bilder or from the device, `ImagePicker.tsx`) in the middle of the page;
   and Format (the brush) at the right, filled while its panel is open. On a phone, as Keynote's on an iPhone, one group
   at the right: Ångra, Gör om, + (a sheet of the text, the picture and the shapes, `InsertMenu.tsx`) and Format.
-- **Exempelslide** (overlays only, `OverlayBehind.tsx`): the overlay is edited over a song's slide or a Bible text's,
+- **Exempelbild** (overlays only, `OverlayBehind.tsx`): the overlay is edited over a song's slide or a Bible text's,
   in the organisation's theme, so it is placed where it will not cover the words, or over nothing (Ingen), a dark
   checkerboard, so its see-through ground is not taken for black; under the page, and kept in the browser.
 - **The page** is drawn as the outputs draw it (`CustomPageView`), scaled to the column. A tap picks an element,
@@ -130,7 +130,7 @@ As Keynote's (Lars, 2026-11-04), in `apps/web/src/pages/custom-slides/`:
 - **Format** has the picked element's tabs: Text (the words, then the theme editor's Text panel, `TextFormat.tsx`:
   font, size, weight, line height, alignment, colour, opacity, italic, capitals, shadow, outline) or Stil (fill,
   outline, its width, a rectangle's corners; a line's colour and width) or Bild (fit, another picture), and Ordna
-  (Placering på sliden, a small slide with nine points, as Keynote's and Figma's: a press puts the element at a corner,
+  (Placering på bilden, a small slide with nine points, as Keynote's and Figma's: a press puts the element at a corner,
   the middle of an edge or the middle, 5 % of the slide's height from the top or foot and the side alike, a text lined
   up to that side, and the point it is at is filled; Lager, the page's elements front first as Keynote's object list,
   `LayerList.tsx`: a tap picks one, also a covered one, a drag or Alt+↑/↓ moves it in the drawing order; Längst fram,

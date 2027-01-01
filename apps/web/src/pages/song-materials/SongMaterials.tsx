@@ -79,12 +79,12 @@ export function MaterialList({ materials, editable, empty }: { materials: SongMa
                   role="menuitem"
                   className={`${MENU_ITEM} text-red-500! dark:text-red-400!`}
                   onClick={async () => {
-                    const ok = await ask({ title: t('common.delete'), text: t('material.removeConfirm', { title: m.title }), bold: m.title, confirm: t('common.delete'), compact: true });
+                    const ok = await ask({ title: t('common.remove'), text: t('material.removeConfirm', { title: m.title }), bold: m.title, confirm: t('common.remove'), compact: true });
                     if (ok) afterWrite(db.mutate('removeSongMaterial', { id: m.id }), () => {}, saveFailed);
                   }}
                 >
                   <TrashIcon className="size-4" strokeWidth={1.5} />
-                  {t('common.delete')}
+                  {t('common.remove')}
                 </AppButton>
               </Dropdown>
             )}

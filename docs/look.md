@@ -143,8 +143,8 @@ over a page that takes them (`DropZone.razor`, `ui/DropZone.tsx`), the overlay u
 floating fields, the QR dialogs with the grey link field and its copy button (`ui/CopyField.tsx`), and the
 trash under `DetailHeader` with its pill tabs. Inloggningsmetoder (`/logins`) is drawn as Min profil. Where the
 new pages do more or less than the current ones (the user row's e-mail and invite state, the overlay's preview), they keep
-what they do and only take the look. A public output's row is the current one's: the name, "Sänder från …"
-under it while it sends, the viewer count ("0 enheter" too), Visa QR-kod and Ta bort; its link, the copy
+what they do and only take the look. A public output's row is the current one's: the name, "Visar …"
+under it while it shows one, the viewer count ("0 enheter" too), Visa QR-kod and Ta bort; its link, the copy
 button and Ny kod (under a line saying what it is for; the dialog closes after it) are in the QR dialog. The templates page and its
 dialogs (`pages/Templates.tsx`), the picker on Skapa and the editor's sky banner take the current app's markup.
 The user page (`/admin/users/{id}`, `pages/UserDetail.tsx`) is `UserDetail.razor` without the profile picture; its
@@ -171,7 +171,7 @@ current ones (Avbryt and Stäng in the pairing dialog), they keep what they do a
 Where the look would change what the app does, Lars decided (2026-10-27) to follow the current app: Bilder and
 Ljud trash from a ⋯ menu (since 2026-11-04 the libraries are one page as iOS 27's, `ui/Library.tsx`: an item's menu
 opens on a right click, a held finger or its ⋯, which every item has, one that opens a page too (Lars, 2026-11-27:
-Sånger, Biblar, Bildspel and Överlägg as Bilder), with Byt namn and Radera, and Välj marks several for Radera; a list's order
+Sånger, Biblar, Bildspel and Överlägg as Bilder), with Byt namn and Radera, and Välj marks several for Radera (Ta bort in Biblar and Överlägg, which have no trash: issue 83); a list's order
 is "Sortera ⇅" in the app's colour at the right, before Välj, as iOS's Abonnemang, its menu the orders with a tick:
 Lars, 2026-11-27, for every sort button in the app, `ui/SortMenu.tsx`); the editor's details and delete are in a ⋯ menu by the name; Skapa is always under
 Lägg till's songs; a song item has Redigera, to the song's page; the song's label and Lägg till del are a list of
@@ -197,7 +197,7 @@ page shows it off until it is switched on again, which takes the open popup back
 output, so it does not say "Ingen utgång är på": `Playback.outputWindows`, spec 04 LIVE-R74). Unlike the
 current app the row is always there (with one display the output is a window) and a browser opens a popup,
 not a Presentation-API receiver; there is no Esc in the output window, and Avsluta presentation closes it, as the current app's `Live.razor` does (Lars, 2026-10-29). A click in it asks for full screen, it keeps the screen awake, and it is named after the presentation.
-A blocked popup says "Live-vyn kunde inte öppnas". Tested in e2e in Electron (`milestone6.spec.ts`: on, off,
+A blocked popup says "Presentationen kunde inte visas". Tested in e2e in Electron (`milestone6.spec.ts`: on, off,
 closed by the window, a reload) and in unit tests for both kinds (`apps/web/test/outputWindow.test.ts`); the
 browser's popup is not tested in a real browser.
 

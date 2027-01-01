@@ -53,11 +53,11 @@ test('presenting on a computer, the running order marks the shown item, drags wh
   // Delete removes the selected item after asking; the shown item it leaves.
   await list.getByRole('button', { name: 'Sång B', exact: true }).click();
   await page.keyboard.press('Delete');
-  await page.getByRole('dialog', { name: 'Radera' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(rows).toHaveText([/Sång C/, /Sång A/]);
   await list.getByRole('button', { name: 'Sång A', exact: true }).click();
   await page.keyboard.press('Delete');
-  await expect(page.getByRole('dialog', { name: 'Radera' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Ta bort' })).toHaveCount(0);
 
   // Markera cannot tick the shown item either, not by itself nor by Markera alla.
   await rows.nth(1).click({ button: 'right' });

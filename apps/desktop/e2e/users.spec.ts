@@ -76,8 +76,8 @@ test("a user's page: the role; in superadminläge the name and e-mail; on the ho
   await expect(logins.getByRole('listitem')).toHaveCount(1);
   await expect(logins).toContainText('Google');
   await expect(logins).toContainText('google-eva');
-  await logins.getByRole('button', { name: 'Radera Google' }).click();
-  await page.getByRole('dialog', { name: 'Ta bort kopplat konto' }).getByRole('button', { name: 'Radera' }).click();
+  await logins.getByRole('button', { name: 'Ta bort Google' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort kopplat konto' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(page.getByText('Inga inloggningsmetoder tillagda.')).toBeVisible();
 
   // A new invite: active for 7 days, accepted here on the host; deleting it brings the empty state back.
@@ -87,14 +87,14 @@ test("a user's page: the role; in superadminläge the name and e-mail; on the ho
   await expect(invite).toContainText('Går ut om 7 dagar');
   await expect(invite.getByRole('button', { name: 'Logga in som Eva Berg här' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Skapa inbjudningslänk' })).toHaveCount(0);
-  await invite.getByRole('button', { name: 'Radera' }).click();
-  await page.getByRole('dialog', { name: 'Ta bort inbjudan' }).getByRole('button', { name: 'Radera' }).click();
+  await invite.getByRole('button', { name: 'Ta bort' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort inbjudan' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(invite).toHaveCount(0);
   await expect(page.getByText('Inga inloggningsmetoder tillagda.')).toBeVisible();
 
   // Deleted: back on the list, without her.
-  await page.getByRole('button', { name: 'Radera användare' }).click();
-  await page.getByRole('dialog', { name: 'Radera användare' }).getByRole('button', { name: 'Radera' }).click();
+  await page.getByRole('button', { name: 'Ta bort användare' }).click();
+  await page.getByRole('dialog', { name: 'Ta bort användare' }).getByRole('button', { name: 'Ta bort' }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
   await expect(page.getByRole('list', { name: 'Användare' }).getByRole('listitem')).toHaveCount(1);
   await expect(page.getByRole('list', { name: 'Användare' })).not.toContainText('Eva');

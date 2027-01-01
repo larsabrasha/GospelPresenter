@@ -40,8 +40,8 @@ export function CalendarSubscriptions({ taken }: { taken: Calendar[] }) {
     ask({
       title: t('subscriptions.deleteTitle', { name: s.name }),
       text: t('subscriptions.deleteText'),
-      confirm: t('common.delete'),
-      busy: t('common.deleting'),
+      confirm: t('common.remove'),
+      busy: t('common.removing'),
       run: async () => void (await trySave(db.mutate('deleteCalendarSubscription', { id: s.id }))),
     });
   if (!list) return null;
@@ -64,7 +64,7 @@ export function CalendarSubscriptions({ taken }: { taken: Calendar[] }) {
               choices={[
                 { label: t('subscriptions.edit'), onChoose: () => setEditing(s) },
                 { label: t('subscriptions.fetchNow'), onChoose: () => fetchNow(s.id) },
-                { label: t('common.delete'), danger: true, onChoose: () => remove(s) },
+                { label: t('common.remove'), danger: true, onChoose: () => remove(s) },
               ]}
             />
           </li>

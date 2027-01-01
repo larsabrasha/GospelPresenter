@@ -5,7 +5,7 @@ import { AppButton } from './AppButton.tsx';
 import { useTrySave } from './AutoSave.tsx';
 import { CONTEXT_ROW } from './ContextMenu.tsx';
 import { Dropdown, MENU_ITEM } from './Dropdown.tsx';
-import { deleteAsk, useConfirm } from './Dialog.tsx';
+import { deleteAsk, removeAsk, useConfirm } from './Dialog.tsx';
 import { DropZone } from './DropZone.tsx';
 import { EmptySmall } from './Empty.tsx';
 import { CAPTION } from './Group.tsx';
@@ -71,6 +71,8 @@ export interface LibraryProps<T extends LibraryEntry> {
   /** Ladda ner: an item's file, fetched if this device does not have it; several are saved as `zipName`.zip. */
   download?: { file: (item: T) => Promise<DownloadFile | null>; zipName: string };
   remove: {
+    /** Not to the trash: the menu, the bar and the question say Ta bort, not Radera. */
+    forGood?: boolean;
     /** The question: one item named, or how many. */
     ask: (items: T[]) => { text: string; bold?: string };
     run: (item: T) => Promise<unknown>;
@@ -156,7 +158,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
     const question = p.remove.ask(items);
     let removed: T[] = [];
     const confirmed = await ask(
-      deleteAsk(question.text, question.bold, async () => {
+      (p.remove.forGood ? removeAsk : deleteAsk)(question.text, question.bold, async () => {
         for (const item of items) if (await trySave(p.remove.run(item))) removed = [...removed, item];
       }),
     );
@@ -198,7 +200,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
       {(p.renderActions || p.rename || p.download) && <div role="separator" className="h-px my-1 bg-separator" />}
       <AppButton variant="plain" role="menuitem" className={danger} onClick={() => void remove([item])}>
         <TrashIcon className="size-4" strokeWidth={1.5} />
-        {t('images.remove')}
+        {t(p.remove.forGood ? 'common.remove' : 'common.delete')}
       </AppButton>
     </>
   );
@@ -339,7 +341,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
               </AppButton>
             )}
             <AppButton variant="danger" filled disabled={!pickedItems.length} onClick={() => void remove(pickedItems)}>
-              {t('common.delete')}
+              {t(p.remove.forGood ? 'common.remove' : 'common.delete')}
             </AppButton>
           </SelectionBar>
         ) : !p.items || (!p.items.length && p.manage && p.empty.action) ? null : (

@@ -22,7 +22,7 @@ stays refused. Every other device sees the row arrive in a pull. Which texts a d
 own choice, as in the current app (BIBLE-R15). Since 2026-11-04 (Lars, as iOS's Settings) a translation's row in
 Biblar says "Tillgänglig offline" in grey when kept, and opens its page (`pages/BibleDetail.tsx`): its name, saved as it
 is typed; its abbreviation and verses; "Tillgänglig offline" as a switch (none on a desktop host, which keeps them
-all); and Radera bibel in red, asked first. The choice is a local, unsynced table, `kept_bibles` (by translation id, so a re-import stays
+all); and Ta bort bibel in red, asked first. The choice is a local, unsynced table, `kept_bibles` (by translation id, so a re-import stays
 kept). A kept text is downloaded once (`GET /api/bibles/{hash}`, any member, only from
 its own organisation), its hash checked, and kept; searching and adding verses then needs no network.
 "Gör tillgänglig offline" downloads at once, and without a connection says so and keeps nothing. A
