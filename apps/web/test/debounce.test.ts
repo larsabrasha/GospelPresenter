@@ -47,6 +47,29 @@ describe('saving while the user types', () => {
     expect(saver.busy).toBe(false);
   });
 
+  it('knows that the last value was refused until one is written', async () => {
+    const refuse = vi.fn().mockRejectedValueOnce(new Error('too long')).mockResolvedValue(undefined);
+    const { saver } = recorder(refuse);
+    saver.schedule('a');
+    await saver.flush();
+    const refused = saver.failed;
+
+    saver.schedule('b');
+    await saver.flush();
+
+    expect([refused, saver.failed]).toEqual([true, false]);
+  });
+
+  it('forgets a refused value once it is cancelled', async () => {
+    const { saver } = recorder(() => Promise.reject(new Error('too long')));
+    saver.schedule('a');
+    await saver.flush();
+
+    saver.cancel();
+
+    expect(saver.failed).toBe(false);
+  });
+
   it('writes only the latest value once 500 ms pass after the last change', async () => {
     const { saver, written } = recorder();
 
@@ -157,32 +180,84 @@ describe('telling whether a field has changed', () => {
 
   it('counts the stored value as changed while a write of another value has not come back', () => {
     const baseline = new SaveBaseline();
-    baseline.wrote('ab', 'a');
+    baseline.wrote('ab');
 
     expect(baseline.unchanged('a', 'a')).toBe(false);
   });
 
   it('counts the last written value as unchanged while the stored value has not caught up', () => {
     const baseline = new SaveBaseline();
-    baseline.wrote('ab', 'a');
+    baseline.wrote('ab');
 
     expect(baseline.unchanged('ab', 'a')).toBe(true);
   });
 
-  it('counts a refused write as changed again once it is forgotten', () => {
+  it('counts a refused write as changed again', () => {
     const baseline = new SaveBaseline();
-    baseline.wrote('ab', 'a');
+    baseline.wrote('ab');
 
-    baseline.forget();
+    baseline.refused();
 
     expect(baseline.unchanged('ab', 'a')).toBe(false);
   });
 
-  it('goes by the stored value again once it has moved since the write', () => {
+  it.each([
+    ['before the write has come back', ['x']],
+    ['after it has', ['ab', 'x']],
+    ['to what was stored before the write', ['ab', 'a']],
+  ])("goes by the stored value again once another has changed it: %s", (_what, values) => {
     const baseline = new SaveBaseline();
-    baseline.wrote('ab', 'a');
+    baseline.wrote('ab');
 
-    expect(baseline.unchanged('ab', 'x')).toBe(false);
+    for (const value of values) baseline.stored(value);
+
+    expect(baseline.unchanged('ab', values.at(-1)!)).toBe(false);
+  });
+
+  it('counts the last written value as unchanged while only the one before it has come back', () => {
+    const baseline = new SaveBaseline();
+    baseline.wrote('ab');
+    baseline.wrote('abc');
+
+    baseline.stored('ab');
+
+    expect([baseline.unchanged('abc', 'ab'), baseline.unchanged('ab', 'ab')]).toEqual([true, false]);
+  });
+});
+
+describe("telling a field's own write from another's change", () => {
+  /** A field that wrote "a", then "ab". */
+  function written() {
+    const baseline = new SaveBaseline();
+    baseline.wrote('a');
+    baseline.wrote('ab');
+    return baseline;
+  }
+
+  it('knows each of its writes as it comes back, also when asked twice', () => {
+    const baseline = written();
+
+    expect(['a', 'a', 'ab', 'ab'].map((v) => baseline.stored(v))).toEqual([true, true, true, true]);
+  });
+
+  it("takes an earlier text of the field's own that is put back for another's change", () => {
+    const baseline = written();
+    baseline.stored('ab');
+
+    expect(baseline.stored('a')).toBe(false);
+  });
+
+  it('still knows a write on its way when another change comes first', () => {
+    const baseline = written();
+
+    expect([baseline.stored('x'), baseline.stored('ab')]).toEqual([false, true]);
+  });
+
+  it('waits for no refused write', () => {
+    const baseline = written();
+    baseline.refused();
+
+    expect([baseline.stored('ab'), baseline.stored('a')]).toEqual([false, true]);
   });
 });
 

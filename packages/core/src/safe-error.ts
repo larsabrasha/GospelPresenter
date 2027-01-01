@@ -173,7 +173,7 @@ export function safeReport(r: ClientErrorReport): ClientErrorReport {
 
 /** The words of the pages' addresses (`parseRoute` in apps/web/src/ui/router.ts, whose test holds this to it). */
 const PAGE_WORDS = new Set([
-  'admin', 'songs', 'history', 'materials', 'arrangements', 'users', 'devices', 'bibles', 'images', 'audios', 'videos', 'overlays', 'custom-slides', 'templates', 'labels', 'rooms',
+  'admin', 'songs', 'history', 'materials', 'arrangements', 'translations', 'users', 'devices', 'bibles', 'images', 'audios', 'videos', 'overlays', 'custom-slides', 'templates', 'labels', 'rooms',
   'calendars', 'ccli-report', 'organizations', 'reports', 'themes', 'displays', 'public-outputs', 'settings', 'about', 'trash', 'presentations', 'live', 'calendar', 'people', 'invite',
   'confirm-email', 'signed-in', 'oauth', 'authorize', 'signin', 'output', 'watch', 'kiosk', 'kiosks', 'add', 'display', 'logins', 'account', 'calendar-links', 'mcp-keys', 'storage', 'my-reports',
 ]);

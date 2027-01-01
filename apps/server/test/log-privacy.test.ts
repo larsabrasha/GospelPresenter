@@ -184,6 +184,20 @@ describe.each(adapters)('%s adapter: the log of a server given markers', (adapte
     expect(logged.find((l) => l.event === 'live-owner-back')).toMatchObject({ orgId: 'org-1', sessionId: 'other', awayMs: 1_000 });
   });
 
+  it("a shown song's translations, as they should be and not", async () => {
+    const shown = (translations: unknown) => ({ kind: 'song', text: VERSE, verses: null, image: null, credits: NAME, themeId: 'dark', overlay: null, translations }) as never;
+    const w = await Window.open(h, 'org-1', USER);
+
+    for (const [rev, translations] of [[{ lang: 'uk', text: VERSE }], VERSE, [{ lang: CODE.repeat(9), text: TEXT }], [{ lang: 'uk', text: VERSE.repeat(900) }]].entries()) {
+      const taken = w.sessions((s) => s[0]?.pointer.rev === rev);
+      w.send({ type: 'own', state: ownState('S-uk', { slide: shown(translations), pointer: { itemId: 'I1', partIndex: 0, black: false, overlayId: null, rev } }) });
+      await taken;
+    }
+    w.close();
+
+    expect(leaks([...logged, ...raw])).toEqual([]);
+  });
+
   it('an assistant\'s call that fails', async () => {
     // The key's maker is a Superadmin's to let use MCP.
     const su = await setRole(h, 'su', 'org-1', 'superAdmin');

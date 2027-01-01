@@ -1,6 +1,7 @@
 // Public output (spec 04 §6, §7): an admin makes one; anyone opens its link
 // in a browser, with no sign-in, and follows what the host presents.
-import { chromium, expect, test, type Browser } from '@playwright/test';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
+import { PROTOCOL_VERSION, SCHEMA_VERSION } from '@gp/core';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { addSongs, createOverlay, createPresentation, createSong, openAdmin, setUpHost } from './flows.ts';
 
@@ -106,4 +107,52 @@ test('a public output follows the presentation in a browser without signing in; 
   const english = await browser.newPage({ locale: 'en-US' });
   await english.goto(url);
   await expect(english.getByText('There is no presentation with this code.')).toBeVisible();
+});
+
+/** Pushes mutations straight into the host's server, as another device of the signed-in person would; the page pulls them. */
+async function push(page: Page, clientId: string, mutations: [name: string, args: unknown][]) {
+  const body = { protocol: PROTOCOL_VERSION, schemaVersion: SCHEMA_VERSION, clientId, mutations: mutations.map(([name, args], i) => ({ id: i + 1, name, v: 1, args })) };
+  const answer = await page.evaluate(async (sent) => {
+    const { token } = JSON.parse(localStorage.getItem('gp.session')!) as { token: string };
+    const device = JSON.parse(localStorage.getItem('gp.device') ?? 'null') as string | null;
+    const headers = { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...(device ? { 'x-gp-device': device } : {}) };
+    return (await fetch('/api/sync/push', { method: 'POST', headers, body: JSON.stringify(sent) })).json() as Promise<{ results: unknown[] }>;
+  }, body);
+  expect(answer.results).toEqual([]); // nothing refused
+}
+
+test('a song reaches a phone in its language, and as the original once its text has changed (LIVE-R80 to R82)', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await push(page, 'e2e-languages', [
+    ['createDisplay', { id: 'D1', name: 'Kyrkkaffet', code: 'abcdefg', kind: 'public' }],
+    ['addTranslationLanguage', { lang: 'uk' }],
+    ['createSong', { id: 'S1', name: 'Lyktorna' }],
+    ['addSongPart', { id: 'P1', songId: 'S1', labelText: null, content: 'Lyktorna tänds i byn' }],
+    ['addSongPart', { id: 'P2', songId: 'S1', labelText: null, content: 'Ingen är ensam här' }],
+    ['setPartTranslation', { partId: 'P1', lang: 'uk', content: 'Ліхтарі світять у селі', sourceText: 'Lyktorna tänds i byn' }],
+  ]);
+  browser = await chromium.launch({ args: MUTED });
+  const phone = await browser.newPage({ locale: 'uk-UA' });
+  await phone.goto(`${host.base}/watch/abcdefg`);
+  await expect(phone.getByRole('radio', { name: 'Українська' })).toBeChecked(); // before anything is shown
+
+  await createPresentation(page, 'Söndag');
+  await addSongs(page, ['Lyktorna']);
+  await page.getByRole('button', { name: 'Starta presentation' }).click();
+  await page.getByRole('list', { name: 'Utgångar' }).getByLabel('Kyrkkaffet').check();
+  await page.getByRole('button', { name: 'Lyktorna 1' }).click();
+  await expect(phone.getByTestId('watch-text')).toHaveText('Ліхтарі світять у селі', { timeout: 5_000 });
+  await expect(phone.getByTestId('watch-original')).toBeHidden();
+
+  // A part without a translation; then the translated one, its text changed while it is shown.
+  await page.getByRole('button', { name: 'Lyktorna 2' }).click();
+  await expect(phone.getByTestId('watch-text')).toHaveText('Ingen är ensam här', { timeout: 5_000 });
+  await expect(phone.getByTestId('watch-original')).toBeVisible();
+  await page.getByRole('button', { name: 'Lyktorna 1' }).click();
+  await expect(phone.getByTestId('watch-text')).toHaveText('Ліхтарі світять у селі', { timeout: 5_000 });
+  await push(page, 'e2e-changed', [['updateSongPart', { id: 'P1', content: 'Lyktorna tänds i staden' }]]);
+  await expect(phone.getByTestId('watch-text')).toHaveText('Lyktorna tänds i staden', { timeout: 10_000 });
+  await expect(phone.getByTestId('watch-original')).toBeVisible();
 });

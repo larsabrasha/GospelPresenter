@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { FONT_STACKS, themeOfReport, type Css, type PublicSlide, type Theme } from '@gp/core';
+import { FONT_STACKS, themeOfReport, type Css, type PublicSlide, type Theme, type WatchLanguages } from '@gp/core';
 import { followStream } from '../live/watchStream.ts';
 import { socketUrl } from '../server.ts';
-import { t } from '../i18n.ts';
-import { creditsCss, mainCss, stageCss } from '../themes.ts';
+import { language, t, texts, type Language } from '../i18n.ts';
+import { creditsCss, isLight, mainCss, stageCss } from '../themes.ts';
+import { directionOf } from '../watchLanguage.ts';
 import { getTextSize, nextTextSize, setTextSize } from '../watchTextSize.ts';
-import { TextSizeButton, WatchFoot } from './WatchFoot.tsx';
+import { LanguageFoot, TextSizeButton, WatchFoot } from './WatchFoot.tsx';
+import { useLanguageChoice } from './WatchLanguage.tsx';
 
-type State = { kind: 'waiting' } | { kind: 'slide'; slide: PublicSlide } | { kind: 'full' } | { kind: 'not-found' };
+type State = { kind: 'waiting' } | { kind: 'slide'; slide: PublicSlide; rev: number | undefined } | { kind: 'full' } | { kind: 'not-found' };
 
 /** The tab's viewer id (LIVE-R36): 16 hex characters, kept for the tab, so a reload is counted once. */
 export function viewerId(): string {
@@ -28,13 +30,14 @@ function fluid(size: number, min: number, times = 1): string {
   return `calc(${times} * clamp(${min}px, min(${((size / 1920) * 100 * 1.6).toFixed(3)}vw, ${((size / 1080) * 100).toFixed(3)}vh), ${size}px))`;
 }
 
-/** What the page says in the middle, read aloud when it changes: the slide's text, or why there is none. */
-function said(state: State): ReactNode {
-  if (state.kind === 'waiting') return t('watch.waiting');
+/** What the page says in the middle, read aloud when it changes: the slide's text, or its `translation`, or why there is none. */
+function said(state: State, translation: string | undefined, words: Language): ReactNode {
+  if (state.kind === 'waiting') return texts[words]['watch.waiting'];
   if (state.kind === 'full') return t('watch.full');
   if (state.kind === 'not-found') return t('watch.notFound');
   const { kind, verses, text } = state.slide;
   if (kind === 'media') return null;
+  if (translation !== undefined) return translation;
   return verses
     ? verses.map((v, i) => (
         <span key={i}>
@@ -55,9 +58,9 @@ const OVERLAY: Css = { fontFamily: FONT_STACKS.tahoma, fontWeight: 400, lineHeig
  * as it is read aloud on its own (LIVE-R76): a screen reader tells of a change only in an element it already knows.
  * Over the page, or `above` the text in a place of its own.
  */
-function PublicOverlay({ text, above }: { text: string | null; above: boolean }) {
+function PublicOverlay({ text, above, dir }: { text: string | null; above: boolean; dir: 'auto' | undefined }) {
   return (
-    <div aria-live="polite" aria-atomic="true" className={`${above ? 'shrink-0 pt-[4vh]' : 'absolute top-[4vh] left-0 right-0'} px-[5vw] pointer-events-none z-50 whitespace-pre-line`} data-testid="watch-overlay" style={{ ...OVERLAY, fontSize: fluid(40, 11) }}>
+    <div dir={dir} aria-live="polite" aria-atomic="true" className={`${above ? 'shrink-0 pt-[4vh]' : 'absolute top-[4vh] left-0 right-0'} px-[5vw] pointer-events-none z-50 whitespace-pre-line`} data-testid="watch-overlay" style={{ ...OVERLAY, fontSize: fluid(40, 11) }}>
       {text}
     </div>
   );
@@ -68,16 +71,24 @@ function PublicOverlay({ text, above }: { text: string | null; above: boolean })
  * middle and scrolls when it is taller than the screen, the foot below it; a picture is under `imageBase`, the output's
  * own API path. One element says both the slides' texts and what is waited for, and only its text changes: that is what
  * a screen reader reads aloud, once (LIVE-R76), so the church's name, the foot and the button are outside it.
+ * With `languages` a song is shown in the visitor's (LIVE-R80 to R82), and each text says which language it is in and
+ * runs its own way; without them nothing here is different.
  */
-function WatchPage({ imageBase, state, name }: { imageBase: string; state: State; name: string | undefined }) {
+function WatchPage({ imageBase, state, name, languages }: { imageBase: string; state: State; name: string | undefined; languages: WatchLanguages | null }) {
   const [size, setSize] = useState(getTextSize);
   const area = useRef<HTMLDivElement>(null);
+  const choice = useLanguageChoice(state.kind === 'slide' || state.kind === 'waiting' ? languages : null);
   const slide = state.kind === 'slide' ? state.slide : null;
   const theme = slide && themeOfReport(slide);
   const media = slide?.kind === 'media';
   const kind = slide && slide.kind !== 'media' ? slide.kind : null;
-  const main = theme && kind && mainCss(theme, kind);
-  const words = slide ? (slide.verses?.map((v) => v.t).join(' ') ?? slide.text) : '';
+  const translated = choice && choice.lang !== choice.original ? slide?.translations?.find((l) => l.lang === choice.lang)?.text : undefined;
+  const words = translated ?? (slide ? (slide.verses?.map((v) => v.t).join(' ') ?? slide.text) : '');
+  const main = theme && kind && (choice ? towardsStart(mainCss(theme, kind)) : mainCss(theme, kind));
+  const textLang = choice ? (state.kind === 'waiting' ? choice.words : translated === undefined ? choice.original : choice.lang) : undefined;
+  const auto = choice ? 'auto' : undefined;
+  // A translation runs its language's way, whatever it begins with; a text of the church's own, as it begins.
+  const textDir = choice && translated !== undefined ? directionOf(choice.lang) : auto;
 
   // Each text from its top, however far down the one before it was read; the same one told again stays where it is.
   useLayoutEffect(() => {
@@ -96,11 +107,12 @@ function WatchPage({ imageBase, state, name }: { imageBase: string; state: State
       style={theme ? stageCss(theme, slide!.kind) : { backgroundColor: '#000' }}
       data-testid={slide ? 'watch-slide' : 'watch-waiting'}
       data-theme={theme?.id}
+      dir={choice?.dir}
     >
       {/* A text made larger mostly fills the page: the overlay would cover its first line. */}
-      <PublicOverlay text={slide?.overlay ?? null} above={size > 1 && !!words && !!slide?.overlay} />
-      {/* "safe" keeps the top of a text taller than the screen reachable; the tabstop lets the keyboard scroll it. */}
-      <div ref={area} tabIndex={words ? 0 : -1} className={`flex-1 min-w-0 min-h-0 flex flex-col items-center justify-center-safe ${media ? 'overflow-hidden' : 'overflow-y-auto'} ${slide ? '' : 'gap-3 p-8'}`} data-testid="watch-text-area">
+      <PublicOverlay text={slide?.overlay ?? null} above={size > 1 && !!words && !!slide?.overlay} dir={auto} />
+      {/* "safe" keeps the top of a text taller than the screen reachable; the tabstop lets the keyboard scroll it. The languages leave it 72 px. */}
+      <div ref={area} tabIndex={words ? 0 : -1} className={`flex-1 min-w-0 ${choice ? 'min-h-[72px]' : 'min-h-0'} flex flex-col items-center justify-center-safe ${media ? 'overflow-hidden' : 'overflow-y-auto'} ${slide ? '' : 'gap-3 p-8'}`} data-testid="watch-text-area">
         {state.kind === 'waiting' && (
           <>
             {/* Three pulsing dots, not a signal: that would read as a network to join (PublicWatchPage.razor). */}
@@ -109,7 +121,7 @@ function WatchPage({ imageBase, state, name }: { imageBase: string; state: State
               <span className="size-2 rounded-full bg-white/30 animate-pulse [animation-delay:300ms]" />
               <span className="size-2 rounded-full bg-white/30 animate-pulse [animation-delay:600ms]" />
             </div>
-            {name && <div className="max-w-full break-words text-balance text-center text-2xl font-semibold text-white">{name}</div>}
+            {name && <div dir={auto} className="max-w-full break-words text-balance text-center text-2xl font-semibold text-white">{name}</div>}
           </>
         )}
         {media && slide.image && <img className="w-full h-full object-contain select-none" src={`${imageBase}/image/${slide.image}`} alt="" data-testid="watch-image" />}
@@ -117,20 +129,40 @@ function WatchPage({ imageBase, state, name }: { imageBase: string; state: State
         <div
           aria-live="polite"
           aria-atomic="true"
+          lang={textLang}
+          dir={textDir}
           className={main ? `w-full px-[5vw] py-[4vh] [@media(height<500px)]:py-0 break-words${slide!.verses ? '' : ' whitespace-pre-wrap'}` : 'text-balance text-center text-lg text-white/75'}
           data-testid="watch-text"
           style={main ? { ...main, fontSize: fluid(Number.parseFloat(String(main.fontSize)), 18, size) } : undefined}
         >
-          {said(state)}
+          {said(state, translated, choice?.words ?? language())}
         </div>
       </div>
-      {main && (slide!.credits || words) && (
+      {!choice && main && (slide!.credits || words) && (
         <WatchFoot credits={slide!.credits} style={footCss(theme, kind)}>
           {words && <TextSizeButton size={size} text={main} onClick={larger} />}
         </WatchFoot>
       )}
+      {/* On the waiting page too, in the same place, and under a picture: a language can be chosen whatever is shown. */}
+      {choice && (
+        <LanguageFoot
+          choice={choice}
+          dark={!main || isLight(String(main.color))}
+          original={!words || media || choice.lang === choice.original ? 'none' : translated === undefined ? 'shown' : 'kept'}
+          slide={`${state.kind === 'slide' ? state.rev : ''}|${words}`}
+          credits={slide?.credits ?? null}
+          style={main ? towardsStart(footCss(theme, kind)) : undefined}
+        >
+          {main && words && <TextSizeButton size={size} text={main} words={choice.words} onClick={larger} />}
+        </LanguageFoot>
+      )}
     </div>
   );
+}
+
+/** A style whose text stands at the left as one that stands where its own language begins: at the right in Arabic. */
+function towardsStart(css: Css): Css {
+  return css.textAlign === 'left' ? { ...css, textAlign: 'start' } : css;
 }
 
 function footCss(theme: Theme, kind: 'song' | 'bible'): Css {
@@ -147,6 +179,7 @@ function footCss(theme: Theme, kind: 'song' | 'bible'): Css {
 export function Watch({ code }: { code: string }) {
   const [state, setState] = useState<State>({ kind: 'waiting' });
   const [names, setNames] = useState<{ orgName: string; outputName: string } | null>(null);
+  const [languages, setLanguages] = useState<WatchLanguages | null>(null);
 
   useEffect(() => {
     // The page's head and colours as PublicWatchPage.razor: black under the browser's bars, and as a web app on an iPhone.
@@ -170,8 +203,9 @@ export function Watch({ code }: { code: string }) {
         event: (m) => {
           if (m.type === 'meta') {
             setNames({ orgName: m.orgName, outputName: m.outputName });
+            setLanguages(m.languages ?? null);
             document.title = m.orgName || 'Gospel Presenter';
-          } else if (m.type === 'slide') setState({ kind: 'slide', slide: m.slide });
+          } else if (m.type === 'slide') setState({ kind: 'slide', slide: m.slide, rev: m.rev });
           else if (m.type === 'idle') setState({ kind: 'waiting' });
           else if (m.type === 'full') setState({ kind: 'full' });
         },
@@ -190,5 +224,5 @@ export function Watch({ code }: { code: string }) {
     };
   }, [code]);
 
-  return <WatchPage imageBase={`/api/watch/${encodeURIComponent(code)}`} state={state} name={names?.orgName || names?.outputName} />;
+  return <WatchPage imageBase={`/api/watch/${encodeURIComponent(code)}`} state={state} name={names?.orgName || names?.outputName} languages={languages} />;
 }

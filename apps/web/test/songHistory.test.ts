@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SongVersion } from '@gp/core';
-import { versionDay, versionSlides, versionTime } from '../src/pages/songHistory.ts';
+import { restoreQuestion, versionDay, versionSlides, versionTime } from '../src/pages/songHistory.ts';
 
 const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m - 1, d, h, min).getTime();
 
@@ -36,8 +36,39 @@ describe("the heading of a version's day", () => {
   });
 });
 
+const version = (data: unknown): SongVersion => ({ id: 'V', songId: 'S', userId: 'u', createdAt: 0, name: 'Ett', data: JSON.stringify(data) });
+
+describe('the question before a version is restored (SONG-R68)', () => {
+  const PLAIN = 'Vill du återställa sången till versionen från Idag 14:05? Den nuvarande versionen sparas i historiken.';
+  const song = { name: 'Ett', author: null, publisher: null, year: null, ccli: null, parts: [], arrangements: [] };
+  const uk = { partId: 'P1', lang: 'uk', content: 'Перший', sourceText: null };
+  const now = (...langs: string[]) => langs.map((lang) => ({ partId: 'P1', lang }));
+  const question = (translations: unknown[] | undefined, here: { partId: string; lang: string }[]) => restoreQuestion(version({ ...song, translations }), here, 'Idag 14:05');
+
+  it('says nothing of translations where there are none', () => {
+    expect(question([], [])).toBe(PLAIN);
+  });
+
+  it('says nothing of them for a version from before versions had them, as it leaves them be', () => {
+    expect(question(undefined, now('uk'))).toBe(PLAIN);
+  });
+
+  it.each([
+    ['as many', now('uk')],
+    ['none', []],
+  ])('says that they go back too where the song has %s now', (_what, here) => {
+    expect(question([uk], here)).toContain('Översättningarna går också tillbaka. Den nuvarande');
+  });
+
+  it.each([
+    ['another language', [uk], now('uk', 'am')],
+    ['its first ones', [], now('uk')],
+  ])('says that those added since go where the song has got %s', (_what, then, here) => {
+    expect(question(then, here)).toContain('de som har tillkommit sedan dess tas bort');
+  });
+});
+
 describe("a version's slides", () => {
-  const version = (data: unknown): SongVersion => ({ id: 'V', songId: 'S', userId: 'u', createdAt: 0, name: 'Ett', data: JSON.stringify(data) });
   const snapshot = {
     name: 'Ett',
     author: 'A',

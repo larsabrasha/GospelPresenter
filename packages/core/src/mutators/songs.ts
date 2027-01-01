@@ -138,13 +138,15 @@ export const removeSongPartArgs = z.object({ id });
 /**
  * Deletes exactly the named part and its translations, closes the gap, and takes every occurrence
  * of it out of the song's arrangements (SONG-R14; all of them, 02 Q7). A
- * no-op if it is already gone.
+ * no-op if it is already gone. With translations, a version is always kept first: they may be others' work, newer than
+ * the newest version (SONG-R67).
  */
 export async function removeSongPart(tx: Tx, a: z.output<typeof removeSongPartArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageSongs');
   const [p] = await tx.select({ songId: songParts.songId }).from(songParts).where(eq(songParts.id, a.id));
   if (!p) return;
-  await keepSongVersion(tx, p.songId, ctx);
+  const [translated] = await tx.select({ id: songPartTranslations.id }).from(songPartTranslations).where(eq(songPartTranslations.partId, a.id)).limit(1);
+  await keepSongVersion(tx, p.songId, ctx, { always: !!translated });
   await tx.delete(songPartTranslations).where(eq(songPartTranslations.partId, a.id));
   await tx.delete(songParts).where(eq(songParts.id, a.id));
   await renumberParts(tx, await partIdsInOrder(tx, p.songId));

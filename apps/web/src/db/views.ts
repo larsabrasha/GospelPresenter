@@ -9,6 +9,7 @@ import type {
   Overlay,
   Presentation,
   PresentationItem,
+  PublicTranslation,
   Slide,
   Song,
   SongArrangement,
@@ -16,6 +17,7 @@ import type {
   SongPart,
   SongVersion,
   Theme,
+  TranslationRow,
 } from '@gp/core';
 import type { ReadDb } from './share.ts';
 
@@ -72,6 +74,9 @@ export function liveSlide(db: ReadDb, p: { presentationId: string; itemId: strin
   return db.view<{ name: string | null; slide: Slide | null; theme: Theme; overlay: CustomPage | null }>('liveSlideView', p);
 }
 
+/** A shown song slide's text in the organisation's other languages, those that go with it (slideTranslationsView). */
+export const slideTranslations = (db: ReadDb, slide: Pick<Slide, 'key' | 'text'>) => db.view<PublicTranslation[]>('slideTranslationsView', { key: slide.key, text: slide.text });
+
 /** What the overlay `id` shows (overlayView), null for none or one deleted meanwhile. */
 export const shownOverlay = (db: ReadDb, id: string | null) => db.view<CustomPage | null>('overlayView', { id });
 
@@ -124,3 +129,9 @@ export const songHistory = (db: ReadDb, id: string) => db.view<{ song: Song | nu
 /** The sheet music, recordings and links of songs, each song's in its order (songMaterialsView). */
 export const songMaterialsOf = (db: ReadDb, songIds: string[]) => db.view<SongMaterial[]>('songMaterialsView', { songIds });
 
+/** The tables songTranslationsView reads. */
+export const SONG_TRANSLATIONS_READS = ['song_part_translations', 'org_settings'];
+
+/** The songs' translations, the language the songs are written in and those the organisation translates to (songTranslationsView). */
+export const songTranslations = (db: ReadDb, songIds: string[]) =>
+  db.view<{ original: string; languages: string[]; translations: (TranslationRow & { songId: string })[] }>('songTranslationsView', { songIds });

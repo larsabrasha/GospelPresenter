@@ -88,8 +88,8 @@ can read the song in Följ med in a language of their own. Table `song_part_tran
 made from. The languages are the core's list (`LANGUAGES`, `packages/core/src/translations.ts`); which of them the
 organisation uses, and which one its songs are written in, are two settings. Mutators `setPartTranslation`,
 `confirmPartTranslation`, `pasteTranslation`, `setSongLanguage`, `addTranslationLanguage` and
-`removeTranslationLanguage` (`packages/core/src/mutators/translations.ts`). Rules: SONG-R59 to R66. The data is there
-first, on its own; no page shows or writes it yet, and nothing of it is sent to Följ med.
+`removeTranslationLanguage` (`packages/core/src/mutators/translations.ts`). Rules: SONG-R59 to R70. They are written on
+the song's page (`/admin/songs/{id}/translations/{lang}`); no page chooses the languages yet.
 
 Lifecycle of a song: created (manual / import / sync push) → edited (each edit may add a history
 version) → trashed (`DeletedAt` set) → restored, or purged permanently (manually, "empty trash", or
@@ -487,6 +487,25 @@ Translations (2.0, issue 68, Lars 2026-12-31)
   version of the song always fits in the 2 MB a database takes in one value. Writing, confirming or pasting past it is
   refused (`limit`); removing a translation and every change of the song itself are not. An import may bring more than
   that and is taken; the song's versions then leave the translations out, as one from before there were any does.
+- **SONG-R67** No translation is lost without a word. A change of one says which text its writer had before them
+  (`replaces`); where the one there is another, it was written at the same time or offline, and a version is kept first
+  even within the 30 minutes of SONG-R63. So is one before a part with translations is removed. A text for a part that
+  is gone, typed or pasted, is refused (`not-found`), and its writer told. A change that does not say what it replaces,
+  from an older app, keeps to SONG-R63 and does nothing for a part that is gone. While two people write in the same
+  field, the one whose text is not stored yet is shown the other's and chooses (D18).
+- **SONG-R68** What takes translations away says so first: removing a part that has any, restoring a version (they go
+  back too, and those added since go), and an import that replaces a song with any.
+- **SONG-R69** A song's page has a row for each language the organisation translates to, other than the one the songs are
+  written in: Ingen, "2 av 5 delar", Klar, or Behöver ses över when any is to be looked over. A part without text does not
+  count. The row opens the language's page: each part's original beside a field that saves itself, or over it on a narrow
+  page. A part to be looked over says what the original said before and has "Översättningen stämmer". A text longer than a
+  part's 5 000 characters is never cut short: it stays in its field, unsaved, and the page says so.
+- **SONG-R70** "Klistra in hela texten" divides a text at its blank lines, a paragraph for each part with text, in the
+  song's order (Lars, 2026-12-31). It shows how before anything is written, and says which paragraphs are left out or
+  which parts are not changed when they are not as many. A part that got a paragraph and has been removed since the
+  dialog opened stops it: nothing is written, the writer is told which, and the text stays in the box, divided between
+  the parts that are left. Removed on another device, and not known here yet: the other parts are saved, and the one
+  paragraph is refused on its own (SONG-R67).
 
 ## Edge cases
 
