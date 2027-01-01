@@ -103,20 +103,25 @@ const WAYS_OUT: [string, (page: Page) => Promise<unknown>][] = [
   ['a click beside it', (page) => page.mouse.click(5, 5)],
   ['Back, as on a phone', (page) => page.goBack().then(() => page.goForward())],
 ];
+/** An event at 18:00 to 22:00, its Tid open; the chip that opens it, the sheet and its start. */
+async function eveningEvent(page: Page) {
+  const form = await newEvent(page);
+  await form.getByLabel('Tid', { exact: true }).fill('18:00');
+  await form.getByLabel('Sluttid').fill('22:00');
+  await form.getByRole('button', { name: 'Skapa', exact: true }).click();
+  const chip = page.getByRole('button', { name: /^Tid: / });
+  await chip.click();
+  const sheet = page.getByRole('dialog', { name: 'Tid' });
+  return { chip, sheet, start: sheet.getByLabel('Tid', { exact: true }) };
+}
+
 for (const [how, leave] of WAYS_OUT) {
   test(`a start typed with the keyboard in an event's Tid is kept when the sheet closes by ${how}, and its end counted from the times before`, async () => {
-    // Arrange: an event at 18:00 to 22:00.
+    // Arrange
     host = await launch();
     const page = host.page;
     await setUpHost(host);
-    const form = await newEvent(page);
-    await form.getByLabel('Tid', { exact: true }).fill('18:00');
-    await form.getByLabel('Sluttid').fill('22:00');
-    await form.getByRole('button', { name: 'Skapa', exact: true }).click();
-    const chip = page.getByRole('button', { name: /^Tid: / });
-    await chip.click();
-    const sheet = page.getByRole('dialog', { name: 'Tid' });
-    const start = sheet.getByLabel('Tid', { exact: true });
+    const { chip, sheet, start } = await eveningEvent(page);
 
     // Act
     await start.focus();
@@ -131,6 +136,100 @@ for (const [how, leave] of WAYS_OUT) {
     await expect(chip).toContainText('20:00–22:00');
   });
 }
+
+test('a start typed in an event\'s Tid is saved while its field has focus, a digit at a time too, and is there when the app has quit', async () => {
+  // Arrange
+  host = await launch();
+  await setUpHost(host);
+  const { chip, start } = await eveningEvent(host.page);
+  const { dataDir, port } = host;
+  const address = new URL(host.page.url()).pathname;
+
+  // Act: a pause after the first digit, long enough to save it; then the whole time, and the app quits.
+  await start.fill('02:00');
+  await expect(chip).toContainText('02:00–06:00');
+  await start.fill('20:00');
+  await expect(chip).toContainText('20:00–22:00');
+  await expect(start).toBeFocused();
+  await host.app.close();
+  host = await launch({ dataDir, port });
+  await host.page.goto(new URL(address, host.base).href);
+
+  // Assert
+  await expect(host.page.getByRole('button', { name: /^Tid: / })).toContainText('20:00–22:00');
+});
+
+test("a start emptied in an event's Tid keeps its field until it is left: typed anew it is the start, left empty the event is all day", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const { chip, sheet, start } = await eveningEvent(page);
+  const allDay = sheet.getByRole('switch', { name: 'Hela dagen' });
+
+  // Act: the hour taken away.
+  await start.focus();
+  await page.keyboard.press('Backspace');
+
+  // Assert
+  await expect(start).toHaveValue('');
+  await expect(allDay).not.toBeChecked();
+
+  // Act
+  await type2000(page);
+  await page.keyboard.press('Escape');
+
+  // Assert
+  await expect(chip).toContainText('20:00–22:00');
+
+  // Act
+  await chip.click();
+  await start.focus();
+  await page.keyboard.press('Backspace');
+  await start.blur();
+
+  // Assert
+  await expect(allDay).toBeChecked();
+  await expect(start).toHaveCount(0);
+  await expect(chip).toContainText('Hela dagen');
+});
+
+test('Hela dagen pressed on an emptied start turns it on', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const { chip, sheet, start } = await eveningEvent(page);
+  await start.focus();
+  await page.keyboard.press('Backspace');
+
+  // Act
+  await sheet.getByRole('switch', { name: 'Hela dagen' }).click();
+
+  // Assert
+  await expect(sheet.getByRole('switch', { name: 'Hela dagen' })).toBeChecked();
+  await expect(chip).toContainText('Hela dagen');
+});
+
+test('a start emptied and typed anew in Ny händelse keeps its field and the length', async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const form = await newEvent(page);
+  const start = form.getByLabel('Tid', { exact: true });
+  await start.fill('18:00');
+  await form.getByLabel('Sluttid').fill('19:30');
+
+  // Act
+  await start.focus();
+  await page.keyboard.press('Backspace');
+  await type2000(page);
+
+  // Assert
+  await expect(start).toHaveValue('20:00');
+  await expect(form.getByLabel('Sluttid')).toHaveValue('21:30');
+});
 
 test("a start corrected before its field is left keeps the length a new event had", async () => {
   // Arrange

@@ -15,12 +15,33 @@ export function typedWhen(from: When, patch: Partial<When>): Partial<When> {
   return out;
 }
 
+/** An event as it will stand with `patch` written: the core moves the end with the start (`updateEvent`). */
+export const whenWith = (stored: When, patch: Partial<When>): When => ({ ...stored, ...keepLength(stored, patch), ...patch });
+
+/**
+ * What to write of a change typed in an event's Tid: the change alone, so the core moves the end from what is stored
+ * where it is written, and an end someone else gives the event meanwhile is kept. Only where part of the typing is
+ * written already, which left the event as `made`, would the core count from that: then the end is named, counted from
+ * `from`, unless what is stored now says that someone else has changed it since.
+ */
+export function whenToWrite(patch: Partial<When>, { from, made, stored }: { from: When; made: When | null; stored: When }): Partial<When> {
+  if (!made) return patch;
+  const out = { ...patch };
+  const ends = typedWhen(from, patch);
+  for (const end of ['endTime', 'endDate'] as const) {
+    if (ends[end] !== undefined && (stored[end] === made[end] || stored[end] === from[end])) out[end] = ends[end];
+  }
+  return out;
+}
+
+/** The days from an event's first to its last. */
+const days = (w: When) => (w.date && w.endDate ? Date.parse(w.endDate) - Date.parse(w.date) : 0);
+
 /**
  * Whether `next` ends before it starts by what was changed. An event stored as 22:00 to 01:00 on one day (an import's,
- * or from before the forms said so) may still move to another day: its times are as they were.
+ * or from before the forms said so) may still move to another day: its times and its days are as they were.
  */
 export function madeWrong(stored: When, next: When): boolean {
-  const oneDay = (w: When) => !w.endDate || w.endDate === w.date;
-  const sameTimes = stored.time === next.time && stored.endTime === next.endTime;
-  return endsBeforeStart(next) && !(sameTimes && oneDay(stored) && oneDay(next));
+  const asStored = stored.time === next.time && stored.endTime === next.endTime && days(stored) === days(next);
+  return endsBeforeStart(next) && !asStored;
 }

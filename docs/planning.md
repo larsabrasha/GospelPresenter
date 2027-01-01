@@ -146,8 +146,9 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   made up where there is none: the sheet has start times only.
 - **Ending before it starts** (issue 83): Ny händelse and the event's Tid do not take it. The error stands under
   Slutar and nothing is saved until the times are right (`endsBeforeStart` in `packages/core/src/calendar.ts`). In Tid
-  what is typed is saved when its field is left or the sheet closes, and a moved start moves the end from the times the
-  field got focus with: 20:00 is typed by way of 02:00. An event stored as 22 to 01 on one day, an import's or an old
+  what is typed is saved as in other fields, half a second after the last key and when the field is left, and a moved
+  start moves the end from the times the field got focus with: 20:00 is typed by way of 02:00. A start emptied makes
+  the event all day once it is left so, as a 12-hour field is empty for a moment while typed in. An event stored as 22 to 01 on one day, an import's or an old
   one, says nothing until it is changed, and may move to another day as it is. An event
   past midnight ends the next day: on the same day the error says so, and a template from 22 to 01 gives its event
   the next day as its end date. A template has no date, so its times are not checked. Nor are an import's or an

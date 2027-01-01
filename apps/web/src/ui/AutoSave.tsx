@@ -31,17 +31,24 @@ export function useTrySave(): (write: Promise<unknown>) => Promise<boolean> {
   );
 }
 
-/** Writes what is not yet written when the page is left or the component goes: a sheet closed by Escape, a click beside it or Back. */
-export function useFlushOnLeaving(flush: () => void) {
+/**
+ * Writes what is not yet written when the page is left or the component goes: a sheet closed by Escape, a click beside
+ * it or Back. Also when the page goes out of sight (`hidden`), as a phone may end it there without a word.
+ */
+export function useFlushOnLeaving(flush: (why: 'gone' | 'hidden') => void) {
   const now = useEffectEvent(flush);
   useEffect(() => {
-    const run = () => now();
+    const run = () => now('gone');
+    const hide = () => document.visibilityState === 'hidden' && now('hidden');
+    // On its way down (`true`), so before the database lets go of its file at the same event (db.ts).
+    addEventListener('visibilitychange', hide, true);
     // On leaving, before the database worker ends (db.ts `beforeLeaving`); `beforeunload` too, where a browser sends it.
     beforeLeaving.add(run);
     addEventListener('beforeunload', run);
     return () => {
       beforeLeaving.delete(run);
       removeEventListener('beforeunload', run);
+      removeEventListener('visibilitychange', hide, true);
       run();
     };
   }, []);

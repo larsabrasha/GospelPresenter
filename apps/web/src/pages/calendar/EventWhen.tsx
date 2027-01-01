@@ -1,14 +1,15 @@
 import type { EventWhen as When } from '@gp/core';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type FocusEvent } from 'react';
 import { useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { useFlushOnLeaving, useTrySave } from '../../ui/AutoSave.tsx';
+import { SAVE_AFTER_MS } from '../../ui/debounce.ts';
 import { FieldError } from '../../ui/Floating.tsx';
 import { FIELD_LABEL, GROUP_ROW, PopUp, SwitchRow } from '../../ui/Group.tsx';
 import { PickerInput } from '../../ui/PickerInput.tsx';
 import { WEEKDAYS, weekdayName } from '../templates.ts';
 import type { EventPage } from './data.ts';
-import { madeWrong, typedWhen } from './when.ts';
+import { madeWrong, whenToWrite, whenWith } from './when.ts';
 
 /** Writes a change to the event `id`, as its form's fields do. */
 export function useEventSave(id: string) {
@@ -20,34 +21,53 @@ export function useEventSave(id: string) {
 /**
  * When the event is: Hela dagen, then Börjar and Slutar (WhenRows). In the presentation's info sheet a part of the
  * form; on the event's page the sheet its time chip opens (EventHeader). A template has its Veckodag first, Ingen or a
- * day from Monday (Lars, 2026-12-07): Ny händelse's date starts on its next one. What is typed is written when its field
- * is left or the sheet closes, not a digit at a time. A change that ends the event before it starts is shown with what
- * is wrong and kept here, not written, until another makes it right (the day after as the end date, for an end after
- * midnight); then both are written.
+ * day from Monday (Lars, 2026-12-07): Ny händelse's date starts on its next one. What is typed is written as in other
+ * fields (AutoSaveField): a moment after the last key, and at once when the field is left, the sheet closes or the page
+ * goes out of sight; a start emptied, which makes the event all day, only once it is left so. A change that ends the
+ * event before it starts is shown with what is wrong and kept here, not written, until another makes it right (the day
+ * after as the end date, for an end after midnight); then both are written.
  */
 export function EventWhenRows({ page }: { page: EventPage }) {
   const save = useEventSave(page.id);
-  /** What is changed and not in `page`: not written, or written (`saved`) and on its way back. */
-  const [draft, setDraft] = useState<{ patch: Partial<When>; saved: boolean } | null>(null);
+  /** What is changed and not written. */
+  const [draft, setDraft] = useState<Partial<When> | null>(null);
+  /** The event as the last write leaves it, until `page` has it: the next change is counted from this. */
+  const [sent, setSent] = useState<When | null>(null);
+  /** What a write made of the event while its field was still typed in (`whenToWrite`). */
+  const [made, setMade] = useState<When | null>(null);
   const [seen, setSeen] = useState(page.updatedAt);
   if (page.updatedAt !== seen) {
     setSeen(page.updatedAt);
-    if (draft?.saved) setDraft(null);
+    setSent(null);
   }
-  const when: When = { ...page, ...draft?.patch };
-  const write = (patch: Partial<When>) => {
+  const stored: When = sent ?? page;
+  const when = draft ? whenWith(stored, draft) : stored;
+  const write = (patch: Partial<When>, typing: boolean) => {
     // Typed back to what is stored: nothing to write.
-    if ((Object.keys(patch) as (keyof When)[]).every((k) => patch[k] === page[k])) return setDraft(null);
-    if (madeWrong(page, { ...page, ...patch })) return setDraft({ patch, saved: false });
-    setDraft({ patch, saved: true });
-    void save(patch).then((ok) => ok || setDraft((now) => (now?.patch === patch ? null : now)));
+    if ((Object.keys(patch) as (keyof When)[]).every((k) => patch[k] === stored[k])) return setDraft(null);
+    const next = whenWith(stored, patch);
+    if (madeWrong(stored, next)) return;
+    setDraft(null);
+    setSent(next);
+    setMade(typing ? next : null);
+    void save(patch).then((ok) => ok || setSent((now) => (now === next ? null : now)));
   };
-  const leave = () => draft && !draft.saved && write(draft.patch);
-  useFlushOnLeaving(leave);
+  /** Writes what is not written. `typing`: its field still has focus, and a start empty there may be on its way to another. */
+  const flush = (typing: boolean) => {
+    if (!typing) setMade(null);
+    if (draft && !(typing && draft.time === null)) write(draft, typing);
+  };
+  useFlushOnLeaving((why) => flush(why === 'hidden'));
+  const pause = useEffectEvent(() => flush(true));
+  useEffect(() => {
+    if (!draft) return undefined;
+    const timer = setTimeout(() => pause(), SAVE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [draft]);
   const change = (patch: Partial<When>, from: When, whole: boolean) => {
-    const all = { ...draft?.patch, ...typedWhen(from, patch) };
-    if (whole) write(all);
-    else setDraft({ patch: all, saved: false });
+    const all = { ...draft, ...whenToWrite(patch, { from, made, stored }) };
+    setDraft(all);
+    if (whole) write(all, false);
   };
   return (
     <>
@@ -64,7 +84,7 @@ export function EventWhenRows({ page }: { page: EventPage }) {
           </PopUp>
         </div>
       )}
-      <WhenRows when={when} wrong={madeWrong(page, when)} template={page.isTemplate} onChange={change} onLeave={leave} />
+      <WhenRows when={when} wrong={madeWrong(stored, when)} template={page.isTemplate} onChange={change} onLeave={flush} />
     </>
   );
 }
@@ -78,7 +98,8 @@ const AN_HOUR = { time: '11:00', endTime: '12:00' };
  * time is all day. A template has no dates, and all day neither row. `hour`: the times turning Hela dagen off gives.
  * `wrong`, an end before the start, is said under Slutar, on both its fields; an end after midnight is the day after.
  * `onChange` hears of each digit, with the times as they were when its field got focus (`from`), and whether the change
- * is whole as it is: Hela dagen's, and a start emptied, whose field goes with it. `onLeave`: a field was left.
+ * is whole as it is, Hela dagen's. `onLeave`: a field was left, or (`typing`) only its window. A start is empty for a
+ * moment while another is typed, so its field stays until it is left; left empty, the event is all day.
  */
 export function WhenRows({ when, wrong, template = false, hour = AN_HOUR, onChange, onLeave }: {
   when: When;
@@ -86,33 +107,46 @@ export function WhenRows({ when, wrong, template = false, hour = AN_HOUR, onChan
   template?: boolean;
   hour?: { time: string; endTime: string };
   onChange: (patch: Partial<When>, from: When, whole: boolean) => void;
-  onLeave?: () => void;
+  onLeave?: (typing: boolean) => void;
 }) {
-  const allDay = !when.time;
+  const [emptied, setEmptied] = useState(false);
+  const allDay = !when.time && !emptied;
   const errorId = useId();
   const ends = { 'aria-invalid': wrong || undefined, 'aria-describedby': wrong ? errorId : undefined };
   const entered = useRef<{ field: EventTarget; when: When } | null>(null);
-  const typed = (patch: Partial<When>) => onChange(patch, entered.current?.when ?? when, patch.time === null);
+  const typed = (patch: Partial<When>) => onChange(patch, entered.current?.when ?? when, false);
   const focus = {
-    onFocus: (e: { target: EventTarget }) => {
+    onFocus: (e: FocusEvent) => {
       if (entered.current?.field !== e.target) entered.current = { field: e.target, when };
     },
-    onBlur: (e: { target: EventTarget }) => {
+    onBlur: (e: FocusEvent) => {
       // Another window in front leaves the field active here: what is typed on is still the same change.
-      if (document.activeElement !== e.target) entered.current = null;
-      onLeave?.();
+      if (document.activeElement === e.target) return onLeave?.(true);
+      entered.current = null;
+      // Hela dagen pressed on an empty start turns it on, not off again: its change comes next.
+      if (emptied && e.relatedTarget?.getAttribute('role') === 'switch') return undefined;
+      setEmptied(false);
+      return onLeave?.(false);
     },
+  };
+  const turnAllDay = (on: boolean) => {
+    setEmptied(false);
+    onChange(on ? { time: null, endTime: null } : hour, when, true);
+  };
+  const typeStart = (v: string) => {
+    setEmptied(!v);
+    typed({ time: v || null });
   };
   return (
     <>
-      <SwitchRow quiet title={t('event.allDay')} checked={allDay} onChange={(on) => onChange(on ? { time: null, endTime: null } : hour, when, true)} />
+      <SwitchRow quiet title={t('event.allDay')} checked={allDay} onChange={turnAllDay} />
       {!(template && allDay) && (
         <>
           <div className={GROUP_ROW}>
             <span className={FIELD_LABEL}>{t('event.starts')}</span>
             <span className="flex items-center gap-2">
               {!template && <PickerInput type="date" required {...focus} aria-label={t('event.date')} value={when.date ?? ''} onValue={(v) => typed({ date: v })} />}
-              {!allDay && <PickerInput type="time" {...focus} aria-label={t('event.time')} value={when.time ?? ''} onValue={(v) => typed({ time: v || null })} />}
+              {!allDay && <PickerInput type="time" {...focus} aria-label={t('event.time')} value={when.time ?? ''} onValue={typeStart} />}
             </span>
           </div>
           <div>
