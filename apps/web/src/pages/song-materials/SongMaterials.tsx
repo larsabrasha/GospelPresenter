@@ -67,7 +67,7 @@ export function MaterialList({ materials, editable, empty }: { materials: SongMa
               <Dropdown
                 className="shrink-0 pr-2"
                 menuClassName="min-w-44"
-                button={{ className: 'size-9 rounded-full flex items-center justify-center cursor-pointer text-stone-400 hover:bg-raised', 'aria-label': t('material.options', { title: m.title }), title: t('presentation.options') }}
+                button={{ className: 'relative before:absolute before:-inset-y-1 before:left-0 before:-right-2 size-9 rounded-full flex items-center justify-center cursor-pointer text-stone-400 hover:bg-raised', 'aria-label': t('material.options', { title: m.title }), title: t('presentation.options') }}
                 trigger={<EllipsisOutlineIcon className="size-4" />}
               >
                 <AppButton variant="plain" role="menuitem" className={MENU_ITEM} onClick={() => setRenaming(m)}>

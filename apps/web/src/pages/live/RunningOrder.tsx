@@ -140,21 +140,24 @@ export function RunningOrder({
   // The scrollbar keeps its room at the right, the padding there making up the rest of 20px (app.css `--beside-scrollbar`).
   return (
     // In a low window, where the page scrolls as one, select mode's foot stays at the window's foot: no box that scrolls here.
-    <div ref={scroller} className={scrolls ? `flex-1 min-h-0 overflow-y-auto low:basis-full low:[scrollbar-gutter:auto] ${ticking ? 'low:overflow-visible' : ''}` : undefined}>
+    // Select mode's first buttons have 44 px to a press, drawn smaller (issue 84): this box starts 8 px up in the empty room
+    // above it, or it would cut them there; a phone lying down has none, the page's bar right above, and they have 36.
+    <div ref={scroller} className={scrolls ? `flex-1 min-h-0 overflow-y-auto low:basis-full low:[scrollbar-gutter:auto] ${ticking ? 'low:overflow-visible -mt-2 pt-2 lying:max-lg:mt-0 lying:max-lg:pt-0' : ''}` : undefined}>
       {dialog}
       {ticking && (
-        <div className="flex items-center justify-between pl-5 pr-(--beside-scrollbar) pb-2">
+        // In a card Öppna presentation is 6 px above, so they reach further down, to where the first row's own room starts.
+        <div className="relative z-[1] flex items-center justify-between pl-5 pr-(--beside-scrollbar) pb-2">
           <AppButton
             variant="plain"
             // Its box over the rows' boxes: the row's own padding and its button's.
-            className="flex items-center gap-2.5 pl-3.5 pr-1 text-sm cursor-pointer select-none text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+            className={`relative before:absolute before:inset-x-0 ${inCard ? 'before:-top-2.5 before:-bottom-3.5' : 'before:-inset-y-3'} flex items-center gap-2.5 pl-3.5 pr-1 text-sm cursor-pointer select-none text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200`}
             aria-pressed={allTicked}
             onClick={() => setTicked(allTicked ? new Set() : new Set(tickable))}
           >
             <CheckboxIcon checked={allTicked} filled className={allTicked ? 'size-5 text-sky-500' : 'size-5 text-stone-300 dark:text-stone-500'} />
             {t('presentation.tickAll')}
           </AppButton>
-          <AppButton variant="plain" aria-label={t('presentation.tickDone')} title={t('presentation.tickDone')} className={`size-7 ${ROUND_DONE}`} onClick={() => onTicking(false)}>
+          <AppButton variant="plain" aria-label={t('presentation.tickDone')} title={t('presentation.tickDone')} className={`relative before:absolute before:-left-3 before:-right-1 ${inCard ? 'before:-top-1.5 before:-bottom-2.5' : 'before:-inset-y-2'} size-7 ${ROUND_DONE}`} onClick={() => onTicking(false)}>
             <CheckIcon className="size-4" />
           </AppButton>
         </div>
@@ -234,7 +237,9 @@ export function RunningOrder({
                     data-no-drag
                     aria-label={t('presentation.itemOptions', { title: item.title })}
                     title={t('presentation.options')}
-                    className="shrink-0 size-7 touch:size-11 flex items-center justify-center rounded-full cursor-pointer text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-black/8 dark:hover:bg-white/12 aria-expanded:bg-black/8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100 aria-expanded:opacity-100"
+                    // With a mouse its room is the row's whole height (its `before` is placed in the row, not in the button)
+                    // and out past the row's end, 44 px wide (issue 84); rows are 40 px apart, so no higher.
+                    className={`before:absolute before:inset-y-0 before:w-11 ${inCard ? 'before:-right-2' : 'before:-right-2.5'} touch:before:content-none shrink-0 size-7 touch:size-11 flex items-center justify-center rounded-full cursor-pointer text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-black/8 dark:hover:bg-white/12 aria-expanded:bg-black/8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100 aria-expanded:opacity-100`}
                     aria-expanded={menu?.item.id === item.id}
                     onClick={(e) => {
                       const box = e.currentTarget.getBoundingClientRect();

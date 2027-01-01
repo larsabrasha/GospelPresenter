@@ -205,13 +205,15 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
     </>
   );
   // On every item, what opens a page (a song, a slideshow) too: the menu is seen where the item is, not only held for or
-  // found on its page (Lars, 2026-11-27, undoing 2026-11-04's none on such an item).
-  const more = (item: T) =>
+  // found on its page (Lars, 2026-11-27, undoing 2026-11-04's none on such an item). 44 px to a press, its circle drawn
+  // smaller (issue 84): in a row to the card's edge and a little past it, as the row's own link ends where it begins;
+  // under a tile more down than up, where the tile is.
+  const more = (item: T, room: string) =>
     p.manage && (
       <Dropdown
         menuClassName="min-w-40"
         className="relative shrink-0"
-        button={{ className: 'size-8 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-raised-2 cursor-pointer', 'aria-label': t('images.more', { name: item.name }) }}
+        button={{ className: `relative before:absolute ${room} size-8 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-raised-2 cursor-pointer`, 'aria-label': t('images.more', { name: item.name }) }}
         trigger={<EllipsisIcon className="size-4" />}
       >
         {menu(item, MENU_ITEM, MENU_DANGER)}
@@ -268,7 +270,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
           )
         )}
         {!selecting && r.end && <div className={`shrink-0 ${p.manage ? 'pr-1' : 'pr-4'}`}>{r.end}</div>}
-        {!selecting && p.manage && <div className="shrink-0 pr-2">{more(item)}</div>}
+        {!selecting && p.manage && <div className="shrink-0 pr-2">{more(item, 'before:-inset-y-1.5 before:left-0 before:-right-3')}</div>}
       </li>
     );
   };
@@ -305,7 +307,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
         <p className="text-xs text-stone-500 dark:text-stone-400 truncate" title={item.name}>
           {item.name}
         </p>
-        {!selecting && more(item)}
+        {!selecting && more(item, 'before:-inset-x-1.5 before:-top-1 before:-bottom-2')}
       </div>
     </li>
   );

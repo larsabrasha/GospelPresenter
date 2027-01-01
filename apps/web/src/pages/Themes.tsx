@@ -62,7 +62,7 @@ function ThemeMore({ theme, current, actions }: { theme: Theme; current: boolean
     ...choices.map((c) => ({ label: c.label, icon: <c.Icon className="size-4" />, disabled: actions.busy, onChoose: c.run })),
     ...(remove ? [{ label: t('themes.delete'), icon: <TrashIcon className="size-4" strokeWidth={1.5} />, danger: true, onChoose: remove }] : []),
   ];
-  return all.length ? <MoreMenu name={themeName(theme)} choices={all} /> : null;
+  return all.length ? <MoreMenu room="before:-inset-x-1.5 before:-top-1 before:-bottom-2" name={themeName(theme)} choices={all} /> : null;
 }
 
 /** A tile's menu, held or right-clicked, with the ⋯ menu's choices; none for one who may not change themes. */

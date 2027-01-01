@@ -44,7 +44,9 @@ keep their own scrolling.
 At least about 1 000 pt wide (a computer, an iPad lying down) the app has columns; narrower (a phone, an iPad held
 upright) it is one column with sheets. An iPad lying down is the computer's layout with touch sizes: rows and
 buttons at least 44 pt, and an item dragged by its ≡ so a finger still scrolls; a mouse or trackpad drags the
-whole row.
+whole row. A button drawn smaller takes a press 44 pt round it all the same, where no neighbour is (issue 84, PLAT-R30):
+an unseen `before:` of the button's, or a field's `SearchRoom`, so nothing looks different. `e2e/press-areas.spec.ts`
+measures them.
 
 ## Live, one column (phone, iPad upright)
 

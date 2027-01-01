@@ -1,10 +1,11 @@
 import type { PresentationItem } from '@gp/core';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject, type Ref } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject, type Ref } from 'react';
 import { t } from '../i18n.ts';
 import { ctrlLabel } from './shortcuts.ts';
 import { AppButton } from './AppButton.tsx';
 import { CheckIcon, CloseIcon, SearchIcon } from './icons.tsx';
 import { withMaxChars } from './maxChars.ts';
+import { SearchRoom } from './SearchRoom.tsx';
 
 // The parts the add-item modal's tabs share (Components/Presentations/AddItem):
 // the round search field, the row at the foot with the add button, and the
@@ -12,8 +13,9 @@ import { withMaxChars } from './maxChars.ts';
 
 /**
  * The round search field with a magnifier, and a clear button once there is text.
- * `compact` is the song library's, a little lower and with smaller text (Pages/Admin/Songs.razor). `filled` is iOS's:
- * no border, a soft grey fill, so it asks less than the rows under it (Inställningar's list; Lars, 2026-11-03).
+ * `compact` is the song library's, a little lower and with smaller text (Pages/Admin/Songs.razor), 44 px to a press all
+ * the same (SearchRoom). `filled` is iOS's: no border, a soft grey fill, so it asks less than the rows under it
+ * (Inställningar's list; Lars, 2026-11-03).
  */
 export function SearchField({
   value,
@@ -41,10 +43,13 @@ export function SearchField({
   /** Added to the field's box, as `max-sm:basis-full` for a row of its own on a phone. */
   className?: string;
 }) {
+  const id = useId();
   return (
-    <div className={`relative flex-1 min-w-0 ${className}`}>
+    <div className={`relative isolate flex-1 min-w-0 ${className}`}>
+      {compact && <SearchRoom htmlFor={id} className="-inset-y-[3px]" />}
       <SearchIcon className="size-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
       <input
+        id={id}
         ref={inputRef}
         autoFocus={autoFocus}
         type="search"
