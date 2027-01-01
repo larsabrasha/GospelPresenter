@@ -189,6 +189,21 @@ describe.each(adapters)('%s adapter: songs and items', (adapterName) => {
     expect((await fx.alice.client.dump()).org_settings).toEqual([{ id: 'translationLanguages', value: '["uk","am"]' }]);
   });
 
+  it("the server refuses a member's change of the songs' languages, whatever their device lets them do", async () => {
+    await setRole(fx.h, 'dave', fx.org, 'admin');
+    const dave = await device(fx.h, fx.org, 'dave', 'admin');
+    fx.track(dave);
+    await dave.client.mutate('setSongLanguage', { lang: 'en' });
+    await dave.client.mutate('addTranslationLanguage', { lang: 'uk' });
+    await dave.client.mutate('removeTranslationLanguage', { lang: 'uk' });
+    await setRole(fx.h, 'dave', fx.org, 'user');
+
+    await dave.client.sync();
+
+    expect(dave.client.rejected.map((r) => r.error)).toEqual(['forbidden', 'forbidden', 'forbidden']);
+    expect((await serverDump(fx.h, fx.org, 'alice')).tables.org_settings).toEqual([]);
+  });
+
   it("another organisation neither gets a song's translations nor writes on its parts", async () => {
     await withPart();
     await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första' });
