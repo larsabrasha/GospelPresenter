@@ -51,12 +51,29 @@ export function adoptWindowSession(id: string) {
   }
 }
 
-/** The session this device presented last, kept past the window (LIVE-R50): the one a restarted app may go on with. */
+/**
+ * The session this device presented last, kept past the window (LIVE-R50): the one a restarted app may go on with. And
+ * every session its windows presented, as each tab has its own: those Avsluta ends with it (`LiveLink.own`).
+ */
 export function rememberOwned(id: string) {
   try {
     if (localStorage.getItem(OWNED) !== id) localStorage.setItem(OWNED, id);
+    // A key for each, as two tabs that add to one list at the same moment lose one of them.
+    if (presentedHere(id)) return;
+    const old = (key: string) => key.startsWith(DEVICE_SESSION) && Date.now() - Number(localStorage.getItem(key)) > DEVICE_SESSION_MS;
+    for (const key of Object.keys(localStorage).filter(old)) localStorage.removeItem(key);
+    localStorage.setItem(DEVICE_SESSION + id, String(Date.now()));
   } catch {
-    // no storage: a restart offers nothing
+    // no storage: a restart offers nothing, and a closed tab's session stays until someone ends it
+  }
+}
+
+/** Whether a window of this device presented the session. */
+function presentedHere(id: string): boolean {
+  try {
+    return localStorage.getItem(DEVICE_SESSION + id) !== null;
+  } catch {
+    return false;
   }
 }
 
@@ -77,6 +94,10 @@ export function forgetOwned() {
 }
 
 const OWNED = 'gp.ownedSession';
+/** Before a session's id: when this device first presented it. */
+const DEVICE_SESSION = 'gp.deviceSession:';
+/** How long that is kept: far past the two hours the server keeps a session whose window is gone. A window still open adds its own again. */
+const DEVICE_SESSION_MS = 7 * 24 * 60 * 60_000;
 
 /** "Tillåt fjärrstyrning", per window: it stays on from one presentation to the next (LIVE-R39). */
 export function remoteAllowed(): boolean {
@@ -123,8 +144,11 @@ export class LiveLink {
   /** The next try to reach the server. */
   private trying: ReturnType<typeof setTimeout> | undefined;
   private owned: LiveOwnState | null = null;
-  /** The session this window stopped, and the `rev` the server last had from it, until the server has ended it (LIVE-R50, `endStopped`). */
-  private stopped: { id: string; rev: number; endSentOn: WebSocket | null } | null = null;
+  /**
+   * The session this window stopped, and those of this device's other tabs with the same presentation, each with the
+   * `rev` the server last had from it, until the server has ended it (LIVE-R50, `endStopped`).
+   */
+  private stopped: { id: string; rev: number; endSentOn: WebSocket | null }[] = [];
   /** The session this window presented as the server was lost, and since when: told with the first report after, for the server's log. */
   private away: { sessionId: string; at: number } | null = null;
   private lastSent = '';
@@ -195,8 +219,11 @@ export class LiveLink {
       else if (m.type === 'audio-command') for (const fn of this.audioListeners) fn(m.sessionId, m.command);
       else if (m.type === 'video-command') for (const fn of this.videoListeners) fn(m.sessionId, m.command);
       else if (m.type === 'released') for (const fn of this.releasedListeners) fn(m.sessionId, m.outputs);
-      else if (m.type === 'rejoined') for (const fn of this.rejoinedListeners) fn(m.sessionId, m.outputs);
-      else if (m.type === 'pong') return;
+      else if (m.type === 'rejoined') {
+        // The server waits for a report with the screen: send the next one even if it is the same (issue 124).
+        this.lastSent = '';
+        for (const fn of this.rejoinedListeners) fn(m.sessionId, m.outputs);
+      } else if (m.type === 'pong') return;
       // A kiosk's own messages (LIVE-R55, R56, R59, R66): never sent to a person's window, so only a kiosk listens.
       else if (m.type === 'open-command' || m.type === 'free' || m.type === 'restart' || m.type === 'take-digits') for (const fn of this.kioskListeners) fn(m);
       // An older server knows no ping and refuses it: that answer is a pong as well, and no error to show.
@@ -306,22 +333,22 @@ export class LiveLink {
   }
 
   /**
-   * Ends the session this window stopped when `sessions` still has it with its owner gone: the server was away as it
-   * was stopped, or its end was lost, and the outputs would go on showing it for two hours. Never one that another
+   * Ends the sessions this window stopped that `sessions` still has with their owner gone: the server was away as it
+   * was stopped, or its end was lost, and the outputs would go on showing it for two hours; or a tab of this device was
+   * closed before, and a controller would take its session for a computer that lost contact. Never one that another
    * window has gone on with: `resumedSession` counts `rev` on, so it is no longer the one this window left. An owner
    * online under the same `rev` is this window's old socket, which the server has not noticed is gone: it waits for
    * the list that says so, as reporting the session to end it could take it from a window going on with it just then.
    * The server refuses an end that a new owner came before.
    */
   private endStopped(sessions: LiveSessionInfo[]) {
-    const last = this.stopped;
-    if (!last) return;
-    const left = sessions.find((s) => s.id === last.id);
-    if (left?.pointer.rev !== last.rev) this.stopped = null;
-    else if (!left.ownerOnline && last.endSentOn !== this.ws) {
-      last.endSentOn = this.ws; // once on each socket: a list may have been on its way already
-      this.end(left.id);
-    }
+    this.stopped = this.stopped.filter((last) => {
+      const left = sessions.find((s) => s.id === last.id);
+      if (left?.pointer.rev !== last.rev) return false;
+      // Once on each socket: a list may have been on its way already.
+      if (!left.ownerOnline && last.endSentOn !== this.ws && this.send({ type: 'end', sessionId: left.id })) last.endSentOn = this.ws;
+      return true;
+    });
   }
 
   /** How long this window was without the server, once: with the first report that reaches it, of the same session. */
@@ -336,17 +363,20 @@ export class LiveLink {
   own(state: LiveOwnState | null) {
     if (!state) {
       if (this.owned) {
-        const id = this.owned.sessionId;
-        this.end(id);
-        const listed = this.sessions.find((s) => s.id === id);
-        this.stopped = listed ? { id, rev: listed.pointer.rev, endSentOn: null } : null;
+        const { sessionId, presentationId } = this.owned;
+        const left = (which: (s: LiveSessionInfo) => boolean) => this.sessions.filter(which).map((s) => ({ id: s.id, rev: s.pointer.rev, endSentOn: null }));
+        // The closed tabs' first, so that no controller is left with theirs alone for a moment.
+        this.stopped = left((s) => s.id !== sessionId && s.presentationId === presentationId && !s.kiosk && presentedHere(s.id));
+        this.endStopped(this.sessions);
+        this.end(sessionId);
+        this.stopped.push(...left((s) => s.id === sessionId));
       }
       this.owned = null;
       this.away = null;
       this.lastSent = '';
       return;
     }
-    if (this.stopped?.id === state.sessionId) this.stopped = null; // presenting again: this report takes its place
+    this.stopped = []; // presenting again: this report takes its place, and the next Avsluta the other tabs'
     this.owned = state;
     this.sendOwned();
   }

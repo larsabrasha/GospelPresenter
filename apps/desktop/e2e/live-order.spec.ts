@@ -65,7 +65,7 @@ test('presenting on a computer, the running order marks the shown item, drags wh
   await expect(list.getByRole('button', { name: /Sång A/ })).toBeDisabled();
   await expect(list.getByRole('button', { name: /Sång A/ })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Markera alla' }).click();
-  await expect(page.getByRole('button', { name: 'Ta bort markerade (1)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ta bort (1) markerade' })).toBeVisible();
   await page.getByRole('button', { name: 'Klar' }).click();
 
   // Lägg till efter puts the addition after the item named rather than after the shown one.

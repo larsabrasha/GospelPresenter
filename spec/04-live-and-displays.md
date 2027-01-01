@@ -444,7 +444,7 @@ A letter, a number and `.` do nothing where one-character shortcuts are turned o
 | Live page (2.0) | a number | that slide of the marked item made ready, "Tryck Enter för att visa" on it and its number lit; each tile shows its number (as ProPresenter's and PowerPoint's number and ↵). A digit within a second of the one before joins it, as a TV's remote, unless the item has no slide of that number: then it starts over (3, 5 is slide 5); a number with no slide makes none ready | same |
 | Live page (2.0) | Escape | a number typed, then the slide made ready, let go | same |
 | Live page (2.0) | ⌘. (Ctrl+.) | Avsluta presentation, asked first, its button the default; also in ⌘K | same |
-| Live page (2.0) | Space PageDown | next part at once, into the next item too: a clicker's keys | same |
+| Live page (2.0) | Space PageDown | next part at once, into the next item too: a clicker's keys; in a phone's Markera Space presses a button that Tab went to (PRES-R44) | same |
 | Live page (2.0) | PageUp | previous part at once | same |
 | Live page (2.0) | `b` `B` `.` | black screen, as Rensa: only blanks; a part or an arrow shows one again (decided 2026-10-27; `.` is a clicker's blank key, from the old stage mode) | same |
 Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default action prevented.
@@ -542,7 +542,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   session expiry (paired screen disconnects itself). A saved screen switched off for being offline (away longer
   than the 15 s grace) is bound to its session again when it comes back within 5 minutes of dropping
   (`SCREEN_REJOIN_MS`), while that session still exists and no other session has taken the screen meanwhile; the
-  owner hears `rejoined` and switches it on again (up to two reports sent before it heard do not drop it). A
+  owner hears `rejoined` and switches it on again (up to two reports sent before it heard do not drop it). It answers
+  with a report even when that is the same as its last, so the first time the operator then switches the screen off
+  counts (issue 124, 2027-01-01). A
   screen deleted or given a new code meanwhile comes back to no session. Later than that, it shows its name and the operator switches it on (new in the rewrite, Lars 2026-12-14).
   After the server started again, a saved screen that showed a session is not taken for offline because it has not
   connected yet: it stays bound and listed as online, and its 15 s count from the first report of the session's
@@ -720,7 +722,11 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   happens without an answer (new in the rewrite, Lars 2026-12-14). A presentation stopped while the server was away is
   ended as its window reaches the server again and the server knows that its owner is gone, unless the window presents
   anew by then; the window must be open until then. One that another window has gone on with meanwhile is that
-  window's, and is never ended so (new in the rewrite, issue 71, 2026-12-30). The server logs an owner lost while it shows a
+  window's, and is never ended so (new in the rewrite, issue 71, 2026-12-30). Each tab of a browser with the
+  presentation open has a session of its own, and a tab that is closed leaves it frozen: stopping the presentation in
+  any window of that browser ends those too, with the same presentation, and their outputs with them. Until then they
+  stay as they are. Another computer's are never ended so, nor another browser's (new in the rewrite, issue 116,
+  2027-01-01). The server logs an owner lost while it shows a
   presentation and, when it reports again, how long it was away; never whose it was or what it showed (new in the
   rewrite, issue 67, 2026-12-30).
   `LiveSessionHub.cs:70-82`; `GospelPresenter/GospelPresenter.Web/Live/AbandonedSessionReaper.cs:33-48`;
@@ -883,7 +889,8 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
 - **LIVE-R79** A window zoomed in a lot can present (issue 80; WCAG 1.4.10): down to 320 × 256, a screen of 1280 × 1024
   at 400 %, the presentation is a phone's upright layout, in one column. In a window under 560 px wide and under 345 px high all
   under the bar scrolls as one page: the live picture with Släck and the outputs, the running order, and at its foot
-  Fäll ut alla and Lägg till, which lie over nothing. No item's row sticks at the top there. Starta presentation scrolls
+  Fäll ut alla and Lägg till, which lie over nothing. In Markera its buttons (PRES-R44) stay at the window's foot, so an
+  item is moved several steps without scrolling back to them. No item's row sticks at the top there. Starta presentation scrolls
   to the live picture and Släck. A slide shown by the keys or from elsewhere does not scroll the page while the live picture
   is in view, so Släck stays where it is; with the picture out of view the page scrolls to the slide. One made ready is
   always scrolled to, as the picture does not show it. A window zoomed in past the limit while
@@ -1161,6 +1168,10 @@ P's event in that room at 11:00 to 12:00 today.
   remove the song and show the next slide with the keys, Then that slide is in view.
 - **LIVE-A80** Given P live on a phone, its list scrolled away from the slide shown, When another device adds, moves and
   removes an item above, Then what I look at stays where it is on the screen.
+- **LIVE-A81** Given P live in a browser, two more tabs of it with P opened and closed again, and a phone controlling P, When P is
+  stopped, Then the phone says "Ingen aktiv presentation just nu".
+- **LIVE-A82** Given P live on the saved screen "Kyrksal", switched off for being away while the window that presents was loaded
+  anew, and back within 5 minutes, showing P, When Kyrksal is switched off before the next slide, Then it shows its name and stays off.
 
 ## Implementation artefacts
 

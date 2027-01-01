@@ -100,4 +100,19 @@ function addPositionView(args: unknown) {
   return here('selectedId') ?? last ?? null;
 }
 
-export const pureViews = { liveChangeView, followItemOverlayView, addPositionView };
+/**
+ * `moveChosenView` {order, chosen, by}: the items to move one step each, in the order they are moved in, when the chosen
+ * ones are moved up (`by` -1) or down (1) together (issue 81): from the end they move towards, so neighbours never pass
+ * each other. None when one of them is already at that end, so the distances between them are kept and the step back
+ * restores the order. An id not in `order` (an item gone) counts as none.
+ */
+function moveChosenView(args: unknown) {
+  const a = argsOf(args);
+  const ids = (v: unknown) => Array.isArray(v) && v.every((id) => typeof id === 'string');
+  if (!ids(a.order) || !ids(a.chosen) || (a.by !== -1 && a.by !== 1)) throw invalidArgs();
+  const order = a.by === -1 ? (a.order as string[]) : (a.order as string[]).toReversed();
+  const chosen = new Set(a.chosen as string[]);
+  return order.length > 0 && chosen.has(order[0]!) ? [] : order.filter((id) => chosen.has(id));
+}
+
+export const pureViews = { liveChangeView, followItemOverlayView, addPositionView, moveChosenView };

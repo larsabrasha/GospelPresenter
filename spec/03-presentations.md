@@ -185,8 +185,9 @@ nothing.
   highlighted and gets a "⋯" menu with **Ta bort** (opens confirm dialog). Every row has a drag handle;
   drag-and-drop reorders (persisted immediately).
 - Multi-select mode: checkboxes per row, Shift+click selects a range from the last toggled row,
-  **Markera alla** toggles all/none, **Klar** exits. Bottom shows "Välj objekt att ta bort" or a red
-  **Ta bort markerade (n)** → confirm dialog (one: as in 2e; several: "Vill du ta bort {n}
+  **Markera alla** toggles all/none, **Klar** exits. Bottom shows "Välj objekt att flytta eller ta bort" or
+  **Flytta upp**, **Flytta ned** (PRES-R44) and a red **Ta bort markerade (n)**, seen as **Ta bort (n)** where it has no room
+  (a computer's column, a phone 320 wide) → confirm dialog (one: as in 2e; several: "Vill du ta bort {n}
   objekt?", and "Sånger, bilder och filer finns kvar på sina egna sidor." where that is so) → toast "Objekt borttaget" / "{n} objekt borttagna". Leaving the presentation resets the mode.
 - Bottom (normal mode): sticky **Lägg till** button → Add modal.
 - Selecting an item: closes the mobile menu, scrolls the slide grid to top.
@@ -530,6 +531,16 @@ ManageOrganizationAudios), newest deletion first (tie → id).
   an item (`beforeItemId`, the mutator's; the app's menus add after an item only).
 - PRES-R43 An item's comment (`note`, one line of ≤ 200 characters, blank stored as null) is shown in the running order only,
   never on an output; it is copied with the item into a template and out of one.
+- PRES-R44 Select mode moves the ticked items without a drag (issue 81; WCAG 2.5.7): Flytta upp and Flytta ned move each
+  of them one step, so they keep their distance to each other, next to each other or not. When one of them is first,
+  none moves up; when one is last, none moves down; the button is dimmed then and keeps the focus. After a move the same items are
+  ticked, the one that went first is in view, and a screen reader is told the place they came to. A move changes nothing
+  on the outputs, and a list on another device stays where it is scrolled. The item on the outputs cannot be ticked, so
+  these do not move it; its ≡ does. An item that another device removes is no longer among the ticked;
+  was it the last one, a focus on these buttons goes to the line that takes their place. No row that Tab reaches is hidden
+  behind them. On a phone that presents, Space in select mode presses a button or a row only when Tab went to it; with the
+  focus on none, or on one tapped (Flytta upp, a row ticked, Ta bort after Avbryt), it is the next slide's as ever, so a
+  clicker moves and removes nothing.
 
 ## Edge cases
 
@@ -633,7 +644,7 @@ ManageOrganizationAudios), newest deletion first (tie → id).
 - PRES-A16 Given a selected item, when the user presses Delete, then the confirm dialog "Vill du ta bort
   **{title}**?" opens; Avbryt keeps it; Ta bort removes it permanently (not in the trash).
 - PRES-A17 Given multi-select mode, when the user clicks item 1 and Shift+clicks item 3, then items 1–3
-  are checked and the button reads "Ta bort markerade (3)"; confirming shows toast "3 objekt borttagna".
+  are checked and the button reads "Ta bort markerade (3)", or "Ta bort (3)" where that has no room; confirming shows toast "3 objekt borttagna".
 - PRES-A18 Given a selected item on a desktop viewport, when the user presses F2, types a new name and
   presses Enter, then the title updates in header and sidebar and persists; Escape instead keeps the
   old title. Not in 2.0: items are not renamed in the app (see 2b).
@@ -688,6 +699,9 @@ ManageOrganizationAudios), newest deletion first (tie → id).
 - PRES-A40 Given presentations planned, undated and past, when **Tabell** is chosen on the start page, then the
   planned and undated show; **Tidigare** takes the past in; a click on Namn's caption orders them by name, again
   the other way; a column hidden under **Kolumner** goes.
+- PRES-A41 Given the items A B C D E with B and D ticked, when the user presses **Flytta upp**, then the order is
+  B A D C E, B and D are still ticked and the focus is on the button; pressed again nothing moves; **Flytta ned** gives
+  A B C D E back.
 
 ## Implementation artefacts
 

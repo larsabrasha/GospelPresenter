@@ -33,7 +33,7 @@ test('the item selected again on return, and Markera removes a range', async () 
   await page.getByRole('menuitem', { name: 'Markera' }).click();
   await expect(order.getByRole('button', { name: 'Sång A' })).toHaveAttribute('aria-pressed', 'true');
   await order.getByRole('button', { name: 'Sång C' }).click({ modifiers: ['Shift'] });
-  await page.getByRole('button', { name: 'Ta bort markerade (3)' }).click();
+  await page.getByRole('button', { name: 'Ta bort (3) markerade' }).click();
   const confirm = page.getByRole('dialog', { name: 'Ta bort' });
   await expect(confirm).toContainText('Vill du ta bort 3 objekt?');
   await confirm.getByRole('button', { name: 'Ta bort' }).click();

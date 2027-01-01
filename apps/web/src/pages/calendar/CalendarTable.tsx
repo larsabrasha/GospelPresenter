@@ -195,7 +195,7 @@ const TableRow = memo(function TableRow({ e, columns, where, today, people, text
       {/* The last column (Lars, 2026-12-07: the fields first, where the planning is), at its start as the
           fields' chips are (Lars, 2026-11-30). */}
       <td className={`${TD} px-2`}>
-        <PresentationButton e={e} />
+        <PresentationButton e={e} inTable />
       </td>
     </tr>
   );
