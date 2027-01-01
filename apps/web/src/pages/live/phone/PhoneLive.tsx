@@ -1,5 +1,5 @@
 import type { LivePointer, Overlay, Presentation, PresentationItem, CustomPage, Song, SongArrangement, Theme, ItemSlides } from '@gp/core';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useDb } from '../../../db/react.tsx';
 import { t } from '../../../i18n.ts';
 import { addAfter } from '../../../live/liveList.ts';
@@ -12,6 +12,7 @@ import { ItemBadge, PlusIcon } from '../../../ui/icons.tsx';
 import { href } from '../../../ui/router.ts';
 import { Sheet } from '../../../ui/Sheet.tsx';
 import { FLOATING_PRIMARY } from '../../../ui/glass.ts';
+import { useWholePage } from '../../../ui/useWide.ts';
 import { songPage } from '../songPage.ts';
 import { LivePicture } from '../LivePicture.tsx';
 import { AddItemDialog, addKinds, type AddChoice, type AddKind } from '../../presentation-editor/AddItemDialog.tsx';
@@ -108,6 +109,12 @@ export function PhoneLive({
   // The picture's block, which takes its room before the picture fades in after a start (liveMotion.ts).
   const pictureArea = useRef<HTMLDivElement>(null);
   useLiveMotion(pictureArea, { shown: !!presenting });
+  // Where all of it scrolls, a start and a window zoomed in while presenting show its top: the picture and Släck.
+  const whole = useWholePage();
+  const atTop = whole && !!presenting;
+  useLayoutEffect(() => {
+    if (atTop) pictureArea.current?.parentElement?.scrollTo(0, 0);
+  }, [atTop]);
 
   const current = pointer.itemId ? (slides.get(pointer.itemId)?.slides[pointer.partIndex] ?? null) : null;
 
@@ -146,11 +153,12 @@ export function PhoneLive({
       {presentation.isTemplate && <div className="bg-sky-500 text-white text-center py-1.5 text-sm font-medium shrink-0">{t('templates.banner')}</div>}
       {presenting && !owner && <RemoteBanner noContact={!!presenting.noContact} />}
       {/* Lying down, two columns: the running order at the left, the picture and its buttons at the right (Lars,
-          2026-11-02). */}
-      <div className="flex-1 min-h-0 flex flex-col landscape:flex-row-reverse">
+          2026-11-02). In a low window, zoomed in a lot, all of it scrolls as one page (`low` in app.css; issue 80): lines
+          that wrap, each as tall as what is in it (the lists `low:basis-full`), the round buttons the last. */}
+      <div className="flex-1 min-h-0 flex flex-col lying:flex-row-reverse low:flex-row low:flex-wrap low:content-start low:overflow-y-auto">
       {/* Above the running order, so the buttons' shadows fall over it rather than being cut by its sticky headings. */}
       {presenting && (
-      <div ref={pictureArea} className="relative z-[2] px-4 pt-3 shrink-0 landscape:w-[45%] landscape:pt-3">
+      <div ref={pictureArea} className="relative z-[2] px-4 pt-3 shrink-0 lying:w-[45%] low:w-full">
         {/* Upright, small at the left with its buttons at the right, so the running order keeps room to scroll (Lars,
             2026-11-08); lying down, as wide as its column. */}
         <LivePicture
@@ -179,14 +187,7 @@ export function PhoneLive({
       {/* No heading over the running order; Lägg till floats at the bottom right as a round glass +, as iOS 27's
           Notes and Reminders put "new", far enough from the edges that its shadow is not cut. Moving is reached from an
           item's … (Ändra ordning); Klar takes the +'s place. */}
-      <div className="h-3 shrink-0 landscape:hidden" />
-      {/* In select mode its own Klar and removal take the foot (RunningOrder). Lying down while presenting, left of the
-          picture's column; before, there is no such column, so at the right edge (Lars, 2026-12-15). */}
-      {!editing && (
-        <AppButton variant="plain" aria-label={t('live.add')} title={t('live.add')} onClick={() => setAdding({ chosenId: null })} className={`absolute z-10 right-7 ${presenting ? 'landscape:right-[calc(45%+0.75rem)]' : ''} bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer ${FLOATING_PRIMARY}`}>
-          <PlusIcon className="size-6" strokeWidth={2.25} />
-        </AppButton>
-      )}
+      <div className="h-3 shrink-0 lying:hidden low:w-full" />
       {editing ? (
         // The computer's running order in its select mode, as iOS's lists edit (Lars, 2026-11-02).
         <RunningOrder
@@ -227,6 +228,7 @@ export function PhoneLive({
           overlays={overlays}
           pointer={pointer}
           toItem={toAdded}
+          whole={whole}
           markedId={addedId}
           // A part tapped: shown while presenting; before, made ready and its item selected, as on a computer (the
           // page's state, Lars 2026-11-18), so + adds after it.
@@ -237,6 +239,14 @@ export function PhoneLive({
           // A sync that waits or fails at the foot of the list; the rest is in the info sheet (Lars, 2026-11-29).
           footer={<SyncLine className="w-auto" />}
         />
+      )}
+      {/* In select mode its own Klar and removal take the foot (RunningOrder). Lying down while presenting, left of the
+          picture's column; before, there is no such column, so at the right edge (Lars, 2026-12-15). After the list, as it
+          is seen: in a low window it stands at the page's foot (issue 80), and Tab goes the same way. */}
+      {!editing && (
+        <AppButton variant="plain" aria-label={t('live.add')} title={t('live.add')} onClick={() => setAdding({ chosenId: null })} className={`absolute low:static z-10 right-7 low:ml-auto low:mr-7 low:mb-5 ${presenting ? 'lying:right-[calc(45%+0.75rem)]' : ''} bottom-[max(1.75rem,env(safe-area-inset-bottom))] size-14 rounded-full flex items-center justify-center cursor-pointer ${FLOATING_PRIMARY}`}>
+          <PlusIcon className="size-6" strokeWidth={2.25} />
+        </AppButton>
       )}
       </div>
 

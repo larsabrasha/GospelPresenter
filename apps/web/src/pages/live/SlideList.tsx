@@ -50,6 +50,7 @@ export function SlideList({
   template = false,
   only,
   typing = false,
+  whole = false,
 }: {
   items: PresentationItem[];
   slides: Map<string, ItemSlides>;
@@ -85,6 +86,11 @@ export function SlideList({
   only?: string | null;
   /** While presenting, digits are being typed: the slide they name has its number lit. */
   typing?: boolean;
+  /**
+   * On a phone: the page it is in scrolls, not the list (useWholePage). Asked once, by the page: asked here too, the page
+   * is drawn twice as it changes, and the second time takes back what the first scrolled to.
+   */
+  whole?: boolean;
 }) {
   const wide = useWide();
   const box = useRef<HTMLDivElement>(null);
@@ -106,10 +112,10 @@ export function SlideList({
   const overview = !wide && only === undefined;
   const shownKey = `${pointer.itemId}/${pointer.partIndex}`;
   const fold = useItemOverview({ overview, shownId: onShow ? pointer.itemId : null, toItem });
-  useKeepInPlace(box, fold.hold ? fold.opened : null);
+  useKeepInPlace(box, fold.hold ? fold.opened : null, whole);
   // It scrolls into view as a slide shown does, the one shown while presenting, unless one is outlined to show next;
   // not while the user looks at another item on a phone (`hold`).
-  const markTapped = useFollowShown(box, !picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, wide ? 16 : 56, toItem, fold.hold);
+  const markTapped = useFollowShown(box, !picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, wide ? 16 : 56, toItem, fold.hold, whole);
   // One item on a computer: the one selected, or the first when none is (or it is gone).
   const at = only === undefined ? -1 : Math.max(0, items.findIndex((i) => i.id === only));
   const listed = only === undefined ? items : items.slice(at, at + 1);
@@ -190,12 +196,12 @@ export function SlideList({
         // A column, so the footer (a phone's offline and Fjärrstyrning lines) stands at the foot of the page when the
         // items are few, and after them when they are many; never floating over them (Lars, 2026-11-02). On a phone the
         // room at the foot is more than the floating + takes, so the last item's … scrolls clear of it (Lars, 2026-11-04).
-        className={`${wide ? 'elevated' : ''} relative flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col px-4 lg:px-6 pb-safe-28 lg:pb-safe-12 bg-ground`}
+        className={`${wide ? 'elevated' : ''} relative flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col px-4 lg:px-6 pb-safe-28 lg:pb-safe-12 low:basis-full low:pb-4 low:[scrollbar-gutter:auto] bg-ground`}
         data-testid={wide ? 'live-slides' : 'live-order'}
       >
         {/* A phone lying down: room above the first item that scrolls away. Not the list's padding: a sticky row stops
             inside that, and the slides under it showed through above it (Lars, 2026-12-15). */}
-        <div className="hidden max-lg:landscape:block h-3 shrink-0" />
+        <div className="hidden max-lg:lying:block h-3 shrink-0" />
         {header}
         {!items.length && (
           <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12 select-none">
