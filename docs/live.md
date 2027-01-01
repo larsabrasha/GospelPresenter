@@ -398,7 +398,8 @@ report is saved as it came and sent to every screen and phone; then, in a turn o
 verses are looked up, all its slides at once, and the slide is sent to the public outputs again with them. `live_sessions` never holds them, so
 nothing that reads the row (a screen's canvas, whether the slide changed) is any different. What is found is kept in memory for
 the last 8 items, by the item's title and content, the settings and the Bibles' rows, so a change of any of them is a new look-up; a
-Durable Object that slept looks up again. A look-up is one turn, but for an item no Bible has where its title says: then whole Bibles are
+Durable Object that slept looks up again. Whether a Bible is one that goes its own way takes a look into five of its books, so that is kept by the text's
+hash, and asked once. A look-up is one turn, but for an item no Bible has where its title says: then whole Bibles are
 searched, one a turn, so a slide shown meanwhile goes between them, and another item's takes its place. Nobody on a public output: nothing is looked up until someone comes. Without
 `watchBibles`, one read of three settings for a Bible slide is all there is. What fails is `live-bible-failed` in the log, by its kind and place alone.
 

@@ -52,8 +52,9 @@ interface Found {
   slides: { reported: string; with: Pick<PublicSlide, 'translations' | 'lang'> }[];
 }
 
-/** A session's look-up under way: what of, and its work, a piece each turn. */
+/** A session's look-up under way: of which item, as it was (two may be alike), and its work, a piece each turn. */
 interface LookUp {
+  itemId: string;
   asked: string;
   work: Iterator<void>;
   timer: unknown;
@@ -79,6 +80,8 @@ export class LiveBible {
   private found = new Map<string, Found>();
   /** By session; one that another has taken the place of goes no further. */
   private waiting = new Map<string, LookUp>();
+  /** By a text's hash, so never out of date: whether it is a Bible that goes its own way, asked once. */
+  private ownWays = new Map<string, boolean>();
 
   constructor(
     private store: LiveStore,
@@ -101,8 +104,9 @@ export class LiveBible {
   follow(sessionId: string): void {
     this.quietly(() => {
       const due = this.due(sessionId);
-      if (!due || this.waiting.get(sessionId)?.asked === due.asked) return;
-      const lookUp: LookUp = { asked: due.asked, work: this.lookUp(sessionId), timer: null };
+      const now = this.waiting.get(sessionId);
+      if (!due || (now?.itemId === due.itemId && now.asked === due.asked)) return;
+      const lookUp: LookUp = { itemId: due.itemId, asked: due.asked, work: this.lookUp(sessionId), timer: null };
       this.waiting.set(sessionId, lookUp);
       this.nextTurn(sessionId, lookUp);
     });
@@ -228,7 +232,10 @@ export class LiveBible {
     const inTheirs = chosen.flatMap(({ lang: to, bible }) => {
       if (sources.some((s) => s.bible.hash === bible.hash || s.bible.lang === to)) return []; // what the guest reads already
       const guest = { text: texts.get(bible.id)!, lang: to, abbreviation: bible.abbreviation };
-      const answers = this.quietly(() => sources.map((s) => guestSlides(passage, texts.get(s.bible.id)!, s.refs, guest)));
+      const answers = this.quietly(() => {
+        for (const b of [bible, ...sources.map((s) => s.bible)]) this.ownWays.set(b.hash, texts.get(b.id)!.goesItsOwnWay());
+        return sources.map((s) => guestSlides(passage, texts.get(s.bible.id)!, s.refs, guest));
+      });
       return answers?.length ? [agreed(passage, answers)] : [];
     });
     return content.slides.map((runs, i) => {
@@ -243,6 +250,7 @@ export class LiveBible {
       rows<{ book: string }>('SELECT book FROM bible_texts WHERE hash = ? ORDER BY sort').map((r) => r.book),
       (book) => rows<{ chunk: string }>('SELECT chunk FROM bible_texts WHERE hash = ? AND book = ?', book)[0]?.chunk ?? null,
       (json) => rows<{ book: string }>('SELECT book FROM bible_texts WHERE hash = ? AND instr(chunk, ?) > 0 ORDER BY sort', json).map((r) => r.book),
+      this.ownWays.get(hash),
     );
   }
 }
