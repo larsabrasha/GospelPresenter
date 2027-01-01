@@ -1,0 +1,137 @@
+// The songs' translations (spec 02 "Translation", SONG-R59 to R65): the languages there are, the two settings that say
+// which ones the organisation uses, and whether a part's translation still goes with its text. The rows are
+// `song_part_translations` (schema-songs.ts), written by mutators/translations.ts.
+import { z } from 'zod';
+import { FIELD_RULES } from './mutation.ts';
+import { utf8Encode } from './platform.ts';
+import { readStoredJson } from './stored-json.ts';
+
+/**
+ * The languages a song may be written in or translated to: the code (as a browser names it, without its region), and its
+ * name in Swedish, in English and in the language itself. More may be added; none is taken out, as its translations are
+ * kept, exported and imported by its code (SONG-R64). A longer list is a new LEGACY_FORMAT, so an older app says that a zip
+ * is too new for it, not that a translation in it does not read.
+ */
+export const LANGUAGES = [
+  { code: 'sq', sv: 'Albanska', en: 'Albanian', own: 'Shqip' },
+  { code: 'am', sv: 'Amhariska', en: 'Amharic', own: 'አማርኛ' },
+  { code: 'ar', sv: 'Arabiska', en: 'Arabic', own: 'العربية' },
+  { code: 'bs', sv: 'Bosniska', en: 'Bosnian', own: 'Bosanski' },
+  { code: 'my', sv: 'Burmesiska', en: 'Burmese', own: 'မြန်မာ' },
+  { code: 'da', sv: 'Danska', en: 'Danish', own: 'Dansk' },
+  { code: 'en', sv: 'Engelska', en: 'English', own: 'English' },
+  { code: 'et', sv: 'Estniska', en: 'Estonian', own: 'Eesti' },
+  { code: 'fil', sv: 'Filippinska', en: 'Filipino', own: 'Filipino' },
+  { code: 'fi', sv: 'Finska', en: 'Finnish', own: 'Suomi' },
+  { code: 'fr', sv: 'Franska', en: 'French', own: 'Français' },
+  { code: 'el', sv: 'Grekiska', en: 'Greek', own: 'Ελληνικά' },
+  { code: 'he', sv: 'Hebreiska', en: 'Hebrew', own: 'עברית' },
+  { code: 'hi', sv: 'Hindi', en: 'Hindi', own: 'हिन्दी' },
+  { code: 'id', sv: 'Indonesiska', en: 'Indonesian', own: 'Bahasa Indonesia' },
+  { code: 'is', sv: 'Isländska', en: 'Icelandic', own: 'Íslenska' },
+  { code: 'it', sv: 'Italienska', en: 'Italian', own: 'Italiano' },
+  { code: 'ja', sv: 'Japanska', en: 'Japanese', own: '日本語' },
+  { code: 'zh', sv: 'Kinesiska', en: 'Chinese', own: '中文' },
+  { code: 'rw', sv: 'Kinyarwanda', en: 'Kinyarwanda', own: 'Ikinyarwanda' },
+  { code: 'ko', sv: 'Koreanska', en: 'Korean', own: '한국어' },
+  { code: 'hr', sv: 'Kroatiska', en: 'Croatian', own: 'Hrvatski' },
+  { code: 'ku', sv: 'Kurdiska (kurmanji)', en: 'Kurdish (Kurmanji)', own: 'Kurdî (Kurmancî)' },
+  { code: 'ckb', sv: 'Kurdiska (sorani)', en: 'Kurdish (Sorani)', own: 'کوردیی ناوەندی' },
+  { code: 'lv', sv: 'Lettiska', en: 'Latvian', own: 'Latviešu' },
+  { code: 'lt', sv: 'Litauiska', en: 'Lithuanian', own: 'Lietuvių' },
+  { code: 'nl', sv: 'Nederländska', en: 'Dutch', own: 'Nederlands' },
+  { code: 'nb', sv: 'Norska', en: 'Norwegian', own: 'Norsk' },
+  { code: 'om', sv: 'Oromo', en: 'Oromo', own: 'Afaan Oromoo' },
+  { code: 'fa', sv: 'Persiska', en: 'Persian', own: 'فارسی' },
+  { code: 'pl', sv: 'Polska', en: 'Polish', own: 'Polski' },
+  { code: 'pt', sv: 'Portugisiska', en: 'Portuguese', own: 'Português' },
+  { code: 'ro', sv: 'Rumänska', en: 'Romanian', own: 'Română' },
+  { code: 'ru', sv: 'Ryska', en: 'Russian', own: 'Русский' },
+  { code: 'sr', sv: 'Serbiska', en: 'Serbian', own: 'Српски' },
+  { code: 'so', sv: 'Somaliska', en: 'Somali', own: 'Soomaali' },
+  { code: 'es', sv: 'Spanska', en: 'Spanish', own: 'Español' },
+  { code: 'sv', sv: 'Svenska', en: 'Swedish', own: 'Svenska' },
+  { code: 'sw', sv: 'Swahili', en: 'Swahili', own: 'Kiswahili' },
+  { code: 'ta', sv: 'Tamil', en: 'Tamil', own: 'தமிழ்' },
+  { code: 'th', sv: 'Thailändska', en: 'Thai', own: 'ไทย' },
+  { code: 'ti', sv: 'Tigrinska', en: 'Tigrinya', own: 'ትግርኛ' },
+  { code: 'cs', sv: 'Tjeckiska', en: 'Czech', own: 'Čeština' },
+  { code: 'tr', sv: 'Turkiska', en: 'Turkish', own: 'Türkçe' },
+  { code: 'de', sv: 'Tyska', en: 'German', own: 'Deutsch' },
+  { code: 'uk', sv: 'Ukrainska', en: 'Ukrainian', own: 'Українська' },
+  { code: 'hu', sv: 'Ungerska', en: 'Hungarian', own: 'Magyar' },
+  { code: 'ur', sv: 'Urdu', en: 'Urdu', own: 'اردو' },
+  { code: 'vi', sv: 'Vietnamesiska', en: 'Vietnamese', own: 'Tiếng Việt' },
+] as const;
+
+export const languageSchema = z.enum(LANGUAGES.map((l) => l.code));
+
+/** The organisation setting that names the language its songs are written in; without it they are in Swedish. */
+export const SONG_LANGUAGE_SETTING = 'songLanguage';
+
+/** The organisation setting that lists the languages it translates to: their codes as JSON, in the order they were added. */
+export const TRANSLATION_LANGUAGES_SETTING = 'translationLanguages';
+
+/** At most this many languages to translate to. */
+export const TRANSLATION_LANGUAGES_MAX = 10;
+
+/** The codes a stored `translationLanguages` lists; none for no row or one that does not read. */
+export function translationLanguages(value: string | null | undefined): string[] {
+  const codes = z.array(z.unknown()).safeParse(readStoredJson(value ?? ''));
+  return codes.success ? [...new Set(codes.data.flatMap((c) => languageSchema.safeParse(c).data ?? []))] : [];
+}
+
+/** Whether `value` is a `translationLanguages` as its mutators write it: known codes, each once, not too many. */
+export function isTranslationLanguages(value: string): boolean {
+  const codes = translationLanguages(value);
+  return codes.length <= TRANSLATION_LANGUAGES_MAX && JSON.stringify(codes) === value;
+}
+
+/** A translation's id: one a part and language. */
+export const translationId = (partId: string, lang: string) => `${partId}:${lang}`;
+
+/** What a translation holds, wherever it comes from: a language there is, a text that is not blank, and its original. */
+export const translationSchema = z.object({
+  lang: languageSchema,
+  content: z
+    .string()
+    .max(FIELD_RULES.partContent.max)
+    .refine((s) => s.trim() !== ''),
+  sourceText: z.string().max(FIELD_RULES.partContent.max),
+});
+
+/** A song's translation as its versions hold it, its original written out. */
+export interface TranslationRow {
+  partId: string;
+  lang: string;
+  content: string;
+  sourceText: string;
+}
+
+/**
+ * The most a song's translations may take, originals included, as UTF-8 of the JSON a version keeps them in (SONG-R66). A
+ * version is one value, and a Durable Object and an import take 2 MB: this leaves the other half to the song itself,
+ * whose 50 parts of 5 000 characters and 10 arrangements take at most that.
+ */
+export const TRANSLATIONS_MAX_BYTES = 1_000_000;
+
+/** Whether a song's translations keep to TRANSLATIONS_MAX_BYTES. */
+export const translationsFit = (rows: readonly TranslationRow[]) => utf8Encode(JSON.stringify(rows)).length <= TRANSLATIONS_MAX_BYTES;
+
+/** A text's lines as `translationState` compares them: without white space at their ends, and without the blank ones. */
+const linesOf = (text: string) =>
+  text
+    .split(/\r\n|\r|\n/)
+    .map((l) => l.trimEnd())
+    .filter((l) => l !== '')
+    .join('\n');
+
+/**
+ * Whether a part whose text is `original` has a translation that goes with it (SONG-R62): `missing` without one,
+ * `review` where the part's text is another than the one it was made from, else `ready`. Worked out each time and kept
+ * nowhere, so a change of the original that is undone makes the translation ready again.
+ */
+export function translationState(original: string, translation: { sourceText: string } | undefined): 'missing' | 'review' | 'ready' {
+  if (!translation) return 'missing';
+  return linesOf(translation.sourceText) === linesOf(original) ? 'ready' : 'review';
+}

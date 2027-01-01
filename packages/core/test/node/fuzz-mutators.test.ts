@@ -25,7 +25,7 @@ const odd = fc.oneof(fc.constantFrom(...IDS), fc.string({ maxLength: 8 }), fc.co
  * runs of any mutator with any id, nor with areas until the seed had a song in the trash).
  */
 const AREAS: { mutators: RegExp; ids: string[] }[] = [
-  { mutators: /Song|Arrangement|Label|Ccli/, ids: ['S', 'SP', 'A', 'ST', 'X'] },
+  { mutators: /Song|Arrangement|Label|Ccli|Translation/, ids: ['S', 'SP', 'A', 'ST', 'X'] },
   { mutators: /Presentation|Item|Template|Slide|Overlay|Header/, ids: ['P', 'I', 'T', 'CS', 'O', 'PT', 'S', 'X'] },
   { mutators: /Event|Room|Calendar|Rental/, ids: ['E', 'F', 'R', 'C', 'ET', 'P', 'T', 'X'] },
   { mutators: /./, ids: IDS },
@@ -68,6 +68,7 @@ async function church(role: Role) {
   for (const [name, a] of [
     ['createSong', { id: 'S', name: 'Psalm' }],
     ['addSongPart', { id: 'SP', songId: 'S', labelText: 'Vers', content: 'Härlig är jorden' }],
+    ['setPartTranslation', { partId: 'SP', lang: 'uk', content: 'Переклад', sourceText: 'Härlig är jorden' }],
     ['createArrangement', { id: 'A', songId: 'S', partIds: ['SP'] }],
     ['createPresentation', { id: 'P', name: 'Söndag' }],
     ['addSongToPresentation', { itemId: 'I', presentationId: 'P', songId: 'S' }],
@@ -80,6 +81,7 @@ async function church(role: Role) {
     ['createOverlay', { id: 'O', title: 'Namnskylt', at }],
     ['createSong', { id: 'ST', name: 'Gammal' }],
     ['addSongPart', { id: 'STP', songId: 'ST', labelText: null, content: 'Borttagen' }],
+    ['setPartTranslation', { partId: 'STP', lang: 'uk', content: 'Переклад', sourceText: 'Borttagen' }],
     ['trashSong', { id: 'ST', at }],
     ['createPresentation', { id: 'PT', name: 'Förra året' }],
     ['addSongToPresentation', { itemId: 'IT', presentationId: 'PT', songId: 'S' }],

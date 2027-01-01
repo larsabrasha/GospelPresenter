@@ -4,6 +4,7 @@ import { CUSTOM_LIMITS } from './custom-slides.ts';
 import { CCLI_COLLECTION_SETTING, DEFAULT_THEME_SETTING, GUEST_CONTROL_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from './mutation.ts';
 import { isBuiltInTheme } from './themes.ts';
 import { isTimeZone, TIME_ZONE_SETTING } from './time-zone.ts';
+import { isTranslationLanguages, languageSchema, SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING } from './translations.ts';
 
 // The zip one organisation is exported as: from the current app (1.x, docs/import-from-1x.md), whose export maps the
 // old rows to the new tables, and from 2.0 itself (Inställningar → Organisationen → Exportera), whose rows are its own.
@@ -17,10 +18,11 @@ import { isTimeZone, TIME_ZONE_SETTING } from './time-zone.ts';
  * deck is a slideshow (`custom_slides`) of PDF pages, which its item names as one. 5: a page's pictures are its own
  * blobs, not pictures of Bilder by id. 6: an item has a comment (`note`, spec 03 2f). 7: a picture may be edited, its
  * original kept (MEDIA-R19). 8: 2.0's own export, with videos, own themes and song materials (2026-11-08). 9: a song may be a
- * draft (`draft`, 2026-11-25). 10: the planning too, every synced table (Lars, 2026-12-20: the backups lacked it). An
- * import reads the older ones too (the core's upgrade).
+ * draft (`draft`, 2026-11-25). 10: the planning too, every synced table (Lars, 2026-12-20: the backups lacked it). 12:
+ * the songs' translations (2026-12-31); 11 is left out, as a branch not merged yet has it for something else. An import
+ * reads the older ones too (the core's upgrade).
  */
-export const LEGACY_FORMAT = 10;
+export const LEGACY_FORMAT = 12;
 
 /** The zip's entries: the manifest, the users, one file of rows per table, the Bible texts and the blobs. */
 export const LEGACY_ENTRIES = {
@@ -44,6 +46,7 @@ export const LEGACY_TABLES = [
   'displays',
   'songs',
   'song_parts',
+  'song_part_translations',
   'song_arrangements',
   'song_versions',
   'song_materials',
@@ -77,6 +80,9 @@ export const TABLES_SINCE_10 = [
   'subscribed_events',
 ] as const satisfies readonly LegacyTable[];
 
+/** The table only format 12 has, the songs' translations: a zip of an older one holds none. */
+export const TABLES_SINCE_12 = ['song_part_translations'] as const satisfies readonly LegacyTable[];
+
 /** At most this many rows of one table: far above a church's, so a damaged file is refused rather than read. */
 const MAX_ROWS = 200_000;
 
@@ -89,7 +95,7 @@ export type LegacyRow = z.infer<typeof rowSchema>;
 
 /**
  * The settings an import takes, each value checked as its own change checks it (mutators/org-settings.ts, ccli.ts,
- * themes.ts); Uthyrning, a Superadmin's switch, and any other are left out. `ownTheme`: a theme of the organisation's
+ * themes.ts, translations.ts); Uthyrning, a Superadmin's switch, and any other are left out. `ownTheme`: a theme of the organisation's
  * own, there or in the zip.
  */
 const SETTINGS: Record<string, (value: string, ownTheme: (id: string) => boolean) => boolean> = {
@@ -98,6 +104,8 @@ const SETTINGS: Record<string, (value: string, ownTheme: (id: string) => boolean
   [REMOTE_CONTROL_SETTING]: (v) => remoteControlPolicy(v) === v,
   [GUEST_CONTROL_SETTING]: (v) => v === 'on' || v === 'off',
   [TIME_ZONE_SETTING]: (v) => isTimeZone(v),
+  [SONG_LANGUAGE_SETTING]: (v) => languageSchema.safeParse(v).success,
+  [TRANSLATION_LANGUAGES_SETTING]: isTranslationLanguages,
 };
 
 /** Whether an import writes `row` of `org_settings` (SETTINGS). */
@@ -135,7 +143,7 @@ export const legacyUsersSchema = z.array(legacyUserSchema).max(1000);
  * The formats an import reads: this one, 4 (pictures of Bilder by id on a page), 3 (decks of their own), 2 (decks on
  * their items), 1 (overlays of a text and a picture too).
  */
-export const LEGACY_FORMATS_READ: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, LEGACY_FORMAT];
+export const LEGACY_FORMATS_READ: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, LEGACY_FORMAT];
 
 /** What the server answers when it refuses an import, with a `detail` naming the row. */
 export type LegacyImportRefusal = 'invalid-rows' | 'missing-media' | 'missing-bible' | 'write-failed';
