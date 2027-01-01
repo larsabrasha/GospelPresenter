@@ -12,7 +12,16 @@ type StatusText = SyncStatus['texts'][number];
 /** The core's word on the sync as `s` has it, `waitedLong` once `waiting` has held for the grace. */
 function syncStatus(s: DbStatus | null, waitedLong: boolean): SyncStatus {
   const stopped = s?.updateRequired ? 'update-required' : (s?.authError ?? null);
-  return coreSyncStatus({ pending: s?.pending ?? 0, stopped, connected: s?.connected ?? true, unreachable: s?.unreachable ?? false, busy: s?.syncing ?? false, waitedLong });
+  return coreSyncStatus({
+    pending: s?.pending ?? 0,
+    stopped,
+    connected: s?.connected ?? true,
+    unreachable: s?.unreachable ?? false,
+    busy: s?.syncing ?? false,
+    fault: s?.fault ?? null,
+    failing: s?.failing ?? false,
+    waitedLong,
+  });
 }
 
 /** The words of a text of the core's, each key written out. */
@@ -24,6 +33,12 @@ function word(text: StatusText): string {
       return t('status.syncing');
     case 'offline':
       return fun(t('status.offline'), t('fun.offline'));
+    case 'failing':
+      return t('status.failing');
+    case 'keptOne':
+      return t('status.keptOne');
+    case 'kept':
+      return t('status.kept', { n: text.n });
     case 'error':
       return t('status.error');
     case 'authNeeded':
@@ -41,12 +56,16 @@ function word(text: StatusText): string {
  * connected yet, and is not offline for that (Lars, 2026-11-05), nor is one slow to connect: Offline only once a try to
  * connect has failed (`unreachable`; Lars, 2026-11-25). Signed out, the yellow line under the bar says so
  * with its button (Shell.tsx), and the bar and the columns' foot only count the changes that wait (Lars, 2026-11-07:
- * it was said three times at once).
+ * it was said three times at once). `short` is for the bar, which has no room for a server that fails and the changes
+ * kept here; `quiet` is no connection or a failing server with nothing waiting, which the bar alone says.
  */
-export function syncState(s: DbStatus, waitedLong: boolean): { problem: boolean; text: string } {
-  const status = syncStatus(s, waitedLong);
+export function syncState(s: DbStatus, waitedLong: boolean): { problem: boolean; text: string; short: string; quiet: boolean } {
+  const { problem, texts } = syncStatus(s, waitedLong);
   // What is wrong, then the changes that wait for it to be put right.
-  return { problem: status.problem, text: status.texts.map(word).join(' · ') };
+  const words = texts.map(word);
+  const text = words.join(' · ');
+  const first = texts[0]?.code;
+  return { problem, text, short: first === 'failing' ? words[0]! : text, quiet: texts.length === 1 && (first === 'offline' || first === 'failing') };
 }
 
 /** Whether the grace applies to `s` (`useWaitedLong`). */
