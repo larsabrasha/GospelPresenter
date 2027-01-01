@@ -191,8 +191,9 @@ Song history (spec 02 `/admin/songs/{id}/history`, SONG-R20–R24, D9; built 202
 - **30 minutes for everyone, for translations** (issue 68, 2026-12-31): a change of one translation, or its confirmation,
   keeps no version when anyone made the newest under 30 minutes ago. Several people translate a song at once, each to
   a language of their own, and a version at each turn between them would push the older history out within minutes. So
-  what one person writes over another's translation within the half hour is in no version; pasting a whole text in
-  always keeps one first, and every other change of the song keeps to the rule above.
+  a translation that someone saw and wrote over within the half hour is in no version. One they never saw (written at the
+  same time, or offline) is (SONG-R67), as is one before a whole text is pasted in or its part is removed; every other
+  change of the song keeps to the rule above.
 - **At most 1 MB of translations a song** (issue 68, SONG-R66), which is no limit anyone should meet: 12 parts in 10
   languages take about 0.1 MB. It is there so that a version, one value in the database, always has room.
 - **No version of a song without parts** (a new song being written), and **none that equals the newest**.

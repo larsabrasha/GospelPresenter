@@ -542,8 +542,9 @@ export async function typePastLimit(field: Locator, text: string) {
 /**
  * Runs axe on the page as it stands, light and dark, at a computer's width and a phone's (390 px), then puts the size
  * and the theme back. Serious and critical findings fail unless axe-known.ts has them; the rest are annotations.
+ * `within` looks at that part of the page only, where what is around it is checked as a page of its own.
  */
-export async function checkAccessibility(page: Page, name: string) {
+export async function checkAccessibility(page: Page, name: string, within = 'html') {
   const size = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
   const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
   const runs: AxeRun[] = [];
@@ -552,7 +553,7 @@ export async function checkAccessibility(page: Page, name: string) {
     for (const theme of ['light', 'dark'] as const) {
       await themeAndSettle(page, theme === 'dark');
       // Legacy mode: the other opens a blank page beside this one, which Electron's context cannot.
-      runs.push({ name: `${theme} ${width}px`, results: await new AxeBuilder({ page }).setLegacyMode().analyze() });
+      runs.push({ name: `${theme} ${width}px`, results: await new AxeBuilder({ page }).include(within).setLegacyMode().analyze() });
     }
   }
   await page.setViewportSize(size);

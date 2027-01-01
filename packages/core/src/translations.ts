@@ -1,4 +1,4 @@
-// The songs' translations (spec 02 "Translation", SONG-R59 to R65): the languages there are, the two settings that say
+// The songs' translations (spec 02 "Translation", SONG-R59 to R70): the languages there are, the two settings that say
 // which ones the organisation uses, and whether a part's translation still goes with its text. The rows are
 // `song_part_translations` (schema-songs.ts), written by mutators/translations.ts.
 import { z } from 'zod';
@@ -131,8 +131,7 @@ const linesOf = (text: string) =>
   text
     .split(/\r\n|\r|\n/)
     .map((l) => l.trimEnd())
-    .filter((l) => l !== '')
-    .join('\n');
+    .filter((l) => l !== '');
 
 /**
  * Whether a part whose text is `original` has a translation that goes with it (SONG-R62): `missing` without one,
@@ -141,5 +140,47 @@ const linesOf = (text: string) =>
  */
 export function translationState(original: string, translation: { sourceText: string } | undefined): 'missing' | 'review' | 'ready' {
   if (!translation) return 'missing';
-  return linesOf(translation.sourceText) === linesOf(original) ? 'ready' : 'review';
+  return linesOf(translation.sourceText).join('\n') === linesOf(original).join('\n') ? 'ready' : 'review';
+}
+
+/** The lines of the text a translation was made from that `original` no longer has: "Förut stod det". None where lines were only added or moved. */
+export function linesGone(sourceText: string, original: string): string[] {
+  const now = new Set(linesOf(original));
+  return linesOf(sourceText).filter((l) => !now.has(l));
+}
+
+/** How far a song is translated to a language: how many of its parts with text have a translation, and whether one is to be looked over. */
+export interface TranslationProgress {
+  state: 'review' | 'none' | 'some' | 'ready';
+  done: number;
+  of: number;
+}
+
+/** A song's `TranslationProgress` in `lang`; a part without text has nothing to translate and is not counted (SONG-R69). */
+export function translationProgress(parts: readonly { id: string; content: string }[], translations: readonly TranslationRow[], lang: string): TranslationProgress {
+  const own = new Map(translations.filter((t) => t.lang === lang).map((t) => [t.partId, t]));
+  const states = parts.filter((p) => p.content.trim() !== '').map((p) => translationState(p.content, own.get(p.id)));
+  const done = states.filter((s) => s !== 'missing').length;
+  const state = states.includes('review') ? 'review' : done === 0 ? 'none' : done < states.length ? 'some' : 'ready';
+  return { state, done, of: states.length };
+}
+
+/** A whole song's text pasted in, divided into its parts' at the blank lines (SONG-R70): each without blank lines around it. */
+export function pastedParagraphs(text: string): string[] {
+  const paragraphs: string[][] = [[]];
+  for (const line of text.split(/\r\n|\r|\n/)) {
+    if (line.trim() !== '') paragraphs.at(-1)!.push(line.trimEnd());
+    else if (paragraphs.at(-1)!.length) paragraphs.push([]);
+  }
+  return paragraphs.filter((p) => p.length).map((p) => p.join('\n'));
+}
+
+/**
+ * A text pasted in as the changes to make, `paste` and then `each` (SONG-R67, R70). `paste` writes every part there is, one
+ * version kept first, and leaves out a part someone has removed by the time it runs on the server. `each` is every
+ * part's text on its own, in place of itself: it changes nothing where `paste` wrote it, and is refused for a part that
+ * is gone, so the writer hears of it while the rest is saved.
+ */
+export function pasteChanges(songId: string, lang: string, parts: { partId: string; content: string; sourceText: string }[]) {
+  return { paste: { songId, lang, parts }, each: parts.map((p) => ({ ...p, lang, replaces: p.content })) };
 }

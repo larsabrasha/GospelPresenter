@@ -92,7 +92,8 @@ export type DbMessage =
   /** A fault of background work that was not the network (offline.ts), for the page to report. */
   | { type: 'error'; message: string }
   | { type: 'reply'; id: number; ok: true; value: unknown }
-  | { type: 'reply'; id: number; ok: false; error: string }
+  /** `code`: why the core refused it, when it did (MutationError). */
+  | { type: 'reply'; id: number; ok: false; error: string; code?: string }
   /** The database changed; `tables` are those it wrote, or every one when not given. */
   | { type: 'changed'; tables?: string[] }
   | { type: 'status'; status: DbStatus };

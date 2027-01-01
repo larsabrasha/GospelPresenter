@@ -1,4 +1,4 @@
-import type { MutatorArgs, MutatorName, Picture } from '@gp/core';
+import { MutationError, type MutatorArgs, type MutatorName, type Picture } from '@gp/core';
 import type { StorageReport } from '@gp/sync/client';
 import type { AudioImport, VideoImport, BibleImportResult, DbCall, DbMessage, DbStatus, ImageEditImport, ImageImport, Session, SlidesImport, SongFileImport } from './protocol.ts';
 import type { MediaBytes, ReadDb } from './share.ts';
@@ -33,7 +33,7 @@ export class Db implements ReadDb {
         const w = this.waiting.get(m.id);
         this.waiting.delete(m.id);
         if (m.ok) w?.resolve(m.value);
-        else w?.reject(new Error(m.error));
+        else w?.reject(m.code ? new MutationError(m.code, m.error) : new Error(m.error));
       }
     });
     // A worker that fails to load or throws outside a call answers nothing: every call waiting on it fails with

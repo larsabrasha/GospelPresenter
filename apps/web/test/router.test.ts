@@ -17,6 +17,7 @@ describe('routes', () => {
       { page: 'songArrangements', id: 'S1' },
       { page: 'songArrangement', id: 'S1', arrangementId: 'A 1/2' },
       { page: 'songMaterials', id: 'S1' },
+      { page: 'songTranslation', id: 'S 1/2', lang: 'uk' },
       { page: 'presentations' },
       { page: 'event', id: 'E 1/2' },
       { page: 'eventHistory', id: 'E 1/2' },
