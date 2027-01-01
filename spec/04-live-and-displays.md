@@ -818,11 +818,12 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   second tab drives the same picture. So the line also stays away when another computer shows the same presentation on
   an output of its own, which is accepted: the server does not tell the two apart.
 - **LIVE-R77** On a phone the button under Släck (beside it lying down), as wide as Släck, says where the picture goes
-  and opens Visning, with the outputs and the overlays (issue 115, 2026-12-31). "Välj utgång" while none is on, in the
-  orange of LIVE-R74's line and as late as it; the output's name; or "2 utgångar". Its icon, a screen with an arrow up
+  and opens Visning, with the outputs and the overlays (issue 115, 2026-12-31). It is flat and grey, Släck alone
+  lifted (Lars, 2027-01-01). "Välj utgång" while none is on, its icon in the
+  orange of LIVE-R74's line and as late as it (the words, where the smallest phone lying down has no room for the icon); the output's name; or "2 utgångar". Its icon, a screen with an arrow up
   in it, is green only while one shows the picture. Följ med alone is said by its name too, with a QR code for an
-  icon, as it is no screen in the room. A chosen screen that is offline is not one that shows: alone it stands in
-  orange with "Offline" under its name, and beside others that show, "1 offline" stands under them. An output window
+  icon, as it is no screen in the room. A chosen screen that is offline is not one that shows: alone its icon is
+  orange, with "Offline" in orange under its name, and beside others that show, "1 offline" stands under them. An output window
   still open after a reload is "Annan skärm". While only another window shows the presentation, this one does not know
   where, and the button says "Utgångar", in grey. Black (Släck) changes nothing on it. A name too long is cut short
   with …, whole for a screen reader. A sky dot says that an overlay is shown. Nothing moves as it changes. A
@@ -1099,7 +1100,7 @@ P's event in that room at 11:00 to 12:00 today.
   twice its size, all of it is reached by scrolling down only, the foot has not moved, and the next verse starts at its top at
   the same size; When the page is opened again on the device, Then the size is still double.
 - **LIVE-A75** Given P live from a phone and no output on for 1.5 s, When I look under Släck, Then the button there says "Välj
-  utgång" in orange; When I switch Stora salen on in it, Then it says "Stora salen" with a green icon; When Stora salen
+  utgång" with an orange icon; When I switch Stora salen on in it, Then it says "Stora salen" with a green icon; When Stora salen
   loses contact and is still chosen, Then it says "Stora salen" and "Offline" in orange, with nothing green.
 - **LIVE-A76** Given Chrome on a computer with a projector, never asked about screens, When P is live, Then Annan skärm has
   "Välj skärm" and no switch; When I press it and allow it, Then the projector has a row by its name, with a switch.

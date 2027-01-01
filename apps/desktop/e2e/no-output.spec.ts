@@ -1,7 +1,7 @@
 // "Ingen utgång är på" under the live picture (issue 74, LIVE-R74): said in the window that presents while the picture
 // shows nowhere, and never for a moment as a presentation starts or ends or the output is another. On a phone the button
 // under Släck says it, and by name what the picture shows on (issue 115, LIVE-R77); and the row Annan skärm (LIVE-R78).
-import { chromium, devices, expect, test, type Browser, type Page } from '@playwright/test';
+import { chromium, devices, expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { addScreen, addSongs, allowRemote, createOverlay, createPresentation, createSong, endPresentation, fromInfo, openAdmin, openPresentations, pair, setUpHost, startRow } from './flows.ts';
 
@@ -156,7 +156,7 @@ test('a chosen screen without contact has its own Offline, and not the line too,
   await expect(visningIcon(page)).not.toHaveClass(/text-green-500/);
 });
 
-test('on a phone the button under Släck asks for an output in orange, as wide as Släck, and nothing moves as it does', async () => {
+test('on a phone the button under Släck asks for an output, its icon in orange, as wide as Släck, and nothing moves as it does', async () => {
   const { page } = await prepared();
   await page.setViewportSize({ width: 320, height: 568 });
   await start(page);
@@ -164,10 +164,11 @@ test('on a phone the button under Släck asks for an output in orange, as wide a
   const item = page.getByTestId('live-order').getByRole('button', { name: 'Sång A', exact: true });
   await item.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
   const words = visning(page).getByText('Välj utgång');
-  await expect(words).not.toHaveClass(/text-orange/);
+  await expect(words).toBeVisible();
+  await expect(visningIcon(page)).not.toHaveClass(/text-orange/);
   const before = [await item.boundingBox(), await visning(page).boundingBox()];
 
-  await expect(words).toHaveClass(/text-orange/);
+  await expect(visningIcon(page)).toHaveClass(/text-orange/);
 
   expect([await item.boundingBox(), await visning(page).boundingBox()]).toEqual(before);
   // Said by the button, so the line is a screen reader's alone.
@@ -178,6 +179,9 @@ test('on a phone the button under Släck asks for an output in orange, as wide a
     expect(outputs.width).toBeCloseTo(slack.width, 0);
     expect(outputs.height).toBeGreaterThanOrEqual(44);
     await expect(visning(page)).toBeInViewport({ ratio: 1 });
+    // On the smallest phone lying down there is no icon, so the words are in the orange there, and only there.
+    const colour = (l: Locator) => l.evaluate((e) => getComputedStyle(e).color);
+    expect((await colour(words)) !== (await colour(clear)), `${size.width} × ${size.height}`).toBe(!(await visningIcon(page).isVisible()));
   }
 });
 
