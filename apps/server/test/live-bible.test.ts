@@ -223,7 +223,7 @@ describe('the Bibles and languages a slide’s verses come in', () => {
     const long = (books: BibleBookText[]) => books.map((b) => ({ ...b, verses: b.verses.map(([c, v, short]): [number, number, string] => [c, v, Array.from({ length: 26 }, () => short).join(' ')]) }));
     const t = setup();
     for (const [id, lang, books] of [['svl', 'sv', psalms('sv', { headings: true })], ['enl', 'en', psalms('en')], ['del', 'de', psalms('de', { headings: true })]] as const) t.bible(id, lang, long(books));
-    const runs = long(psalms('sv', { headings: true }))[0]!.verses.filter(([c, v]) => c === 51 && (v === 3 || v === 4)).map(([, n, t]) => ({ n, t }));
+    const runs = long(psalms('sv', { headings: true }))[0]!.verses.filter(([c, v]) => c === 51 && (v === 3 || v === 4)).map(([, n, words]) => ({ n, t: words }));
     t.sql(`UPDATE presentation_items SET source_id = 'bible:svl', content = '${JSON.stringify({ translation: 'SVL', slides: [runs] })}';
       UPDATE org_settings SET value = '["en","de"]' WHERE id = 'translationLanguages';
       UPDATE org_settings SET value = '{"en":"bible:enl","de":"bible:del"}' WHERE id = 'watchBibles'`);
