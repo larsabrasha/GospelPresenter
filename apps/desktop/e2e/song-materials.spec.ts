@@ -88,10 +88,10 @@ test('another computer fetches a song\'s PDF when it is opened, and not before',
   await host.page.getByTestId('song-file').setInputFiles({ name: 'Gitarr.pdf', mimeType: 'application/pdf', buffer: onePagePdf() });
   await expect(host.page.getByRole('list', { name: 'Noter och länkar' }).getByRole('button', { name: /^Gitarr/ })).toBeVisible();
   second = await launch({ server: host.base });
-  await pair(host.page, second.page, 'Andra datorn', 'Bo');
   // Every media request of the second computer, its database worker's too.
   const fetched: string[] = [];
   second.page.context().on('request', (r) => void (r.url().includes('/api/media/') && fetched.push(r.url())));
+  await pair(host.page, second.page, 'Andra datorn', 'Bo');
   await expect(second.page.getByTestId('status')).toHaveText(/^Synkad$/, { timeout: 5_000 });
   await openAdmin(second.page, 'Sånger');
   await second.page.getByRole('link', { name: 'Sång A' }).click();
