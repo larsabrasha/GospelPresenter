@@ -79,6 +79,9 @@ calendar from an address (a file works), the add dialog's Video tab, and in a pr
 fjärrstyrning and Anslut tillfällig utgång. A PowerPoint deck is refused as the cloud refuses one. The profile menu has
 no Rapportera fel or Logga ut. The output window works: it is the same browser (LiveChannel).
 
+The songs' languages (issue 68) are chosen and the songs translated in the demo as in the app, as both are in the
+database; it starts with none. Följ med, where a visitor reads them, is an output of the server's and not in the demo.
+
 A band above every page and dialog (`demo/DemoBand.tsx`) says it is a demo and that everything stays in this browser,
 short enough for one line on most screens; what needs an account says so where it is. Börja om asks first, then
 starts a new generation; the next start deletes the old files from OPFS. Till webbplatsen opens gospelpresenter.com
@@ -99,7 +102,7 @@ to it (Prova demo).
 
 `apps/desktop/e2e/demo.spec.ts` builds the demo and serves it as Cloudflare does, from a plain file server: the band
 and today's service with no request off the site, a song live in an output window, the Bibles fetched on first use
-(Svenska 1917 first, with its line), the corpus's words and marks as running text, each server page's line, the info
+(Svenska 1917 first, with its line), the corpus's words and marks as running text, a language to translate the songs to, each server page's line, the info
 sheet's two, Börja om, a database in memory, and a sign-in's address. Its build is the real one but for the Bibles'
 sources, which `e2e/demo-sources.ts` makes up in the real ones' formats, in a directory of the test's own
 (`GP_DEMO_DIR`), where the build also puts the demo: nothing is fetched, as Språkbanken's server refuses connections

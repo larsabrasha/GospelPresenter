@@ -31,19 +31,35 @@ async function requireRoom(tx: Tx, songId: string) {
   if (!translationsFit(await songTranslations(tx, songId))) throw new MutationError('limit', 'the song has as much translated text as it may');
 }
 
+/** Refuses a text for a part that is gone, which would otherwise be lost without a word; with no text there is nothing to lose. */
+function goneUnless(blank: boolean) {
+  if (!blank) throw new MutationError('not-found', 'the part is gone');
+}
+
+/** Whether there is a translation `rowId` with a text that is none of `known`. */
+async function isAnother(tx: Tx, rowId: string, known: string[]) {
+  const [here] = await tx.select({ content: songPartTranslations.content }).from(songPartTranslations).where(eq(songPartTranslations.id, rowId));
+  return !!here && !known.includes(here.content);
+}
+
 const partOf = async (tx: Tx, partId: string) => (await tx.select({ songId: songParts.songId, content: songParts.content }).from(songParts).where(eq(songParts.id, partId)))[0];
 
-export const setPartTranslationArgs = z.object({ partId: id, lang: languageSchema, content: text, sourceText: text });
+export const setPartTranslationArgs = z.object({ partId: id, lang: languageSchema, content: text, sourceText: text, replaces: text.optional() });
 /**
  * The text of a part in `lang`, as it is typed: one there already keeps the original it was made from, so a change of it
  * confirms nothing. Where the writer saw another text than the part has here, it is of that one: a translation written
  * offline takes no other's original.
+ *
+ * `replaces` is the translation the writer had before them as they began, blank for none (SONG-R67). Where the one here is
+ * another, someone wrote at the same time and nobody chose to write over it: a version is then always kept first; and a
+ * text for a part that is gone is refused, so its writer is told. Without `replaces` neither is known, and neither done.
  */
 export async function setPartTranslation(tx: Tx, a: z.output<typeof setPartTranslationArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageSongs');
   const p = await partOf(tx, a.partId);
-  if (!p) return; // the part is gone: nothing to translate
-  await keepSongVersion(tx, p.songId, ctx, { anyones: true });
+  if (!p) return a.replaces === undefined ? undefined : goneUnless(a.content.trim() === '');
+  const unseen = a.replaces !== undefined && (await isAnother(tx, translationId(a.partId, a.lang), [a.replaces, a.content]));
+  await keepSongVersion(tx, p.songId, ctx, unseen ? { always: true } : { anyones: true });
   await write(tx, p.songId, a, translationState(p.content, a) === 'review');
   if (a.content.trim() !== '') await requireRoom(tx, p.songId);
 }
@@ -72,13 +88,14 @@ export const pasteTranslationArgs = z.object({
 });
 /**
  * A whole song's text in `lang`, pasted in: each part named takes its text in place of what it had, and the rest are left
- * as they are. The song as it was is always kept first, so "Ersätt texten" loses nothing (SONG-R63).
+ * as they are. The song as it was is always kept first, so "Ersätt texten" loses nothing (SONG-R63). Refused when none of
+ * the parts is there any more, as the whole text would be lost without a word.
  */
 export async function pasteTranslation(tx: Tx, a: z.output<typeof pasteTranslationArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageSongs');
   const own = new Set((await tx.select({ id: songParts.id }).from(songParts).where(eq(songParts.songId, a.songId))).map((p) => p.id));
   const parts = a.parts.filter((p) => own.has(p.partId));
-  if (!parts.length) return;
+  if (!parts.length) return goneUnless(a.parts.every((p) => p.content.trim() === ''));
   await keepSongVersion(tx, a.songId, ctx, { always: true });
   for (const p of parts) await write(tx, a.songId, { ...p, lang: a.lang }, true);
   if (parts.some((p) => p.content.trim() !== '')) await requireRoom(tx, a.songId);

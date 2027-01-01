@@ -182,6 +182,22 @@ test('the demo’s Svenska 1917 shows the corpus’s words and marks as running 
   await expect(dialog).toContainText('Är nästa vers också påhittad? Ja, det är den.');
 });
 
+test('a language to translate the songs to is chosen in the demo, and is then on a song’s page', async () => {
+  // Arrange
+  const { page } = await visitor();
+  await openDemo(page, '/admin/settings');
+
+  // Act
+  await page.getByRole('button', { name: 'Lägg till språk' }).click();
+  await page.getByRole('dialog', { name: 'Lägg till språk' }).getByRole('button', { name: 'Ukrainska' }).click();
+  await expect(page.getByTestId('translation-language')).toHaveText('UkrainskaУкраїнська');
+  await page.goto(`${base}/admin/songs`);
+  await page.getByRole('link', { name: 'Härlig är jorden' }).click();
+
+  // Assert
+  await expect(page.getByTestId('translation-row')).toHaveText(/Ukrainska.*Ingen/);
+});
+
 /** The demo's pages that need the server, and how many "not in the demo" lines each has. */
 const SERVER_PAGES: [string, number][] = [
   ['/account', 1],

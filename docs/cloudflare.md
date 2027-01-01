@@ -164,6 +164,22 @@ Past that, `-e MODE=ramp -e RAMP=10m`, one church more every 6 s:
 - Found in the script, not the app: one user's sessions in 20 churches are revoked past `activeSessionsPerUser`, so
   each church has its own users.
 
+**Songs in more languages (2027-01-01, `wrangler dev` only; issue 68).** One church with 200 phones and a slide about every 2 s,
+for 1 minute, each run twice (`-e WATCHERS=200 -e LANGUAGES=5 -e DURATION=1m -e SLIDE_EVERY=2000`), other test
+sessions beside it (load averages 2–12). Each slide carries a made-up Ukrainian verse of four lines in each language:
+
+| First run / second run | `main` before | Without languages | Five languages |
+|---|---|---|---|
+| Failed requests, closed sockets, refused mutations | 0 / 0 | 0 / 0 | 0 / 0 |
+| A slide to a phone, median | 7 / 14 ms | 7 / 24 ms | 9 / 25 ms |
+| A slide to a phone, slowest | 19 / 31 ms | 26 / 33 ms | 37 / 38 ms |
+| workerd's CPU over the minute | 2.6 / 2.8 s | 2.8 / 4.1 s | 2.3 / 4.4 s |
+| Received by all devices | 1.4 / 1.5 MB | 1.5 / 1.3 MB | 7.6 / 8.8 MB |
+
+The same code differs more between its two runs than five languages add, so the times say only that nothing got slow. The
+bytes are the real difference: about 1.2 kB more a slide and phone. All 200 phones were counted. Not tried: 500 phones,
+real phones on one Wi-Fi, Cloudflare itself.
+
 What a run on a trial account needs, Lars's to set up: an account (scripts/cf-trial/ as on 2026-10-28) whose Worker has
 `SPIKE_DEBUG=1` behind the trial's token gate (sunday.js then needs that token on its debug calls, not written yet); a
 paid Workers plan, or the free plan's 100,000 requests a day accepted as a limit of the run (20 churches for 3 minutes

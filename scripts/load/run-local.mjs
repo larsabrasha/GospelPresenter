@@ -104,6 +104,7 @@ const wsReceived = m.ws_msgs_received?.count ?? 0;
 const wsSent = m.ws_msgs_sent?.count ?? 0;
 const pull = m.gp_pull_ms ?? {};
 const push = m.gp_push_ms ?? {};
+const slide = m.gp_slide_ms ?? {};
 const ms = (x) => (x === undefined ? '-' : `${x.toFixed(1)} ms`);
 process.stdout.write(
   [
@@ -115,6 +116,8 @@ process.stdout.write(
     `first pull: med ${ms(m.gp_first_pull_ms?.med)}, max ${ms(m.gp_first_pull_ms?.max)}`,
     `pull: med ${ms(pull.med)}, p90 ${ms(pull['p(90)'])}, p99 ${ms(pull['p(99)'])}, max ${ms(pull.max)}`,
     `push: med ${ms(push.med)}, p90 ${ms(push['p(90)'])}, p99 ${ms(push['p(99)'])}, max ${ms(push.max)}`,
+    `a slide to a phone: med ${ms(slide.med)}, p90 ${ms(slide['p(90)'])}, p99 ${ms(slide['p(99)'])}, max ${ms(slide.max)}`,
+    `received by k6: ${((m.data_received?.count ?? 0) / 1e6).toFixed(1)} MB`,
     // A ramp's tenths: the churches running, then pull and push p99 and max, and what failed (sunday.js, `at`).
     ...Object.keys(m)
       .map((k) => /^gp_pull_ms\{at:(\d+)\}$/.exec(k)?.[1])

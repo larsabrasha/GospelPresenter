@@ -1,4 +1,4 @@
-import { DEFAULT_LABEL_COLOR, parseSongSnapshot, type Label, type Slide, type Song, type SongPart, type SongVersion } from '@gp/core';
+import { DEFAULT_LABEL_COLOR, parseSongSnapshot, translationId, type Label, type Slide, type Song, type SongPart, type SongVersion } from '@gp/core';
 import { locale, t } from '../i18n.ts';
 
 // What the history page shows of a version (SongHistory.razor): when it is from, and its parts as slides.
@@ -52,6 +52,17 @@ const partSlide = (id: string, content: string, labelText: string | null | undef
 export function versionSlides(v: SongVersion): Shown {
   const s = parseSongSnapshot(v.data);
   return { name: s.name, author: s.author, slides: s.parts.map((p) => partSlide(p.id, p.content, p.labelText, p.labelColor)) };
+}
+
+/**
+ * The question before a version is restored: whether the song's translations go back with it, and whether any there are
+ * now go (SONG-R68). A version from before versions had them (`translations` undefined) leaves them be.
+ */
+export function restoreQuestion(v: SongVersion, now: readonly { partId: string; lang: string }[], time: string): string {
+  const then = parseSongSnapshot(v.data).translations;
+  if (!then || (!then.length && !now.length)) return t('history.restoreConfirm', { time });
+  const had = new Set(then.map((x) => translationId(x.partId, x.lang)));
+  return t(now.every((x) => had.has(translationId(x.partId, x.lang))) ? 'translation.restore' : 'translation.restoreLoses', { time });
 }
 
 /** The song as it is now, shown as a version is: the one the history's list starts with (Lars, 2026-11-25). */
