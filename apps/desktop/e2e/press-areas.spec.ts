@@ -92,7 +92,7 @@ async function prepared(): Promise<Page> {
 async function markeraRoomy(page: Page, where: string, header = 44) {
   await roomy(button(page, 'Markera alla'), `${where}, Markera alla`, { height: header });
   await roomy(button(page, 'Klar'), `${where}, Klar`, { height: header });
-  for (const name of ['Flytta upp', 'Flytta ned', /^Ta bort markerade/]) await roomy(button(page, name), `${where}, ${name}`);
+  for (const name of ['Flytta upp', 'Flytta ned', /^Ta bort .*markerade/]) await roomy(button(page, name), `${where}, ${name}`);
 }
 
 test("Markera's buttons and the rows' Fler val have room for a press", async () => {

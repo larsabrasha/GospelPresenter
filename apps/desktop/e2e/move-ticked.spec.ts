@@ -19,9 +19,11 @@ const FIVE = ['Sång A', 'Sång B', 'Sång C', 'Sång D', 'Sång E'];
 const list = (page: Page) => page.getByRole('list', { name: 'Programpunkter' });
 const rows = (page: Page) => list(page).getByRole('listitem');
 const row = (page: Page, name: string) => list(page).getByRole('button', { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const up = (page: Page) => page.getByRole('button', { name: 'Flytta upp', exact: true });
 const down = (page: Page) => page.getByRole('button', { name: 'Flytta ned', exact: true });
-const remove = (page: Page) => page.getByRole('button', { name: /^Ta bort markerade/ });
+/** "Ta bort markerade (2)", or "Ta bort (2)" where there is no room for it, whose name says the rest after what is seen. */
+const remove = (page: Page, n = '\\d') => page.getByRole('button', { name: new RegExp(`^Ta bort (markerade \\(${n}\\)|\\(${n}\\) markerade)$`) });
 const ordered = (page: Page, letters: string) => expect(rows(page)).toHaveText([...letters].map((l) => `Sång ${l}`));
 
 /** Söndag with its songs, open on a computer. */
@@ -82,7 +84,7 @@ async function reached(l: Locator) {
 }
 
 async function footReached(page: Page) {
-  for (const button of [up(page), down(page), remove(page)]) await reached(button);
+  for (const l of [up(page), down(page), remove(page)]) await reached(l);
 }
 
 test('one ticked item moves a step a press, and stays ticked with the focus on the button', async () => {
@@ -96,7 +98,7 @@ test('one ticked item moves a step a press, and stays ticked with the focus on t
 
   await expect(up(page)).toBeFocused();
   await expect(row(page, 'Sång D')).toHaveAttribute('aria-pressed', 'true');
-  await expect(remove(page)).toHaveText('Ta bort markerade (1)');
+  await expect(remove(page, '1')).toBeVisible();
 });
 
 test('several ticked items apart from each other move a step each and keep their distance', async () => {
@@ -109,7 +111,7 @@ test('several ticked items apart from each other move a step each and keep their
   await ordered(page, 'ABCDE');
 
   for (const name of ['Sång B', 'Sång D']) await expect(row(page, name)).toHaveAttribute('aria-pressed', 'true');
-  await expect(remove(page)).toHaveText('Ta bort markerade (2)');
+  await expect(remove(page, '2')).toBeVisible();
 });
 
 test('the first item cannot be moved up nor the last down, and the focus stays on the button', async () => {
@@ -134,8 +136,8 @@ test('presses in quick succession each move the ticked items a step, in their or
   const page = await prepared();
   await tickOnComputer(page, ['Sång D', 'Sång E']);
 
-  await up(page).evaluate((button: HTMLButtonElement) => {
-    for (let i = 0; i < 5; i++) button.click();
+  await up(page).evaluate((el: HTMLButtonElement) => {
+    for (let i = 0; i < 5; i++) el.click();
   });
 
   await ordered(page, 'DEABC');
@@ -215,7 +217,7 @@ test('a ticked item that another device removes is no longer counted or moved', 
   await other.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
 
   await ordered(page, 'BCDE');
-  await expect(remove(page)).toHaveText('Ta bort markerade (1)');
+  await expect(remove(page, '1')).toBeVisible();
   await up(page).click();
   await ordered(page, 'CBDE');
 });
@@ -233,6 +235,89 @@ test('320 px wide, on a phone and in a window zoomed in, every button of the foo
   await ordered(page, 'ACBDE');
   await footReached(page);
   await reached(row(page, 'Sång C'));
+});
+
+test('zoomed to 400 % no row that Tab reaches is hidden behind the foot', async () => {
+  const page = await prepared();
+  await page.setViewportSize({ width: 320, height: 256 });
+  await tickOnPhone(page, ['Sång A']);
+  await button(page, 'Klar').focus();
+
+  for (const name of FIVE) {
+    await page.keyboard.press('Tab');
+    await expect(row(page, name)).toBeFocused();
+    await reached(row(page, name));
+  }
+});
+
+test("where Ta bort markerade has no room it is Ta bort with the trash and the number, and its name has all of it", async () => {
+  const page = await prepared();
+  await tickOnComputer(page, ['Sång B', 'Sång C']);
+
+  const narrow = button(page, 'Ta bort (2) markerade');
+  await expect(narrow.getByText('Ta bort (2)')).toBeVisible();
+  await expect(narrow.locator('svg')).toBeVisible();
+  await expect(narrow.getByText('Ta bort markerade (2)')).toBeHidden();
+
+  await page.setViewportSize(PHONE);
+  await tickOnPhone(page, ['Sång B', 'Sång C']);
+  const wide = button(page, 'Ta bort markerade (2)');
+  await expect(wide.getByText('Ta bort markerade (2)')).toBeVisible();
+  await expect(wide.locator('svg')).toBeVisible();
+});
+
+/** Presented on a phone, Sång A's slide shown, with Sång C ticked in Markera. */
+async function presentedAndTicked(): Promise<[Page, Locator]> {
+  const page = await prepared();
+  await page.setViewportSize(PHONE);
+  await button(page, 'Starta presentation').click();
+  await page.keyboard.press('Space');
+  const picture = page.getByTestId('phone-live-picture');
+  await expect(picture).toContainText('Sång A ett');
+  await tickOnPhone(page, ['Sång C']);
+  return [page, picture];
+}
+
+test('on a phone Space presses the button that has the focus in Markera and leaves the slide shown', async () => {
+  const [page, picture] = await presentedAndTicked();
+
+  await up(page).focus();
+  await page.keyboard.press('Space');
+  await ordered(page, 'ACBDE');
+  await expect(picture).toContainText('Sång A ett');
+
+  await remove(page).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('dialog', { name: 'Ta bort' })).toBeVisible();
+  await expect(picture).toContainText('Sång A ett');
+});
+
+test('on a phone Space shows the next slide in Markera when no button has the focus, nor a row tapped to tick it', async () => {
+  const [page, picture] = await presentedAndTicked();
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Space');
+  await expect(picture).toContainText('Sång B ett');
+
+  await row(page, 'Sång D').click();
+  await page.keyboard.press('Space');
+  await expect(picture).toContainText('Sång C ett');
+  await expect(row(page, 'Sång D')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the focus goes to what to do next when another device removes the last ticked item', async () => {
+  const [page, other] = await preparedBesideAnother();
+  await tickOnComputer(page, ['Sång C']);
+  await button(page, 'Klar').focus();
+  for (let i = 0; i < 20 && !(await up(page).evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await expect(up(page)).toBeFocused();
+
+  await pickItem(other, 'Sång C');
+  await other.keyboard.press('Delete');
+  await other.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
+
+  await ordered(page, 'ABDE');
+  await expect(page.getByText('Välj objekt att flytta eller ta bort')).toBeFocused();
 });
 
 test("in an event's Program the ticked item is moved as in the presentation", async () => {

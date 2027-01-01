@@ -142,7 +142,7 @@ export function RunningOrder({
     // In a low window, where the page scrolls as one, select mode's foot stays at the window's foot: no box that scrolls here.
     // Select mode's first buttons have 44 px to a press, drawn smaller (issue 84): this box starts 8 px up in the empty room
     // above it, or it would cut them there; a phone lying down has none, the page's bar right above, and they have 36.
-    <div ref={scroller} className={scrolls ? `flex-1 min-h-0 overflow-y-auto low:basis-full low:[scrollbar-gutter:auto] ${ticking ? 'low:overflow-visible -mt-2 pt-2 lying:max-lg:mt-0 lying:max-lg:pt-0' : ''}` : undefined}>
+    <div ref={scroller} data-ticking={ticking || undefined} className={scrolls ? `flex-1 min-h-0 overflow-y-auto low:basis-full low:[scrollbar-gutter:auto] ${ticking ? 'low:overflow-visible -mt-2 pt-2 lying:max-lg:mt-0 lying:max-lg:pt-0' : ''}` : undefined}>
       {dialog}
       {ticking && (
         // In a card Öppna presentation is 6 px above, so they reach further down, to where the first row's own room starts.
@@ -203,7 +203,8 @@ export function RunningOrder({
                 {ticking ? (
                   <AppButton
                     variant="plain"
-                    className="relative before:absolute before:inset-x-0 before:-inset-y-0.5 flex items-start gap-2.5 px-2.5 min-h-9 py-2 touch:min-h-11 touch:py-3 grow min-w-0 cursor-pointer text-left text-stone-700 dark:text-stone-200"
+                    // The foot's height kept under it, as the row's own, so Tab never leaves it hidden there (WCAG 2.4.11).
+                    className="scroll-mb-18 relative before:absolute before:inset-x-0 before:-inset-y-0.5 flex items-start gap-2.5 px-2.5 min-h-9 py-2 touch:min-h-11 touch:py-3 grow min-w-0 cursor-pointer text-left text-stone-700 dark:text-stone-200"
                     aria-pressed={isTicked}
                     disabled={shown}
                     onClick={(e) => tick(item.id, e.shiftKey)}

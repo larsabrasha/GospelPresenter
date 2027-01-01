@@ -1,11 +1,12 @@
 import type { PresentationItem } from '@gp/core';
 import { moveChosen } from '@gp/core/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { itemsOf } from '../../db/queries.ts';
 import { useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useSaveFailed } from '../../ui/AutoSave.tsx';
+import { handFocus } from '../../ui/focusFrom.ts';
 import { SKY_TINT } from '../../ui/glass.ts';
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons.tsx';
 
@@ -31,6 +32,15 @@ export function TickedFoot({ items, chosen, onReveal, onRemove }: { items: Prese
     landing.current = null;
     onReveal(to.itemId);
   }, [items, onReveal]);
+
+  // The buttons gone with the focus on one, as another device removed the last ticked item: it goes to what stands there now.
+  const hint = useRef<HTMLDivElement>(null);
+  const none = chosen.length === 0;
+  const hadNone = useRef(none);
+  useLayoutEffect(() => {
+    if (none && !hadNone.current) handFocus(hint.current);
+    hadNone.current = none;
+  }, [none]);
 
   const step = async (by: -1 | 1) => {
     const order = async () => (await itemsOf(db, items[0]!.presentationId)).map((i) => i.id);
@@ -77,13 +87,18 @@ export function TickedFoot({ items, chosen, onReveal, onRemove }: { items: Prese
             className="relative before:absolute before:inset-x-0 before:-inset-y-1 touch:before:inset-y-0 text-sm text-center flex-1 min-w-0 max-w-sm whitespace-nowrap bg-red-500 text-white px-3 h-9 touch:h-11 rounded-full hover:bg-red-600 cursor-pointer flex items-center justify-center gap-2"
             onClick={onRemove}
           >
-            {/* Only where the words have room beside it: not in a computer's column, nor on the narrowest phone. */}
-            <TrashIcon className="size-4 shrink-0 hidden @[19rem]:block" strokeWidth={1.5} />
-            {t('presentation.removeTicked', { n: chosen.length })}
+            <TrashIcon className="size-4 shrink-0" strokeWidth={1.5} />
+            {/* Fewer words where there is no room for all, in a computer's column and on the narrowest phone; the name a
+                screen reader says has what is seen and then the rest. */}
+            <span className="hidden @[19rem]:inline">{t('presentation.removeTicked', { n: chosen.length })}</span>
+            <span className="@[19rem]:hidden">
+              {t('presentation.removeCount', { n: chosen.length })}
+              <span className="sr-only"> {t('presentation.ticked')}</span>
+            </span>
           </AppButton>
         </div>
       ) : (
-        <div className="text-sm text-center text-stone-400 dark:text-stone-500 py-2.5">{t('presentation.tickHint')}</div>
+        <div ref={hint} tabIndex={-1} className="text-sm text-center text-stone-400 dark:text-stone-500 py-2.5">{t('presentation.tickHint')}</div>
       )}
     </>
   );
