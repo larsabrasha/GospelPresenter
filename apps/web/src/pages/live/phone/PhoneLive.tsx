@@ -109,7 +109,8 @@ export function PhoneLive({
   const pictureArea = useRef<HTMLDivElement>(null);
   useLiveMotion(pictureArea, { shown: !!presenting });
   // Where all of it scrolls, a start and a window zoomed in while presenting show its top: the picture and Släck.
-  const atTop = useWholePage() && !!presenting;
+  const whole = useWholePage();
+  const atTop = whole && !!presenting;
   useLayoutEffect(() => {
     if (atTop) pictureArea.current?.parentElement?.scrollTo(0, 0);
   }, [atTop]);
@@ -226,6 +227,7 @@ export function PhoneLive({
           overlays={overlays}
           pointer={pointer}
           toItem={toAdded}
+          whole={whole}
           markedId={addedId}
           // A part tapped: shown while presenting; before, made ready and its item selected, as on a computer (the
           // page's state, Lars 2026-11-18), so + adds after it.
