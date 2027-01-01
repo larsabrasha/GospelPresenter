@@ -2,6 +2,7 @@
 // told of them, when, and that no screen, and no other organisation, gets any of it.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PublicSlide, WatchEvent } from '@gp/core';
+import { Church, psalms } from './church-bibles.ts';
 import { device, setRole, startAdapter, type AdapterName, type Device, type Harness } from './harness.ts';
 import { ownState, Window } from './live-window.ts';
 import { randomViewer, Viewer } from './output-viewer.ts';
@@ -124,6 +125,21 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
     await page.next((e) => e.type === 'meta' && e.languages?.translated.length === 2);
 
     expect(screen.events.filter(isMeta)).toEqual([{ type: 'meta', orgName: expect.any(String), outputName: 'Kyrkkaffet' }]);
+  });
+
+  it('say which of them have a Bible to read in, of those offered and in the church; a screen is not told (LIVE-R84)', async () => {
+    const c = await Church.open(h);
+    open.push(() => c.close());
+    const before = await follow((await c.output()).code);
+    await c.bible('EN', 'eng', psalms('en'));
+    await c.reads(['uk', 'en', 'am'], { en: 'bible:en', uk: 'bible:gone', ru: 'bible:en' });
+
+    const page = await follow((await c.output()).code);
+    const screen = await follow((await c.output('screen')).code, 'display');
+
+    expect(told(before)[0]).toBeUndefined();
+    expect(told(page)).toEqual([{ original: 'sv', translated: ['uk', 'en', 'am'], bibles: ['en'] }]);
+    expect(told(screen)).toEqual([undefined]);
   });
 
   it('come with the slide as the owner sent them, and nothing of them while it is black (LIVE-R81)', async () => {

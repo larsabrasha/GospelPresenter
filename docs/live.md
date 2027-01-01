@@ -405,8 +405,27 @@ searched, one a turn, so a slide shown meanwhile goes between them, and another 
 A changed client can choose among the slides of its own presentation and nothing else: the item named must be a Bible item of
 the presentation shown, its slide at that place must have the very text reported, and the text must be that of one of the organisation's
 Bibles. A row in `org_settings` that is changed while a slide is shown comes with the next slide; nothing tells the open pages, as no page
-of the app writes it yet. An item added a moment ago is the original until it has synced. Pages do not show `verses`, `credits` and
-`lang` yet either (the next part).
+of the app writes it yet. An item added a moment ago is the original until it has synced.
+
+On the page, `watchReading.ts` says what a slide is to one who reads a language: `readingOf`, the text or the verses, the place, and the
+language and direction of each; for songs too. The verses are drawn by `BibleText`, as on the slides. As the slide comes before its verses, the page would show the
+original for some 10 ms: `useShown` keeps what was there until they come, 150 ms at most (the songs' limit, which for them is kept where they are
+sent). It waits only in a language that `meta`'s `languages.bibles` names (`live-meta.ts`), so a church without chosen Bibles, or an older
+server, has no wait. What writes `watchBibles` must be one of `LANGUAGE_MUTATORS`, or an open page does not know of the change until it connects
+again; until then it waits for nothing and may show the original first. Where the server finds nothing at all for an item (its Bible removed or changed), it does not say so, and each of its slides
+comes 150 ms late in those languages.
+
+Measured in Chromium with the host's own server, five languages, 12 items' first slides each (2027-01-01), the network slowed by a proxy; ms, median / most:
+
+| | The verses after the slide | Something new on the page after the slide | The original seen first |
+| --- | --- | --- | --- |
+| Lars's Mac | 9 / 28 | 10 / 29 | 0 of 12 |
+| The processor 6 times slower | 7 / 18 | 15 / 38 | 0 of 12 |
+| 3G, 300 ms and 50 kB/s | 52 / 69 | 53 / 69 | 0 of 12 |
+| 2G, 600 ms and 6 kB/s | 437 / 567 | 155 / 158 | 12 of 12 |
+
+A long delay alone makes no difference, as the two messages follow each other; it is how long the second takes to come through, 3.4 kB here. The
+whole way, from two Bibles' files to a phone, is in `apps/desktop/e2e/watch-bibles.spec.ts`, and the wait there with the page's clock stopped. Not tried on a phone or with a screen reader.
 
 Measured on workerd on Lars's Mac (2027-01-01), ten whole Bibles stored, five chosen (English, Russian, Arabic, Spanish, Polish), each slide its item's
 first, so that all are looked up; ms, median / 95 %. The slide's own time varies as much between runs as between the rows.

@@ -16,6 +16,7 @@ describe('telling the open pages their languages again (LIVE-R80)', () => {
 
     tellMeta({ query } as unknown as LiveStore, { of: () => phones } as unknown as OutputViewers, 'Provgården');
 
-    expect([told.length, told[49], queries.length]).toEqual([50, { type: 'meta', orgName: 'Provgården', outputName: 'Salen', languages: { original: 'sv', translated: ['uk'] } }, 2]);
+    // The languages, which Bible is chosen for each, and the outputs.
+    expect([told.length, told[49], queries.length]).toEqual([50, { type: 'meta', orgName: 'Provgården', outputName: 'Salen', languages: { original: 'sv', translated: ['uk'] } }, 3]);
   });
 });
