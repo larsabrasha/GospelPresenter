@@ -78,6 +78,11 @@ function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Re
     let all: LegacyRow[] = rows[t].filter((r) => !removed.has(String(r.id)));
     if (HISTORIES.has(t)) all = all.map((r) => ({ ...r, user_id: userId }));
     if (t === 'org_settings') all = all.filter((r) => importableSetting(r, (id) => ownThemes.has(id)));
+    if (t === 'song_part_translations') {
+      // The translations of the parts that are here: a part removed here since an earlier import stays removed (above).
+      const songOf = new Map(store.query('SELECT id, song_id FROM song_parts').map((r) => [String(r.id), String(r.song_id)]));
+      all = all.flatMap((r) => (songOf.has(String(r.part_id)) ? [{ ...r, song_id: songOf.get(String(r.part_id))! }] : []));
+    }
     if (t === 'displays') {
       all = all.map((d) => {
         const code = String(d.code);

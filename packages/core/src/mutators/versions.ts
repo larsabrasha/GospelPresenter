@@ -21,15 +21,15 @@ export interface VersionRows {
 
 /**
  * Keeps `data`, the owner as it is now, before a change: on the server only (`ctx.now`). None when the newest version
- * holds the same, nor, unless `always`, when the same person kept the newest under `windowMs` ago; the oldest beyond
- * `limit` go. The id is `{owner}@{time}`, a number after it when that is taken.
+ * holds the same, nor, unless `always`, when the same person (`anyones`: whoever it was) kept the newest under `windowMs`
+ * ago; the oldest beyond `limit` go. The id is `{owner}@{time}`, a number after it when that is taken.
  */
-export async function keepVersion(rows: VersionRows, ownerId: string, data: string, ctx: MutatorCtx, rules: { limit: number; windowMs: number; always?: boolean }) {
+export async function keepVersion(rows: VersionRows, ownerId: string, data: string, ctx: MutatorCtx, rules: { limit: number; windowMs: number; always?: boolean; anyones?: boolean }) {
   if (ctx.now === undefined) return;
   const now = ctx.now;
   const newest = await rows.newest();
   if (newest?.data === data) return;
-  if (newest && !rules.always && newest.userId === ctx.userId && now - newest.createdAt < rules.windowMs) return;
+  if (newest && !rules.always && (rules.anyones || newest.userId === ctx.userId) && now - newest.createdAt < rules.windowMs) return;
   let versionId = `${ownerId}@${now}`;
   for (let n = 2; await rows.has(versionId); n++) versionId = `${ownerId}@${now}:${n}`;
   await rows.insert({ id: versionId, userId: ctx.userId, createdAt: now, data });

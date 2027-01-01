@@ -118,7 +118,8 @@ export async function mapOrg(data: OldData, media: Media, now = Date.now()): Pro
     custom_slides: items.decks,
     presentation_items: items.rows,
     ccli_entries: mapCcli(data),
-    // 1.x has no videos, own themes or song materials, and no planning (a presentation with a date gets its event on import).
+    // 1.x has no translations, videos, own themes or song materials, and no planning (a presentation with a date gets its event on import).
+    song_part_translations: [],
     themes: [],
     videos: [],
     song_materials: [],

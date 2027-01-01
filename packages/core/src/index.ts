@@ -2,6 +2,7 @@ export * from './schema.ts';
 export * from './org-schema.ts';
 export * from './permissions.ts';
 export * from './labels.ts';
+export * from './translations.ts';
 export * from './mutation.ts';
 export * from './mutator-args.ts';
 export * from './protocol.ts';

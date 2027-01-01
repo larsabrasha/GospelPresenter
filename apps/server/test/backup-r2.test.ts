@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LEGACY_FORMAT, LEGACY_TABLES, mediaKey, type LegacyRows } from '@gp/core';
-import { legacyRowsProblem } from '@gp/core/core';
+import { legacyRowsProblem, runMutation } from '@gp/core/core';
 import { nodeOrgStore, openSqlite } from '@gp/server/node';
 import { backupOrg, orgContent, type BackupBucket, type BackupNight } from '../src/backup-r2.ts';
 
@@ -117,10 +117,19 @@ describe('the nightly backup on Cloudflare', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gp-backup-r2-'));
     const file = openSqlite(join(dir, 'org.sqlite'), 'node:sqlite');
     try {
-      const { rows } = await orgContent(nodeOrgStore(file));
+      const store = nodeOrgStore(file);
+      const change = (name: string, args: unknown) => runMutation(store, name, args, { userId: 'u', role: 'admin', now: 1 });
+      await change('createSong', { id: 'S', name: 'Ett' });
+      await change('addSongPart', { id: 'P', songId: 'S', labelText: null, content: 'Första' });
+      await change('setPartTranslation', { partId: 'P', lang: 'uk', content: 'Перший', sourceText: 'Första' });
+      await change('addTranslationLanguage', { lang: 'uk' });
+
+      const { rows } = await orgContent(store);
 
       expect(Object.keys(rows).toSorted()).toEqual([...LEGACY_TABLES].toSorted());
       expect(rows.labels.length).toBeGreaterThan(0);
+      expect(rows.song_part_translations).toEqual([{ id: 'P:uk', song_id: 'S', part_id: 'P', lang: 'uk', content: 'Перший', source_text: 'Första' }]);
+      expect(rows.org_settings).toEqual([{ id: 'translationLanguages', value: '["uk"]' }]);
       expect(legacyRowsProblem(rows)).toBeNull();
     } finally {
       file.close();

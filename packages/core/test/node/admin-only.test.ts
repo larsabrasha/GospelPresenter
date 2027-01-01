@@ -1,4 +1,4 @@
-// What only an Admin may change (permissions.ts, D24, spec 03 Q3): outputs, rooms, calendars and templates, done by an
+// What only an Admin may change (permissions.ts, D24, spec 03 Q3): outputs, rooms, calendars, templates and the languages to translate to, done by an
 // Admin and refused to a member. Found unchecked by the first mutation run (docs/robustness-testing.md, "Mutation
 // testing (Stryker), now and then").
 import { DatabaseSync } from 'node:sqlite';
@@ -38,6 +38,9 @@ describe('admin-only changes', () => {
     ['updateCalendar', { id: 'c2', name: 'Samlingar', at: 2 }],
     ['moveCalendar', { id: 'c2', to: 0, at: 2 }],
     ['deleteCalendar', { id: 'c2', moveTo: 'calendar', at: 2 }],
+    ['setSongLanguage', { lang: 'en' }],
+    ['addTranslationLanguage', { lang: 'uk' }],
+    ['removeTranslationLanguage', { lang: 'uk' }],
     ['createTemplate', { id: 't2', name: 'Fredag' }],
     ['updateTemplate', { id: 't1', name: 'Högmässa' }],
     ['restoreTemplate', { id: 't1' }],
@@ -56,6 +59,8 @@ describe('admin-only changes', () => {
     ['deleteDisplay', { id: 'd1' }, [], 'SELECT count(*) FROM displays', [[0]]],
     ['renameRoom', { id: 'r1', name: 'Salen', at: 2 }, [], "SELECT name FROM rooms WHERE id = 'r1'", [['Salen']]],
     ['updateCalendar', { id: 'c2', name: 'Samlingar', at: 2 }, [], "SELECT name FROM calendars WHERE id = 'c2'", [['Samlingar']]],
+    ['setSongLanguage', { lang: 'en' }, [], "SELECT value FROM org_settings WHERE id = 'songLanguage'", [['en']]],
+    ['addTranslationLanguage', { lang: 'uk' }, [], "SELECT value FROM org_settings WHERE id = 'translationLanguages'", [['["uk"]']]],
     ['updateTemplate', { id: 't1', name: 'Högmässa' }, [], "SELECT name FROM presentations WHERE id = 't1'", [['Högmässa']]],
     ['restoreTemplate', { id: 't1' }, [['trashTemplate', { id: 't1', at: 2 }]], "SELECT deleted_at FROM presentations WHERE id = 't1'", [[null]]],
     ['purgeTemplate', { id: 't1' }, [['trashTemplate', { id: 't1', at: 2 }]], "SELECT count(*) FROM presentations WHERE id = 't1'", [[0]]],

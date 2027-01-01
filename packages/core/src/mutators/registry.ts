@@ -42,6 +42,18 @@ import {
 } from './songs.ts';
 import { restoreSongVersionArgs, restoreSongVersion } from './history.ts';
 import {
+  addTranslationLanguage,
+  confirmPartTranslation,
+  confirmPartTranslationArgs,
+  languageArgs,
+  pasteTranslation,
+  pasteTranslationArgs,
+  removeTranslationLanguage,
+  setPartTranslation,
+  setPartTranslationArgs,
+  setSongLanguage,
+} from './translations.ts';
+import {
   addSongFileArgs,
   addSongFile,
   addSongLinkArgs,
@@ -269,6 +281,12 @@ export const mutators = {
   addSongPart: m(addSongPartArgs, addSongPart),
   importSongs: m(importSongsArgs, importSongs),
   restoreSongVersion: m(restoreSongVersionArgs, restoreSongVersion),
+  setPartTranslation: m(setPartTranslationArgs, setPartTranslation),
+  confirmPartTranslation: m(confirmPartTranslationArgs, confirmPartTranslation),
+  pasteTranslation: m(pasteTranslationArgs, pasteTranslation),
+  setSongLanguage: m(languageArgs, setSongLanguage),
+  addTranslationLanguage: m(languageArgs, addTranslationLanguage),
+  removeTranslationLanguage: m(languageArgs, removeTranslationLanguage),
   addSongFile: m(addSongFileArgs, addSongFile),
   addSongLink: m(addSongLinkArgs, addSongLink),
   renameSongMaterial: m(renameSongMaterialArgs, renameSongMaterial),
