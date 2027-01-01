@@ -21,7 +21,7 @@ export interface ItemSheetActions {
 /**
  * An item's sheet on a phone, from its …: what it offers is the item's menu (live/itemMenu.ts), the same as the
  * computer's … (ItemContextMenu); this draws it as iOS 27's sheets do, grouped as the computer's (Lars,
- * 2026-11-05): the item itself, its settings, the list around it, and Radera last, which the item on the outputs cannot,
+ * 2026-11-05): the item itself, its settings, the list around it, and Ta bort last, which the item on the outputs cannot,
  * black or not. `item` is the item as it is now, so a choice shows at once.
  */
 export function ItemSheet({ item, songs, arrangements, overlays, shownId, on, onClose }: {
@@ -70,7 +70,7 @@ export function ItemSheet({ item, songs, arrangements, overlays, shownId, on, on
         </MenuGroup>
         <MenuGroup>
           <MenuRow icon={<TrashIcon className="size-5" />} onClick={() => on.onRemove(item)} danger disabled={!offered.removable}>
-            {offered.removable ? t('common.delete') : t('live.shownCannotRemove')}
+            {offered.removable ? t('common.remove') : t('live.shownCannotRemove')}
           </MenuRow>
         </MenuGroup>
       </div>

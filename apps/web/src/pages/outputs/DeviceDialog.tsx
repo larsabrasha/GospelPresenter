@@ -6,7 +6,7 @@ import { useData, useDb } from '../../db/react.tsx';
 import { locale, t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { useTrySave } from '../../ui/AutoSave.tsx';
-import { deleteAsk, Dialog, useConfirm } from '../../ui/Dialog.tsx';
+import { removeAsk, Dialog, useConfirm } from '../../ui/Dialog.tsx';
 import { FloatingInput } from '../../ui/Floating.tsx';
 import { ACTION_ROW, DANGER_ROW, GROUP_ROW, Group, PopUp } from '../../ui/Group.tsx';
 import { ScreenIcon } from '../../ui/icons.tsx';
@@ -122,7 +122,7 @@ export function DeviceDialog({ device, online, onChanged, onClose }: { device: D
 
   // Ta bort enhet (§7): no trash; its TV shows a code again (Display.tsx).
   const remove = async (id: string) => {
-    if (await ask(deleteAsk(t('displays.deleteConfirm', { name: current }), current, () => trySave(db.mutate('deleteDisplay', { id }))))) onClose();
+    if (await ask(removeAsk(t('displays.deleteConfirm', { name: current }), current, () => trySave(db.mutate('deleteDisplay', { id }))))) onClose();
   };
 
   return (

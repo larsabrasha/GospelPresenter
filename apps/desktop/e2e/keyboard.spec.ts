@@ -26,7 +26,7 @@ test("an item's … menu is used by the keyboard: the arrows, a submenu by → a
   await expect(menu.getByRole('menuitem', { name: 'Redigera' })).toBeFocused();
   // Up from the first is the last.
   await page.keyboard.press('ArrowUp');
-  await expect(menu.getByRole('menuitem', { name: 'Radera' })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: 'Ta bort' })).toBeFocused();
 
   const addAfter = menu.getByRole('menuitem', { name: 'Lägg till efter…' });
   await addAfter.focus();

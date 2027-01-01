@@ -93,7 +93,7 @@ test("a theme's menu, right-clicked on its tile or from its ⋯; a tap opens an 
   await expect(page.getByRole('checkbox')).toHaveCount(1);
   await page.getByRole('checkbox', { name: 'Kopia av Ljust' }).click();
   const bar = page.getByRole('toolbar', { name: 'Markerade' });
-  await bar.getByRole('button', { name: 'Radera' }).click();
+  await bar.getByRole('button', { name: 'Ta bort' }).click();
   const confirm = page.getByRole('dialog', { name: 'Ta bort tema' });
   await expect(confirm).toContainText('Ta bort Kopia av Ljust?');
   await page.keyboard.press('Escape');
@@ -105,7 +105,7 @@ test("a theme's menu, right-clicked on its tile or from its ⋯; a tap opens an 
 
   await page.getByRole('button', { name: 'Välj', exact: true }).click();
   await page.getByRole('button', { name: 'Markera alla' }).click();
-  await bar.getByRole('button', { name: 'Radera' }).click();
+  await bar.getByRole('button', { name: 'Ta bort' }).click();
   await confirm.getByRole('button', { name: 'Ta bort tema' }).click();
   await expect(page.getByRole('button', { name: 'Kopia av Ljust', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Välj', exact: true })).toHaveCount(0);
@@ -132,7 +132,7 @@ test("a theme is renamed from its title's menu, the menu shown whole under the t
   await expect(page.getByRole('heading', { name: 'Högtid' }).filter({ visible: true })).toBeVisible();
 });
 
-test("the kind of slide edited is chosen in the toolbar's Slidetyp, and Format follows it", async () => {
+test("the kind of slide edited is chosen in the toolbar's Bildtyp, and Format follows it", async () => {
   // Arrange
   host = await launch();
   const page = host.page;
@@ -140,7 +140,7 @@ test("the kind of slide edited is chosen in the toolbar's Slidetyp, and Format f
   await openAdmin(page, 'Teman');
   await page.getByRole('button', { name: 'Nytt tema' }).click();
   await nameNew(page, 'Söndag');
-  const kinds = page.getByRole('radiogroup', { name: 'Slidetyp' });
+  const kinds = page.getByRole('radiogroup', { name: 'Bildtyp' });
   await expect(kinds.getByRole('radio', { name: 'Sång' })).toHaveAttribute('aria-checked', 'true');
 
   // Act

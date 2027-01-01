@@ -20,6 +20,47 @@ export function nextWeekday(weekday: number, time: string | null, now: string): 
   return new Date(today + days * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** When an event is, as its fields hold it: no time is all day, no end date ends on its first day. */
+export interface EventWhen {
+  date: string | null;
+  endDate: string | null;
+  time: string | null;
+  endTime: string | null;
+}
+
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+
+const daysAfter = (date: string, days: number): string => new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The end a moved start takes, as Apple's and Google's calendars move it (Lars, 2026-11-28): a start time moved moves
+ * the end time as far, unless the change names the end itself or the end would pass midnight (then it stays); a date
+ * moved moves the end date as far. Nothing for an event without an end.
+ */
+export function keepLength(was: EventWhen, change: Partial<EventWhen>): { endTime?: string; endDate?: string } {
+  const out: { endTime?: string; endDate?: string } = {};
+  if (change.time && change.endTime === undefined && was.time && was.endTime) {
+    const end = minutes(was.endTime) + minutes(change.time) - minutes(was.time);
+    if (end >= 0 && end < 24 * 60) out.endTime = hhmm(end);
+  }
+  if (change.date && change.endDate === undefined && was.date && was.endDate) out.endDate = daysAfter(was.endDate, dayNumber(change.date) - dayNumber(was.date));
+  return out;
+}
+
+/**
+ * Whether an event ends before it starts, which its forms say and do not save: an end date before the first day,
+ * or on one day an end time before the start. One that ends after midnight ends the day after, so its end date says so.
+ * A template has no date: 22:00 to 01:00 there is an end the day after.
+ */
+export function endsBeforeStart(when: EventWhen): boolean {
+  if (!when.date) return false;
+  const last = when.endDate ?? when.date;
+  if (last !== when.date) return last < when.date;
+  return !!when.time && !!when.endTime && when.endTime < when.time;
+}
+
 /** One name in a field: text as typed, or a member of the organisation, with their name as it was when picked. */
 export type FieldEntry = { text: string } | { person: string; name: string };
 

@@ -52,11 +52,12 @@ export function Bibles() {
       items={bibles}
       words={(b) => [b.abbreviation]}
       layout="list"
-      // Whether it is offline in grey, as iOS's rows say a value; its page has the switch, the name and Radera.
+      // Whether it is offline in grey, as iOS's rows say a value; its page has the switch, the name and Ta bort.
       renderRow={(b) => ({ subtitle: t('bibles.row', { abbreviation: b.abbreviation, n: b.verseCount }), end: <span className="text-sm text-stone-500 dark:text-stone-400">{offlineLine(b, host)}</span> })}
       open={(b) => href({ page: 'bible', id: b.id })}
       manage
       remove={{
+        forGood: true,
         ask: (items) => (items.length === 1 ? { text: t('bibles.deleteConfirm', { name: items[0]!.name }), bold: items[0]!.name } : { text: t('bibles.deleteMany', { n: items.length }) }),
         done: (items) => (items.length === 1 ? t('bibles.deleted') : t('bibles.deletedMany', { n: items.length })),
         run: (b) => db.mutate('deleteBible', { id: b.id }),

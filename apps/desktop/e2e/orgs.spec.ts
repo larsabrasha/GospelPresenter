@@ -42,12 +42,12 @@ test('an organisation is made, switched to and from, keeps its own songs, and is
 
   await openAdmin(page, 'Alla organisationer');
   await page.getByRole('link', { name: /Annexet/ }).click();
-  await page.getByRole('button', { name: 'Radera organisation' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Radera organisation' });
+  await page.getByRole('button', { name: 'Ta bort organisation' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Ta bort organisation' });
   await confirm.getByLabel('Skriv Annexet för att bekräfta:').fill('annexet');
-  await expect(confirm.getByRole('button', { name: 'Radera' })).toBeDisabled();
+  await expect(confirm.getByRole('button', { name: 'Ta bort' })).toBeDisabled();
   await confirm.getByLabel('Skriv Annexet för att bekräfta:').fill('Annexet');
-  await confirm.getByRole('button', { name: 'Radera' }).click();
+  await confirm.getByRole('button', { name: 'Ta bort' }).click();
 
   const list = page.getByRole('list', { name: 'Alla organisationer' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
@@ -63,10 +63,10 @@ test('the organisation the Superadmin is in is refused deletion while it is thei
 
   await openAdmin(page, 'Alla organisationer');
   await page.getByRole('link', { name: /Lilla Kyrkan/ }).click();
-  await page.getByRole('button', { name: 'Radera organisation' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Radera organisation' });
+  await page.getByRole('button', { name: 'Ta bort organisation' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Ta bort organisation' });
   await confirm.getByLabel('Skriv Lilla Kyrkan för att bekräfta:').fill('Lilla Kyrkan');
-  await confirm.getByRole('button', { name: 'Radera' }).click();
+  await confirm.getByRole('button', { name: 'Ta bort' }).click();
 
   await expect(confirm.getByRole('alert')).toBeVisible();
 });

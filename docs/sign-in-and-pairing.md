@@ -82,7 +82,7 @@ the organisations the user may act in (every one in superadminläge); choosing o
 new session there, keeps it, and loads the start page, so the database worker opens that organisation's database (D3).
 The old session stays, since another tab may still sync the old organisation with it; the new one keeps the sign-in
 time and superadminläge. The next sign-in opens the organisation switched to last (`users.last_org_id`, only one the
-user is a member of), else the first by name. Radera användare removes the membership; a user in no other
+user is a member of), else the first by name. Ta bort användare removes the membership; a user in no other
 organisation goes for good. Deleting an organisation (its name typed) removes its memberships, invitations, invites,
 sessions, codes and screens, the users in no other organisation, its database (the file, or the Durable Object's
 storage) and its files; it is refused while it is a Superadmin's only organisation (`super-admin-home`), so no

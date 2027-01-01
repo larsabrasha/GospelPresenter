@@ -39,7 +39,7 @@ const BOX = 'rounded-xl border border-stone-200 dark:border-stone-600 overflow-h
 /**
  * Skapa kalenderlänk, or a link of one's own changed (docs/calendars.md; Lars, 2026-12-07): a name, which events (the
  * church's or the ones one takes part in), and which calendars while `calendars` are the link's church's two or more.
- * A change keeps the link's address; Radera is at its foot.
+ * A change keeps the link's address; Ta bort is at its foot.
  */
 function FeedDialog({ feed, calendars, onDone, onClose, onDelete }: { feed?: CalendarFeedRow; calendars: Calendar[] | null; onDone: (r: CalendarFeedCreated | CalendarFeedRow) => void; onClose: () => void; onDelete?: () => void }) {
   const toast = useToast();
@@ -165,8 +165,8 @@ export function CalendarFeeds({ orgId }: { orgId: string }) {
       title: t('calendarFeeds.delete'),
       text: t('calendarFeeds.confirmDelete', { name: f.name }),
       bold: f.name,
-      confirm: t('common.delete'),
-      busy: t('common.deleting'),
+      confirm: t('common.remove'),
+      busy: t('common.removing'),
       run: async () => {
         const r = await api('DELETE', `/api/auth/calendar-feeds/${encodeURIComponent(f.id)}`).catch(() => null);
         toast(!r ? t('auth.offline') : r.error ? errorText(r) : t('calendarFeeds.deleted'));

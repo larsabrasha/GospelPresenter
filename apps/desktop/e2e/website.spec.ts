@@ -265,7 +265,7 @@ for (const lang of ['sv', 'en'] as const) {
         await backToSong(page);
       }
       await createOverlay(page, content.overlay[0], content.overlay[1]);
-      // Its text put at the top left by Placering på sliden, clear of a song's lines (Lars, 2026-11-26), lined up to
+      // Its text put at the top left by Placering på bilden, clear of a song's lines (Lars, 2026-11-26), lined up to
       // the left, as far from the side as from the top; a part's label is at the top right.
       await page.getByRole('tab', { name: 'Ordna' }).filter({ visible: true }).click();
       await page.getByRole('radio', { name: 'Uppe till vänster' }).filter({ visible: true }).click();

@@ -1,5 +1,5 @@
 // What an item's menu offers, the same on its row, its heading's … and a phone's sheet (ItemContextMenu.tsx,
-// ItemSheet.tsx; Lars, 2026-11-18). Kommentar, Lägg till efter › and Markera are always there; Radera too, disabled for
+// ItemSheet.tsx; Lars, 2026-11-18). Kommentar, Lägg till efter › and Markera are always there; Ta bort too, disabled for
 // the item on the outputs.
 import { ORIGINAL_ARRANGEMENT, removableItem, sortedArrangements, type Overlay, type PresentationItem, type Song, type SongArrangement } from '@gp/core';
 import { t } from '../i18n.ts';
@@ -27,7 +27,7 @@ export interface ItemMenu {
   arrangement: ItemChoice | null;
   /** Överlägg ›: Ingen, then each overlay; null for a programme item, which shows nothing, or with no overlays. */
   overlay: ItemChoice | null;
-  /** Radera may be pressed: not for the item on the outputs, black or not. */
+  /** Ta bort may be pressed: not for the item on the outputs, black or not. */
   removable: boolean;
 }
 

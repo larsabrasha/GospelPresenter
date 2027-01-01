@@ -3,6 +3,9 @@
 // it is written at once when the field loses focus, the page goes away or the
 // window closes (spec 02, "500 ms debounced auto-save").
 
+/** How long after the last key a field saves. */
+export const SAVE_AFTER_MS = 500;
+
 /** How a save ended: written, not needed (`run` returned nothing), or refused. */
 export type SaveResult = 'saved' | 'skipped' | 'failed';
 
@@ -21,7 +24,7 @@ export class Debounced<T> {
   private settled: (result: SaveResult) => void;
   private readonly delay: number;
 
-  constructor(run: (value: T) => Promise<unknown> | undefined = () => undefined, settled: (result: SaveResult) => void = () => {}, delay = 500) {
+  constructor(run: (value: T) => Promise<unknown> | undefined = () => undefined, settled: (result: SaveResult) => void = () => {}, delay = SAVE_AFTER_MS) {
     this.run = run;
     this.settled = settled;
     this.delay = delay;
