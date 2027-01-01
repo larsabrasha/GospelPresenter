@@ -51,7 +51,7 @@ const round = (page: Page, name: string) => page.getByTestId('phone-live').getBy
 /** Scrolled to, it is whole in the window, and what a press in its middle meets is itself, not something over it. */
 async function reached(l: Locator) {
   await l.scrollIntoViewIfNeeded();
-  await expect(l).toBeInViewport({ ratio: 1 });
+  await expect(l).toBeInViewport({ ratio: 0.97 }); // a scroll stops at a whole pixel, up to half a one short (Linux)
   await l.click({ trial: true });
 }
 
@@ -149,18 +149,35 @@ test('zoomed to 400 % a slide shown by the keys is scrolled to when the live pic
   await expect(verse(page, 2)).toBeInViewport({ ratio: 1 });
 });
 
-test('the slide shown is in view after the window is zoomed in, and after it is zoomed out', async () => {
+test('zoomed in far down in the list the live picture and Släck are in view, and zoomed out the slide shown is', async () => {
   const page = await presentedZoomedIn({ verses: 20 });
   await page.setViewportSize(UPRIGHT);
   await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
   await verse(page, 20).click();
   await expect(verse(page, 20)).toHaveAttribute('aria-pressed', 'true');
 
-  await page.setViewportSize(ZOOMED);
-  await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+  // Twice: the browser gives the page back where it was scrolled the time before.
+  for (let i = 0; i < 2; i++) {
+    await page.setViewportSize(ZOOMED);
+    for (const l of [page.getByTestId('phone-live-picture'), clear(page)]) await expect(l).toBeInViewport({ ratio: 1 });
+    await verse(page, 20).scrollIntoViewIfNeeded();
 
+    await page.setViewportSize(UPRIGHT);
+    await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('zoomed in while looking at another item the live picture and Släck are in view', async () => {
+  const page = await presentedZoomedIn({ verses: 20 });
   await page.setViewportSize(UPRIGHT);
-  await expect(verse(page, 20)).toBeInViewport({ ratio: 1 });
+  await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();
+  await verse(page, 1).click();
+  await order(page).getByRole('button', { name: 'Sång B', exact: true }).click();
+  await order(page).getByRole('button', { name: 'Sång B 1', exact: true }).scrollIntoViewIfNeeded();
+
+  await page.setViewportSize(ZOOMED);
+
+  for (const l of [page.getByTestId('phone-live-picture'), clear(page)]) await expect(l).toBeInViewport({ ratio: 1 });
 });
 
 test('an item opened stays where the user scrolled it after the window is zoomed out', async () => {

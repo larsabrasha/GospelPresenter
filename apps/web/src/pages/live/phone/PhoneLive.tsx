@@ -11,6 +11,7 @@ import { ItemBadge, PlusIcon } from '../../../ui/icons.tsx';
 import { href } from '../../../ui/router.ts';
 import { Sheet } from '../../../ui/Sheet.tsx';
 import { FLOATING_PRIMARY } from '../../../ui/glass.ts';
+import { useWholePage } from '../../../ui/useWide.ts';
 import { songPage } from '../songPage.ts';
 import { LivePicture } from '../LivePicture.tsx';
 import { AddItemDialog, addKinds, type AddChoice, type AddKind } from '../../presentation-editor/AddItemDialog.tsx';
@@ -107,11 +108,11 @@ export function PhoneLive({
   // The picture's block, which takes its room before the picture fades in after a start (liveMotion.ts).
   const pictureArea = useRef<HTMLDivElement>(null);
   useLiveMotion(pictureArea, { shown: !!presenting });
-  // Started from far down in a low window, where all of it scrolls: up to the picture and Släck. Nothing to scroll elsewhere.
-  const started = !!presenting;
+  // Where all of it scrolls, a start and a window zoomed in while presenting show its top: the picture and Släck.
+  const atTop = useWholePage() && !!presenting;
   useLayoutEffect(() => {
-    if (started) pictureArea.current?.parentElement?.scrollTo(0, 0);
-  }, [started]);
+    if (atTop) pictureArea.current?.parentElement?.scrollTo(0, 0);
+  }, [atTop]);
 
   const current = pointer.itemId ? (slides.get(pointer.itemId)?.slides[pointer.partIndex] ?? null) : null;
 

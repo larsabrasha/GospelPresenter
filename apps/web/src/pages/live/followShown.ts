@@ -19,31 +19,36 @@ function pictureSeen(page: HTMLElement): boolean {
  * section (`data-item`) each time a new `toItem` is given, the same item chosen again too. `margin` is the room kept above the
  * slide under its section's sticky heading. With `hold` (a phone's user looking at another item, Lars 2026-11-26) a
  * new slide shown is not followed; nor, where the whole page scrolls (`whole`), while the live picture is in view: it
- * shows the slide, with Släck beside it. When the window comes to scroll the other way (zoomed, turned), what scrolls now
- * is at its top, so the slide is gone to again. Returns what to call when a tap shows a slide.
+ * shows the slide, with Släck beside it. When the list scrolls again after the whole page did (zoomed out), it is at its
+ * top, so it opens anew, at the slide. Returns what to call when a tap shows a slide.
  */
 export function useFollowShown(box: RefObject<HTMLElement | null>, shownKey: string, margin: number, toItem: { id: string } | null, hold = false, whole = false) {
   const tapped = useRef(false);
-  const followed = useRef<{ key: string; whole: boolean } | null>(null);
+  const followed = useRef<string | null>(null);
   useLayoutEffect(() => {
-    const before = followed.current;
-    const opening = before === null;
-    const turned = !opening && before.whole !== whole;
-    if (before?.key === shownKey && !turned) return;
-    followed.current = { key: shownKey, whole };
+    if (!whole) return;
+    return () => {
+      followed.current = null;
+      tapped.current = false;
+    };
+  }, [whole]);
+  useLayoutEffect(() => {
+    if (followed.current === shownKey) return;
+    const opening = followed.current === null;
+    followed.current = shownKey;
     const el = scrollerOf(box.current, whole);
     const picked = shownKey.startsWith('picked:');
     // The outlined slide when it is the one followed: while presenting the shown one is there too, outlined in red.
     const slide = el?.querySelector<HTMLElement>(picked ? '[data-picked="true"]' : '[data-current="true"], [data-picked="true"]');
     const byTap = tapped.current;
     tapped.current = false;
-    if (!el || !slide || (!turned && ((hold && !opening) || (whole && !picked && pictureSeen(el))))) return;
+    if (!el || !slide || (hold && !opening) || (whole && !picked && pictureSeen(el))) return;
     const top = slide.getBoundingClientRect().top - el.getBoundingClientRect().top;
     // The sticky heading as it is drawn (an item's … makes it taller), so the slide's ring is never under it; none sticks
     // where the whole page scrolls.
     const heading = whole ? 0 : (slide.closest('section')?.querySelector<HTMLElement>('[data-heading]')?.offsetHeight ?? 0);
     if (followsShown({ byTap, top, bottom: top + slide.offsetHeight, viewHeight: el.clientHeight, headingHeight: heading }))
-      el.scrollTo({ top: el.scrollTop + top - heading - (whole ? 8 : margin), behavior: opening || turned ? 'instant' : 'smooth' });
+      el.scrollTo({ top: el.scrollTop + top - heading - (whole ? 8 : margin), behavior: opening ? 'instant' : 'smooth' });
   }, [box, shownKey, margin, hold, whole]);
 
   useEffect(() => {
