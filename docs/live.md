@@ -271,7 +271,11 @@ lost socket for open, the window waits and the last slide stays, until the serve
 last slide change (LIVE-R42, LIVE-R43): only its owner may end it then, and a report to become that could take the
 session from a window going on with it just then. Presenting again in that window and stopping ends it at once. A
 window closed or reloaded before that ends nothing, nor does one that lost the server before it heard its newest slide
-back: the session is frozen, as any lost one. The device that owned it keeps its id (`gp.ownedSession`), and an app started again
+back: the session is frozen, as any lost one. Every tab that follows the presentation reports a session of its own, so
+a tab closed while it goes on leaves one frozen. Avsluta ends those as well, by the same rule (issue 116, 2027-01-01):
+the device keeps the ids of the sessions its windows presented (`gp.deviceSession:{id}`, a week; a key each, as two
+tabs adding to one list at once lose one), and the window that stops ends those of them that are frozen with the same
+presentation. Not as the tab closes: a reload looks the same, and a screen it had on would go black in the middle. The device that owned it keeps its id (`gp.ownedSession`), and an app started again
 there asks "Fortsätta presentationen?" (`ResumeOffer.tsx`, `resumableSession` in the core): yes reloads the window
 under that id, its slide and outputs, so the outputs are still its own and none asks "Ta över". Its pointer is newer
 than any the device's windows have, so one that stopped the presentation without the server does not stop it here. After 2 hours without its owner, or 4 hours without a report from it (LIVE-R42),
