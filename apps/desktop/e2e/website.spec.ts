@@ -404,7 +404,7 @@ for (const lang of ['sv', 'en'] as const) {
           await start.click();
         }
         // On a phone the outputs are in Visning's sheet.
-        if (phone) await p.getByRole('button', { name: t('live.display'), exact: true }).click();
+        if (phone) await p.getByRole('button', { name: new RegExp(`^${t('live.display')}: `) }).click();
         const screen = p.getByRole('list', { name: t('live.outputs') }).getByLabel(content.screen);
         await expect(screen).toBeEnabled({ timeout: 10_000 });
         if (!(await screen.isChecked())) await screen.check();

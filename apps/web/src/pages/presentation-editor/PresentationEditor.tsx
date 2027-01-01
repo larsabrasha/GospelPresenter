@@ -373,6 +373,7 @@ export function PresentationEditor({
             canStart={startable}
             onStart={start}
             onInfo={() => setInfo(true)}
+            onPairScreen={() => setPairing(true)}
           />
         )}
         {!phone && (

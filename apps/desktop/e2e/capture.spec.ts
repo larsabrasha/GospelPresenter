@@ -236,17 +236,17 @@ test('capture every page', async () => {
     // Its event's page, opened from the sheet's box, where the event is changed (Lars, 2026-12-12).
     ['presentation-event', presentation, (p) => openEventOf(p)],
     ['live', `/presentations/${id}`, goLive, stopLive],
-    // Utgångsfönster switched on: the output window is open and the row is ringed.
+    // Annan skärm switched on: the output window is open and the row is ringed.
     [
       'live-external',
       `/presentations/${id}`,
       async (p) => {
         await goLive(p);
-        const [output] = await Promise.all([host!.app.waitForEvent('window'), p.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+        const [output] = await Promise.all([host!.app.waitForEvent('window'), p.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
         await output.getByTestId('output').waitFor();
       },
       async (p) => {
-        await p.getByRole('checkbox', { name: 'Utgångsfönster' }).uncheck();
+        await p.getByRole('checkbox', { name: 'Annan skärm' }).uncheck();
         await stopLive(p);
       },
     ],
@@ -491,7 +491,7 @@ test('capture every page', async () => {
       'output',
       async (_theme, width, height) => {
         await liveWithOverlay();
-        const [output] = await Promise.all([host!.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+        const [output] = await Promise.all([host!.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
         await output.setViewportSize({ width, height });
         await output.getByTestId('slide-overlay').waitFor();
         return output;

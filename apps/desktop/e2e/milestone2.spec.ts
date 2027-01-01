@@ -46,7 +46,7 @@ test("the host's own window keeps its database in memory, and the output still s
   await expect(second).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Starta presentation' }).click();
   await expect(second).toHaveAttribute('aria-pressed', 'false');
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   await expect(output.getByTestId('slide-text')).toHaveCount(0);
   await second.click();
@@ -402,7 +402,7 @@ test('arrangements: made in the song, chosen per item, and shown live in their o
 
   // Live, the item shows Kort's order on the output.
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   await page.getByRole('button', { name: 'Pilgrimsfärd 1' }).click();
   await expect(output.getByTestId('slide-text')).toHaveText('Pilgrimsfärd');

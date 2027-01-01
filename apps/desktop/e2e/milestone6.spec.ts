@@ -23,7 +23,7 @@ test("a clicker's keys drive the live page: next and previous across items, and 
   await page.getByRole('button', { name: 'Starta presentation' }).click();
   // The live column slides in from the right (liveMotion.ts): an animation runs on it at once.
   await expect.poll(() => page.getByTestId('live-panel').evaluate((el) => el.getAnimations().length), { intervals: [0, 20, 40] }).toBeGreaterThan(0);
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   // The middle shows the item selected at the left alone: Sång A first, then its slide.
   await pickItem(page, 'Sång A');
@@ -59,7 +59,7 @@ test('the output window is a switch: on opens the output, off closes it, closing
   await setUpHost(host);
   await createPresentation(page, 'Söndag');
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const external = page.getByRole('checkbox', { name: 'Utgångsfönster' });
+  const external = page.getByRole('checkbox', { name: 'Annan skärm' });
   const windowCount = () => host!.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
   await expect(external).not.toBeChecked();
 
@@ -86,7 +86,7 @@ test('the output window is a switch: on opens the output, off closes it, closing
   const [third] = await Promise.all([host.app.waitForEvent('window'), external.check()]);
   await third.getByTestId('output').waitFor();
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: 'Utgångsfönster' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Annan skärm' })).toBeChecked();
 
   // Avsluta presentation closes it, as the current app does (Live.razor).
   await Promise.all([third.waitForEvent('close'), endPresentation(page)]);

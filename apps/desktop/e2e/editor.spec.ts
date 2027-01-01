@@ -94,7 +94,7 @@ test('a reload while presenting goes on presenting the same slide; only Avsluta 
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A']);
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   await page.getByRole('button', { name: 'Sång A 2' }).click();
   await expect(output.getByTestId('slide-text')).toHaveText('A två');

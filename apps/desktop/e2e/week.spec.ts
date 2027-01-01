@@ -200,12 +200,14 @@ test("a day of Vecka's all-day row with an event in it has 24 px free to click f
 
 test("Vecka's title opens a month, and the day chosen there shows its week", async () => {
   // Arrange: Vecka (an event first: an empty church shows no views), and the 15th of next month, whose ISO week is expected.
+  // The month opens at the week's Monday, which in a week across two months is in the one before today's.
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await weekWithFika(page);
   const now = new Date();
-  const day = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 15));
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const day = new Date(Date.UTC(monday.getFullYear(), monday.getMonth() + 1, 15));
   const thursday = new Date(day.getTime() + (3 - ((day.getUTCDay() + 6) % 7)) * 86_400_000);
   const week = Math.ceil(((thursday.getTime() - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
 

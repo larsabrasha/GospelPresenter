@@ -62,7 +62,7 @@ test('a Sunday where the host restarts, the network drops, a screen reloads and 
   await openPresentations(page);
   await (await startRow(page, 'Gudstjänst')).click();
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [projector] = await Promise.all([laptop.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [projector] = await Promise.all([laptop.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await projector.getByTestId('output').waitFor();
   await page.getByRole('list', { name: 'Utgångar' }).getByLabel('Kyrksal').check();
   await pickItem(page, 'Amazing Grace');

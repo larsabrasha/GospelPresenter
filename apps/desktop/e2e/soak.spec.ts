@@ -160,7 +160,7 @@ test('a long Sunday: hours of presenting on two screens with a remote, sampled f
   await openPresentations(page);
   await (await startRow(page, 'Söndag')).click();
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [projector] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [projector] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await projector.getByTestId('output').waitFor();
   await page.getByRole('list', { name: 'Utgångar' }).getByLabel('Kyrksal').check();
   await allowRemote(page);

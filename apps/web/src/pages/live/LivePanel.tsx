@@ -42,11 +42,11 @@ export function LivePanel({
       {/* A little more room under it while this window presents, for its line (NoOutputLine), there or not. */}
       <div className={`relative ${owner ? 'mb-4' : ''}`}>
         <LivePicture slide={current} theme={theme} overlay={overlay} black={pointer.black} onClear={() => live.set({ black: true })} players={presenting} itemId={pointer.itemId} />
-        {owner && <NoOutputLine link={link} owner={owner} className="mt-0.5 text-center" />}
+        {owner && <NoOutputLine link={link} owner={owner} />}
       </div>
       {/* Utgångar first: whether anything shows is what matters most while presenting (Lars, 2026-11-02). */}
       {/* A kiosk's controller ends it from the bar (LIVE-R56): no line that only the computer can. */}
-      {owner ? <OutputsPanel link={link} live={live} sessionId={owner.sessionId} /> : !presenting.kioskEnd && <p className="text-xs text-stone-500 dark:text-stone-400 text-center">{t('remote.onlyOwnerStops')}</p>}
+      {owner ? <OutputsPanel link={link} live={live} owner={owner} /> : !presenting.kioskEnd && <p className="text-xs text-stone-500 dark:text-stone-400 text-center">{t('remote.onlyOwnerStops')}</p>}
       {!!overlays.length && <OverlaysPanel overlays={overlays} pointer={pointer} live={live} />}
     </aside>
   );

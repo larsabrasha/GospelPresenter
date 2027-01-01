@@ -20,6 +20,8 @@ export interface OutputDisplay {
 export interface OutputHost {
   /** The desktop app and the phone app place an output on a display; a browser only opens a window, which the user moves. */
   kind: 'desktop' | 'phone' | 'browser';
+  /** Whether an output can go in a window of its own (`OUTPUT_WINDOW`), which the user moves to another screen. */
+  window: boolean;
   /** Opens the output on `target`; false when it could not be opened. */
   open(target: string): boolean;
   /** Closes the output on `target`, or every output with none. */
@@ -32,7 +34,7 @@ export interface OutputHost {
   watchDisplays(changed: () => void): () => void;
   /** Where a browser may name and place screens once the user lets it: asks; false if refused. */
   askScreens?: () => Promise<boolean>;
-  /** Whether there is a question to ask: the user has neither let it nor refused. */
+  /** Whether there is a question to ask: there is another screen, and the user has neither let it nor refused. */
   screensUnasked?: () => boolean;
 }
 
@@ -46,6 +48,9 @@ export class OutputWindow {
 
   /** How this window's outputs are placed: on displays by the desktop or phone app, or in a browser's window. */
   kind = (): OutputHost['kind'] => this.host.kind;
+
+  /** Whether an output can go in a window of its own: not on a phone, in the app or in a browser. */
+  hasWindow = (): boolean => this.host.window;
 
   /** Whether any output is open. */
   isOpen = (): boolean => this.open.length > 0;
@@ -64,7 +69,7 @@ export class OutputWindow {
   canAskScreens = (): boolean => !!this.host.askScreens && !!this.host.screensUnasked?.();
 
   /** Asks to see the screens; false if refused, or where a browser cannot. */
-  askScreens = (): Promise<boolean> => this.host.askScreens?.().catch(() => false) ?? Promise.resolve(false);
+  askScreens = (): Promise<boolean> => this.host.askScreens?.() ?? Promise.resolve(false);
 
   watchDisplays = (changed: () => void): (() => void) => this.host.watchDisplays(changed);
 
@@ -92,6 +97,7 @@ export class OutputWindow {
 export function desktopHost(desktop: NonNullable<Window['gpDesktop']>): OutputHost {
   return {
     kind: 'desktop',
+    window: true,
     open(target) {
       desktop.openOutput(target);
       return true;
@@ -138,6 +144,10 @@ export interface WindowScreens {
   permission(): Promise<PermissionState>;
   /** The screens; asks the user first if they have not answered. */
   details(): Promise<ScreenDetailsLike>;
+  /** Whether the computer has another screen: known without asking. */
+  extended(): boolean;
+  /** Tells `changed` when that may have changed. */
+  onExtended(changed: () => void): void;
 }
 
 /** A screen's id while the screens stand as they do: where it is. */
@@ -156,7 +166,11 @@ export function browserHost(openPopup: (name: string, features: string) => Popup
   let report: (open: string[]) => void = () => {};
   let details: ScreenDetailsLike | null = null;
   let permission: PermissionState | null = null;
+  // Refused, or the question closed, which leaves the permission as it was: not asked again until the page is reloaded.
+  let refused = false;
   const displaysChanged = new Set<() => void>();
+  const tellChanged = () => displaysChanged.forEach((fn) => fn());
+  screens?.onExtended(tellChanged);
   const others = () => (details ? details.screens.filter((x) => x !== details!.currentScreen) : []);
   const watch = () => {
     timer ??= setInterval(() => {
@@ -176,11 +190,13 @@ export function browserHost(openPopup: (name: string, features: string) => Popup
   const know = (d: ScreenDetailsLike) => {
     if (details === d) return;
     details = d;
-    d.addEventListener('screenschange', () => displaysChanged.forEach((fn) => fn()));
-    displaysChanged.forEach((fn) => fn());
+    d.addEventListener('screenschange', tellChanged);
+    tellChanged();
   };
   return {
     kind: 'browser',
+    // As MDN says to tell a phone. An iPad is none, whether its browser says Macintosh or "iPad … Mobile".
+    window: !/Mobi/.test(navigator.userAgent) || /iPad/.test(navigator.userAgent),
     open(target) {
       const screen = target === OUTPUT_WINDOW ? null : others().find((x) => screenId(x) === target);
       if (target !== OUTPUT_WINDOW && !screen) return false;
@@ -214,12 +230,17 @@ export function browserHost(openPopup: (name: string, features: string) => Popup
     },
     askScreens: screens
       ? async () => {
-          know(await screens.details());
-          permission = 'granted';
-          return true;
+          try {
+            know(await screens.details());
+            return true;
+          } catch {
+            refused = true;
+            tellChanged();
+            return false;
+          }
         }
       : undefined,
-    screensUnasked: () => permission === 'prompt' && details === null,
+    screensUnasked: () => permission === 'prompt' && details === null && !refused && !!screens?.extended(),
   };
 }
 
@@ -251,6 +272,7 @@ export function phoneHost(plugin: Promise<{ screens: OutputScreens }>): OutputHo
   });
   return {
     kind: 'phone',
+    window: false,
     open(target) {
       // Told by `changed` once it shows, or that it did not.
       void withScreens((s) => s.open({ id: target, url: new URL(`/output${location.search}`, location.href).href }));
@@ -272,9 +294,12 @@ export function phoneHost(plugin: Promise<{ screens: OutputScreens }>): OutputHo
 function windowScreens(): WindowScreens | undefined {
   const w = window as unknown as { getScreenDetails?: () => Promise<ScreenDetailsLike> };
   if (!w.getScreenDetails) return undefined;
+  const s = screen as Screen & { isExtended?: boolean; addEventListener?: (type: 'change', fn: () => void) => void };
   return {
     permission: () => navigator.permissions.query({ name: 'window-management' as PermissionName }).then((p) => p.state, () => 'denied' as const),
     details: () => w.getScreenDetails!(),
+    extended: () => !!s.isExtended,
+    onExtended: (changed) => s.addEventListener?.('change', changed),
   };
 }
 

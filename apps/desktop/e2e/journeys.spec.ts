@@ -91,7 +91,7 @@ test('a Sunday: a song, a reading and a picture are presented on the projector, 
   const phone = await viewer(watchUrl);
   await expect(phone.getByTestId('watch-waiting')).toBeVisible();
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [projector] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [projector] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await projector.getByTestId('output').waitFor();
   const outputs = page.getByRole('list', { name: 'Utgångar' });
   await outputs.getByLabel('Kyrksal').check();
@@ -181,7 +181,7 @@ test('prepared on a laptop while the church computer is off, and presented on th
 
   // Presented on the projector: the song, then the picture, whose bytes came from the laptop.
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [projector] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [projector] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await projector.getByTestId('output').waitFor();
   await pickItem(page, 'Psalm 1');
   await page.getByRole('button', { name: 'Psalm 1 1' }).click();

@@ -185,7 +185,8 @@ on `/watch`, not on the output window or a paired screen.
 This computer's own outputs under Utgångar are switches, as there (`live/outputWindow.ts`): in the desktop app one
 for each display the app's window is not on, named as macOS names it ("EPSON PJ", the laptop's own when the app
 stands on an external display), several on at once, each fullscreen on its display (`apps/desktop/src/outputs.ts`);
-with no other display, and in a browser, one "Utgångsfönster" in a window of its own (Lars, 2026-11-02). On opens
+with no other display, and in a browser on a computer, one "Annan skärm" in a window of its own (Lars, 2026-11-02; its
+name and its words since issue 115, spec 04 LIVE-R78). On opens
 the output, off closes it, and each shows whether its window is open, so closing the window some other way turns it
 off; Avsluta closes them all. The app's window moved onto a display with an output closes that output, with a toast
 that says so. "Slå på utgångar automatiskt" under Mina inställningar (the desktop app only, on at first) turns them

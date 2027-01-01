@@ -34,7 +34,7 @@ test('a PowerPoint deck becomes a slideshow item, a page a click, its hidden sli
 
   // Live: a click is a slide, its picture filling the output at 1920×1080.
   await page.getByRole('button', { name: 'Starta presentation' }).click();
-  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Utgångsfönster' }).check()]);
+  const [output] = await Promise.all([host.app.waitForEvent('window'), page.getByRole('checkbox', { name: 'Annan skärm' }).check()]);
   await output.getByTestId('output').waitFor();
   await page.getByRole('button', { name: 'Predikan.pptx 2' }).click();
   const shown = output.getByTestId('custom-page').locator('img');
