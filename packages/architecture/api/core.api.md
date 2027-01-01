@@ -649,6 +649,7 @@ guestSlides (function)
 passageAt (function)
 passageIn (function)
 passageOf (function)
+placeOf (const)
 
 ## @gp/core/scenarios
 Scenario (type)

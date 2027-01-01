@@ -98,6 +98,10 @@ export function guestSlides(passage: Passage, from: BibleText, refs: readonly Ve
   });
 }
 
+/** Where the verses are, and the Bible's abbreviation where it has one. The books' names are Swedish for who reads Swedish, English for everyone else, as the page's own words are. */
+export const placeOf = (refs: readonly VerseRef[], lang: string, abbreviation: string): string =>
+  [bibleTitle([...refs], lang === 'sv' ? 'sv' : 'en'), abbreviation].filter(Boolean).join(' · ');
+
 /** Whether the verses follow each other in the Bible, as they do on the slide. */
 function inARow(refs: readonly VerseRef[], bible: BibleText): boolean {
   const start = refs[0] && bible.indexOf(refs[0]);
@@ -108,6 +112,5 @@ function signed(refs: readonly VerseRef[], { text, lang, abbreviation }: GuestBi
   const verses: BibleSlide = refs.map((r) => ({ n: r.v, t: plain(text.verses(r.b)[text.indexOf(r)]![2]) }));
   const whole = bibleSlideText(verses);
   if (whole.length > PUBLIC_SLIDE_LIMITS.text || verses.length > PUBLIC_SLIDE_LIMITS.segments) return null;
-  // The books' names are Swedish for who reads Swedish, English for everyone else, as the page's own words are.
-  return { lang, text: whole, verses, credits: `${bibleTitle([...refs], lang === 'sv' ? 'sv' : 'en')} · ${abbreviation}` };
+  return { lang, text: whole, verses, credits: placeOf(refs, lang, abbreviation) };
 }

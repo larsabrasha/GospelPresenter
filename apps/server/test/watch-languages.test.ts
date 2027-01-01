@@ -132,13 +132,14 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
     open.push(() => c.close());
     const before = await follow((await c.output()).code);
     await c.bible('EN', 'eng', psalms('en'));
-    await c.reads(['uk', 'en', 'am'], { en: 'bible:en', uk: 'bible:gone', ru: 'bible:en' });
+    await c.bible('SV', 'swe', psalms('sv'));
+    await c.reads(['uk', 'en', 'am'], { sv: 'bible:sv', en: 'bible:en', uk: 'bible:gone', ru: 'bible:en' });
 
     const page = await follow((await c.output()).code);
     const screen = await follow((await c.output('screen')).code, 'display');
 
     expect(told(before)[0]).toBeUndefined();
-    expect(told(page)).toEqual([{ original: 'sv', translated: ['uk', 'en', 'am'], bibles: ['en'] }]);
+    expect(told(page)).toEqual([{ original: 'sv', translated: ['uk', 'en', 'am'], bibles: ['sv', 'en'] }]);
     expect(told(screen)).toEqual([undefined]);
   });
 

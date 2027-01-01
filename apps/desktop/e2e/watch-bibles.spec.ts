@@ -42,8 +42,9 @@ const SWEDISH: PublicTranslation = { lang: 'sv', text: plain(IN_SWEDISH), verses
 /** Psalm 3's first verses as they are sent at first, in the Swedish Bible; `more`, what comes with them after. */
 const psalm = (more: Partial<PublicSlide> = {}, rev = 2): WatchEvent => song(plain(IN_SWEDISH), { kind: 'bible', verses: IN_SWEDISH, credits: SWEDISH.credits, ...more }, rev);
 const FOUND: Partial<PublicSlide> = { lang: 'sv', translations: [ENGLISH, ARABIC] };
-/** The same out of the English Bible, on the screen of a church whose songs are in Swedish. */
-const englishPsalm = (more: Partial<PublicSlide> = {}): WatchEvent => song(ENGLISH.text, { kind: 'bible', verses: IN_ENGLISH, credits: ENGLISH.credits, ...more }, 2);
+/** The same out of the English Bible, on the screen of a church whose songs are in Swedish, as the one who added it is; `PLACES`, what the server says of it then. */
+const englishPsalm = (more: Partial<PublicSlide> = {}): WatchEvent => song(ENGLISH.text, { kind: 'bible', verses: IN_ENGLISH, credits: 'Psaltaren 3:1-2 · WEB', ...more }, 2);
+const PLACES = { sv: 'Psaltaren 3:1-2 · WEB', en: 'Psalms 3:1-2 · WEB' };
 
 /** A phone on which `chosen` was chosen before; `stopped`, one whose clock only goes as the test says. */
 async function visit(chosen: string, { languages = LANGUAGES, stopped = false } = {}) {
@@ -121,9 +122,10 @@ test('without them in the language the whole slide is the original, which the bu
 });
 
 for (const [who, chosen, more, expected, button] of [
-  ['is said to be English to one who reads Ukrainian', 'uk', { lang: 'en' }, ENGLISH, true],
-  ['is what one who reads English reads, without the button', 'en', { lang: 'en' }, ENGLISH, false],
-  ['is in Swedish for one who reads Swedish, where there is a Bible for it', 'sv', { lang: 'en', translations: [SWEDISH] }, SWEDISH, false],
+  ['is said to be English to one who reads Ukrainian', 'uk', { lang: 'en', places: PLACES }, ENGLISH, true],
+  ['is what one who reads English reads, its place in English, without the button', 'en', { lang: 'en', places: PLACES }, ENGLISH, false],
+  ['is in Swedish for one who reads Swedish, where there is a Bible for it', 'sv', { lang: 'en', places: PLACES, translations: [SWEDISH] }, SWEDISH, false],
+  ['is in Swedish for one who reads Swedish, though its file does not say that it is English', 'sv', { places: PLACES, translations: [SWEDISH] }, SWEDISH, false],
 ] as const) {
   test(`an English Bible text in a church that sings in Swedish ${who}`, async () => {
     const { page, send } = await visit(chosen);
@@ -133,6 +135,7 @@ for (const [who, chosen, more, expected, button] of [
     await expect(text(page)).toHaveText(expected.text);
     await expect(text(page)).toHaveAttribute('lang', expected.lang);
     await expect(credits(page)).toHaveText(expected.credits!);
+    await expect(credits(page)).toHaveAttribute('lang', expected.lang);
     await expect(original(page)).toBeVisible({ visible: button });
   });
 }

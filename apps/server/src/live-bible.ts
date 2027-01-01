@@ -16,7 +16,7 @@ import {
   type PublicTranslation,
   type WatchEvent,
 } from '@gp/core';
-import { BibleText, guestSlides, passageAt, passageIn, passageOf, type Passage, type VerseRef } from '@gp/core/bible-match';
+import { BibleText, guestSlides, passageAt, passageIn, passageOf, placeOf, type Passage, type VerseRef } from '@gp/core/bible-match';
 import { bibleItemContent } from '@gp/core/core';
 import { sessionRow, slideEvent, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
 import type { OutputViewers } from './live-viewers.ts';
@@ -49,7 +49,7 @@ interface Asked {
 /** An item looked up: each of its slides as it is reported, with what goes with it. */
 interface Found {
   asked: string;
-  slides: { reported: string; with: Pick<PublicSlide, 'translations' | 'lang'> }[];
+  slides: { reported: string; with: Pick<PublicSlide, 'translations' | 'lang' | 'places'> }[];
 }
 
 /** A session's look-up under way: of which item, as it was (two may be alike), and its work, a piece each turn. */
@@ -170,7 +170,7 @@ export class LiveBible {
     this.found.set(due.itemId, { asked: due.asked, slides });
     for (const oldest of [...this.found.keys()].slice(0, -KEPT)) this.found.delete(oldest);
     const event = this.event(sessionRow(this.store, sessionId));
-    if (event.type !== 'slide' || (!event.slide.translations && !event.slide.lang)) return;
+    if (event.type !== 'slide' || (!event.slide.translations && !event.slide.lang && !event.slide.places)) return;
     for (const w of this.guests(sessionId)) w.viewer.send(event);
   }
 
@@ -220,6 +220,8 @@ export class LiveBible {
       return refs ? [{ bible, refs }] : [];
     };
     const sources = may.flatMap(from((text) => passageAt(passage, item.title, text)));
+    // Its place, in both languages it may be named in; a title of someone's own stays as it is on the screen.
+    const places = allAlike(sources.map(({ refs }) => ({ sv: placeOf(refs, 'sv', content.translation), en: placeOf(refs, 'en', content.translation) })));
     if (!sources.length) {
       // No Bible has it where the title says: each is searched from end to end, one a turn.
       for (const bible of may) {
@@ -240,7 +242,7 @@ export class LiveBible {
     });
     return content.slides.map((runs, i) => {
       const translations = fitTranslations(inTheirs.flatMap((slides) => slides[i] ?? []));
-      return { reported: wouldReport(runs), with: { ...(translations.length ? { translations } : {}), ...(lang ? { lang } : {}) } };
+      return { reported: wouldReport(runs), with: { ...(translations.length ? { translations } : {}), ...(lang ? { lang } : {}), ...(places ? { places } : {}) } };
     });
   }
 

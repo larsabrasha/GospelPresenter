@@ -642,8 +642,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
 - **LIVE-R84** A Bible text in the guest's language (issue 99, Lars 2027-01-01). An Admin chooses which Bible a guest reads in,
   by language (`org_settings`' `watchBibles`, `{ lang: bibleId }`); until then nothing is different. Then a Bible slide on a public
   output gets, for each language offered (LIVE-R80) that has a Bible chosen, the same verses out of it, as
-  `translations: [{ lang, text, verses, credits }]`, and `lang`, the language of the Bible the slide itself is from, where that is known. `verses` are whole
-  verses with that Bible's own numbers; a verse split over two slides is whole on both. `credits` is the place and the Bible's
+  `translations: [{ lang, text, verses, credits }]`, and `lang`, the language of the Bible the slide itself is from, where that is known, and
+  `places: { sv, en }`, the slide's own place named in each, for who reads the slide itself. `verses` are whole verses with that Bible's own numbers; a verse split over two slides is whole on both. `credits` is the place and the Bible's
   abbreviation, "Psalms 51:1 · WEB": the book's name is Swedish for Swedish, English for every other language.
   - Never a verse that is not surely the same: if one on the slide is missing there, or its number there is not certain, or which verses
     the item has cannot be told, the whole slide is the original, never some of each. A psalm's heading that has no number there is left out.
@@ -660,8 +660,9 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
     Then the original is shown, and the verses when they come. Everything else is shown at once: a slide that has its verses or is
     told to have none (`lang` alone), a song, black, and every Bible text from a server that says nothing of `bibles`.
   - Each text says its own language and runs its way: the verses the guest's; an original its Bible's (`lang`), or the songs' where that is not known, and
-    so for "the original" in LIVE-R82. The place is in the language its book is named in. So where an English Bible is on the screen, one
-    who reads Swedish gets the Swedish Bible chosen, and one who reads English reads the original without the button.
+    so for "the original" in LIVE-R82. The place is in the language its book is named in, for an original too (`places`); a title someone has
+    given the passage stays as it is. So where an English Bible is on the screen, one who reads Swedish gets the Swedish Bible chosen, also where
+    nothing says that the one on the screen is English, and one who reads English reads the original, "Psalms 3:1-2 · WEB", without the button.
 - **LIVE-R82** "Visar originalet" with an ⓘ (Lars, 2026-12-31), in the middle of the page on a row over the credits and the
   buttons, on a phone lying down on their row: when the slide has text, is no picture or video, and the language read is not the
   original and has no translation here; for a Bible text too. A press opens a box: "Det finns ingen översättning att visa

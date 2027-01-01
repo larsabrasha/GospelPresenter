@@ -254,6 +254,21 @@ describe('the Bibles and languages a slide’s verses come in', () => {
     expect(shown(t)).toEqual(['en Psalms 51:1-2 · EN']);
   });
 
+  it('come with the place of the slide’s own text, named in Swedish and in English (LIVE-R84)', () => {
+    const t = setup();
+
+    shown(t);
+
+    expect(t.slides().at(-1)!.places).toEqual({ sv: 'Psaltaren 51:3-4 · SV', en: 'Psalms 51:3-4 · SV' });
+  });
+
+  it('leave a title of someone’s own as it is on the screen (LIVE-R84)', () => {
+    const t = setup();
+    t.sql(RETITLED);
+
+    expect([shown(t), t.slides().at(-1)!.places]).toEqual([['en Psalms 51:1-2 · EN'], undefined]);
+  });
+
   it('are none while the church offers its guests no languages (LIVE-R84)', () => {
     const english = `INSERT INTO org_settings VALUES ('songLanguage', 'en')`;
     const [none, some] = [setup(), setup()];

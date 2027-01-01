@@ -90,6 +90,7 @@ describe.each(adapters)('%s adapter: Bible texts in the guests’ languages', (a
       slide: {
         ...slide(runs(3, 4)),
         lang: 'sv',
+        places: { sv: 'Psaltaren 51:3-4 · SV', en: 'Psalms 51:3-4 · SV' },
         translations: [
           { lang: 'en', text: `1 ${verse('en', 51, 1)} 2 ${verse('en', 51, 2)}`, verses: [{ n: 1, t: verse('en', 51, 1) }, { n: 2, t: verse('en', 51, 2) }], credits: 'Psalms 51:1-2 · EN' },
           { lang: 'ru', text: `3 ${verse('ru', 51, 1)} 4 ${verse('ru', 51, 2)}`, verses: [{ n: 3, t: verse('ru', 51, 1) }, { n: 4, t: verse('ru', 51, 2) }], credits: 'Psalms 50:3-4 · RU' },
@@ -129,7 +130,7 @@ describe.each(adapters)('%s adapter: Bible texts in the guests’ languages', (a
     await church.passage('I1', 3, 4, SV);
     const { id, code } = await church.output();
     const v = await follow(code);
-    const made = { lang: 'sv', translations: [{ lang: 'en', text: 'Made up', verses: [{ n: 1, t: 'Made up' }], credits: 'Psalms 51:1 · EN' }] };
+    const made = { lang: 'sv', places: { sv: 'Made up', en: 'Made up' }, translations: [{ lang: 'en', text: 'Made up', verses: [{ n: 1, t: 'Made up' }], credits: 'Psalms 51:1 · EN' }] };
 
     expect(await showThenSong(await presents(), v, [id], slide(runs(3, 4), made))).toEqual([slide(runs(3, 4))]);
   });
