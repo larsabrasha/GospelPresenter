@@ -90,13 +90,19 @@ test("the mouse resting on an event in Vecka shows a card with its day, times an
   await setUpHost(host);
   await weekWithFika(page);
   const fika = page.getByRole('link', { name: /^Fika/ });
+  const card = page.getByRole('tooltip');
 
-  // Act
-  await fika.hover();
+  // Act: laid there again until the card shows. On GitHub the windows of two tests share a screen, and the mouse can be
+  // lost before the card's half second is over (#120).
+  await expect(async () => {
+    await page.mouse.move(5, 5);
+    await fika.hover();
+    await expect(card).toContainText('Fika', { timeout: 1500 });
+    await page.waitForTimeout(500); // the card stays while the mouse rests
+    expect(await card.count()).toBe(1);
+  }).toPass({ timeout: 15_000 });
 
   // Assert
-  const card = page.getByRole('tooltip');
-  await expect(card).toContainText('Fika');
   await expect(card).toContainText(/\d\d:\d\d–\d\d:\d\d/);
   await expect(card).toContainText('Lillsalen');
   await expect(fika).toHaveAttribute('aria-describedby', (await card.getAttribute('id'))!);
