@@ -207,7 +207,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
   // On every item, what opens a page (a song, a slideshow) too: the menu is seen where the item is, not only held for or
   // found on its page (Lars, 2026-11-27, undoing 2026-11-04's none on such an item). 44 px to a press, its circle drawn
   // smaller (issue 84): in a row to the card's edge and a little past it, as the row's own link ends where it begins;
-  // under a tile more down than up, where the tile is.
+  // under a tile more down than up, a pixel short of the tile, whose height is a part of one at most widths.
   const more = (item: T, room: string) =>
     p.manage && (
       <Dropdown
@@ -307,7 +307,7 @@ export function Library<T extends LibraryEntry>(p: LibraryProps<T>) {
         <p className="text-xs text-stone-500 dark:text-stone-400 truncate" title={item.name}>
           {item.name}
         </p>
-        {!selecting && more(item, 'before:-inset-x-1.5 before:-top-1 before:-bottom-2')}
+        {!selecting && more(item, 'before:-inset-x-1.5 before:-top-[3px] before:-bottom-[9px]')}
       </div>
     </li>
   );

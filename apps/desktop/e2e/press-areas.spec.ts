@@ -168,6 +168,16 @@ test('a library has room for a press on its search, its views and each Fler val'
       await roomy(button(page, /^Fler val för Bild 2/), `${device}, Bilder as ${view}, Fler val`);
       await roomy(page.getByRole('radio', { name: view }), `${device}, ${view}`, { width: view === 'Rutnät' ? 40 : 44 });
     }
+    // A picture's height is a part of a pixel at most widths, and so is where the room under it starts.
+    for (let less = 1; less <= 12; less++) {
+      const { width, height } = DEVICES[device];
+      await page.setViewportSize({ width: (device === 'phone' ? width : 700) - less, height });
+      for (const view of ['Rutnät', 'Stora']) {
+        await page.getByRole('radio', { name: view }).click();
+        await roomy(button(page, /^Fler val för Bild 2/), `${device}, ${less} narrower, ${view}, Fler val`);
+      }
+    }
+    await as(page, device);
     await roomy(page.getByRole('searchbox', { name: 'Sök', exact: true }), `${device}, Bilder, the search`);
     await page.goto(`${host!.base}/admin/songs`);
     await roomy(button(page, 'Fler val för Sång B'), `${device}, Sånger, Fler val`);
