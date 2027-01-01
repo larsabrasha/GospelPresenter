@@ -77,6 +77,9 @@ function clientRow(store: OrgStore, clientId: string) {
   return store.query('SELECT user_id, last_mutation_id FROM sync_client WHERE client_id = ?', [clientId])[0] as { user_id: string; last_mutation_id: number } | undefined;
 }
 
+/** What the client is told of a change that failed: a refusal's code, or what went wrong. */
+const errorOf = (e: unknown) => (e instanceof MutationError ? e.code : `error: ${(e as Error).message}`);
+
 /**
  * Applies a push. Each mutation runs in its own transaction together with the
  * client's new last mutation id (Replicache's atomicity rule). A mutation that
@@ -114,7 +117,12 @@ export async function handlePush(store: OrgStore, ctx: MutatorCtx, req: PushRequ
         setLast(m.id);
       });
     } catch (e) {
-      const error = e instanceof MutationError ? e.code : `error: ${(e as Error).message}`;
+      let error = errorOf(e);
+      if (e instanceof MutationError && e.keep) {
+        // Sent again after a crash between the two transactions, it keeps the same once more, in place of the first. What
+        // could not be kept is not told of as kept, and never holds the queue up.
+        await store.transaction(e.keep).catch((kept: unknown) => (error = errorOf(kept)));
+      }
       await store.transaction(async () => {
         store.query('INSERT OR REPLACE INTO sync_mutation_result (client_id, mutation_id, error) VALUES (?, ?, ?)', [req.clientId, m.id, error]);
         setLast(m.id);

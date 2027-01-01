@@ -1,7 +1,8 @@
 import { and, asc, count, eq, isNull, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { songArrangements, songMaterials, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
-import { keepSongVersion, keepVersionOfPart } from './history.ts';
+import type { SeenPart } from '../protocol.ts';
+import { keepGoneText, keepSongVersion, keepVersionOfPart } from './history.ts';
 import { ensureLabel } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
 import { parsePartIds } from '../slides.ts';
@@ -123,9 +124,31 @@ export async function addSongPart(tx: Tx, a: z.output<typeof addSongPartArgs>, c
     .onConflictDoNothing();
 }
 
-export const updateSongPartArgs = z.object({ id, content: partContent.optional(), labelText: labelText.optional() });
+export const updateSongPartArgs = z.object({
+  id,
+  content: partContent.optional(),
+  labelText: labelText.optional(),
+  seen: z.object({ songId: id, songName: z.string(), labelText: z.string().nullable(), index: z.number().int().min(0) }).optional(),
+});
+/** Refuses a text whose part is gone: `part-gone` where it is kept in the song's history, `not-found` where the song is gone too. */
+async function refuseIfGone(tx: Tx, part: { id: string; content: string }, seen: SeenPart, ctx: MutatorCtx) {
+  const [there] = await tx.select({ id: songParts.id }).from(songParts).where(eq(songParts.id, part.id));
+  if (there) return;
+  const [song] = await tx.select({ id: songs.id }).from(songs).where(eq(songs.id, seen.songId));
+  if (!song) throw new MutationError('not-found', 'the song is gone');
+  throw new MutationError('part-gone', 'the part is gone', () => keepGoneText(tx, part, seen, ctx));
+}
+
+/**
+ * A part's text, its label, or both. `seen` is the part as the writer of the text saw it: where the part is gone, the
+ * server then refuses the text, so that they are told, and keeps it in the song's history (SONG-R24). A device lets it
+ * through to the server, which alone keeps versions. Without `seen`, from an older app, nothing is done.
+ */
 export async function updateSongPart(tx: Tx, a: z.output<typeof updateSongPartArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageSongs');
+  const { content, seen } = a;
+  // A blank text is nothing to lose.
+  if (ctx.now !== undefined && seen && content?.trim()) await refuseIfGone(tx, { id: a.id, content }, seen, ctx);
   const set: { content?: string; labelId?: string | null } = {};
   if (a.content !== undefined) set.content = a.content;
   if (a.labelText !== undefined) set.labelId = await ensureLabel(tx, a.labelText);

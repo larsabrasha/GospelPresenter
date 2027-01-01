@@ -1,4 +1,4 @@
-import type { ImageEdit, Role, VideoCodec, VideoType } from '@gp/core';
+import type { ImageEdit, RefusedChange, Role, VideoCodec, VideoType } from '@gp/core';
 
 /** Who is signed in, as the database worker needs it (see auth/session.ts). */
 export interface Session {
@@ -38,7 +38,7 @@ export interface DbStatus {
   /** The server refused this device's credentials: sync has stopped and local edits wait (SYNC-A15). */
   authError: 'unauthenticated' | 'not-a-member' | 'device-not-paired' | null;
   /** Mutations the server refused, newest last. */
-  rejected: { id: number; error: string }[];
+  rejected: RefusedChange[];
 }
 
 export type DbCall =

@@ -20,12 +20,17 @@ export interface MutatorCtx {
  */
 export const CLOCK_AHEAD_MS = 10 * 60_000;
 
-/** Thrown for an expected refusal; the server records `code` and moves on. */
+/**
+ * Thrown for an expected refusal; the server records `code` and moves on. `keep` writes what of the refused change is
+ * kept all the same: the server runs it in a transaction of its own, once the change's has been rolled back.
+ */
 export class MutationError extends Error {
   readonly code: string;
-  constructor(code: string, message = code) {
+  readonly keep: (() => Promise<void>) | undefined;
+  constructor(code: string, message = code, keep?: () => Promise<void>) {
     super(message);
     this.code = code;
+    this.keep = keep;
   }
 }
 

@@ -30,6 +30,23 @@ export interface MutationResult {
   error: string;
 }
 
+/**
+ * A part of a song as the one who writes in it saw it. It goes with their text (`updateSongPart`), so that a text whose
+ * part is gone when it arrives can be kept in the song's history and told of by name, by then gone here too (SONG-R24).
+ */
+export interface SeenPart {
+  songId: string;
+  songName: string;
+  labelText: string | null;
+  /** Its place among the song's parts, from 0. */
+  index: number;
+}
+
+/** A refused change as its own device knows it: with the part its text was for, where the change says (`SeenPart`). */
+export interface RefusedChange extends MutationResult {
+  of?: SeenPart & { partId: string };
+}
+
 export interface PushResponse {
   lastMutationId: number;
   results: MutationResult[];

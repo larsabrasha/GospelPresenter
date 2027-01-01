@@ -6,7 +6,7 @@ import {
   tableByName,
   tableInfo,
   type Dump,
-  type MutationResult,
+  type RefusedChange,
   type MutatorArgs,
   type MutatorCtx,
   type MutatorName,
@@ -86,7 +86,7 @@ function answerHead(body: unknown) {
  */
 export class SyncClient {
   /** Mutations the server rejected, reported once each. */
-  readonly rejected: MutationResult[] = [];
+  readonly rejected: RefusedChange[] = [];
   private lock = new SerialQueue();
   private clientId = '';
   private listeners = new Set<(tables: ReadonlySet<string>) => void>();
@@ -286,7 +286,7 @@ export class SyncClient {
    */
   private async rebase(pages: PullResponse[]) {
     const answer = await this.transaction(async () => {
-      const a = (await this.core('syncRebase', { pages })) as { tables: string[]; results: MutationResult[]; changed: boolean };
+      const a = (await this.core('syncRebase', { pages })) as { tables: string[]; results: RefusedChange[]; changed: boolean };
       this.rejected.push(...a.results);
       return a;
     });

@@ -348,6 +348,17 @@ History
 - **SONG-R24** A push from an offline device that conflicts with a newer server version is rejected
   (server wins) but its content is appended to the song's history so it can be restored.
   `Sync/SyncService.cs:571-580,1529-1556`
+  2.0: changes land one by one, and what one writes over is in the history (docs/assumptions.md, "30 minutes per person"),
+  so only a text whose part is gone has nowhere to go (issue 137, 2027-01-01). The server refuses it (`part-gone`) and
+  keeps it as a version: the song as it is then, with the part where its writer saw it, in no arrangement. What the same
+  person wrote so within 30 minutes is one version, each part with its last text. Restoring the version brings the part
+  back. The writer's other changes go through. The writer's device says so in the yellow strip under the bar, one line a
+  song, until it is closed or the app is started again: "Texten du skrev i Chorus (del 2) i ”{song}” sparades inte, för
+  delen är borttagen. Texten finns i sångens historik." with **Visa historiken** and **Stäng**. This holds for who writes
+  online too, as the part goes. A song deleted for good has no history: the text is refused (`not-found`), and the line
+  says that the song is deleted. In a song in the trash the text is saved, and so it is where the part is back by then.
+  A blank text and a part's label are passed over without a word, and so is everything from an older app, which does not
+  send what its writer saw (`seen`). `updateSongPart`.
 
 Delete and trash
 - **SONG-R25** Deleting a song is a soft delete (`DeletedAt = now`); it disappears from library,

@@ -66,6 +66,11 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
     scrollTo.current = null;
     target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
+  /** The ids of the song's parts as the page last showed them. */
+  const partsNow = useRef(new Set<string>());
+  useEffect(() => {
+    partsNow.current = new Set(data?.parts.map((p) => p.id));
+  }, [data]);
   // A new song starts in its first part, or in its name when that is a stand-in.
   const focused = useRef(false);
   /** Something was typed in the editor (a new song's Avbryt asks then). */
@@ -193,8 +198,11 @@ export function SongEditor({ id, onBack, adding }: { id: string; onBack?: () => 
           multiline
           bare
           warnOnClash
-          onSave={(content) => db.mutate('updateSongPart', { id: p.id, content })}
-          onSaved={saved.show}
+          // What its writer sees of the part goes with the text, in case someone else removes the part (SONG-R24). Not
+          // of a new song: nobody else has it, and Avbryt throws its parts away.
+          onSave={(content) => db.mutate('updateSongPart', { id: p.id, content, ...(adding ? {} : { seen: { songId: id, songName: song.name, labelText: label?.text ?? null, index: i } }) })}
+          // A part that has just gone writes its last text as its field goes: that is not saved, as the server will say.
+          onSaved={() => partsNow.current.has(p.id) && saved.show()}
         />
         </div>
       </li>

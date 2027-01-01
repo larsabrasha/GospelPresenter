@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import { SONG_VERSION_LIMIT, SONG_VERSION_WINDOW_MS, parseSongSnapshot, type SongSnapshot } from '../mutation.ts';
 import { z } from 'zod';
+import type { SeenPart } from '../protocol.ts';
 import { labels, songArrangements, songPartTranslations, songParts, songs, songVersions } from '../schema.ts';
 import { parsePartIds } from '../slides.ts';
 import { translationId, translationSchema, translationsFit, type TranslationRow } from '../translations.ts';
 import { id, MutationError, requirePermission, type MutatorCtx, type Tx, isNewArrangement, keepOriginal } from './base.ts';
-import { ensureLabel } from './labels.ts';
+import { ensureLabel, labelWith } from './labels.ts';
 import { renameSongItems } from './presentations.ts';
 import { keepVersion, type VersionRows } from './versions.ts';
 
@@ -15,7 +16,7 @@ import { keepVersion, type VersionRows } from './versions.ts';
 // person within 30 minutes of the song's newest version make no new one; a change by someone else
 // does, so an edit from a device that was offline never hides another's text (SONG-R24). A change of a translation
 // makes none within the 30 minutes whoever made the newest (SONG-R63). Clients do not write versions: they come
-// with the sync.
+// with the sync. A text whose part is gone is kept as a version too (`keepGoneText`).
 
 /** At most this many versions per song; the oldest go (SONG-R21). */
 
@@ -64,16 +65,48 @@ export async function keepSongVersion(tx: Tx, songId: string, ctx: MutatorCtx, w
   const snapshot = await snapshotOf(tx, songId);
   // A song with no parts yet is a new one being written: nothing in it to go back to.
   if (!snapshot?.parts.length) return;
-  const newestFirst = [desc(songVersions.createdAt), desc(songVersions.id)];
+  await insertVersion(tx, songId, snapshot, ctx, when);
+}
+
+const newestFirst = [desc(songVersions.createdAt), desc(songVersions.id)];
+
+/** The song's newest version. */
+const newestVersion = async (tx: Tx, songId: string) => (await tx.select().from(songVersions).where(eq(songVersions.songId, songId)).orderBy(...newestFirst).limit(1))[0];
+
+/** `keepVersion` for a song's. */
+async function insertVersion(tx: Tx, songId: string, snapshot: SongSnapshot, ctx: MutatorCtx, when: { always?: boolean; anyones?: boolean; mark?: string }) {
   const rows: VersionRows = {
-    newest: async () =>
-      (await tx.select({ userId: songVersions.userId, createdAt: songVersions.createdAt, data: songVersions.data }).from(songVersions).where(eq(songVersions.songId, songId)).orderBy(...newestFirst).limit(1))[0],
+    newest: () => newestVersion(tx, songId),
     has: async (versionId) => (await tx.select({ id: songVersions.id }).from(songVersions).where(eq(songVersions.id, versionId))).length > 0,
     ids: async () => (await tx.select({ id: songVersions.id }).from(songVersions).where(eq(songVersions.songId, songId)).orderBy(...newestFirst)).map((v) => v.id),
     insert: async (v) => void (await tx.insert(songVersions).values({ ...v, songId, name: snapshot.name })),
     remove: async (versionId) => void (await tx.delete(songVersions).where(eq(songVersions.id, versionId))),
   };
   await keepVersion(rows, songId, JSON.stringify(snapshot), ctx, { limit: SONG_VERSION_LIMIT, windowMs: SONG_VERSION_WINDOW_MS, ...when });
+}
+
+/** The end of the id of a version that holds texts whose parts were gone: the next such text may go in it too. */
+const GONE_MARK = ':gone';
+
+/**
+ * Keeps a text written for a part that is gone (SONG-R24) as a version of its song: the song as it is, with the part
+ * where its writer saw it. What the same person wrote so within the window goes in one version, each part with its last
+ * text: a field saves as it is typed in, and a device that was offline sends every step.
+ */
+export async function keepGoneText(tx: Tx, part: { id: string; content: string }, seen: SeenPart, ctx: MutatorCtx) {
+  if (ctx.now === undefined) return;
+  const newest = await newestVersion(tx, seen.songId);
+  const open = newest?.id.endsWith(GONE_MARK) && newest.userId === ctx.userId && ctx.now - newest.createdAt < SONG_VERSION_WINDOW_MS ? newest : undefined;
+  const snapshot = open ? parseSongSnapshot(open.data) : await snapshotOf(tx, seen.songId);
+  if (!snapshot) return;
+  const there = snapshot.parts.find((p) => p.id === part.id);
+  if (there) there.content = part.content;
+  else {
+    const label = seen.labelText ? await labelWith(tx, seen.labelText) : undefined;
+    snapshot.parts.splice(seen.index, 0, { id: part.id, labelId: label?.id ?? null, labelText: label?.text ?? seen.labelText, labelColor: label?.color ?? null, content: part.content });
+  }
+  if (open) await tx.update(songVersions).set({ data: JSON.stringify(snapshot) }).where(eq(songVersions.id, open.id));
+  else await insertVersion(tx, seen.songId, snapshot, ctx, { always: true, mark: GONE_MARK });
 }
 
 /** `keepSongVersion` for a change that names a part. */

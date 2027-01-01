@@ -32,7 +32,7 @@ const CODES = new Set([
   // The refusals (every `MutationError` of the core and the server; packages/architecture holds this to them).
   'bible-text-missing', 'code-taken', 'compression', 'fetch-failed', 'forbidden', 'invalid', 'invalid-args', 'invalid-image', 'invalid-order', 'invalid-rows', 'invalid-theme', 'invalid-url',
   'label-exists', 'limit', 'media-disabled', 'media-missing', 'newer-change', 'no-files', 'no-verses', 'not-a-song', 'not-found', 'not-in-trash', 'not-open', 'not-prepared', 'not-sheet', 'not-zip',
-  'presentation-missing', 'probe-failure', 'schema-too-new', 'schema-too-old', 'theme-not-found', 'too-large', 'too-many', 'unknown-command', 'unknown-mutator', 'unknown-version', 'unknown-view', 'unresolved',
+  'part-gone', 'presentation-missing', 'probe-failure', 'schema-too-new', 'schema-too-old', 'theme-not-found', 'too-large', 'too-many', 'unknown-command', 'unknown-mutator', 'unknown-version', 'unknown-view', 'unresolved',
 ]);
 
 /** Another service's answer by its status alone: the mail's (`mail-422`), Google's token endpoint and keys. */
