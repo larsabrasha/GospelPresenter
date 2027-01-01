@@ -628,7 +628,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
 - **LIVE-R81** A song's slide carries `translations: [{ lang, text }]`, every chosen language's, so the language is changed without
   a network. Only a translation that goes with the original as it is now (SONG-R62): one to be looked over never leaves the
   presenting device. They take at most 12,288 characters as JSON; where they do not all have room, whole ones are left out,
-  the last language first. Anything wrong with them leaves them out and never holds the slide back. The projector, the
+  the last language first. Anything wrong with them leaves them out and never holds the slide back: where they take more than 150 ms
+  to read it is sent without them, and again when they come, if it is still the one shown. The projector, the
   screens and the presenter get nothing of them.
 - **LIVE-R82** "Visar originalet" with an ⓘ (Lars, 2026-12-31), in the middle of the page on a row over the credits and the
   buttons, on a phone lying down on their row: when the slide has text, is no picture or video, and the language read is not the
