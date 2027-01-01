@@ -6,11 +6,11 @@
 //   k6 run -e BASE=http://127.0.0.1:8799 scripts/load/sunday.js                          # one church, 3 minutes
 //   k6 run -e BASE=… -e CHURCHES=20 scripts/load/sunday.js                               # 20 at once
 //   k6 run -e BASE=… -e CHURCHES=100 -e MODE=ramp -e RAMP=10m scripts/load/sunday.js     # 1 to 100 churches, past the limit
+//   k6 run -e BASE=… -e WATCHERS=200 -e LANGUAGES=5 scripts/load/sunday.js               # 200 phones, songs in 5 languages more
 //
 // scripts/load/run-local.mjs starts `wrangler dev` and runs this with the Worker's CPU noted around it.
 //
-// What k6 cannot see: an output's stream is held open (a GET that times out at the end), but k6 does not read its
-// events, so how late a slide reaches a phone is not measured here.
+// How late a slide is on a phone is measured from the operator's sending it to k6 reading it on the phone's socket.
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { check, fail, sleep } from 'k6';
@@ -25,7 +25,10 @@ const CHURCHES = Number(__ENV.CHURCHES || 1);
 const MODE = __ENV.MODE || 'steady';
 const DURATION = __ENV.DURATION || '3m';
 const RAMP = __ENV.RAMP || '10m';
-const PER_CHURCH = { devices: 10, editors: 3, operators: 1, screens: 3, watchers: 50 };
+const PER_CHURCH = { devices: 10, editors: 3, operators: 1, screens: 3, watchers: Number(__ENV.WATCHERS || 50) };
+/** The languages each slide is also sent in (spec 04 LIVE-R81), a made-up verse in each; 0 as a church without them. */
+const LANGUAGES = ['uk', 'am', 'en', 'ar', 'fa', 'pl', 'de', 'fr', 'es', 'fi'].slice(0, Number(__ENV.LANGUAGES || 0));
+const VERSE = 'Світло прокидається над містом\nі ми збираємось тут знову\nКожен ранок несе обіцянку\nпро майбутнє і про друга';
 /** How often an editing device changes a song, and the operator the slide (ms, ± half). */
 const EDIT_EVERY = Number(__ENV.EDIT_EVERY || 30_000);
 const SLIDE_EVERY = Number(__ENV.SLIDE_EVERY || 6_000);
@@ -51,6 +54,8 @@ const liveClosed = new Counter('gp_live_socket_closed_by_server');
 const outputClosed = new Counter('gp_output_socket_closed');
 const outputRefused = new Counter('gp_output_socket_refused');
 const viewers = new Trend('gp_output_viewers');
+/** From the operator's sending a slide to a phone's having it; not the one a phone gets as it opens, which is older. */
+const slideMs = new Trend('gp_slide_ms', true);
 const failed = (counter, n = 1) => {
   counter.add(n, atTag());
   refused.add(n, atTag());
@@ -194,6 +199,7 @@ export function setup() {
     const watch = code();
     screens.forEach((c2, i) => mutations.push({ name: 'createDisplay', args: { id: `D${i}`, name: `Skärm ${i + 1}`, code: c2, kind: 'screen' } }));
     mutations.push({ name: 'createDisplay', args: { id: 'W', name: 'Kyrkkaffet', code: watch, kind: 'public' } });
+    for (const lang of LANGUAGES) mutations.push({ name: 'addTranslationLanguage', args: { lang } });
     if (!seed.push(mutations, { phase: 'setup' })) fail(`seeding ${org} failed`);
     churches.push({ org, admin, devices, screens, watch });
   }
@@ -281,7 +287,16 @@ export function operator(data) {
           pointer: { itemId: `I${item}`, partIndex: part, black: false, overlayId: null, rev },
           outputs: ['D0', 'D1', 'D2', 'W'],
           takeOver: ['D0', 'D1', 'D2', 'W'],
-          slide: { kind: 'song', text: `Vers ${part + 1} av sång ${item}\nRad två\nRad tre`, verses: null, image: null, credits: 'Anna', themeId: 'light', overlay: null },
+          slide: {
+            kind: 'song',
+            text: `Vers ${part + 1} av sång ${item}\nRad två\nRad tre`,
+            verses: null,
+            image: null,
+            credits: `Anna ${Date.now()}`, // when it was sent, for the phones to tell how late it is
+            themeId: 'light',
+            overlay: null,
+            ...(LANGUAGES.length ? { translations: LANGUAGES.map((lang) => ({ lang, text: VERSE })) } : {}),
+          },
           canvas: null,
           audio: null,
           video: null,
@@ -328,10 +343,17 @@ function follow(kind, codeOf) {
       const ws = new WebSocket(`${WS_BASE}/api/${kind}/${codeOf(ch, index)}/socket?v=${viewer}`);
       let opened = false;
       let ping;
+      let slides = 0;
       ws.addEventListener('open', () => {
         opened = true;
         ping = setInterval(() => ws.send('{"type":"ping"}'), 15_000);
       });
+      if (kind === 'watch')
+        ws.addEventListener('message', (e) => {
+          const at = Date.now();
+          const sent = /"credits":"Anna (\d+)"/.exec(e.data);
+          if (sent && slides++ > 0) slideMs.add(at - Number(sent[1]));
+        });
       ws.addEventListener('close', () => {
         clearInterval(ping);
         if (Date.now() >= until - 1000) return;

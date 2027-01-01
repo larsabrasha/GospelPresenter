@@ -16,6 +16,8 @@
    (Lars, 2026-11-02). useSplit in ui/useWide.ts asks the same. */
 @custom-variant split (@media (width >= 680px) and (height >= 500px));
 @custom-variant max-split (@media not ((width >= 680px) and (height >= 500px)));
+/* A public output's foot on one row: a phone lying down, unless the browser's own text is so large that it does not fit. */
+@custom-variant lying (@media (height < 500px) and (width >= 34rem));
 /*
  * The page reaches the screen's edges (viewport-fit=cover in index.html), so what is drawn keeps out of the status bar,
  * the notch or the island, the corners and the home indicator, on every phone and tablet, standing or lying, in the

@@ -48,6 +48,25 @@ export function themeOfReport(r: { themeId: string; theme?: ThemeDefinition }): 
 /** What one public slide may hold; `toPublicSlide` keeps a slide within it, so a report is never refused for its size. */
 export const PUBLIC_SLIDE_LIMITS = { text: 5000, segments: 100, credits: 500 } as const;
 
+/**
+ * The most a slide's translations may take as JSON (LIVE-R81): what the largest report leaves of LIVE_MESSAGE_MAX, so
+ * they never make one too long. `fitTranslations` keeps to it.
+ */
+export const PUBLIC_TRANSLATIONS_MAX = 12 * 1024;
+
+/** A slide's text in another language, as a public output gets it. */
+const publicTranslationSchema = z.object({ lang: z.string().min(1).max(20), text: z.string().min(1).max(PUBLIC_SLIDE_LIMITS.text) });
+export type PublicTranslation = z.infer<typeof publicTranslationSchema>;
+
+const translationsSize = (list: readonly PublicTranslation[]) => JSON.stringify(list).length;
+
+/** The translations a report has room for: whole ones only, the last in the list left out first. */
+export function fitTranslations(list: readonly PublicTranslation[]): PublicTranslation[] {
+  let kept = list.length;
+  while (kept > 0 && translationsSize(list.slice(0, kept)) > PUBLIC_TRANSLATIONS_MAX) kept--;
+  return list.slice(0, kept);
+}
+
 export const publicSlideSchema = z.object({
   kind: z.enum(['song', 'bible', 'media']),
   text: z.string().max(PUBLIC_SLIDE_LIMITS.text),
@@ -64,6 +83,16 @@ export const publicSlideSchema = z.object({
   theme: themeDefinitionSchema.optional(),
   /** The overlay's texts, if one is shown (spec 04 §6). Its pictures and shapes are not sent: a public output shows text only. */
   overlay: z.string().max(OVERLAY_LIMITS.content).nullable().default(null),
+  /**
+   * The text in the organisation's other languages (LIVE-R81), only those that go with it as it is now. Anything wrong
+   * with them leaves them out, never refuses the report: every phone and screen would stand still. Any code is taken, as
+   * the owner's app may know a language this server does not.
+   */
+  translations: z
+    .array(publicTranslationSchema)
+    .refine((list) => translationsSize(list) <= PUBLIC_TRANSLATIONS_MAX)
+    .optional()
+    .catch(undefined),
 });
 export type PublicSlide = z.infer<typeof publicSlideSchema>;
 
@@ -390,9 +419,16 @@ export function liveReconnectDelay(attempt: number): number {
 /** How many may watch one public output at once (LIVE-R36). */
 export const MAX_VIEWERS = 500;
 
+/** The languages a public output's page offers (LIVE-R80): the songs' own, then those they are translated to, in their order. */
+export interface WatchLanguages {
+  original: string;
+  translated: string[];
+}
+
 /** What a public output's stream sends (LIVE-R35): the newest state only, never a backlog. */
 export type WatchEvent =
-  | { type: 'meta'; orgName: string; outputName: string }
+  /** `languages`: to a public output only, and only where the organisation translates its songs. */
+  | { type: 'meta'; orgName: string; outputName: string; languages?: WatchLanguages }
   | { type: 'slide'; slide: PublicSlide }
   /**
    * To a paired screen only, in place of `slide` and `idle` while it is bound:

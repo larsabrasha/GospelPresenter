@@ -87,6 +87,9 @@ export function remoteControlAllowed(policy: RemoteControlPolicy, toggle: boolea
 /** The pushes after which the live hub tells everyone again whether each session may be driven, and lets guests go (LIVE-R63). */
 export const REMOTE_CONTROL_MUTATORS: readonly string[] = ['setRemoteControl', 'setGuestControl'];
 
+/** The pushes after which the live hub tells the public outputs' pages again which languages there are (LIVE-R80). */
+export const LANGUAGE_MUTATORS: readonly string[] = ['setSongLanguage', 'addTranslationLanguage', 'removeTranslationLanguage'];
+
 /** The pushes after which the server looks its outputs up again. */
 export const DISPLAY_MUTATORS: readonly string[] = ['createDisplay', 'newDisplayCode', 'renameDisplay', 'deleteDisplay'];
 

@@ -1,9 +1,10 @@
 // Reading on a public output (spec 04 §6, LIVE-R31, LIVE-R76): the waiting page, the text made larger and what a screen
 // reader is told. The page is the host's own; the output's socket is played by the test, so each slide is as it says.
-import { chromium, expect, test, type Browser, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test';
-import { CLASSIC, type PublicSlide, type WatchEvent } from '@gp/core';
+import { chromium, expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { CLASSIC } from '@gp/core';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { checkAccessibility } from './flows.ts';
+import { area, LONG, PHONE, seen, SHORT, song, text, visitor } from './watch-visitor.ts';
 
 let host: Desktop;
 let browser: Browser;
@@ -16,67 +17,10 @@ test.afterAll(async () => {
   await host?.app.close();
 });
 
-const PHONE = { width: 390, height: 664 };
-const SHORT = 'Ljuset vaknar över staden\noch vi samlas här igen\nVarje morgon bär ett löfte\nom en framtid och en vän';
-const LONG = `${SHORT}\nNär vi går på mörka vägar\noch när natten känns för lång\nlyser barmhärtigheten för oss\noch vi sjunger samma sång`;
+const visit = (size = PHONE, names?: { orgName: string; outputName: string }, prepare?: (c: BrowserContext) => Promise<unknown>) => visitor(host, browser, { size, names, prepare });
 
-const song = (text: string, more: Partial<PublicSlide> = {}): WatchEvent => ({
-  type: 'slide',
-  slide: { kind: 'song', text, verses: null, image: null, credits: 'Text: Anna Exempel', themeId: 'classic', overlay: null, ...more },
-});
-
-/** A visitor's page, and the server's end of its socket. */
-interface Visitor {
-  page: Page;
-  context: BrowserContext;
-  send(e: WatchEvent): void;
-  /** The connection drops; the page opens a new one, which is sent `first`. */
-  drop(first: WatchEvent[]): Promise<void>;
-}
-
-async function visit(size = PHONE, names = { orgName: 'Björkbackens församling', outputName: 'Kyrkkaffet' }, prepare?: (c: BrowserContext) => Promise<unknown>): Promise<Visitor> {
-  const context = await browser.newContext({ viewport: size, locale: 'sv-SE' });
-  await prepare?.(context);
-  let socket: WebSocketRoute | undefined;
-  let first: WatchEvent[] = [];
-  let opened = 0;
-  await context.route('**/api/watch/*/exists', (r) => r.fulfill({ status: 200 }));
-  await context.routeWebSocket(/\/api\/watch\/[^/]+\/socket/, (ws) => {
-    socket = ws;
-    opened++;
-    ws.onMessage(() => {});
-    for (const e of [{ type: 'meta', ...names } as const, ...first]) ws.send(JSON.stringify(e));
-  });
-  const page = await context.newPage();
-  await page.goto(`${host.base}/watch/abcdefg`);
-  await expect(page).toHaveTitle(names.orgName || 'Gospel Presenter'); // the names have come
-  return {
-    page,
-    context,
-    send: (e) => socket!.send(JSON.stringify(e)),
-    async drop(events) {
-      first = events;
-      const before = opened;
-      await socket!.close();
-      await expect.poll(() => opened, { timeout: 10_000 }).toBeGreaterThan(before);
-    },
-  };
-}
-
-const area = (page: Page) => page.getByTestId('watch-text-area');
-const text = (page: Page) => page.getByTestId('watch-text');
 const aa = (page: Page) => page.getByRole('button', { name: /^Textstorlek/ });
 const fontSize = async (page: Page) => Number.parseFloat(await text(page).evaluate((el) => getComputedStyle(el).fontSize));
-
-/** Where the words are in the box that scrolls them: above or below what is seen of it, or beside the page. */
-const seen = (page: Page) =>
-  text(page).evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const words = range.getBoundingClientRect();
-    const box = el.parentElement!.getBoundingClientRect();
-    return { above: words.top < box.top, below: words.bottom > box.bottom, beside: words.left < 0 || words.right > innerWidth, sideways: el.scrollWidth > el.clientWidth };
-  });
 
 /** What a screen reader hears of the song: each change to the element that is read aloud, as its whole text then. */
 async function listen(page: Page, testId: 'watch-text' | 'watch-overlay') {
