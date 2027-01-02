@@ -3,14 +3,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
 import { addSongs, allowRemote, createPresentation, createSong, createUser, dragTo, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { link, type Link } from './network.ts';
 
 let host: Desktop | undefined;
 let second: Desktop | undefined;
+let phoneNet: Link | undefined;
 test.afterEach(async () => {
   await second?.app.close();
+  await phoneNet?.close();
   await host?.app.close();
   host = undefined;
   second = undefined;
+  phoneNet = undefined;
 });
 
 const PHONE = { width: 390, height: 844 };
@@ -231,11 +235,15 @@ test('on a phone the slide shown stays in view when another device moves its ite
   await inView(page, 'Sång A 4');
 });
 
-/** A phone that controls what the host's window presents, Sång A's first slide: the phone's page, then the host's. */
+/**
+ * A phone that controls what the host's window presents, Sång A's first slide, over a network of its own (`phoneNet`):
+ * the phone's page, then the host's.
+ */
 async function controlledFromPhone(): Promise<[Page, Page]> {
   const page = await prepared(4);
   await createUser(page, 'Bo', 'bo@kyrkan.se');
-  second = await launch({ server: host!.base });
+  phoneNet = await link(host!.base);
+  second = await launch({ server: phoneNet.base });
   const phone = second.page;
   await pair(page, phone, 'Telefonen', 'Bo');
   await openPresentations(page);
@@ -319,6 +327,53 @@ test('on a phone that controls, a slide tapped in the next song stays in place, 
   await still(phone);
   expect(Math.abs((await top(phone, 'Sång B 1')) - before), 'the next shown from the computer').toBeLessThan(2);
 });
+
+test('on a phone the slide already shown, tapped half out of view, is shown whole', async () => {
+  const page = await prepared(4);
+  await presentOnPhone(page);
+  await placeUnderRow(page, 'Sång A 1', -60);
+  expect(await underRow(page, 'Sång A 1')).toBeGreaterThan(50);
+
+  await tapFoot(page, 'Sång A 1');
+
+  expect(await underRow(page, 'Sång A 1')).toBe(0);
+  await inView(page, 'Sång A 1');
+});
+
+/** Taps on a phone that controls which show no other slide than before. */
+const TAPS_WITHOUT_CHANGE: Record<string, (phone: Page) => Promise<void>> = {
+  'on the slide already shown': (phone) => tapFoot(phone, 'Sång A 1'),
+  'on the slide shown before Släck': async (phone) => {
+    await phone.getByRole('button', { name: 'Släck' }).click();
+    await expect(inOrder(phone, 'Sång A 1')).not.toContainText('VISAS');
+    await tapFoot(phone, 'Sång A 1');
+  },
+  'that was never sent': async (phone) => {
+    const noContact = phone.getByText('Ingen kontakt', { exact: false });
+    phoneNet!.cut();
+    await expect(noContact.first()).toBeVisible({ timeout: 5_000 });
+    await inOrder(phone, 'Sång A 2').click();
+    await expect(phone.getByText('Ändringen nådde inte skärmen.')).toBeVisible();
+    phoneNet!.restore();
+    await expect(noContact).toHaveCount(0, { timeout: 10_000 });
+  },
+};
+for (const [name, tap] of Object.entries(TAPS_WITHOUT_CHANGE)) {
+  test(`on a phone that controls, after a tap ${name}, a song opened stays in place as the computer shows another`, async () => {
+    const [phone, computer] = await controlledFromPhone();
+    await tap(phone);
+    await inOrder(phone, 'Sång D').click();
+    await still(phone);
+    const before = await top(phone, 'Sång D');
+
+    await pickItem(computer, 'Sång B');
+    await computer.getByRole('button', { name: 'Sång B 1' }).click();
+
+    await expect(inOrder(phone, 'Sång B 1')).toContainText('VISAS');
+    await still(phone);
+    expect(Math.abs((await top(phone, 'Sång D')) - before)).toBeLessThan(2);
+  });
+}
 
 test('on a phone the list follows again after another device removed the item shown', async () => {
   const [page, other] = await presentedBesideAnother();

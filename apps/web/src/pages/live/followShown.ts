@@ -12,22 +12,21 @@ export function pictureSeen(page: HTMLElement): boolean {
   return !!picture && picture.bottom - page.getBoundingClientRect().top > picture.height / 2;
 }
 
-/** Whether the slide shown next was tapped in the list: `markTapped` says so, useFollowShown takes it once it is shown. */
-export function useTapped() {
-  const tappedRef = useRef(false);
-  return {
-    tappedRef,
-    markTapped: () => {
-      tappedRef.current = true;
-    },
-  };
+/**
+ * A tap on a slide in the list: its item, and its key as `shownKey` has it once it is shown. A new object for each tap,
+ * set together with what it shows, so it counts only in the render it causes: one that was not sent, or showed what was
+ * shown already, is not taken for a later change made elsewhere.
+ */
+export interface SlideTap {
+  itemId: string;
+  key: string;
 }
 
 /**
  * How a list of slides scrolls while presenting, the same on a computer and a phone: to the slide shown (it carries
  * `data-current="true"`; before presenting the one picked, `data-picked="true"`), once for each slide shown, there at once on opening and glided to after (Lars,
- * 2026-11-02), unless it was tapped (`tappedRef`, set by the tap and taken here; liveList.ts `followsShown`), when a phone's
- * list (`phone`) only shows the whole of one tapped half out of view (issue 118); and at once to an item's
+ * 2026-11-02), unless it was tapped (`tap`; liveList.ts `followsShown`), when a phone's list (`phone`) only shows the
+ * whole of one tapped half out of view (issue 118), also one shown already; and at once to an item's
  * section (`data-item`) each time a new `toItem` is given, the same item chosen again too, as soon as it is `there`, in the list. `margin` is the room kept above the
  * slide under its section's sticky heading. With `hold` (a phone's user looking at another item, Lars 2026-11-26) a
  * new slide shown is not followed; nor, where the whole page scrolls (`whole`), while the live picture is in view: it
@@ -36,28 +35,28 @@ export function useTapped() {
  */
 export function useFollowShown(
   box: RefObject<HTMLElement | null>,
-  tappedRef: RefObject<boolean>,
+  tap: SlideTap | null,
   shownKey: string,
   { margin, toItem, there, phone, hold, whole }: { margin: number; toItem: { id: string } | null; there: boolean; phone: boolean; hold: boolean; whole: boolean },
 ) {
   const followed = useRef<string | null>(null);
+  const lastTap = useRef(tap);
   useLayoutEffect(() => {
     if (!whole) return;
     return () => {
       followed.current = null;
-      tappedRef.current = false;
     };
-  }, [whole, tappedRef]);
+  }, [whole]);
   useLayoutEffect(() => {
-    if (followed.current === shownKey) return;
+    const byTap = tap !== lastTap.current && tap?.key === shownKey;
+    lastTap.current = tap;
+    if (followed.current === shownKey && !byTap) return;
     const opening = followed.current === null;
     followed.current = shownKey;
     const el = scrollerOf(box.current, whole);
     const picked = shownKey.startsWith('picked:');
     // The outlined slide when it is the one followed: while presenting the shown one is there too, outlined in red.
     const slide = el?.querySelector<HTMLElement>(picked ? '[data-picked="true"]' : '[data-current="true"], [data-picked="true"]');
-    const byTap = tappedRef.current;
-    tappedRef.current = false;
     if (!el || !slide || (hold && !opening && !byTap) || (whole && !picked && pictureSeen(el))) return;
     const top = slide.getBoundingClientRect().top - el.getBoundingClientRect().top;
     // The sticky heading as it is drawn (an item's … makes it taller), so the slide's ring is never under it; none sticks
@@ -66,7 +65,7 @@ export function useFollowShown(
     const place = { top, bottom: top + slide.offsetHeight, viewHeight: el.clientHeight, headingHeight: heading };
     const by = byTap && phone ? scrollToTapped(place, 8) : followsShown({ byTap, ...place }) ? top - heading - (whole ? 8 : margin) : 0;
     if (by) el.scrollTo({ top: el.scrollTop + by, behavior: opening ? 'instant' : 'smooth' });
-  }, [box, tappedRef, shownKey, margin, phone, hold, whole]);
+  }, [box, tap, shownKey, margin, phone, hold, whole]);
 
   // An item just added is named before the list has it, so the list goes there once it does (`there`), once for each.
   const wentTo = useRef<{ id: string } | null>(null);

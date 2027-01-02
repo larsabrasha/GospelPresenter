@@ -6,7 +6,7 @@ import { t } from '../../../i18n.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
 import { FLOATING_EDGE, LIFTED } from '../../../ui/glass.ts';
 import { ChevronDownIcon, ChevronRightIcon, ChevronsApartIcon, ChevronsTogetherIcon, CommentIcon, ItemBadge, SquaresOverlapIcon } from '../../../ui/icons.tsx';
-import { pictureSeen, scrollerOf } from '../followShown.ts';
+import { pictureSeen, scrollerOf, type SlideTap } from '../followShown.ts';
 import { NOTE_CHIP, OVERLAY_CHIP } from '../OverlayChip.tsx';
 
 /**
@@ -87,14 +87,14 @@ export function FoldAllButton({ anyOpen, onFold }: { anyOpen: boolean; onFold: (
  * (issue 118): the slide shown stays where it is if it was in view, else what was in view
  * does, by the item there that moved least, so one that was itself moved away is not gone after. Not while the whole
  * page scrolls with the live picture in view, as Släck then stays in place. An item shown by a tap on its slide
- * (`tappedRef`) always stays under the finger, before any other. `order` is null on a computer: nothing.
+ * (`tap`) always stays under the finger, before any other. `order` is null on a computer: nothing.
  */
 export function useKeepInPlace(
   box: RefObject<HTMLElement | null>,
-  tappedRef: RefObject<boolean>,
+  tap: SlideTap | null,
   { anchorId, order, shownId, whole }: { anchorId: string | null; order: string | null; shownId: string | null; whole: boolean },
 ) {
-  const last = useRef<{ anchorId: string | null; order: string; shownId: string | null; shown: string | undefined; tops: Map<string, number> } | null>(null);
+  const last = useRef<{ tap: SlideTap | null; anchorId: string | null; order: string; shownId: string | null; shown: string | undefined; tops: Map<string, number> } | null>(null);
   useLayoutEffect(() => {
     const el = scrollerOf(box.current, whole);
     if (!el || order === null) return;
@@ -108,7 +108,7 @@ export function useKeepInPlace(
         .toSorted((a, b) => Math.abs(a) - Math.abs(b));
     let moved: number | undefined;
     const shownNow = before && before.shownId !== shownId ? shownId : null;
-    if (shownNow && tappedRef.current) moved = movedOf([shownNow])[0];
+    if (shownNow && tap !== before?.tap && tap?.itemId === shownNow) moved = movedOf([shownNow])[0];
     else if (anchorId) moved = before?.anchorId === anchorId ? movedOf([anchorId])[0] : undefined;
     else if (before && (before.order !== order || shownNow) && !(whole && pictureSeen(el))) moved = movedOf([shownNow])[0] ?? movedOf([before.shown])[0] ?? movedOf([...before.tops.keys()])[0];
     if (moved && Math.abs(moved) > 0.5) el.scrollBy({ top: moved, behavior: 'instant' });
@@ -117,6 +117,7 @@ export function useKeepInPlace(
       const inView = (x: Element) => x.getBoundingClientRect().bottom > view.top && x.getBoundingClientRect().top < view.bottom;
       const slide = el.querySelector('[data-current="true"]');
       last.current = {
+        tap,
         anchorId,
         order,
         shownId,

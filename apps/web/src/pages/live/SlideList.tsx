@@ -11,7 +11,7 @@ import { MediaPreview } from './MediaPreview.tsx';
 import { SlideGrid } from '../presentation-editor/SlideGrid.tsx';
 import { OverlayChip } from './OverlayChip.tsx';
 import { ItemContextMenu, type ItemMenuSource, type OpenItemMenu } from './ItemContextMenu.tsx';
-import { useFollowShown, useTapped } from './followShown.ts';
+import { useFollowShown, type SlideTap } from './followShown.ts';
 import { FoldAllButton, ItemRow, useItemOverview, useKeepInPlace } from './phone/ItemOverview.tsx';
 
 /** A slide picked before presenting: outlined in blue, shown nowhere. */
@@ -114,12 +114,12 @@ export function SlideList({
   const shownId = onShow ? pointer.itemId : null;
   const fold = useItemOverview({ overview, items, shownId, toItem });
   // A tap in the list shows or picks the slide that comes next: the list stays at it.
-  const { tappedRef, markTapped } = useTapped();
-  useKeepInPlace(box, tappedRef, { anchorId: fold.hold ? fold.opened : null, order: overview ? items.map((i) => i.id).join() : null, shownId, whole });
+  const [tap, setTap] = useState<SlideTap | null>(null);
+  useKeepInPlace(box, tap, { anchorId: fold.hold ? fold.opened : null, order: overview ? items.map((i) => i.id).join() : null, shownId, whole });
   // It scrolls into view as a slide shown does, the one shown while presenting, unless one is outlined to show next;
   // not while the user looks at another item on a phone (`hold`).
   const there = items.some((i) => i.id === toItem?.id);
-  useFollowShown(box, tappedRef,!picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, { margin: wide ? 16 : 56, toItem, there, phone: overview, hold: fold.hold, whole });
+  useFollowShown(box, tap, !picked ? shownKey : `picked:${picked.itemId}/${picked.partIndex}`, { margin: wide ? 16 : 56, toItem, there, phone: overview, hold: fold.hold, whole });
   // One item on a computer: the one selected, or the first when none is (or it is gone).
   const at = only === undefined ? -1 : Math.max(0, items.findIndex((i) => i.id === only));
   const listed = only === undefined ? items : items.slice(at, at + 1);
@@ -129,11 +129,11 @@ export function SlideList({
   const show =
     onShow &&
     ((itemId: string, partIndex: number) => {
-      markTapped();
+      setTap({ itemId, key: `${itemId}/${partIndex}` });
       onShow(itemId, partIndex);
     });
   const pick = (p: SlidePick) => {
-    markTapped();
+    setTap({ itemId: p.itemId, key: `picked:${p.itemId}/${p.partIndex}` });
     (onPick ?? setOwnPicked)(p);
   };
 
