@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resumedSession, type LiveOwnState, type LiveSessionInfo, type WatchEvent } from '@gp/core';
+import { resumedSession, SCREEN_IDLE_MS, type LiveOwnState, type LiveSessionInfo, type WatchEvent } from '@gp/core';
 import { LiveHub } from '../../server/src/live-hub.ts';
 import type { LiveSocket } from '../../server/src/live-socket.ts';
 import { ownState } from '../../server/test/live-window.ts';
@@ -15,6 +15,8 @@ let hub: LiveHub;
 let listed: LiveSocket[] = [];
 /** The windows that cannot reach the server. */
 const offline = new Set<string>();
+/** Those whose tries get no answer at all, neither open nor refused. */
+const unanswered = new Set<string>();
 let sockets: Wire[] = [];
 
 /** A window's WebSocket, with the server's end of it: what one sends reaches the other a moment later. The window's name is its protocol. */
@@ -30,6 +32,7 @@ class Wire extends EventTarget {
     const send = (data: string) => setTimeout(() => this.readyState === 1 && this.dispatchEvent(Object.assign(new Event('message'), { data })), 0);
     this.end = { id: `socket-${sockets.push(this)}`, userId: 'anna', role: 'admin', owns: [], send };
     setTimeout(() => {
+      if (unanswered.has(protocols[0]!)) return;
       if (offline.has(protocols[0]!)) return this.lost();
       this.readyState = 1;
       listed.push(this.end);
@@ -66,7 +69,8 @@ vi.stubGlobal('localStorage', {
   setItem: (key: string, value: string) => void storage().set(key, value),
   removeItem: (key: string) => void storage().delete(key),
 });
-const { LiveLink, rememberOwned } = await import('../../web/src/live/remote.ts');
+const { LiveLink } = await import('../../web/src/live/remote.ts');
+const { rememberOwned } = await import('../../web/src/live/sessionIds.ts');
 
 const links: InstanceType<typeof LiveLink>[] = [];
 /** What the TV K1 was sent. */
@@ -93,8 +97,10 @@ afterEach(() => {
   hub.dispose();
   [listed, sockets, sent] = [[], [], []];
   offline.clear();
+  unanswered.clear();
   kept.clear();
   computer = 'kyrkan';
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -221,6 +227,38 @@ describe('Avsluta in a window without the server', () => {
     await pass(10);
 
     expect([s1(), tv()]).toEqual([undefined, 'black']);
+  });
+});
+
+describe('a presenting window whose connection is made again (issue 169)', () => {
+  it('leaves the TV as it was, not sent another picture or black, when a try got no answer and the next one did', async () => {
+    const a = await open('A');
+    a.own(showing('A:s vers', 4));
+    await pass(10);
+    const before = sent.length;
+    unanswered.add('A');
+    lose('A', { noticed: true });
+    await pass(20_000);
+
+    unanswered.clear();
+    await back('A'); // the try on its way is still unanswered: given up, and another is made
+    await pass(15_000);
+
+    const pictures = sent.slice(before).filter((e) => e.type !== 'canvas' || e.canvas?.slide?.text !== 'A:s vers');
+    expect([s1()?.ownerOnline, tv(), pictures]).toEqual([true, 'A:s vers', []]);
+  });
+
+  it('keeps one connection in a tab out of sight, and its TV until 4 hours after the last slide (LIVE-R43)', async () => {
+    const every = globalThis.setInterval;
+    vi.spyOn(globalThis, 'setInterval').mockImplementation(((fn: () => void, ms: number) => every(fn, Math.max(ms, 60_000))) as typeof setInterval);
+    const a = await open('A');
+    a.own(showing('A:s vers', 4));
+
+    await pass(SCREEN_IDLE_MS - 1_000);
+    const before = tv();
+    await pass(2_000);
+
+    expect([sockets.length, before, tv()]).toEqual([1, 'A:s vers', 'idle']);
   });
 });
 

@@ -65,7 +65,8 @@ test("a kiosk added from its QR code presents what a member's phone chooses, goe
   await admin.getByRole('button', { name: 'Lägg till' }).click();
 
   // Added: Enheter lists it online and free (AUTH-A19, LIVE-R69), and the kiosk shows its name and its own QR code (LIVE-R54).
-  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText('Kiosk · Ledig');
+  // It is listed once it has asked for its token (every 2 s), started as itself and connected: up to 8 s on a busy computer.
+  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText('Kiosk · Ledig', { timeout: 15_000 });
   await expect(screen.getByTestId('kiosk-name')).toHaveText('Kyrksal');
   // Closing Inställningar lands on the start page, not on the form whose code is spent.
   await closeAdmin(admin);
@@ -135,7 +136,7 @@ async function addByDigits(admin: Page, screen: Page): Promise<string> {
   await expect(add.getByText('Ansluten', { exact: true })).toBeVisible();
   await add.getByLabel('Namn').fill('Kyrksal');
   await add.getByRole('button', { name: 'Klar', exact: true }).click();
-  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText(/^Kyrksal\s*Kiosk · Ledig/);
+  await expect(admin.getByRole('listitem', { name: 'Kyrksal' })).toContainText(/^Kyrksal\s*Kiosk · Ledig/, { timeout: 15_000 }); // as long as above
   await expect(screen.getByTestId('kiosk-name')).toHaveText('Kyrksal');
   const link = (await screen.getByTestId('kiosk-free').getByRole('img', { name: 'Skanna för att presentera' }).getAttribute('data-value'))!;
   await closeAdmin(admin);

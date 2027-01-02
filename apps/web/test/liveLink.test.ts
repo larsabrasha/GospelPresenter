@@ -5,8 +5,11 @@ import { LIVE_PING_MS, LiveLink } from '../src/live/remote.ts';
 
 // The organisation's live socket (live/remote.ts) on a socket made here, under a clock the test moves.
 
+const MINUTE = 60_000;
+
 afterEach(() => {
   FakeSocket.made = [];
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -35,6 +38,187 @@ describe('the live socket', () => {
     }
 
     expect([FakeSocket.made.length, link.connected]).toEqual([1, true]);
+    link.close();
+  });
+});
+
+describe('the live socket of a window whose timers stood still or ran late (issue 169)', () => {
+  /** A window on an open socket whose server answers, after `delay` ms. */
+  const answered = (delay = 0) => {
+    vi.useFakeTimers();
+    const link = new LiveLink([]);
+    Object.assign(FakeSocket.made[0]!, { answers: true, delay });
+    FakeSocket.made[0]!.open();
+    return link;
+  };
+  /** A tab out of sight: the browser runs its intervals once a minute. */
+  const outOfSight = () => {
+    vi.useFakeTimers();
+    const every = globalThis.setInterval;
+    vi.spyOn(globalThis, 'setInterval').mockImplementation(((fn: () => void, ms: number) => every(fn, Math.max(ms, MINUTE))) as typeof setInterval);
+    const link = new LiveLink([]);
+    FakeSocket.made[0]!.answers = true;
+    FakeSocket.made[0]!.open();
+    return link;
+  };
+  const asleep = (ms: number) => void vi.setSystemTime(Date.now() + ms); // no timer runs
+
+  it('stays open in a tab out of sight while the server answers', async () => {
+    const link = outOfSight();
+
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+
+    expect([FakeSocket.made.length, link.connected]).toEqual([1, true]);
+    link.close();
+  });
+
+  it('is opened again within 2 minutes in a tab out of sight when no answer comes', async () => {
+    const link = outOfSight();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+
+    FakeSocket.made[0]!.answers = false;
+    await vi.advanceTimersByTimeAsync(2 * MINUTE + 1);
+
+    expect(FakeSocket.made.length).toBe(2);
+    link.close();
+  });
+
+  it('stays open after the computer slept while the server answers', async () => {
+    const link = answered();
+    asleep(8 * 60 * MINUTE);
+
+    await vi.advanceTimersByTimeAsync(3 * LIVE_PING_MS);
+
+    expect([FakeSocket.made.length, link.connected]).toEqual([1, true]);
+    link.close();
+  });
+
+  it('stays open when a controller asked just before the ping after the computer slept, and the answer is on its way', async () => {
+    const link = answered(300);
+    await vi.advanceTimersByTimeAsync(LIVE_PING_MS - 100);
+    asleep(8 * 60 * MINUTE);
+
+    link.command('S1', { itemId: 'A', partIndex: 1, black: false });
+    await vi.advanceTimersByTimeAsync(LIVE_PING_MS);
+
+    expect([FakeSocket.made.length, link.connected]).toEqual([1, true]);
+    link.close();
+  });
+
+  it('is opened again within 40 s after the computer slept when no answer comes', async () => {
+    const link = answered();
+    FakeSocket.made[0]!.answers = false;
+    asleep(8 * 60 * MINUTE);
+
+    await vi.advanceTimersByTimeAsync(2 * LIVE_PING_MS + 1);
+
+    expect(FakeSocket.made.length).toBe(2);
+    link.close();
+  });
+});
+
+describe('a try to open the live socket that gets no answer (LIVE-R51, issue 169)', () => {
+  /** In which second each socket was made, from the first one on. */
+  const madeAt = async (seconds: number) => {
+    const at: number[] = [];
+    for (let s = 0; s <= seconds; s++) {
+      while (at.length < FakeSocket.made.length) at.push(Math.max(0, s - 1));
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    return at;
+  };
+  /** A window whose tries nothing answers, closed by the browser long after they are given up, if at all. */
+  const unanswered = (random = 0) => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(random);
+    const link = new LiveLink([]);
+    FakeSocket.made[0]!.lingers = true;
+    return link;
+  };
+
+  it('is given up after 30 s, and not before', async () => {
+    const link = unanswered();
+
+    await vi.advanceTimersByTimeAsync(29_999);
+    const before = FakeSocket.made[0]!.readyState;
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect([before, FakeSocket.made[0]!.readyState]).toEqual([0, 2]);
+    link.close();
+  });
+
+  it('is followed by others, after the waits of 0, 2, 5, 10 and 30 s, until one is answered', async () => {
+    const link = unanswered();
+
+    expect(await madeAt(240)).toEqual([0, 30, 62, 97, 137, 197]);
+    link.close();
+  });
+
+  it('is left alone when it opens within the 30 s', async () => {
+    const link = unanswered();
+    await vi.advanceTimersByTimeAsync(29_000);
+    FakeSocket.made[0]!.answers = true;
+    FakeSocket.made[0]!.open();
+
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+
+    expect([FakeSocket.made.length, link.connected]).toEqual([1, true]);
+    link.close();
+  });
+
+  it('never becomes a second connection, whatever comes from it once it is given up', async () => {
+    const link = unanswered();
+    await vi.advanceTimersByTimeAsync(30_001);
+    const [late, next] = FakeSocket.made as [FakeSocket, FakeSocket];
+    Object.assign(next, { answers: true });
+    next.open();
+
+    late.open();
+    late.answer({ type: 'sessions', sessions: [{ id: 'S1' }], online: [], screens: [] });
+    late.lingers = false;
+    late.close();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+
+    expect([late.sent, link.sessions, link.connected, FakeSocket.made.length]).toEqual([[], [], true, 2]);
+    link.close();
+  });
+
+  it('is not made again by a window that closed', async () => {
+    const link = unanswered();
+    link.close();
+
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+
+    expect(FakeSocket.made.length).toBe(1);
+  });
+
+  it('is made again by many windows spread over 15 s, not in the same second', async () => {
+    vi.useFakeTimers();
+    let n = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() => ((n++ % 30) + 0.5) / 30);
+    const links = Array.from({ length: 30 }, () => new LiveLink([]));
+    for (const s of FakeSocket.made) s.lingers = true;
+
+    const again = (await madeAt(46)).slice(30);
+
+    const most = Math.max(...again.map((s) => again.filter((x) => x === s).length));
+    expect([again.length, most]).toEqual([30, 2]);
+    for (const link of links) link.close();
+  });
+
+  it('leaves the presenting window to report its whole state on the next one, with how long it was away', async () => {
+    const link = unanswered();
+    const state = { sessionId: 'S1', presentationId: 'P', pointer: { partIndex: 3 } } as unknown as LiveOwnState;
+    FakeSocket.made[0]!.open();
+    link.own(state);
+    FakeSocket.made[0]!.lingers = false;
+    FakeSocket.made[0]!.close();
+    await vi.advanceTimersByTimeAsync(0); // the first reconnect is at once, and gets no answer
+    await vi.advanceTimersByTimeAsync(32_000);
+
+    FakeSocket.made[2]!.open();
+
+    expect(FakeSocket.made[2]!.sent).toEqual([{ type: 'own', state, awayMs: 32_000 }]);
     link.close();
   });
 });
