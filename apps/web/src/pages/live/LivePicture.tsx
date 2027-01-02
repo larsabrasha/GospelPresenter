@@ -64,12 +64,13 @@ export function LivePicture({
   /** The slide ↵ shows, outlined in blue (useEditorKeys.ts): said in the picture's middle, clear of its controls, so a slip is seen before it shows. */
   /**
    * A phone held upright: the picture small at the left, Släck at its right and `trailing` under Släck, so the running
-   * order keeps the room to scroll (Lars, 2026-11-08); lying down, the picture over a row of the two.
+   * order keeps the room to scroll (Lars, 2026-11-08); lying down, the picture over a row of the two, and no higher than
+   * leaves that row (44 px and the 12 over it) in view in its column, the size container of PhoneLive (issue 139).
    */
   beside?: boolean;
 }) {
   const picture = (
-      <div data-live-picture className={`@container relative ${beside ? 'w-1/2 shrink-0 lying:w-full' : 'w-full'} ${maxWidthClass} aspect-video ${beside ? 'rounded-xl lying:rounded-2xl' : 'rounded-2xl'} overflow-hidden ring-2 ${black ? 'ring-stone-500' : 'ring-red-500'}`} data-testid={testId}>
+      <div data-live-picture className={`@container relative ${beside ? 'w-1/2 shrink-0 lying:w-full' : 'w-full'} ${maxWidthClass} ${beside ? 'lying:max-w-[min(640px,calc((100cqh-3.5rem)*16/9))]' : ''} aspect-video ${beside ? 'rounded-xl lying:rounded-2xl' : 'rounded-2xl'} overflow-hidden ring-2 ${black ? 'ring-stone-500' : 'ring-red-500'}`} data-testid={testId}>
         <SlideView slide={slide} theme={theme} label={false} overlay={overlay} black={black} video={players?.video?.live && <PictureVideo control={players.video} />} />
         {players && itemId && slide && <MediaControls slide={slide} itemId={itemId} players={players} />}
         {/* Släck's own symbol over the black picture, and the way back under it, as the synthetic Sunday's volunteers

@@ -6,7 +6,7 @@ import { t } from '../../../i18n.ts';
 import { AppButton } from '../../../ui/AppButton.tsx';
 import { FLOATING_EDGE, LIFTED } from '../../../ui/glass.ts';
 import { ChevronDownIcon, ChevronRightIcon, ChevronsApartIcon, ChevronsTogetherIcon, CommentIcon, ItemBadge, SquaresOverlapIcon } from '../../../ui/icons.tsx';
-import { pictureSeen, scrollerOf } from '../followShown.ts';
+import { pictureSeen, scrollerOf, type SlideTap } from '../followShown.ts';
 import { NOTE_CHIP, OVERLAY_CHIP } from '../OverlayChip.tsx';
 
 /**
@@ -82,13 +82,20 @@ export function FoldAllButton({ anyOpen, onFold }: { anyOpen: boolean; onFold: (
 /**
  * Keeps the item the user opened where it is on the screen while items above it open and close as the shown one moves
  * on (Safari has no scroll anchoring of its own): after each render, the list scrolls by as much as the item moved.
- * Without one (`anchorId` null) it does so only when the running order changed (`order`, its ids; issue 138: another
- * device adds, moves or removes an item): the slide shown stays where it is if it was in view, else what was in view
- * does, by the item there that moved least, so one that was itself moved away is not gone after. Not while the whole
- * page scrolls with the live picture in view, as Släck then stays in place. `order` is null on a computer: nothing.
+ * Without one (`anchorId` null), or with one kept only from now on (shown until another device showed another item), it
+ * does so only when the running order changed (`order`, its ids; issue 138: another device adds, moves or removes an
+ * item) or another item is shown (`shownId`), the one shown before then closing over it (issue 118): the first of these
+ * that was in view stays where it is: the item kept from now on, the slide shown, or else what was in view, by the item
+ * there that moved least, so one that was itself moved away is not gone after. Not while the whole page scrolls with the
+ * live picture in view, as Släck then stays in place. An item shown by a tap on its slide (`tap`) always stays under the
+ * finger, before any other. `order` is null on a computer: nothing.
  */
-export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: string | null, order: string | null, whole: boolean) {
-  const last = useRef<{ anchorId: string | null; order: string; shown: string | undefined; tops: Map<string, number> } | null>(null);
+export function useKeepInPlace(
+  box: RefObject<HTMLElement | null>,
+  tap: SlideTap | null,
+  { anchorId, order, shownId, whole }: { anchorId: string | null; order: string | null; shownId: string | null; whole: boolean },
+) {
+  const last = useRef<{ tap: SlideTap | null; anchorId: string | null; order: string; shownId: string | null; shown: string | undefined; tops: Map<string, number> } | null>(null);
   useLayoutEffect(() => {
     const el = scrollerOf(box.current, whole);
     if (!el || order === null) return;
@@ -101,16 +108,20 @@ export function useKeepInPlace(box: RefObject<HTMLElement | null>, anchorId: str
         .map((s) => s.getBoundingClientRect().top - before!.tops.get(s.dataset.item!)!)
         .toSorted((a, b) => Math.abs(a) - Math.abs(b));
     let moved: number | undefined;
-    if (anchorId) moved = before?.anchorId === anchorId ? movedOf([anchorId])[0] : undefined;
-    else if (before && before.order !== order && !(whole && pictureSeen(el))) moved = movedOf([before.shown])[0] ?? movedOf([...before.tops.keys()])[0];
+    const shownNow = before && before.shownId !== shownId ? shownId : null;
+    if (shownNow && tap !== before?.tap && tap?.itemId === shownNow) moved = movedOf([shownNow])[0];
+    else if (anchorId && before?.anchorId === anchorId) moved = movedOf([anchorId])[0];
+    else if (before && (before.order !== order || shownNow) && !(whole && pictureSeen(el))) moved = movedOf([anchorId])[0] ?? movedOf([shownNow])[0] ?? movedOf([before.shown])[0] ?? movedOf([...before.tops.keys()])[0];
     if (moved && Math.abs(moved) > 0.5) el.scrollBy({ top: moved, behavior: 'instant' });
     const record = () => {
       const view = el.getBoundingClientRect();
       const inView = (x: Element) => x.getBoundingClientRect().bottom > view.top && x.getBoundingClientRect().top < view.bottom;
       const slide = el.querySelector('[data-current="true"]');
       last.current = {
+        tap,
         anchorId,
         order,
+        shownId,
         shown: slide && inView(slide) ? slide.closest<HTMLElement>('[data-item]')?.dataset.item : undefined,
         tops: new Map(sections.filter((s) => s.dataset.item === anchorId || inView(s)).map((s) => [s.dataset.item!, s.getBoundingClientRect().top])),
       };

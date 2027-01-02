@@ -742,6 +742,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   different from the last sent). Server rebuilds the slide from its own copy of the presentation; an
   unknown presentation is ignored (session not activated); an unknown item leaves the slide; overlay not
   found → cleared. `LiveSessionClient.cs:279-313`; `MirroredSessionProjector.cs:28-168`
+  New in the rewrite (issue 181, 2027-01-02): a report that the network held on the owner's old connection, with fewer
+  changes counted (`rev`) than the newest, is ignored while a connection opened later reports the same session.
 - **LIVE-R48** Controller writes on the server are forwarded to the owner as absolute commands only
   if they differ from the owner's last report (in presentation, item, part, black, overlay); not while
   a report is being applied; not while the owner is offline (dropped, not queued). Remote-toggle and
@@ -945,6 +947,9 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   Only an item the user opened with a tap makes the list stay, until they add something or the item is removed.
   Klar in Markera goes to the slide shown, or to what was added in Markera. When another device adds, moves or removes an
   item, the slide shown stays where it is on the phone's screen if it was in view, else what the user had scrolled to does.
+  A slide tapped in another item stays where it is as the item shown before closes, on a phone that controls (§2) too; one
+  tapped half hidden is moved just enough to be seen whole, also when it is the one shown already (issue 118).
+  An item the user opened stays where it is too when another device shows another item after it.
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to

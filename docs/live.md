@@ -270,6 +270,18 @@ Avsluta at a kiosk, and of an abandoned session, is done when the sessions list 
 from the first seconds of a silence is with the network already and may still arrive late, also
 after a newer one sent on the next socket (LIVE-R48).
 
+A report may arrive late too: the window lost its network, went on over a new socket, and the old one then delivers what
+it held. It put an older slide on the screens until the next change (issue 181, 2027-01-02). The server ignores it when
+both are true (`isLate` in `live-socket.ts`): its `rev` is behind the one saved, and a socket opened later owns the
+session. Not `rev` alone, as it begins again: a tab loaded anew goes on from what it kept itself, and a kiosk counts from
+0 each time it goes free. Nor the newer socket alone, as a duplicated tab shares its session with the first. The order
+of the sockets is kept on them, so it holds while a Durable Object hibernates; the `rev` is in the database. Black and
+overlays raise `rev`. What does not can still come late and be taken until the next report: the sound's and the film's
+state, the outputs, "Tillåt fjärrstyrning" and an edit to the slide shown. So can a report that comes after Avsluta: the
+session is gone, with nothing to compare with, and it starts again with the old slide, frozen once the old socket is
+noticed gone. Tested in `apps/server/test/live-late.test.ts` (three adapters) and, with the window's own socket, in
+`apps/desktop/test/live-windows.test.ts`.
+
 **On the server** (`apps/server/src/live-hub.ts`) the same code runs in process on Node and in the
 organisation's Durable Object. Sessions are rows in a server-only table, `live_sessions`, and which socket owns
 which session is kept on the socket (a hibernatable socket's attachment), so a Durable Object may hibernate
