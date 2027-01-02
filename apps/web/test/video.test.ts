@@ -331,6 +331,67 @@ describe('the presenting window’s video while its tab is hidden', () => {
   });
 });
 
+describe('the files of the presenting window’s videos', () => {
+  const page = Object.assign(new EventTarget(), { hidden: false, createElement: () => new FakeVideo() });
+  const video = (hash: string) => ({ hash, contentType: 'video/mp4', codec: 'h264', duration: 20_000 }) as unknown as LibraryVideo;
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** An engine with the first video shown and the second buffered, and the hashes it holds. */
+  async function engineHolding(urlOf = async (hash: string): Promise<string | null> => `blob:${hash}`) {
+    vi.stubGlobal('document', page);
+    const held: string[] = [];
+    const engine = new VideoEngine(urlOf, (hash) => {
+      held.push(hash);
+      return () => void (held.includes(hash) && held.splice(held.indexOf(hash), 1));
+    });
+    await engine.show({ itemId: 'I1', video: video('first') });
+    await engine.buffer(video('second'));
+    return { engine, held };
+  }
+
+  it('are held for the one shown and the next one', async () => {
+    const { held } = await engineHolding();
+
+    expect(held).toEqual(['first', 'second']);
+  });
+
+  it('are let go as others take their place', async () => {
+    const { engine, held } = await engineHolding();
+
+    await engine.show({ itemId: 'I2', video: video('second') });
+    await engine.buffer(video('third'));
+
+    expect(held).toEqual(['second', 'third']);
+  });
+
+  it('are let go when the presentation ends, also with no video shown', async () => {
+    const { engine, held } = await engineHolding();
+    await engine.show(null);
+
+    engine.stop();
+
+    expect(held).toEqual([]);
+  });
+
+  it('are let go by the other outputs too when the presentation ends on something else than a video', async () => {
+    const { engine } = await engineHolding();
+    await engine.show(null);
+    await engine.buffer(video('third'));
+    const told: (string | null)[] = [];
+    engine.subscribe(() => told.push(engine.next()?.hash ?? null)); // what owner.ts sends the outputs
+
+    engine.stop();
+
+    expect(told).toEqual([null]);
+  });
+
+  it('are not held for one that cannot be had', async () => {
+    const { held } = await engineHolding(async (hash) => (hash === 'second' ? null : `blob:${hash}`));
+
+    expect(held).toEqual(['first']);
+  });
+});
+
 describe('a video item whose file cannot be had for the moment', () => {
   const page = Object.assign(new EventTarget(), { hidden: false, createElement: () => new FakeVideo() });
   const video = (hash: string) => ({ hash, contentType: 'video/mp4', codec: 'h264', duration: 20_000 }) as unknown as LibraryVideo;

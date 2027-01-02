@@ -356,8 +356,9 @@ are the implementer's choices within them):
   are missing and cannot be fetched (offline).
 - **An object URL of a picture or a sound is let go 30 s after nothing shows or plays it** (`holdBlobUrl`), so a
   slide shown again soon after still has it.
-- **A video kept offline lives in the browser's private storage (OPFS) as a file**, `videos/{hash}`, not in the
-  database (a row cannot hold 2 GB); a local table, `video_files` (organisation schema 14, not synced), says how much
+- **A video kept offline lives in the browser's private storage (OPFS) as a file**, `{hash}` in a folder of its
+  database's own (issue 161; docs/media-and-files.md, "Videos kept whole"), not in the database (a row cannot hold
+  2 GB); a local table, `video_files` (organisation schema 14, not synced), says how much
   of each is here. It is fetched with HTTP Range from where an earlier try stopped, hashed as it comes, and renamed
   from `{hash}.part` only once the hash matches; a mismatch starts it over. A page plays a kept video from that file
   (an object URL of the file reads from the disk), before asking the server for a token.

@@ -243,9 +243,7 @@ have no Spara offline (Lars, 2026-11-02) (`ui/KeepOffline.tsx`, `presentation-ed
 the local table `pinned_presentations`), or for every presentation dated from today to seven days ahead with "Spara
 kommande presentationer offline" under Mina inställningar ("Presentationer de närmaste sju dagarna hämtas till den
 här enheten, även video.", off at first, kept in the browser as the theme is). Once a date has passed, its files are
-cache. Videos kept whole are files in the browser's private storage (OPFS, `videos/{hash}`, fetched with Range from
-where they stopped and checked against their hash; `db/videoFiles.ts`), recorded in the local table `video_files`;
-a page plays a kept video from that file, so it plays offline. A device that keeps nothing between reloads shows the
+cache. A page plays a kept video from this device's own file ("Videos kept whole" below), so it plays offline. A device that keeps nothing between reloads shows the
 icon faded and says why; a desktop host's own window shows none.
 
 **The cache** is every file nothing wants now (not a thumbnail, not waiting to be uploaded, not needed by the
@@ -263,6 +261,38 @@ While this window presents, the side menu says, to screen readers, whether every
 bilder och ljud finns på den här enheten"), and, offline, shows how many files are missing and cannot be fetched.
 "Today" is this device's own calendar day. Object URLs of pictures and sounds are let go 30 s after nothing shows
 or plays them (`holdBlobUrl` in `db/queries.ts`).
+
+### Videos kept whole
+
+A video kept whole is a file in the browser's private storage (OPFS), fetched with Range from where it stopped and
+checked against its hash (`db/videoFiles.ts`), and recorded in the local table `video_files`. Each account and
+organisation has a folder of its own beside its database, `gp-<account>-<organisation>.videos/{hash}`, and cleans up
+only there (issue 161: the one folder they shared, `videos`, was cleaned by whoever was in the app last). The same video
+kept by two of them is there twice.
+
+**What the table says is checked against the files** when the database opens, before the page shows anything, and at
+each run: a video whose file is gone is not whole, so "Allt finns på enheten" is not said, and it is fetched again. A folder that cannot be read just then is not taken
+for gone: nothing is changed, moved or deleted, and the next run looks again.
+
+**A video in a player stays where it is.** A file dropped or moved under a player plays what has been read and then
+stands still. So whatever plays a video holds it with a Web Lock (`holdVideo` in `db/videoFolders.ts`), in whichever
+window it is, and the worker leaves a held file to its next run. The presenting window and the output hold the video
+shown and the next one; they let go when the presentation ends.
+
+**The videos from the folder shared before** are moved at the first run after the update (`db/sharedVideos.ts`), with
+nothing fetched again. Every database on the device is asked which videos it names in `video_files`:
+
+- A video one of them names is moved to its folder; one that several name is copied to all but the last. That is for
+  every account at once, signed in or not.
+- A video none of them names is deleted: nothing can find it. A database from before videos were kept, or one that is
+  damaged, names none.
+- If one of the databases cannot be read now, because another window holds it, nothing is moved or deleted; the next
+  run tries again.
+
+The folder goes when it is empty. Until then a file in it counts as here and plays from there, so the move can stop
+anywhere: the app closes, the disk has too little room for a copy (tried again at the next start), or another tab has
+the move. Nothing is moved while this window presents or a tab still runs the build from before, as that one holds
+nothing it plays.
 
 ## The host's own window
 

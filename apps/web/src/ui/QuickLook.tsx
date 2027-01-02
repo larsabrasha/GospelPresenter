@@ -2,9 +2,10 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import type { VideoCodec, VideoType } from '@gp/core';
 import { useFetchedUrl, usePictureUrl } from '../db/react.tsx';
 import { t } from '../i18n.ts';
-import { canPlayVideo, codecName, playUrl } from '../media/video.ts';
+import { canPlayVideo, codecName } from '../media/video.ts';
 import { AppButton } from './AppButton.tsx';
 import { Dropdown } from './Dropdown.tsx';
+import { useVideoSrc } from './FollowingVideo.tsx';
 import { ModalLayer } from './modal.tsx';
 import { useLookGestures } from './lookGestures.ts';
 import { useSheetDrag } from './sheetDrag.ts';
@@ -46,15 +47,7 @@ function Video({ hash, still, thumb, type, codec, name }: { hash: string; still:
   // stills only of what it presents or keeps offline).
   const poster = usePictureUrl(still, thumb);
   const playable = canPlayVideo(type, codec);
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!playable) return;
-    let live = true;
-    void playUrl(hash).then((url) => live && setSrc(url));
-    return () => {
-      live = false;
-    };
-  }, [hash, playable]);
+  const src = useVideoSrc({ hash, type, codec });
   if (!playable)
     return (
       <div className="flex flex-col items-center gap-4 max-w-full max-h-full">

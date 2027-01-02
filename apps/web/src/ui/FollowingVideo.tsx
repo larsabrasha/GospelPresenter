@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LiveVideo, SlideVideo } from '@gp/core';
+import { holdVideo } from '../db/videoFolders.ts';
 import { keepInStep } from '../live/video.ts';
 import { canPlayVideo, playUrl } from '../media/video.ts';
 import { t } from '../i18n.ts';
@@ -9,16 +10,18 @@ import { AppButton } from './AppButton.tsx';
 /** How often a following video checks where it should be. */
 const CHECK_MS = 250;
 
-/** A URL that streams the video, once the server has given a token for it; null where this device cannot play it. */
+/** A URL that plays the video (`playUrl`), held while this is mounted; null until it is known, and where this device cannot play it. */
 export function useVideoSrc(video: Pick<SlideVideo, 'hash' | 'type' | 'codec'> | null | undefined): string | null {
   const [src, setSrc] = useState<{ hash: string; url: string | null } | null>(null);
   const hash = video && canPlayVideo(video.type, video.codec) ? video.hash : null;
   useEffect(() => {
     if (!hash) return;
     let live = true;
+    const release = holdVideo(hash);
     void playUrl(hash).then((url) => live && setSrc({ hash, url }));
     return () => {
       live = false;
+      release();
     };
   }, [hash]);
   return hash && src?.hash === hash ? src.url : null;

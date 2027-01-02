@@ -18,6 +18,7 @@ import {
 import { api, authHeaders } from '../auth/api.ts';
 import type { VideoImport } from '../db/protocol.ts';
 import { useDb } from '../db/react.tsx';
+import { keptVideoUrl } from '../db/videoFolders.ts';
 import { t } from '../i18n.ts';
 import { newId } from '../ids.ts';
 import { render } from './process.ts';
@@ -307,36 +308,18 @@ export async function uploadVideo(file: Blob, hash: string, progress: (p: Upload
   }
 }
 
-/** A video kept whole on this device (`db/videoFiles.ts`), as a file: what a <video src> plays offline. Null when it is not here. */
-async function keptVideoFile(hash: string): Promise<File | null> {
-  try {
-    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('videos');
-    return await (await dir.getFileHandle(hash)).getFile();
-  } catch {
-    return null;
-  }
-}
-
-/** Object URLs of videos kept on this device: a file's URL reads from the disk, so it holds no copy in memory. */
-const keptUrls = new Map<string, string>();
-
 /** URLs a <video src> streams from, by hash, until a few minutes before their token runs out. */
 const playUrls = new Map<string, { url: string; expiresAt: number }>();
 
 /**
  * A URL that plays the video: the file kept on this device when the presentation is kept offline here,
  * else a stream from the server (`/api/play/{token}/{hash}`: a <video src> cannot send the session's
- * header). Null when it cannot be had.
+ * header). Null when it cannot be had. What plays it holds it first, and lets go when it no longer does
+ * (`holdVideo`), so its file is neither dropped nor moved meanwhile.
  */
 export async function playUrl(hash: string): Promise<string | null> {
-  const local = keptUrls.get(hash);
+  const local = await keptVideoUrl(hash);
   if (local) return local;
-  const file = await keptVideoFile(hash);
-  if (file) {
-    const url = URL.createObjectURL(file);
-    keptUrls.set(hash, url);
-    return url;
-  }
   const known = playUrls.get(hash);
   if (known && known.expiresAt - Date.now() > 10 * 60_000) return known.url;
   try {

@@ -1,4 +1,5 @@
 import { liveReconnectDelay, type LibraryVideo, type LiveVideo, type LiveVideoState, type VideoCodec, type VideoCommand, type VideoType } from '@gp/core';
+import { holdVideo } from '../db/videoFolders.ts';
 import { playUrl } from '../media/video.ts';
 import type { LiveLink } from './remote.ts';
 import { usePlayerState } from './usePlayerState.ts';
@@ -156,6 +157,16 @@ const advancing = (el: HTMLVideoElement) => !el.paused && !el.ended && el.readyS
 interface Slot {
   el: HTMLVideoElement;
   ref: VideoRef | null;
+  /** Lets go of the video's file, which stays where it is while the element has it (`holdVideo`). */
+  release: () => void;
+}
+
+/** Takes the video out of the element, which is paused, and lets go of its file. */
+function empty(slot: Slot) {
+  slot.ref = null;
+  slot.el.removeAttribute('src');
+  slot.release();
+  slot.release = () => {};
 }
 
 function newSlot(onEvent: (e: Event) => void): Slot {
@@ -163,7 +174,7 @@ function newSlot(onEvent: (e: Event) => void): Slot {
   el.preload = 'auto';
   el.playsInline = true;
   for (const e of ['play', 'pause', 'playing', 'waiting', 'seeked', 'loadedmetadata', 'durationchange', 'ended', 'ratechange']) el.addEventListener(e, onEvent);
-  return { el, ref: null };
+  return { el, ref: null, release: () => {} };
 }
 
 /**
@@ -179,7 +190,10 @@ export class VideoEngine implements VideoControl {
   /** Changes of item, so a URL that arrives late never loads into a newer one. */
   private turn = 0;
 
-  constructor(private urlOf: (hash: string) => Promise<string | null> = playUrl) {
+  constructor(
+    private urlOf: (hash: string) => Promise<string | null> = playUrl,
+    private hold: (hash: string) => () => void = holdVideo,
+  ) {
     const onEvent = (e: Event) => {
       if (e.type === 'pause') this.notePause(e.target as HTMLVideoElement);
       this.notify();
@@ -312,11 +326,15 @@ export class VideoEngine implements VideoControl {
     this.itemId = item.itemId;
     if (this.current.ref?.hash !== ref.hash) {
       // The video before must not show under this item meanwhile (the review, 2026-11-09).
-      this.current.ref = null;
-      this.current.el.removeAttribute('src');
+      empty(this.current);
+      const release = this.hold(ref.hash);
       const url = await this.urlOf(ref.hash);
-      if (turn !== this.turn) return this.notify();
+      if (turn !== this.turn) {
+        release();
+        return this.notify();
+      }
       if (!url) {
+        release();
         // Not to be had now (offline, the server busy): asked for again while the item stays live, a little later each
         // time, as a live socket reconnects (LIVE-R51).
         this.itemId = null;
@@ -324,6 +342,7 @@ export class VideoEngine implements VideoControl {
         return this.notify();
       }
       this.current.ref = ref;
+      this.current.release = release;
       this.current.el.src = url;
     }
     this.pausedByBlack = false;
@@ -355,8 +374,13 @@ export class VideoEngine implements VideoControl {
   async buffer(video: LibraryVideo | null) {
     const slot = this.itemId ? this.spare : this.current;
     if (!video || slot.ref?.hash === video.hash || this.current.ref?.hash === video.hash) return;
+    const turn = this.turn;
+    const release = this.hold(video.hash);
     const url = await this.urlOf(video.hash);
-    if (!url || slot.ref?.hash === video.hash) return;
+    // Another item meanwhile, or the presentation ended: what comes next is no longer this.
+    if (!url || turn !== this.turn || slot.ref?.hash === video.hash) return release();
+    slot.release();
+    slot.release = release;
     slot.ref = { hash: video.hash, type: video.contentType, codec: video.codec };
     slot.el.src = url;
     slot.el.load();
@@ -378,13 +402,19 @@ export class VideoEngine implements VideoControl {
     this.notify();
   }
 
-  /** The presentation ended: the video stops with it. */
+  /**
+   * The presentation ended: the video stops with it, and its file, and the next one's, may go. Told also when only the
+   * next one's was here, as the other outputs hold that one too.
+   */
   stop() {
-    if (!this.itemId) return;
     this.turn++;
+    const playing = this.itemId !== null;
+    const had = playing || this.current.ref !== null || this.spare.ref !== null;
     this.itemId = null;
-    this.halt(this.current.el);
-    this.notify();
+    if (playing) this.halt(this.current.el);
+    empty(this.current);
+    empty(this.spare);
+    if (had) this.notify();
   }
 
   /** Another window plays from here on: the video stops, and where it was goes with it. */

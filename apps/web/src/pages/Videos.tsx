@@ -2,6 +2,7 @@ import { can, type LibraryVideo, MEDIA_LIMITS, type Role } from '@gp/core';
 import { useMemo } from 'react';
 import { useLocalUrl, useData, useDb } from '../db/react.tsx';
 import { listVideos } from '../db/queries.ts';
+import { holdVideo } from '../db/videoFolders.ts';
 import { t } from '../i18n.ts';
 import { playUrl, useVideoImport, VIDEO_ACCEPT } from '../media/video.ts';
 import { formatBytes } from '../ui/formatBytes.ts';
@@ -74,9 +75,14 @@ export function Videos({ role }: { role: Role }) {
         zipName: t('videos.page'),
         // Streamed from the server, as a video is not kept here (TODO.md "Video").
         file: async (v) => {
-          const url = await playUrl(v.hash);
-          const res = url ? await fetch(url) : null;
-          return res?.ok ? { name: v.fileName, data: new Uint8Array(await res.arrayBuffer()), type: v.contentType } : null;
+          const release = holdVideo(v.hash);
+          try {
+            const url = await playUrl(v.hash);
+            const res = url ? await fetch(url) : null;
+            return res?.ok ? { name: v.fileName, data: new Uint8Array(await res.arrayBuffer()), type: v.contentType } : null;
+          } finally {
+            release();
+          }
         },
       }}
       rename={{ title: t('library.renameTitle'), label: t('library.fileName'), maxChars: MEDIA_LIMITS.fileName, run: (v, fileName) => db.mutate('renameVideo', { id: v.id, fileName }) }}

@@ -30,7 +30,7 @@ import {
   type MediaPolicy,
   storageReport,
 } from '@gp/sync/client';
-import { keepVideos } from './videoFiles.ts';
+import { videoRuns } from './videoRuns.ts';
 import { fetchedBibleText } from './fetchedBibles.ts';
 import { waSqliteConnection } from '@gp/sync/wa-sqlite-api';
 import { Core, importBibleZip } from '@gp/core/core';
@@ -148,8 +148,8 @@ const uploads = new BibleTextUploads((hash, json) => sendFile(`/api/bibles/${has
 /** Uploads the blobs of each queued `addImage` before it is pushed, so a picture can be added offline. */
 const mediaUploads = new MediaUploads((hash, bytes) => sendFile(`/api/media/${hash}`, 'application/octet-stream', bytes as BlobPart));
 
-/** The presentation this window presents: its files are fetched at once. */
-let presenting: string | null = null;
+/** The presentation this window presents: its files are fetched at once. Undefined until the page has said. */
+let presenting: string | null | undefined;
 /** "Spara kommande presentationer offline" on this device. */
 let keepComing = false;
 
@@ -160,7 +160,7 @@ let budget: number = DEFAULT_MEDIA_POLICY.budget;
 function mediaPolicy(): MediaPolicy {
   return {
     ...DEFAULT_MEDIA_POLICY,
-    presenting,
+    presenting: presenting ?? null,
     keepComing,
     budget,
     // Only a device that keeps its data keeps presentations offline: in memory they would be lost at the next reload.
@@ -190,9 +190,7 @@ async function clearCache(): Promise<void> {
     blobCache = r.cache;
     notifyChanged(['media_blobs']);
   });
-  // After the run under way, and any it asked for.
-  for (let run: Promise<void> | null = videoRun; run; run = videoRun) await run;
-  if (storage === 'opfs' && !session?.hostWindow) await keepVideos(client!, mediaPolicy(), 0, getVideo, () => notifyChanged(['video_files']), Date.now, false).catch(() => undefined);
+  if (keepsVideos()) await videos.clear();
   notifyChanged(['video_files']);
 }
 
@@ -217,38 +215,21 @@ function syncMediaBlobs() {
     if (r.downloaded.length || r.removed) notifyChanged(['media_blobs']);
   })
     .catch(offlineOr) // offline: the next change or poll tries again
-    .finally(syncVideoFiles);
+    .finally(() => keepsVideos() && videos.sync());
 }
 
-let videoRun: Promise<void> | null = null;
-let videoAgain = false;
-/**
- * Fetches the whole videos of the presentations kept offline here and drops the ones nothing keeps; one run
- * at a time, outside the imports' queue, as a video takes long. A run asked for meanwhile follows it.
- */
-function syncVideoFiles() {
-  if (storage !== 'opfs' || session?.hostWindow) return;
-  if (videoRun) {
-    videoAgain = true;
-    return;
-  }
-  videoRun = keepVideos(
-    client!,
-    mediaPolicy(),
-    Math.max(0, budget - blobCache),
-    getVideo,
-    () => notifyChanged(['video_files']),
-  )
-    .then(() => undefined)
-    .catch(offlineOr) // offline: the next change or poll goes on from where this stopped
-    .finally(() => {
-      videoRun = null;
-      if (videoAgain) {
-        videoAgain = false;
-        syncVideoFiles();
-      }
-    });
-}
+/** The videos kept whole here, where the device keeps files at all. */
+const videos = videoRuns({
+  client: () => client!,
+  dbFile: () => dbFileName(session!),
+  policy: mediaPolicy,
+  room: () => Math.max(0, budget - blobCache),
+  get: getVideo,
+  changed: () => notifyChanged(['video_files']),
+  idle: () => presenting === null,
+  failed: offlineOr,
+});
+const keepsVideos = () => storage === 'opfs' && !session?.hostWindow;
 
 /**
  * A song's file when it is opened: this device's copy, else the server's, checked against its hash and kept here
@@ -390,6 +371,7 @@ async function handle(call: DbCall): Promise<unknown> {
       // In memory, the database is empty until it is pulled: the window opens on the data, not on empty pages
       // (a song's page that finds no song goes back to the list). The server is on this machine.
       if (s.hostWindow) await c.requestSync();
+      if (keepsVideos()) await videos.check();
       // The poke socket, its reconnects and the backstop poll, as the core's sync driver says (SYNC-R43); none in the demo.
       if (!s.demo) void c.start({ url: socketUrl('/api/sync/poke', server), protocols: socketProtocols({ token: s.token, device: s.device }) });
       syncBibles();

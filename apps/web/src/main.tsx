@@ -16,6 +16,7 @@ import { isHostWindow } from './hostWindow.ts';
 import { Db } from './db/db.ts';
 import { DbProvider, ReaderProvider } from './db/react.tsx';
 import { SharedReader, shareChannelName } from './db/share.ts';
+import { playVideosOf } from './db/videoFolders.ts';
 import { socketProtocols } from '@gp/sync/client';
 import { LiveChannel } from './live/live.ts';
 import { OutputPlayback, Playback, playedFromVideo } from './live/playback.ts';
@@ -120,6 +121,7 @@ else if (route.page === 'watch') {
     const session = workerSession(stored);
     const live = new LiveChannel(session.orgId, 'output');
     const reader = new SharedReader(shareChannelName(session));
+    playVideosOf(session);
     // Made before anything renders, so the presenting window's answer to the hello finds it listening.
     const player = new Player(reader);
     const playback = new OutputPlayback(live, live.id, player, live);
