@@ -25,6 +25,8 @@ export interface Harness {
   dropMedia(key: string): Promise<void>;
   /** Runs a statement in an organisation's database behind the server's back: a setting no page writes yet, a broken text. Not on a remote server. */
   orgSql?(org: string, sql: string, ...params: string[]): Promise<void>;
+  /** Runs a statement in the global database the same way. */
+  globalSql?(sql: string, ...params: string[]): Promise<void>;
   /** Runs the server's hourly work now: the Worker's trigger, the Node server's timer. */
   hour?(): Promise<void>;
   /** Node only: stops the server and starts it again on the same port and data, as a host restarted mid-Sunday. */
@@ -103,24 +105,27 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
         pictureTestLoopback: true,
         ...rest,
         newFeatures: newFeatures && (newFeaturesOn(newFeatures.setting, newFeatures.list) as ReadonlySet<never>),
+        newFeatureList: newFeatures?.list,
         google: google && { clientId: google.clientId, clientSecret: google.clientSecret, testIssuer: google.url },
         log: rest.log ?? (() => undefined),
       });
     let s = await start();
+    /** With the server's own driver: what another SQLite in the same process writes, the server may not see. */
+    const runIn = async (file: string, sql: string, params: string[]) => {
+      const db = openSqlite(join(dataDir, file), driver);
+      try {
+        db.run(sql, params);
+      } finally {
+        db.close();
+      }
+    };
     return {
       name,
       url: s.url,
       mediaKeys: async () => media.keys(),
       dropMedia: (key) => media.delete(key),
-      async orgSql(org, sql, ...params) {
-        // With the server's own driver: what another SQLite in the same process writes, the server may not see.
-        const db = openSqlite(join(dataDir, `org-${encodeURIComponent(org)}.sqlite`), driver);
-        try {
-          db.run(sql, params);
-        } finally {
-          db.close();
-        }
-      },
+      orgSql: (org, sql, ...params) => runIn(`org-${encodeURIComponent(org)}.sqlite`, sql, params),
+      globalSql: (sql, ...params) => runIn('global.sqlite', sql, params),
       hour: () => s.refreshSubscriptions(),
       presenting: () => s.presenting(),
       async restart() {
@@ -220,6 +225,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     mediaKeys: async () => (await bucket.list()).objects.map((o) => o.key),
     dropMedia: (key) => bucket.delete(key),
     orgSql: async (org, sql, ...params) => void (await (await mf.unsafeGetDurableObjectStorage(WORKER, 'OrgDurableObject', { name: org })).exec(sql, ...params)),
+    globalSql: async (sql, ...params) => void (await (await mf.getD1Database('DB')).prepare(sql).bind(...params).run()),
     // The Worker's trigger, as wrangler's crons fire it.
     hour: async () => void (await (await mf.getWorker()).scheduled({ cron: '17 * * * *' })),
     close: () => mf.dispose(),

@@ -22,7 +22,7 @@ function store() {
 }
 
 function socket(id: string, userId: string, role: Role): LiveSocket & { got: LiveServerMessage[] } {
-  return { id, userId, role, owns: [], got: [], send(m: string) {
+  return { id, userId, role, order: 0, owns: [], got: [], send(m: string) {
     this.got.push(JSON.parse(m) as LiveServerMessage);
   } };
 }

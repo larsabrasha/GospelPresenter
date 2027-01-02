@@ -4,6 +4,9 @@ import { chromium, expect, test, type Browser } from '@playwright/test';
 import { launch, MUTED, type Desktop } from './apps.ts';
 import { addScreen, addSongs, closeAdmin, createPresentation, createSong, createUser, newPresentation, openAdmin, openPresentations, pair, setUpHost, startRow } from './flows.ts';
 
+/** What the host's own window says in place of Synkad: it syncs with its own computer alone (issue 153). */
+const SAVED_HERE = 'Sparat på den här datorn';
+
 let host: Desktop | undefined;
 let laptop: Desktop | undefined;
 let browser: Browser | undefined;
@@ -19,7 +22,7 @@ test('the cloud shows in the bar only while changes wait past a moment, and the 
   await setUpHost(host);
   const page = host.page;
   const status = page.getByTestId('status');
-  await expect(status).toHaveText(/^Synkad$/, { timeout: 5_000 });
+  await expect(status).toHaveText(SAVED_HERE, { timeout: 5_000 });
   const cloud = page.getByRole('button', { name: /Synka nu/ });
   await expect(cloud).toHaveCount(0);
   // Every push from here on takes 4 s.
@@ -39,7 +42,7 @@ test('the cloud shows in the bar only while changes wait past a moment, and the 
   await expect(page.getByTestId('sync-state')).toContainText(/ändringa?r? väntar/);
   await expect(page.getByRole('menuitem', { name: 'Synka nu' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(status).toHaveText(/^Synkad$/, { timeout: 10_000 });
+  await expect(status).toHaveText(SAVED_HERE, { timeout: 10_000 });
   await expect(cloud).toHaveCount(0);
 });
 
@@ -48,7 +51,7 @@ test('a change whose push fails for a moment is sent by itself within ten second
   await setUpHost(host);
   const page = host.page;
   const status = page.getByTestId('status');
-  await expect(status).toHaveText(/^Synkad$/, { timeout: 5_000 });
+  await expect(status).toHaveText(SAVED_HERE, { timeout: 5_000 });
   // The next push is lost on the way; the poke socket is another connection, and stays.
   let pushes = 0;
   await page.route('**/api/sync/push', (route) => (pushes++ === 0 ? route.abort() : route.continue()));
@@ -57,7 +60,7 @@ test('a change whose push fails for a moment is sent by itself within ten second
   await page.getByRole('dialog', { name: 'Skapa presentation' }).getByLabel('Namn').press('Enter');
 
   await expect(status).toContainText(/ändringa?r? väntar/);
-  await expect(status).toHaveText(/^Synkad$/, { timeout: 10_000 });
+  await expect(status).toHaveText(SAVED_HERE, { timeout: 10_000 });
   expect(pushes).toBe(2);
 });
 
@@ -113,7 +116,7 @@ test('a change the server refuses is told in a toast, and the bar shows no warni
   host = await launch();
   await setUpHost(host);
   const page = host.page;
-  await expect(page.getByTestId('status')).toHaveText(/^Synkad$/, { timeout: 5_000 });
+  await expect(page.getByTestId('status')).toHaveText(SAVED_HERE, { timeout: 5_000 });
   // The next push reaches the server with a name over 200 characters, which the server refuses.
   await page.route('**/api/sync/push', async (route) => {
     const body = route.request().postDataJSON() as { mutations: { name: string; args: Record<string, unknown> }[] };

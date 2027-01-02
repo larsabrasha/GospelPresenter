@@ -17,7 +17,7 @@ import { inOrg, logServerErrors, serverError } from './server-error.ts';
 import { cappedLog, plainError } from './server-log.ts';
 import { openedGlobal, openedOrg } from './migration-log.ts';
 import { LIVE_SESSION_CHECK_MS, liveTokenHash, sweepMs } from './live-session.ts';
-import { answerCode, armLiveCheck, clientOf, endLive, isEnded, kioskPokeDue, liveRecheck, liveSocket, pokeTags, recheckKioskPokes, recheckLive, socketsOf, type LiveAttachment } from './worker-live.ts';
+import { answerCode, armLiveCheck, clientOf, endLive, isEnded, kioskPokeDue, liveRecheck, liveSocket, orderOfNext, pokeTags, recheckKioskPokes, recheckLive, socketsOf, type LiveAttachment } from './worker-live.ts';
 import { r2Storage, recordBlob, type R2Like } from './media.ts';
 import { webFetch, webFetchPicture, type WebFetch } from './picture-fetch.ts';
 import { calendarImportRoutes } from './calendar-import.ts';
@@ -122,7 +122,7 @@ export class OrgDurableObject extends DurableObject<Env> {
         }, media, cloudflareAddress, (c, info, wire) => this.viewers.accept(c, info, wire)),
       );
     }
-    this.accounts = accountsOf(env);
+    this.accounts = accountsOf(env, log);
     this.liveSessionCheckMs = env.LIVE_SESSION_CHECK_MS ? Number(env.LIVE_SESSION_CHECK_MS) : LIVE_SESSION_CHECK_MS;
     this.app.route('/', screenPairRoutes(resolveCaller, { screens, accounts: this.accounts, clientAddress: cloudflareAddress }));
     this.app.route('/', guestEntryRoutes(guestFromHeaders(this.org, this.live))); // a guest at a kiosk: the Worker found it
@@ -174,6 +174,7 @@ export class OrgDurableObject extends DurableObject<Env> {
           owns: [],
           tokenHash: await liveTokenHash(credentials(request).token),
           checkedAt: Date.now(),
+          order: orderOfNext(this.ctx), // after the wait above, so that two let in at once do not get the same
           closed: false,
         } satisfies LiveAttachment);
         const s = liveSocket(pair[1]);
@@ -264,7 +265,7 @@ let ready: Promise<{ accounts: Accounts; auth: Hono }> | undefined;
 function globals(env: Env) {
   ready ??= (async () => {
     await openedGlobal(log, () => d1Sql(env.DB));
-    const accounts = accountsOf(env);
+    const accounts = accountsOf(env, log);
     const auth = authRoutes({
       accounts,
       setupToken: env.SETUP_TOKEN || null,

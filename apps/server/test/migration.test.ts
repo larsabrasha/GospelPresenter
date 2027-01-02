@@ -502,6 +502,8 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('global database, %
     'login_flows',
     'mcp_keys',
     'memberships',
+    'new_feature_targets',
+    'new_features',
     'oauth_clients',
     'oauth_codes',
     'oauth_tokens',

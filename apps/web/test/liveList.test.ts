@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addAfter, followsShown, itemActions } from '../src/live/liveList.ts';
+import { addAfter, followsShown, itemActions, scrollToTapped } from '../src/live/liveList.ts';
 
 const order = ['welcome', 'song', 'reading', 'sermon', 'blessing'];
 
@@ -86,6 +86,30 @@ describe('followsShown', () => {
     const follows = followsShown(row);
 
     expect(follows).toBe(true);
+  });
+});
+
+describe('scrollToTapped', () => {
+  const view = { viewHeight: 400, headingHeight: 36 };
+
+  it('does not scroll when the part is seen whole', () => {
+    expect(scrollToTapped({ ...view, top: 36, bottom: 400 }, 8)).toBe(0);
+  });
+
+  it('scrolls up just enough when the part is half under the sticky heading', () => {
+    expect(scrollToTapped({ ...view, top: 10, bottom: 90 }, 8)).toBe(-34);
+  });
+
+  it('scrolls down just enough when the part is cut at the bottom', () => {
+    expect(scrollToTapped({ ...view, top: 350, bottom: 430 }, 8)).toBe(38);
+  });
+
+  it('keeps the top of a part taller than the list in view', () => {
+    expect(scrollToTapped({ ...view, top: 100, bottom: 600 }, 8)).toBe(56);
+  });
+
+  it('does not scroll back from a part taller than the list that is at its top', () => {
+    expect(scrollToTapped({ ...view, top: 40, bottom: 600 }, 8)).toBe(0);
   });
 });
 

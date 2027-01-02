@@ -1,19 +1,18 @@
 import type { Presentation } from '@gp/core';
 import { useEffect, useRef } from 'react';
 import { t } from '../../i18n.ts';
-import { outputWindow } from '../../live/outputWindow.ts';
 import type { LiveControl } from '../../live/remote.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ctrlLabel, isMac } from '../../ui/shortcuts.ts';
 import { useAppCommand } from '../../ui/appKeys.ts';
-import { useConfirm } from '../../ui/Dialog.tsx';
 import { handFocus } from '../../ui/focusFrom.ts';
 import { ChevronDownIcon, ChevronLeftIcon, CogIcon, PlayIcon, StopIcon } from '../../ui/icons.tsx';
 import { backToTemplates, cameFrom, href, parseRoute } from '../../ui/router.ts';
-import { markLiveStarting, playLiveLeaving } from './liveMotion.ts';
+import { markLiveStarting } from './liveMotion.ts';
+import { OtherShown } from './OtherShown.tsx';
+import { useEndPresentation } from './useEndPresentation.ts';
 import { SyncCloud } from '../../TopBar.tsx';
 import { GREEN_SHADOW, LIFTED, RED_SHADOW, ROUND_BACK } from '../../ui/glass.ts';
-import { fun, funPick } from '../../ui/playful.ts';
 
 // Round, as every button of the 2.0 layout; on a phone an icon alone, its words for screen readers. 36 px to a mouse
 // and 44 to a finger at every width, as the ‹ beside them (Lars, 2026-11-02).
@@ -37,6 +36,7 @@ export function PresentationBar({
   owner,
   onKioskEnd,
   canStart,
+  otherId,
   onStart,
   onInfo,
 }: {
@@ -48,11 +48,13 @@ export function PresentationBar({
   /** On a controller of a kiosk's session: ■ ends it there, asked first (LIVE-R56). */
   onKioskEnd?: () => void;
   canStart: boolean;
+  /** Another presentation shown here, told of in Starta's place; a phone has it under its bar (PhoneLive). */
+  otherId?: string | null;
   onStart: () => void;
   /** Opens the presentation's info (PresentationInfo). */
   onInfo: () => void;
 }) {
-  const { dialog, ask } = useConfirm();
+  const { dialog, ask, end: endOwn } = useEndPresentation(presentation.id, live);
   // Starta and Avsluta take each other's place, so the one pressed goes with the focus on it: pressed by a key
   // (`detail` 0, no click of a mouse or finger) the other gets it, and one who uses the keyboard does not start over from
   // the page's top (PLAT-R26). Not by the mouse, nor when the presentation starts or ends some other way.
@@ -78,17 +80,7 @@ export function PresentationBar({
       if (onKioskEnd && (await ask({ title: t('live.end'), text: t('kiosk.page.endHere'), confirm: t('live.end'), compact: true }))) onKioskEnd();
       return;
     }
-    const ok = await ask({ title: funPick(t('live.end'), [t('fun.endTitle1'), t('fun.endTitle2'), t('fun.endTitle3')]), text: t('live.endText'), confirm: fun(t('live.end'), t('fun.endConfirm')), compact: true });
-    if (!ok) return;
-    // The picture fades and its area closes first (liveMotion.ts), then the presentation ends; at once if the page is
-    // left or out of sight meanwhile. Not what another tab has started since, while this one was suspended.
-    await playLiveLeaving();
-    const shown = live.pointer.presentationId;
-    if (shown && shown !== presentation.id) return;
-    byKey.current = pressedByKey;
-    live.set({ presentationId: null, itemId: null, partIndex: 0, black: false });
-    // The output window closes with the presentation (Live.razor, Lars 2026-10-29); the page stays, editing.
-    outputWindow().turn(false);
+    await endOwn(() => void (byKey.current = pressedByKey));
   };
   // ⌘. and ⌘K's Avsluta presentation, while this window presents it.
   useAppCommand('end', () => presenting && (owner || onKioskEnd) && void end());
@@ -176,6 +168,7 @@ export function PresentationBar({
             <span className="max-lg:sr-only">{t('presentation.start')}</span>
           </AppButton>
         )}
+        {otherId && <OtherShown key={otherId} id={otherId} />}
         {presenting && (owner || onKioskEnd) && (
           // Filled red as the question's own Avsluta presentation (Lars, 2026-11-02), as ▶ is filled green.
           <AppButton

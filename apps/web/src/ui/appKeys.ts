@@ -27,7 +27,7 @@ export const SECTIONS = [
 const sectionOf = (letter: string) => SECTIONS.find((s) => s.letter === letter);
 
 /** What a key or a choice in the menu bar does. */
-export type AppCommand = `go:${string}` | 'settings' | 'search' | 'new' | 'newSong' | 'back' | 'start' | 'end' | 'black' | 'help' | 'report';
+export type AppCommand = `go:${string}` | 'settings' | 'search' | 'new' | 'newSong' | 'back' | 'start' | 'end' | 'black' | 'help' | 'report' | 'account';
 
 /** How long `g` waits for its letter. */
 const SEQUENCE_MS = 1500;
@@ -38,13 +38,22 @@ function topDialog(): Element | null {
   return all[all.length - 1] ?? null;
 }
 
+/**
+ * Whether a dialog waits for what takes the window elsewhere (`data-locked`, UseAccount.tsx): the menu bar and ⌘K then
+ * open nothing, as what is written there would go with the page.
+ */
+export const dialogLocked = () => document.querySelector('[data-locked]') !== null;
+
 /** The topmost layer's visible elements that match `selector`: the dialog on top, else the page. */
 function visibleIn(selector: string): HTMLElement[] {
   const root = topDialog() ?? document;
   return [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0);
 }
 
-/** Runs a command. `start`, `end` and `black` are the presentation page's own, `help` ShortcutHelp's (`useAppCommand`). */
+/**
+ * Runs a command. `start`, `end` and `black` are the presentation page's own, `help` ShortcutHelp's, `account` the
+ * dialog's of a computer used without one (UseAccount.tsx) (`useAppCommand`).
+ */
 export function runCommand(command: AppCommand): void {
   note('command', command);
   if (command.startsWith('go:')) {
@@ -120,7 +129,7 @@ export function useAppKeys(): void {
   useEffect(() => {
     // In the capture phase: Inställningar's dialog keeps its keys from the page's listeners.
     addEventListener('keydown', onKey, true);
-    const offMenu = window.gpDesktop?.onMenu?.((command) => runCommand(command as AppCommand));
+    const offMenu = window.gpDesktop?.onMenu?.((command) => !dialogLocked() && runCommand(command as AppCommand));
     return () => {
       removeEventListener('keydown', onKey, true);
       offMenu?.();

@@ -76,10 +76,12 @@ function DialogFrame({
     else {
       const seen = (x: HTMLElement) => x.getClientRects().length > 0 && !x.matches(':disabled');
       const first = [...el.querySelectorAll<HTMLElement>('[autofocus], input, textarea, select, button:not([data-close])')].find(seen);
-      const target = el.querySelector<HTMLElement>('[data-default]') ?? first;
+      const chosen = el.querySelector<HTMLElement>('[data-default]');
+      const target = chosen ?? first;
       // Not a text field below `md`: a phone would bring its keyboard up over the dialog, or hold a field in focus with
-      // none (Lars, 2026-11-25: Lägg till sång's search; as useFocusWhenShown in ui/Picker.tsx). The box, then.
-      if (target?.matches('input:not([type=checkbox], [type=radio]), textarea') && matchMedia('(max-width: 767.98px)').matches) el.focus();
+      // none (Lars, 2026-11-25: Lägg till sång's search; as useFocusWhenShown in ui/Picker.tsx). The box, then, unless
+      // the field is marked as what the dialog is for (`data-default`: a new programme point's name, issue 139).
+      if (!chosen && target?.matches('input:not([type=checkbox], [type=radio]), textarea') && matchMedia('(max-width: 767.98px)').matches) el.focus();
       else target?.focus();
     }
   }, [page]);
@@ -270,9 +272,9 @@ export function PageDialog({
   );
 }
 
-/** The buttons at the foot of a dialog, to the right (Cancel, then the action). */
+/** The buttons at the foot of a dialog, to the right (Cancel, then the action); under each other where long words leave no room. */
 export function DialogButtons({ children }: { children: ReactNode }) {
-  return <div className="flex justify-end gap-3">{children}</div>;
+  return <div className="flex flex-wrap justify-end gap-3">{children}</div>;
 }
 
 export interface AskOptions {
@@ -354,7 +356,8 @@ export function useConfirm(): { dialog: ReactNode; ask: (o: AskOptions) => Promi
         <AppButton variant="cancel" onClick={() => done(false)}>
           {open.cancel ?? t('common.cancel')}
         </AppButton>
-        <AppButton variant={open.primary ? 'primary' : 'danger'} filled disabled={working} onClick={() => void confirm()} data-default>
+        {/* On two lines where the box is narrower than its words, rather than out over the box's edge. */}
+        <AppButton variant={open.primary ? 'primary' : 'danger'} filled disabled={working} className="h-auto! min-h-9 touch:min-h-11 py-1.5 whitespace-normal!" onClick={() => void confirm()} data-default>
           {working && open.busy ? open.busy : open.confirm}
         </AppButton>
       </DialogButtons>
