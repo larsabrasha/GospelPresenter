@@ -140,7 +140,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   mkdirSync(opts.dataDir, { recursive: true });
   const log = cappedLog(opts.log ?? ((e) => void process.stderr.write(JSON.stringify(e) + '\n')));
   const { file: globalFile, sql: globalSql } = await openGlobalFile(log, join(opts.dataDir, 'global.sqlite'), driver);
-  const accounts = new Accounts(globalSql, { sessionIdleMs: opts.sessionIdleMs, superAdmins: opts.superAdmins, newFeatures: opts.newFeatures, newFeatureList: opts.newFeatureList });
+  const accounts = new Accounts(globalSql, { sessionIdleMs: opts.sessionIdleMs, superAdmins: opts.superAdmins, newFeatures: opts.newFeatures, newFeatureList: opts.newFeatureList, log });
   const watch = new WatchRegistry(globalSql);
   const screens = new ScreenRegistry(globalSql);
   const playTokens = new PlayTokens(globalSql);

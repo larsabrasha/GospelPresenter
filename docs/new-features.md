@@ -52,12 +52,14 @@ The server keeps and follows the choices; nothing in the app makes one yet. They
 and `new_feature_targets`, a row per organisation or user.
 
 - **The rule** (`apps/server/src/global/new-features.ts`). A feature is on when it is on for everyone, for the
-  organisation or for the user, and that choice's start time is empty or has come. There is no "off for this one".
+  organisation or for the user, and that choice is at once or its start time has come. There is no "off for this one".
+  When the choices cannot be read, all of them are off, and the log says so (`new-features-failed`).
 - **The setting counts only until the first choice.** Then the feature's row is there, and stays when the last choice
   goes, so removing choices, or deleting whom they were for, never turns a feature on.
 - **A guest or a kiosk** has what is on for everyone and for the organisation. A user's own choice follows them to every
   organisation they are in.
-- **Times** are kept in UTC and compared with the server's clock each time it is asked, so no job runs when one comes.
+- **Times** are kept in UTC, in ms, and compared with the server's clock each time it is asked, so no job runs when one
+  comes. 0 is at once; the tables refuse an empty or a broken time, which could otherwise turn a feature on.
 - **A deleted organisation or user** takes its choices along (`apps/server/src/global/members.ts`).
 - **A name not in this server's list** does nothing, and its choices are kept: the server cannot tell an approved feature
   from a deploy rolled back. So a name is never used again for something else.

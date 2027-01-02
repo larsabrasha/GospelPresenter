@@ -1,6 +1,7 @@
 import { newFeaturesOn, type NEW_FEATURES } from '@gp/core';
 import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
 import { Accounts } from './global/index.ts';
+import type { Log } from './server-log.ts';
 import type { OrgDurableObject } from './worker.ts';
 import { d1Sql } from './worker-store.ts';
 import { Passkeys } from './webauthn.ts';
@@ -70,8 +71,9 @@ export function googleOf(env: Env): GoogleOidc | null {
 }
 
 /** The global tables' services against D1, as the Worker and every organisation's object make them. */
-export function accountsOf(env: Env): Accounts {
+export function accountsOf(env: Env, log: Log): Accounts {
   return new Accounts(d1Sql(env.DB), {
+    log,
     sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined,
     superAdmins: superAdminsOf(env),
     newFeatures: newFeaturesOn<typeof NEW_FEATURES>(env.NEW_FEATURES),

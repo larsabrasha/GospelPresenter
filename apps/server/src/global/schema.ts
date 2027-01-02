@@ -277,12 +277,15 @@ const kioskRoomDdl = [`ALTER TABLE kiosks ADD COLUMN room_id TEXT`];
  * Version 21: whom a Superadmin has turned a new feature on for (docs/new-features.md, "Choices"; new-features.ts).
  * `feature` is its name in the core's list. Its row in `new_features` says whether it is on for everyone, and is made
  * with its first choice and kept without one, so that removing the last choice leaves it off rather than as the
- * server's setting has it. A target is an organisation (`kind` 'org') or a user ('user'). Times are in ms, UTC; null: at once.
+ * server's setting has it. A target is an organisation (`kind` 'org') or a user ('user'), its key in the order it is asked
+ * for. A start is in ms, UTC, and 0 at once, never empty: SQLite keeps a broken time (NaN) as NULL, which must not turn a
+ * feature on. A row that is off for everyone has no start: 0.
  */
 const newFeaturesDdl = [
-  `CREATE TABLE IF NOT EXISTS new_features (feature TEXT PRIMARY KEY NOT NULL, everyone INTEGER NOT NULL, everyone_from INTEGER)`,
-  `CREATE TABLE IF NOT EXISTS new_feature_targets (feature TEXT NOT NULL, kind TEXT NOT NULL, target_id TEXT NOT NULL, starts_at INTEGER,
-     PRIMARY KEY (feature, kind, target_id))`,
+  `CREATE TABLE IF NOT EXISTS new_features (feature TEXT PRIMARY KEY NOT NULL, everyone INTEGER NOT NULL CHECK (everyone IN (0, 1)),
+     everyone_from INTEGER NOT NULL CHECK (typeof(everyone_from) = 'integer' AND everyone_from >= 0), CHECK (everyone = 1 OR everyone_from = 0))`,
+  `CREATE TABLE IF NOT EXISTS new_feature_targets (kind TEXT NOT NULL CHECK (kind IN ('org', 'user')), target_id TEXT NOT NULL, feature TEXT NOT NULL,
+     starts_at INTEGER NOT NULL CHECK (typeof(starts_at) = 'integer' AND starts_at >= 0), PRIMARY KEY (kind, target_id, feature))`,
 ];
 
 const globalDdl = [
