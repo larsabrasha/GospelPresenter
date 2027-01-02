@@ -563,6 +563,9 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   the picture, not its blobs; a blob no picture names any more is cleaned up (MEDIA-R8's clean-up). In the editor
   a held Jämför, a finger held still on the picture, or a held M shows the original, labelled ORIGINAL. An imported
   photo is turned upright by its EXIF orientation before it is stored (MEDIA-R4 drops the metadata).
+- **MEDIA-R20** *(2.0, issue 161)* The videos a device keeps whole belong to one account in one organisation, as its
+  database does (D3): what one of them cleans up never takes another's. "Allt finns på enheten" is said only when the
+  files are there. A video in a player, in any window of the device, is neither dropped nor moved meanwhile.
 
 ## Edge cases
 
@@ -705,6 +708,9 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   that use it; Återgå till original shows it square again and takes the choice away; a JPEG stored sideways with
   EXIF Orientation 6 imports standing (`apps/desktop/e2e/image-edit.spec.ts`,
   `apps/server/test/image-edit.test.ts`).
+- **MEDIA-A18** *(2.0)* Given a presentation with a video kept offline in one organisation, When the same account
+  keeps another in a second organisation, and another account uses the device, Then the first still plays with the
+  network gone (`apps/desktop/e2e/kept-videos.spec.ts`).
 - **MEDIA-A16** Profile picture: choosing a 12 MB JPEG shows "Bilden är för stor (max 10 MB)"; a
   `.bmp` shows "Bildformatet stöds inte. Använd JPG, PNG, WebP eller GIF."; a valid image opens the
   cropper and saves a 256×256 avatar.

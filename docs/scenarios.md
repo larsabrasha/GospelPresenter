@@ -106,6 +106,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | The server, or the network, goes quiet and never answers: the sync is given up and tried again by itself, and every change is there once | `sync-quiet.spec.ts`: "a change made elsewhere arrives by itself", "a network that goes quiet without a word" |
 | Keep a presentation offline, and present it with the host gone | `offline.spec.ts`: "a presentation kept offline" |
 | Keep the coming week offline | `offline.spec.ts`: "\"Spara kommande presentationer offline\"" |
+| Several accounts or organisations on one device: each keeps its own videos, whoever used it last | `kept-videos.spec.ts`: "a video kept in one organisation is still here", "a video that plays in one tab stays on the device" |
 | A phone or tablet over https on the LAN | `https.spec.ts`: "a device that trusts the host's certificate" |
 
 ## Trying the app
