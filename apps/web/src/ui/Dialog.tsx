@@ -354,7 +354,8 @@ export function useConfirm(): { dialog: ReactNode; ask: (o: AskOptions) => Promi
         <AppButton variant="cancel" onClick={() => done(false)}>
           {open.cancel ?? t('common.cancel')}
         </AppButton>
-        <AppButton variant={open.primary ? 'primary' : 'danger'} filled disabled={working} onClick={() => void confirm()} data-default>
+        {/* On two lines where the box is narrower than its words, rather than out over the box's edge. */}
+        <AppButton variant={open.primary ? 'primary' : 'danger'} filled disabled={working} className="h-auto! min-h-9 touch:min-h-11 py-1.5 whitespace-normal!" onClick={() => void confirm()} data-default>
           {working && open.busy ? open.busy : open.confirm}
         </AppButton>
       </DialogButtons>

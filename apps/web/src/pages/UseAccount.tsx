@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { can, type Me } from '@gp/core';
 import { isHostWindow } from '../hostWindow.ts';
 import { t } from '../i18n.ts';
@@ -55,13 +55,19 @@ function UseAccountDialog({ me, live, onClose }: { me: Me; live: LiveChannel; on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => void desktop.lan?.().then(setDevices), [desktop]);
+  // A button that cannot be pressed loses the focus: back once it can, so ↵ tries again and Escape closes.
+  const signInButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!busy) signInButton.current?.focus();
+  }, [busy]);
 
   const signIn = async () => {
     setBusy(true);
     setError(null);
     try {
-      // On 'ok' the window is already on its way to the server; null for one who stays.
-      const r = await change(async (end) => ((await okToLeave()) ? desktop.connectServer!(desktop.cloud!, end) : null), t('desktop.endAndSignIn'), () => endPresentation(live));
+      // Saved, or asked about, once: nothing more is typed while the dialog stands. On 'ok' the window is already on
+      // its way to the server; null for one who stays.
+      const r = (await okToLeave()) ? await change((end) => desktop.connectServer!(desktop.cloud!, end), t('desktop.endAndSignIn'), () => endPresentation(live)) : null;
       if (r && r !== 'ok') setError(t('auth.offline'));
     } catch {
       setError(t('auth.offline'));
@@ -70,7 +76,9 @@ function UseAccountDialog({ me, live, onClose }: { me: Me; live: LiveChannel; on
   };
 
   return (
-    <Dialog title={t('useAccount.title')} onClose={onClose}>
+    // Not closed on the way to the server, by Avbryt, Escape or a press beside it: the window would still go there once
+    // it answers, from under whatever the person went back to (as DesktopStart's Avbryt).
+    <Dialog title={t('useAccount.title')} onClose={() => !busy && onClose()}>
       <p className={TEXT}>{t('useAccount.text')}</p>
       <div className="space-y-2">
         <h3 className={HEADING}>{t('useAccount.hereTitle')}</h3>
@@ -88,18 +96,18 @@ function UseAccountDialog({ me, live, onClose }: { me: Me; live: LiveChannel; on
               {copy.text}
             </p>
           )}
-          <AppButton variant="secondary" loading={copy.at === 'running'} onClick={() => void copy.run()}>
+          <AppButton variant="secondary" loading={copy.at === 'running'} disabled={busy} onClick={() => void copy.run()}>
             {t('useAccount.copy')}
           </AppButton>
         </div>
       )}
       <FormError text={error} />
       <DialogButtons>
-        <AppButton variant="cancel" onClick={onClose}>
+        <AppButton variant="cancel" disabled={busy} onClick={onClose}>
           {t('common.cancel')}
         </AppButton>
         {/* Not while the copy is made: leaving the page would end it. */}
-        <AppButton loading={busy} disabled={copy.at === 'running'} onClick={() => void signIn()} data-default>
+        <AppButton ref={signInButton} loading={busy} disabled={copy.at === 'running'} onClick={() => void signIn()} data-default>
           {t('desktop.signInCloud')}
         </AppButton>
       </DialogButtons>

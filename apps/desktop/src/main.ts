@@ -226,6 +226,15 @@ async function connect(server: string | null) {
 const presenting = async () => outputs.openTargets().length > 0 || (!!host && (await host.presenting()));
 
 /**
+ * Waits until the host's server has heard that the window ended what it presents, which comes over the window's own
+ * socket: the server keeps its sessions, and one not ended would stand there when the computer is used again. For a
+ * second at most, as another device's session is not ended by it.
+ */
+async function endHeard(server: NonNullable<typeof host>) {
+  for (const until = Date.now() + 1000; Date.now() < until && (await server.presenting()); ) await new Promise((r) => setTimeout(r, 20));
+}
+
+/**
  * Goes to `server`, or with none back to this machine as the host: the outputs close, the host's server stops or
  * starts, the choice is kept for the next start, and the window opens the new origin, whose data is its own (D3), at
  * the start page: this computer's own window may be signed in there still.
@@ -254,13 +263,15 @@ app.whenReady().then(async () => {
   ipcMain.on('server-fixed', (e) => (e.returnValue = !!process.env.GP_SERVER));
   // The first start's choice, on the host's own page only: a server's page never sends the app elsewhere. A server
   // that does not answer is refused before the host is left. Not while GP_SERVER decides. Nor while something is
-  // presented, unless the page says that the person chose to end it (`end`; spec 06 DESK-R19).
+  // presented, unless the page says that the person chose to end it (`end`; spec 06 DESK-R19): that page was just told
+  // 'presenting', so the server answers, and has ended what it presents, so nothing may stop the change any more.
   ipcMain.handle('connect-server', async (_e, typed: unknown, end: unknown) => {
     if (!host || process.env.GP_SERVER) return 'refused';
     const server = typeof typed === 'string' ? serverUrl(typed) : null;
     if (!server) return 'invalid';
-    if (!(await answers(server))) return 'unreachable';
-    if (end !== true && (await presenting())) return 'presenting';
+    if (end === true) await endHeard(host);
+    else if (!(await answers(server))) return 'unreachable';
+    else if (await presenting()) return 'presenting';
     await reconnect(server);
     return 'ok';
   });

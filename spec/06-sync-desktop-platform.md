@@ -571,11 +571,13 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
 - **DESK-R19** (rewrite, issue 153) A computer used without an account says so in its own window, and only there: the
   button "Bara på den här datorn" on the start page, and in the picture's menu with "Använd med ett konto…". Both open
   a dialog that says what an account gives, that what is on the computer stays there and is not moved, and, to an admin,
-  how to bring it along by hand (Spara en kopia, the same zip as Exportera; then Importera once signed in). Logga in
-  goes to our cloud's sign-in once it answers; that page has "Använd utan konto" in the desktop app, back to what is on
+  how to bring it along by hand (Spara en kopia, the same zip as Exportera; then Importera once signed in, which also
+  invites the users in the copy, without mail). Logga in goes to our cloud's sign-in once it answers, and the dialog
+  stays, its Avbryt and Spara en kopia not to be pressed, until then; that page has "Använd utan konto" in the desktop app, back to what is on
   the computer. Changing server closes the outputs, and never unasked: while an output is open here, or any device
   presents through this computer, the app says so first, and the person chooses to end the presentation and go on, or
-  Avbryt, which changes nothing. A server that does not answer is told of before that question
+  Avbryt, which changes nothing. A server that does not answer is told of before that question, and is asked again
+  after it: gone by then, nothing is ended. What is not saved is asked about once (DESK-R18)
   (`apps/desktop/src/main.ts`, `apps/web/src/pages/UseAccount.tsx`, `apps/web/src/pages/useServerChange.ts`).
 
 ### Platform / operations
