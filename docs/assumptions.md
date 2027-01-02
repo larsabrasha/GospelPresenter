@@ -534,3 +534,7 @@ Milestone 3 (sign-in, membership, pairing):
   choice); a screenshot is taken only in the desktop app, elsewhere attached; and the steps are names and paths,
   never what is typed. Up to five screenshots (issue 158): the window the desktop app takes is one of the five, a ✕ takes
   one out instead of a switch, and any picture the browser can read is taken, not only the library's kinds.
+- **Nya funktioner** (issue 176; docs/new-features.md, "Choices"), where the sketch says nothing: the suggested start time
+  is the next whole hour; an empty list says that there are no new features now; taking away the choices of a name the
+  server does not know asks first; and a feature turned off goes at the next move to another page, not under the
+  finger.

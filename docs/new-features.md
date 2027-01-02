@@ -32,14 +32,28 @@ the server's setting says, where only the exact value `on` counts: a missing, em
 The desktop app connected to a server, and the phone app, have what that server has on. The phone app talks to the
 test environment unless it is built with another `GP_APP_SERVER` (docs/phone-app.md), and shows the new features there.
 
-The web app asks with `GET /api/auth/state`, on every page, signed in or not; with the list empty it asks nothing. Its
-`newFeatures` are the names on for everyone on that server now, nothing planned. Anyone may ask, so it must never become an answer for one
-organisation or person. The answer is not kept on the device yet (issue 176), only in the page's memory
-(`apps/web/src/newFeatures.ts`), and nothing in the address or the browser's storage turns a feature on. So:
+## What the app is told
 
-- **Without a network.** Every page starts with the features off. One opened without a network has them off until the
-  server has answered, in the test environment too. One already open keeps the server's last answer, and asks again when
-  the network comes back and when the page is shown again.
+With the list empty the web app asks nothing. Else (`apps/web/src/newFeatures.ts`) it asks at its start, every ten
+minutes while it is shown, when it is shown again and when the network comes back. Each answer has only names that are
+on now, never a plan, nor whom a feature is on for:
+
+| Who | Asks | Has what is on for |
+|---|---|---|
+| Someone signed in, a paired device and the desktop app too | `GET /api/auth/me` | everyone, the organisation they are in, and them |
+| A Superadmin visiting an organisation | the same | everyone, that organisation, and them |
+| A kiosk | `GET /api/kiosk/me` | everyone and its organisation |
+| A kiosk's guest, Följ med, a saved screen, a paired one | `GET /api/new-features?kiosk=`, `watch=`, `display=`, `screen=` | everyone and that organisation |
+| A screen not paired, the sign-in page | `GET /api/auth/state` | everyone |
+| An MCP key | nothing: the server's own code asks | everyone, the key's organisation, and its owner |
+
+- **Kept with the sign-in.** Someone signed in has the answer with their session on the device, so the app opens as it
+  was, without a button that comes late and moves the rest, also without a network. It is asked for with the page's own
+  session and kept only while that is the session the device has, so a late answer is never another account's; signing
+  out takes it away. A page nobody is signed in on keeps nothing, and has the features off until the server answers.
+- **While it is open.** What is turned on shows at once; what is turned off goes at the next move to another page. In a
+  window that presents, or controls another's presentation, neither happens before it has ended, and a reload meanwhile
+  opens the same. The server's own parts follow the choices at once, so a button may for some minutes lead to a 404.
 - **An app older than the server.** It shows what it has the code for and the server names. A feature approved since is
   no longer named, so the older app hides it until it is updated.
 - **An app newer than the server.** The server does not know the name, so the feature is off.
@@ -47,22 +61,32 @@ organisation or person. The answer is not kept on the device yet (issue 176), on
 ## Choices
 
 A feature can be on for everyone, for some organisations and for some users, at once or from a start time (issue 176).
-The server keeps and follows the choices; nothing in the app makes one yet. They are two tables in the global database
+A Superadmin in superadminläge makes the choices under Inställningar › Nya funktioner (`/admin/new-features`,
+`apps/web/src/pages/NewFeatures.tsx`), on every server, a desktop host too. They are two tables in the global database
 (version 21, `apps/server/src/global/schema.ts`): `new_features`, a row per feature with whether it is on for everyone,
 and `new_feature_targets`, a row per organisation or user.
 
+- **One change a call** (`/api/new-feature-choices`, `apps/server/src/auth/new-feature-routes.ts`), each refused without
+  superadminläge. It is written in one batch with the feature's own row and its line in the Superadmins' log
+  (`audit_log`), which keeps the name of whom it was for, as an account or an organisation may be deleted since; the
+  feature's page shows the latest five.
 - **The rule** (`apps/server/src/global/new-features.ts`). A feature is on when it is on for everyone, for the
   organisation or for the user, and that choice is at once or its start time has come. There is no "off for this one".
   When the choices cannot be read, all of them are off, and the log says so (`new-features-failed`).
 - **The setting counts only until the first choice.** Then the feature's row is there, and stays when the last choice
-  goes, so removing choices, or deleting whom they were for, never turns a feature on.
-- **A guest or a kiosk** has what is on for everyone and for the organisation. A user's own choice follows them to every
-  organisation they are in.
-- **Times** are kept in UTC, in ms, and compared with the server's clock each time it is asked, so no job runs when one
-  comes. 0 is at once; the tables refuse an empty or a broken time, which could otherwise turn a feature on.
+  goes, so removing choices, or deleting whom they were for, never turns a feature on. Where the setting has it on, as in
+  the test environment, the first choice for an organisation or a user therefore turns it off for all others; the page
+  says so.
+- **A user's own choice** follows them to every organisation they are in, and never counts for a guest, a kiosk or a
+  screen there.
+- **Times** are written in the device's own zone, which the page names, kept in UTC, in ms, and compared with the
+  server's clock each time it is asked, so no job runs when one comes. At once is the word `now` in a call and 0 in the
+  tables. A call with an empty time, one in seconds or a year outside 2020–2100 is refused, and the tables refuse an
+  empty or a broken one, which could otherwise turn a feature on.
 - **A deleted organisation or user** takes its choices along (`apps/server/src/global/members.ts`).
 - **A name not in this server's list** does nothing, and its choices are kept: the server cannot tell an approved feature
-  from a deploy rolled back. So a name is never used again for something else.
+  from a deploy rolled back. The page lists it apart, where its choices can be removed. So a name is never used again for
+  something else.
 
 ## Adding one
 
@@ -76,6 +100,8 @@ and `new_feature_targets`, a row per organisation or user.
    without `userId` for a guest or a kiosk. Turned off, the route answers 404 to those it would otherwise have answered;
    an address that needs a sign-in still answers 401 to someone not signed in.
 4. Tests of both: on as it is, and off with `launch({ env: { GP_NEW_FEATURES: 'off' } })` in e2e.
+
+It is then on the page Nya funktioner by itself.
 
 A name that is misspelt, or not in the list, fails the typecheck.
 

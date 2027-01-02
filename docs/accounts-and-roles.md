@@ -133,7 +133,8 @@ address and confirming it.
 
 ## Not built, or built differently
 
-- The Superadmins' log (`audit_log`) is written, but nothing shows it yet.
+- The Superadmins' log (`audit_log`) is written, but nothing shows it yet, except a new feature's page its own latest
+  changes (docs/new-features.md, "Choices").
 - A fresh sign-in is asked for by "Logga ut och logga in igen", not by a sign-in in place.
 - A server with neither Google nor mail names no Superadmins in its configuration: no address there can be
   confirmed, and the mark setup gave counts, as on a desktop host.

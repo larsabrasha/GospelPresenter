@@ -34,9 +34,11 @@ async function atNewFeatures(width: number): Promise<Page> {
 }
 
 const list = (page: Page) => page.getByRole('list', { name: 'Nya funktioner' });
-const choice = (page: Page, name: string) => page.getByTestId('new-feature-choice').filter({ hasText: name });
+const more = (page: Page, name: string) => page.getByRole('button', { name: `Fler val för ${name}` });
+/** The row of whom a choice is for, found by its ⋯: a user's has the names of their organisations too. */
+const choice = (page: Page, name: string) => page.getByTestId('new-feature-choice').filter({ has: more(page, name) });
 const menu = async (page: Page, name: string, item: string) => {
-  await page.getByRole('button', { name: `Fler val för ${name}` }).click();
+  await more(page, name).click();
   await page.getByRole('menuitem', { name: item }).click();
 };
 /** The new features the app keeps with the sign-in, which is what it shows at its next start. */
@@ -44,63 +46,64 @@ const kept = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getIte
 /** As when the network comes back: the app asks at once, rather than within ten minutes. */
 const askNow = (page: Page) => page.evaluate(() => void dispatchEvent(new Event('online')));
 
-for (const width of [390, 1280]) {
-  test(`a Superadmin turns a new feature on for an organisation, plans it for a user and takes it all away, ${width} px wide`, async () => {
-    const page = await atNewFeatures(width);
-    await expect(list(page).getByRole('link', { name: /Sjungande fisk/ })).toContainText('Av');
+async function turnOnPlanAndTakeAway(width: number) {
+  const page = await atNewFeatures(width);
+  await expect(list(page).getByRole('link', { name: /Sjungande fisk/ })).toContainText('Av');
 
-    await test.step('on for an organisation, at once', async () => {
-      await list(page).getByRole('link', { name: /Sjungande fisk/ }).click();
-      await page.getByRole('button', { name: 'Lägg till organisation' }).click();
-      await page.getByRole('dialog', { name: 'Lägg till organisation' }).getByRole('button', { name: 'Lilla Kyrkan' }).click();
-      await page.getByRole('dialog', { name: 'Lilla Kyrkan' }).getByRole('button', { name: 'Slå på' }).click();
+  await test.step('on for an organisation, at once', async () => {
+    await list(page).getByRole('link', { name: /Sjungande fisk/ }).click();
+    await page.getByRole('button', { name: 'Lägg till organisation' }).click();
+    await page.getByRole('dialog', { name: 'Lägg till organisation' }).getByRole('button', { name: 'Lilla Kyrkan' }).click();
+    await page.getByRole('dialog', { name: 'Lilla Kyrkan' }).getByRole('button', { name: 'Slå på' }).click();
 
-      await expect(choice(page, 'Lilla Kyrkan')).toContainText('På');
-      await expect(page.getByText('Slog på för Lilla Kyrkan')).toBeVisible();
-      await askNow(page);
-      await expect.poll(() => kept(page)).toEqual(['singingFish']);
-    });
+    await expect(choice(page, 'Lilla Kyrkan')).toContainText('På');
+    await expect(page.getByText('Slog på för Lilla Kyrkan')).toBeVisible();
+    await askNow(page);
+    await expect.poll(() => kept(page)).toEqual(['singingFish']);
+  });
 
-    await test.step('planned for a user', async () => {
-      await page.getByRole('button', { name: 'Lägg till användare' }).click();
-      await page.getByRole('dialog', { name: 'Lägg till användare' }).getByRole('button', { name: /^Anna/ }).click();
-      const sheet = page.getByRole('dialog', { name: 'Anna' });
-      await sheet.getByRole('radio', { name: 'Vid en viss tid' }).click();
-      await sheet.getByLabel('Datum').fill('2031-01-11');
-      await sheet.getByLabel('Tid', { exact: true }).fill('09:00');
-      await checkAccessibility(page, 'when a new feature starts', 'dialog:not([data-page-dialog])');
-      await sheet.getByRole('button', { name: 'Planera' }).click();
+  await test.step('planned for a user', async () => {
+    await page.getByRole('button', { name: 'Lägg till användare' }).click();
+    await page.getByRole('dialog', { name: 'Lägg till användare' }).getByRole('button', { name: /^Anna/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Anna' });
+    await sheet.getByRole('radio', { name: 'Vid en viss tid' }).click();
+    await sheet.getByLabel('Datum').fill('2031-01-11');
+    await sheet.getByLabel('Tid', { exact: true }).fill('09:00');
+    await checkAccessibility(page, 'when a new feature starts', 'dialog:not([data-page-dialog])');
+    await sheet.getByRole('button', { name: 'Planera' }).click();
 
-      await expect(choice(page, 'Anna')).toContainText(/Slås på 11\sjan\.\s2031\s09:00/);
-      await checkAccessibility(page, 'a new feature’s users', 'section[aria-label="Användare"]');
-    });
+    await expect(choice(page, 'Anna')).toContainText(/Slås på 11\sjan\.\s2031\s09:00/);
+    await checkAccessibility(page, 'a new feature’s users', 'section[aria-label="Användare"]');
+  });
 
-    await test.step('the start changed', async () => {
-      await menu(page, 'Anna', 'Ändra starttid');
-      const sheet = page.getByRole('dialog', { name: 'Anna' });
-      await sheet.getByLabel('Tid', { exact: true }).fill('10:30');
-      await sheet.getByRole('button', { name: 'Spara' }).click();
+  await test.step('the start changed', async () => {
+    await menu(page, 'Anna', 'Ändra starttid');
+    const sheet = page.getByRole('dialog', { name: 'Anna' });
+    await sheet.getByLabel('Tid', { exact: true }).fill('10:30');
+    await sheet.getByRole('button', { name: 'Spara' }).click();
 
-      await expect(choice(page, 'Anna')).toContainText(/Slås på 11\sjan\.\s2031\s10:30/);
-    });
+    await expect(choice(page, 'Anna')).toContainText(/Slås på 11\sjan\.\s2031\s10:30/);
+  });
 
-    await test.step('the organisation taken away', async () => {
-      await menu(page, 'Lilla Kyrkan', 'Ta bort');
+  await test.step('the organisation taken away', async () => {
+    await menu(page, 'Lilla Kyrkan', 'Ta bort');
 
-      await expect(choice(page, 'Lilla Kyrkan')).toHaveCount(0);
-      await askNow(page);
-      await expect.poll(() => kept(page)).toEqual([]);
-    });
+    await expect(choice(page, 'Lilla Kyrkan')).toHaveCount(0);
+    await askNow(page);
+    await expect.poll(() => kept(page)).toEqual([]);
+  });
 
-    await test.step('every choice taken away', async () => {
-      await page.getByRole('button', { name: 'Ta bort alla val' }).click();
-      await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
+  await test.step('every choice taken away', async () => {
+    await page.getByRole('button', { name: 'Ta bort alla val' }).click();
+    await page.getByRole('dialog', { name: 'Ta bort' }).getByRole('button', { name: 'Ta bort' }).click();
 
-      await expect(choice(page, 'Anna')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Ta bort alla val' })).toHaveCount(0);
-    });
+    await expect(choice(page, 'Anna')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ta bort alla val' })).toHaveCount(0);
   });
 }
+
+test('a Superadmin turns a new feature on for an organisation, plans it for a user and takes it all away', () => turnOnPlanAndTakeAway(1280));
+test('the same on a phone: a new feature on for an organisation, planned for a user and all taken away', () => turnOnPlanAndTakeAway(390));
 
 test('an app that presents gets a new feature once the presentation has ended', async () => {
   // Arrange
