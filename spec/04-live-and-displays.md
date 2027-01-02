@@ -931,6 +931,15 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   A slide tapped in another item stays where it is as the item shown before closes, on a phone that controls (§2) too; one
   tapped half hidden is moved just enough to be seen whole, also when it is the one shown already (issue 118).
   An item the user opened stays where it is too when another device shows another item after it.
+- **LIVE-R85** While a window of this browser or app shows another presentation, the page says so where Starta presentation
+  would be: "En annan presentation visas", its name, and the whole of it a link to that presentation, where Avsluta is
+  (issue 170; a new feature until Lars has approved it, docs/new-features.md). On a phone it is a line under the bar. It
+  ends and starts nothing by itself, and a template, which has no Starta, does not have it. It goes, and Starta comes
+  back, in every window as soon as the other is ended, without a reload or a network. The name is the one in this
+  device's own database, of the organisation the window is in, so never another organisation's, in which Starta is
+  offered as before. Without one (not synced here yet, deleted for good) the line stands without it. When what is
+  shown is in the trash or deleted, its page says "Presentationen hittades inte" and has Avsluta presentation under it,
+  asked first as always.
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to
@@ -966,7 +975,7 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
 - Opening another presentation in the same tab while live: the session keeps presenting the old
   presentation until a slide of the new one is pressed, then the session's presentation switches
   (LIVE-R9) — the Start button is not shown on the new presentation because the tab's session is
-  active.
+  active. 2.0: a slide pressed there is only made ready, and the page says which presentation is shown (LIVE-R85).
 - Stop by a browser operator does **not** unbind its screens/public outputs; they remain bound to the
   idle session (screen black, public viewers waiting) and come back on the next Start in the same tab.
   Another operator turning such an output on gets the take-over dialog with "En annan presentation…"

@@ -23,6 +23,7 @@ import { MenuGroup, MenuRow } from './MenuRows.tsx';
 import { PresentationBar } from '../PresentationBar.tsx';
 import { useLiveMotion } from '../liveMotion.ts';
 import { NoOutputLine } from '../NoOutputLine.tsx';
+import { OtherShown } from '../OtherShown.tsx';
 import { SyncLine } from '../../../TopBar.tsx';
 import { RunningOrder } from '../RunningOrder.tsx';
 import { SlideList } from '../SlideList.tsx';
@@ -59,6 +60,7 @@ export function PhoneLive({
   presenting,
   page,
   canStart,
+  otherId,
   onStart,
   onInfo,
   onPairScreen,
@@ -80,6 +82,8 @@ export function PhoneLive({
   page: PageControl;
   /** ▶: not in a template, nor while another presentation is shown. */
   canStart: boolean;
+  /** Another presentation shown here, which is why there is no ▶. */
+  otherId: string | null;
   onStart: () => void;
   /** Opens the presentation's info from the bar's name (PresentationInfo). */
   onInfo: () => void;
@@ -116,6 +120,13 @@ export function PhoneLive({
     if (atTop) pictureArea.current?.parentElement?.scrollTo(0, 0);
   }, [atTop]);
 
+  // Under the bar, over its fade; where all of it scrolls, the first of what does (LIVE-R79).
+  const other = otherId && (
+    <div className="relative z-20 shrink-0 w-full px-4 pt-1">
+      <OtherShown key={otherId} id={otherId} row />
+    </div>
+  );
+
   const current = pointer.itemId ? (slides.get(pointer.itemId)?.slides[pointer.partIndex] ?? null) : null;
 
   // Where an addition goes, the core's one rule: as on a computer, the item selected here is the one a tap made ready.
@@ -151,11 +162,13 @@ export function PhoneLive({
       />
 
       {presentation.isTemplate && <div className="bg-sky-500 text-white text-center py-1.5 text-sm font-medium shrink-0">{t('templates.banner')}</div>}
+      {!whole && other}
       {presenting && !owner && <RemoteBanner noContact={!!presenting.noContact} />}
       {/* Lying down, two columns: the running order at the left, the picture and its buttons at the right (Lars,
           2026-11-02). In a low window, zoomed in a lot, all of it scrolls as one page (`low` in app.css; issue 80): lines
           that wrap, each as tall as what is in it (the lists `low:basis-full`), the round buttons the last. */}
       <div className="flex-1 min-h-0 flex flex-col lying:flex-row-reverse low:flex-row low:flex-wrap low:content-start low:overflow-y-auto">
+      {whole && other}
       {/* Above the running order, so the buttons' shadows fall over it rather than being cut by its sticky headings. */}
       {presenting && (
       <div ref={pictureArea} className="relative z-[2] px-4 pt-3 shrink-0 lying:w-[45%] lying:pb-safe-3 lying:[container-type:size] low:w-full">
