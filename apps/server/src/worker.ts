@@ -29,7 +29,7 @@ import { screenPairRoutes, screenStartRoutes } from './screen-routes.ts';
 import { ScreenRegistry } from './screens.ts';
 import { isAppPage, staticHeaders } from './static.ts';
 import { PokeCoalescer, SerialQueue } from '@gp/sync/server';
-import { accountsOf, googleOf, newFeaturesOf, passkeysOf, type Env } from './worker-env.ts';
+import { accountsOf, googleOf, passkeysOf, type Env } from './worker-env.ts';
 import { d1Sql, durableSqliteStore } from './worker-store.ts';
 import { guestEntryRoutes, guestFromHeaders, guestSocketHolds, withGuestGate } from './guest-routes.ts';
 import { WorkerViewers } from './worker-viewers.ts';
@@ -273,7 +273,6 @@ function globals(env: Env) {
       passkeys: passkeysOf(env),
       freshSignInMs: env.FRESH_SIGN_IN_MS ? Number(env.FRESH_SIGN_IN_MS) : undefined,
       mail: mailConfigFrom({ apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM, appUrl: env.APP_URL }),
-      newFeatures: newFeaturesOf(env),
       dropOrgData: async (orgId) => {
         await env.ORG.get(env.ORG.idFromName(orgId)).fetch('https://org/internal/drop', { method: 'POST' });
         if (env.MEDIA) await r2Storage(env.MEDIA as unknown as R2Like).deleteAll(`org/${orgId}/`);

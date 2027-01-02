@@ -69,12 +69,13 @@ export function googleOf(env: Env): GoogleOidc | null {
   });
 }
 
-/** The new features that are on (docs/new-features.md): the one place the Worker and its objects ask. */
-export const newFeaturesOf = (env: Env) => newFeaturesOn(env.NEW_FEATURES);
-
 /** The global tables' services against D1, as the Worker and every organisation's object make them. */
 export function accountsOf(env: Env): Accounts {
-  return new Accounts(d1Sql(env.DB), { sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined, superAdmins: superAdminsOf(env) });
+  return new Accounts(d1Sql(env.DB), {
+    sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined,
+    superAdmins: superAdminsOf(env),
+    newFeatures: newFeaturesOn(env.NEW_FEATURES),
+  });
 }
 
 /** `SUPER_ADMINS` as a list, or null without it. */

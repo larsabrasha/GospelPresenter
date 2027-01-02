@@ -1,5 +1,5 @@
 // `Accounts`: the global tables' services, built in dependency order.
-import { ACCOUNT_LIMITS } from '@gp/core';
+import { ACCOUNT_LIMITS, type NewFeatureName } from '@gp/core';
 import { BugReportService } from './bug-reports.ts';
 import { CalendarFeedService } from './calendar-feeds.ts';
 import { DebugService } from './debug.ts';
@@ -28,6 +28,8 @@ export interface AccountOptions {
    * confirmed one of them is a Superadmin. Absent: the mark in the database counts (a desktop host: whoever ran setup).
    */
   superAdmins?: readonly string[] | null;
+  /** The new features the server's setting turns on, for everyone (docs/new-features.md); absent: none. */
+  newFeatures?: ReadonlySet<NewFeatureName>;
 }
 
 /**
@@ -64,6 +66,8 @@ export class Accounts {
   readonly desktopOwner: DesktopOwnerService;
   /** Debug servers and tests only. */
   readonly debug: DebugService;
+  /** The new features that are on for everyone here: what `/api/auth/state` says to anyone. */
+  readonly newFeaturesForAll: ReadonlySet<NewFeatureName>;
 
   constructor(
     readonly sql: GlobalSql,
@@ -88,5 +92,14 @@ export class Accounts {
     this.kiosks = new KioskService(sql, now);
     this.desktopOwner = new DesktopOwnerService(sql, this.members);
     this.debug = new DebugService(sql, now, this.members);
+    this.newFeaturesForAll = opts.newFeatures ?? new Set();
+  }
+
+  /**
+   * The new features that are on for a person in an organisation: the one question the server's code asks before it
+   * answers something new (docs/new-features.md). For now the same for everyone; issue 176 makes it theirs.
+   */
+  async newFeaturesFor(_who: { orgId: string; userId: string }): Promise<ReadonlySet<NewFeatureName>> {
+    return this.newFeaturesForAll;
   }
 }

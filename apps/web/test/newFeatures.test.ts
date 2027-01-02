@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewFeatureList } from '@gp/core';
 
-const MADE_UP: NewFeatureList = { singingFish: { issue: 1, added: '2027-01-02' } };
+const MADE_UP: NewFeatureList = { singingFish: { title: { sv: 'Sjungande fisk', en: 'Singing fish' }, issue: 1, added: '2027-01-02' } };
 const FISH = 'singingFish' as never;
 
 /** What the server answers `/api/auth/state` with: a body, a status that refuses, or null for no network. */

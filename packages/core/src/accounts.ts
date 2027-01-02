@@ -312,7 +312,10 @@ export interface AuthState {
   passkeys: boolean;
   /** The server can send e-mail (a Resend key, a sender and the app's address): invites by mail, and "Glömt hur du loggar in?". */
   mail: boolean;
-  /** The new features that are on here (features.ts); an older server sends none. */
+  /**
+   * The new features that are on for everyone on this server (features.ts). Anyone may ask, so it is never an answer for
+   * one organisation or person. An older server sends none.
+   */
   newFeatures?: readonly string[];
 }
 

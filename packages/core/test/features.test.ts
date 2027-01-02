@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { NEW_FEATURES, newFeaturesOn, type NewFeatureList, type NewFeatureName } from '../src/features.ts';
 
 const MADE_UP = {
-  singingFish: { issue: 1, added: '2027-01-02' },
-  paperMoon: { issue: 2, added: '2027-01-03' },
+  singingFish: { title: { sv: 'Sjungande fisk', en: 'Singing fish' }, issue: 1, added: '2027-01-02' },
+  paperMoon: { title: { sv: 'Pappersmåne', en: 'Paper moon' }, issue: 2, added: '2027-01-03' },
 } as const satisfies NewFeatureList;
 
 describe('newFeaturesOn', () => {
@@ -18,9 +18,9 @@ describe('newFeaturesOn', () => {
 });
 
 describe('the list', () => {
-  it('names an issue and a real day in every row', () => {
+  it('has a name in both languages, an issue and a real day in every row', () => {
     const wrong = Object.entries(NEW_FEATURES as NewFeatureList).filter(
-      ([, { issue, added }]) => !(Number.isInteger(issue) && issue > 0 && !Number.isNaN(Date.parse(added)) && new Date(added).toISOString().startsWith(added)),
+      ([, { title, issue, added }]) => !(title.sv.trim() && title.en.trim() && Number.isInteger(issue) && issue > 0 && !Number.isNaN(Date.parse(added)) && new Date(added).toISOString().startsWith(added)),
     );
 
     expect(wrong).toEqual([]);

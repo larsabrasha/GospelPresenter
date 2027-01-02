@@ -2,12 +2,14 @@
 // the setting each environment's own wrangler config gives it.
 import { experimental_readRawConfig } from 'wrangler';
 import { describe, expect, it } from 'vitest';
-import type { AuthState, NewFeatureList } from '@gp/core';
+import { newFeaturesOn, type AuthState, type NewFeatureList } from '@gp/core';
+import { nodeGlobalSql, openSqlite } from '@gp/server/node';
+import { Accounts } from '../src/global/index.ts';
 import { api, startAdapter, type AdapterName } from './harness.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',').filter((a) => a !== 'remote') as AdapterName[];
 
-const list: NewFeatureList = { singingFish: { issue: 1, added: '2027-01-02' } };
+const list: NewFeatureList = { singingFish: { title: { sv: 'Sjungande fisk', en: 'Singing fish' }, issue: 1, added: '2027-01-02' } };
 
 /** The new features a server started with `setting` says are on, asked at `path` by someone not signed in. */
 async function featuresOf(adapter: AdapterName, setting: string | undefined, path = '/api/auth/state') {
@@ -30,6 +32,20 @@ describe.each(adapters)('%s adapter, the new features', (adapter) => {
 
   it("are not turned on by the request's address", async () => {
     expect(await featuresOf(adapter, undefined, '/api/auth/state?newFeatures=on&NEW_FEATURES=on&singingFish=1')).toEqual([]);
+  });
+});
+
+describe('the new features for a person in an organisation', () => {
+  const who = { orgId: 'org1', userId: 'anna' };
+  /** The service every server and object asks, on a server with the setting `setting`. */
+  const accounts = (setting?: string) => new Accounts(nodeGlobalSql(openSqlite(':memory:', 'node:sqlite')), { newFeatures: newFeaturesOn(setting, list) as ReadonlySet<never> });
+
+  it('are those on for everyone', async () => {
+    expect([...(await accounts('on').newFeaturesFor(who))]).toEqual(['singingFish']);
+  });
+
+  it('are none where the setting is missing', async () => {
+    expect([...(await accounts().newFeaturesFor(who))]).toEqual([]);
   });
 });
 

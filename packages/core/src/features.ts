@@ -2,8 +2,12 @@
 // the tests, off everywhere else. The server decides which are on, from its own setting, and tells the web app; once a
 // feature is approved, its row here goes, and the typecheck then finds every condition left on its name.
 
-/** A row of the list: the issue's number, and the day the row was added (`pnpm lint` tells of one older than 30 days). */
+/**
+ * A row of the list: what the feature is called, in Swedish and English, the issue's number, and the day the row was
+ * added (`pnpm lint` tells of one older than 30 days).
+ */
 export interface NewFeature {
+  title: { sv: string; en: string };
   issue: number;
   added: `${number}-${number}-${number}`;
 }

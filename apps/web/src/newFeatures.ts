@@ -1,6 +1,6 @@
 // Which of the new features not approved yet are on (docs/new-features.md). The server says it, in `/api/auth/state`;
-// nothing in the address or the browser's storage does. The answer is kept in this page's memory only: every page starts
-// with them off, and one started without a network has them off until the server has answered.
+// nothing in the address or the browser's storage does. The answer is not kept on the device yet (issue 176): every page
+// starts with them off, and one started without a network has them off until the server has answered.
 import { useSyncExternalStore } from 'react';
 import { NEW_FEATURES, type AuthState, type NewFeatureList, type NewFeatureName } from '@gp/core';
 import { api } from './auth/api.ts';
