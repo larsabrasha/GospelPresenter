@@ -4,12 +4,13 @@ import { api } from './auth/api.ts';
 import { AppUpdateButton } from './AppUpdateButton.tsx';
 import { switchOrg } from './auth/orgs.ts';
 import { useDb, useDbStatus } from './db/react.tsx';
+import { isHostWindow } from './hostWindow.ts';
 import { t } from './i18n.ts';
 import { signOut, SyncWarnings } from './Shell.tsx';
 import { AppButton } from './ui/AppButton.tsx';
 import { usePhone } from './ui/usePhone.ts';
 import { Dropdown } from './ui/Dropdown.tsx';
-import { ArrowsRightLeftIcon, BugIcon, CheckIcon, ChevronLeftIcon, CloudOffIcon, CogIcon, LogoIcon, SignOutIcon } from './ui/icons.tsx';
+import { ArrowsRightLeftIcon, BugIcon, CheckIcon, ChevronLeftIcon, CloudOffIcon, CogIcon, DesktopIcon, LogoIcon, SignOutIcon, UserIcon } from './ui/icons.tsx';
 import { href } from './ui/router.ts';
 import { runCommand } from './ui/appKeys.ts';
 import { useUnreadReplies } from './report/unread.ts';
@@ -172,7 +173,8 @@ function OrgChoices({ me, orgs }: { me: Me; orgs: SwitchOrg[] }) {
 }
 
 /**
- * The picture's menu (docs/layout-2-0.md): the name, Inställningar (Mina inställningar is a row in it), Byt
+ * The picture's menu (docs/layout-2-0.md): the name, Inställningar (Mina inställningar is a row in it), that the
+ * computer is used without an account, if it is, Byt
  * organisation with two or more, what is wrong with the sync and Synka nu (nothing while all is synced), and Logga ut
  * (Lars, 2026-11-02). A dot on the picture while the sync has a problem.
  */
@@ -210,6 +212,23 @@ function ProfileMenu({ me, sync, settings }: { me: Me; sync: { problem: boolean;
           <AppButton variant="plain" role="menuitem" className={ROW} href={href({ page: 'admin' })}>
             <CogIcon className="size-[18px] sm:size-4 shrink-0" />
             {t('nav.admin')}
+          </AppButton>
+        </>
+      )}
+      {/* A computer used without an account says so, with the way to one (issue 153, UseAccount.tsx). */}
+      {isHostWindow() && (
+        <>
+          <div className={DIVIDER} />
+          <div className="flex items-center gap-3 px-4 py-2 sm:py-1.5">
+            <DesktopIcon className={ICON} />
+            <span className="min-w-0 flex flex-col">
+              <span className="text-[15px] text-stone-800 dark:text-stone-100">{t('hereOnly.label')}</span>
+              <span className="text-[13px] sm:text-xs text-stone-500 dark:text-stone-400">{t('hereOnly.text')}</span>
+            </span>
+          </div>
+          <AppButton variant="plain" role="menuitem" className={`${ROW} text-sky-600! dark:text-sky-400!`} onClick={() => runCommand('account')}>
+            <UserIcon className="size-[18px] sm:size-4 shrink-0" />
+            {t('hereOnly.useAccount')}
           </AppButton>
         </>
       )}

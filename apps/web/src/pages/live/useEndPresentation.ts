@@ -1,5 +1,5 @@
 import { t } from '../../i18n.ts';
-import { outputWindow } from '../../live/outputWindow.ts';
+import { endPresentation } from '../../live/endPresentation.ts';
 import type { LiveControl } from '../../live/remote.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { fun, funPick } from '../../ui/playful.ts';
@@ -20,9 +20,7 @@ export function useEndPresentation(presentationId: string, live: LiveControl) {
     const shown = live.pointer.presentationId;
     if (shown && shown !== presentationId) return;
     ending?.();
-    live.set({ presentationId: null, itemId: null, partIndex: 0, black: false });
-    // The output window closes with the presentation (Live.razor, Lars 2026-10-29); the page stays, editing.
-    outputWindow().turn(false);
+    endPresentation(live);
   };
   return { dialog, ask, end };
 }

@@ -16,7 +16,7 @@ test("the host's own window keeps its database in memory, and the output still s
   const page = host.page;
   await setUpHost(host);
   // In memory by design (docs/media-and-files.md, "The host's own window"): no file in OPFS, and no warning.
-  await expect(page.getByTestId('status')).toHaveText(/^Synkad$/);
+  await expect(page.getByTestId('status')).toHaveText('Sparat på den här datorn');
   await expect(page.getByTestId('sync-warnings')).toHaveCount(0);
   expect(
     await page.evaluate(async () => {

@@ -30,8 +30,8 @@ contextBridge.exposeInMainWorld('gpDesktop', {
   },
   isHost: Boolean(ipcRenderer.sendSync('is-host')),
   cloud: String(ipcRenderer.sendSync('cloud')),
-  connectServer: (typed: string) => ipcRenderer.invoke('connect-server', typed) as Promise<'ok' | 'invalid' | 'unreachable' | 'refused'>,
-  leaveServer: (hash?: string) => ipcRenderer.invoke('leave-server', hash) as Promise<boolean>,
+  connectServer: (typed: string, end?: boolean) => ipcRenderer.invoke('connect-server', typed, end) as Promise<'ok' | 'invalid' | 'unreachable' | 'refused' | 'presenting'>,
+  leaveServer: (hash?: string, end?: boolean) => ipcRenderer.invoke('leave-server', hash, end) as Promise<boolean | 'presenting'>,
   serverFixed: Boolean(ipcRenderer.sendSync('server-fixed')),
   drawPptx: (deck: Uint8Array) =>
     ipcRenderer.invoke('draw-pptx', deck) as Promise<{ charts: boolean; pages: { full: Uint8Array; thumb: Uint8Array }[] } | 'invalid' | 'pages' | 'unavailable'>,

@@ -96,6 +96,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | --- | --- |
 | First setup and sign-in | `milestone3.spec.ts`: "sign-in", `passkeys.spec.ts`: "the computer without an account: a passkey added" |
 | The desktop app's first start: an account on a server, or this computer alone | `desktop-connect.spec.ts`: "the first start offers two choices", `desktop-connect.spec.ts`: "the cloud chosen is kept", `desktop-connect.spec.ts`: "the computer used without an account", `desktop-connect.spec.ts`: "Enheter i nätverket lets" |
+| A computer used without an account says so, and leads to an account and back; while presenting it asks first | `without-account.spec.ts`: "the start page, the menu and the sync say", `without-account.spec.ts`: "a copy to bring to the account", `without-account.spec.ts`: "to the account's sign-in and back", `without-account.spec.ts`: "while presenting it asks first", `without-account.spec.ts`: "another device presenting through the computer" |
 | Add a user and invite them | `milestone3.spec.ts`: "creating a person on the host", `milestone3.spec.ts`: "invites on the host", `mail.spec.ts`: "a link is mailed" |
 | Connect a second computer | `milestone3.spec.ts`: "pairing" |
 | A user removed or demoted | `milestone3.spec.ts`: "membership" |

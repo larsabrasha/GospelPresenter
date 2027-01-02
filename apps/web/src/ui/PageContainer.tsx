@@ -103,9 +103,10 @@ export function StickyBar({ children }: { children: ReactNode }) {
 /**
  * A page's heading row: its title, and its buttons at the right. `large` for a phone's large title, as iOS's. In
  * Inställningar's dialog its bar names the page (the dialog's below `lg`, the content column's from it), so the
- * title is for screen readers there, and its + floats at the column's bottom right.
+ * title is for screen readers there, and its + floats at the column's bottom right. `beside` stands by the title, or
+ * under a long one; only on a page outside Inställningar.
  */
-export function PageHeader({ title, large, children }: { title: string; large?: boolean; children?: ReactNode }) {
+export function PageHeader({ title, large, beside, children }: { title: string; large?: boolean; beside?: ReactNode; children?: ReactNode }) {
   const inBar = useContext(BackInBar);
   const intro = useContext(Intro);
   const float = useFloatSlot();
@@ -128,9 +129,17 @@ export function PageHeader({ title, large, children }: { title: string; large?: 
     );
   // A large title on a phone stands under its actions, as iOS's large titles do (Lars, 2026-11-30: a long church name
   // pushed + off the screen beside it).
+  const heading = <h1 className={`min-w-0 text-xl/7 font-bold dark:text-stone-100 ${large ? 'max-sm:text-[34px]/tight break-words' : ''}`}>{title}</h1>;
   return (
     <div className={`relative flex items-center justify-between gap-3 px-5 ${large ? 'max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-1' : ''}`}>
-      <h1 className={`min-w-0 text-xl/7 font-bold dark:text-stone-100 ${large ? 'max-sm:text-[34px]/tight break-words' : ''}`}>{title}</h1>
+      {beside ? (
+        <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {heading}
+          {beside}
+        </div>
+      ) : (
+        heading
+      )}
       {actions && <div className={`flex items-center ${large ? 'max-sm:self-end' : ''}`}>{actions}</div>}
     </div>
   );

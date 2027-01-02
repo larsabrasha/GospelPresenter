@@ -86,6 +86,9 @@ In the rewrite (issue 69, 2027-01-01) the status says whether the changes have r
 | Synkfel | The server needs a newer app; the yellow line says so |
 | Logga in igen för att synka | Signed out with nothing waiting; the yellow line says so |
 
+In the window of a computer used without an account, which syncs only with its own server, Synkad is "Sparat på den här
+datorn" and Synkar… is "Sparar…" (issue 153); the rest is the same there.
+
 A single change the server refuses is no status: it has a message of its own (SONG-R24, SYNC-R23). The bar's cloud shows
 only the first part of "Kan inte synka just nu · …", the menu and the line at the foot of a presentation's column all of
 it. Nothing of the status is shown on an output.
@@ -565,6 +568,17 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   page is closed or loaded again, the browser's own question shows while something is not saved. A text written whole,
   by Enter or as its field is left (a name in an event's field, a new row's name), is saved too as the page leaves, and
   is not saved until then (`apps/desktop/src/closing.ts`, `apps/web/src/leaving.ts`, `apps/web/src/ui/wholeText.ts`).
+- **DESK-R19** (rewrite, issue 153) A computer used without an account says so in its own window, and only there: the
+  button "Bara på den här datorn" on the start page, and in the picture's menu with "Använd med ett konto…". Both open
+  a dialog that says what an account gives, that what is on the computer stays there and is not moved, and, to an admin,
+  how to bring it along by hand (Spara en kopia, the same zip as Exportera; then Importera once signed in, which also
+  invites the users in the copy, without mail). Logga in goes to our cloud's sign-in once it answers, and the dialog
+  stays, its Avbryt and Spara en kopia not to be pressed and the menu bar's choices and ⌘K doing nothing, until then; that page has "Använd utan konto" in the desktop app, back to what is on
+  the computer. Changing server closes the outputs, and never unasked: while an output is open here, or any device
+  presents through this computer, the app says so first, and the person chooses to end the presentation and go on, or
+  Avbryt, which changes nothing. A server that does not answer is told of before that question, and is asked again
+  after it: gone by then, nothing is ended. What is not saved is asked about once (DESK-R18)
+  (`apps/desktop/src/main.ts`, `apps/web/src/pages/UseAccount.tsx`, `apps/web/src/pages/useServerChange.ts`).
 
 ### Platform / operations
 
@@ -811,6 +825,10 @@ Device scenarios assume the new local-first client (desktop/PWA) with a "simulat
 - **DESK-A11** Given a text just typed, When the window is closed or the app quits at once, Then the text is there after
   the next start; When it cannot be saved, Then the app asks before it closes; When the page hangs, Then the app closes
   all the same.
+- **DESK-A12** Given a computer used without an account with an output on, When the person chooses Logga in under
+  "Bara på den här datorn", Then the app asks; When they choose Avbryt, Then the output shows on; When they choose
+  "Avsluta presentationen och logga in", Then the sign-in opens, and "Använd utan konto" there leads back to everything
+  that was on the computer.
 - **PLAT-A1** Given an empty database, When visiting any page, Then redirect to `/setup`; `/health/live`
   still answers 200.
 - **PLAT-A2** Given no auth provider configured, Then the server refuses to start with the stated message.

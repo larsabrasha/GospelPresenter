@@ -160,5 +160,5 @@ async function fill(page: Page) {
     { mutations: m, protocol: PROTOCOL_VERSION, schemaVersion: SCHEMA_VERSION },
   );
   await page.reload();
-  await expect(page.getByTestId('status')).toHaveText(/^Synkad$/, { timeout: 15_000 });
+  await expect(page.getByTestId('status')).toHaveText('Sparat på den här datorn', { timeout: 15_000 });
 }

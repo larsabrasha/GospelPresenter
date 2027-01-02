@@ -30,6 +30,7 @@ import { startGuest } from './pages/kiosk/GuestBoot.tsx';
 import { guestHere } from './auth/guest.ts';
 import { Watch } from './pages/Watch.tsx';
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx';
+import { OTHER_SERVER } from './pages/DesktopStart.tsx';
 import { OAuthAllow } from './pages/OAuthAllow.tsx';
 import { browserLanguage, deviceLanguage, installLanguage } from './i18n.ts';
 import { DEMO, demoNeedsContent, demoRoute, demoStored, dropOldDemos } from './demo/demo.ts';
@@ -81,6 +82,8 @@ const route = DEMO ? demoRoute() : currentRoute();
 // A public output's viewer and a screen choose nothing: they follow their browser's language.
 if (!DEMO) installLanguage(route.page === 'watch' || route.page === 'display' ? browserLanguage() : undefined);
 const stored = DEMO ? demoStored() : storedSession();
+// A server's "Annan server…" asks for the address on this computer's start, also when its own window never signed out.
+const otherServer = isHostWindow() && location.hash === OTHER_SERVER;
 // A public output's viewer is anyone's phone, and a screen is a TV: neither gets a copy of the app. Nor does the demo,
 // whose service worker would be the website's.
 if (route.page !== 'watch' && route.page !== 'display' && !DEMO) keepApp();
@@ -137,7 +140,7 @@ else if (route.page === 'watch') {
 } else if (stored && route.page === 'kiosk' && guestHere(route.id)) {
   // A member of another organisation at a kiosk that takes guests (KioskControl.tsx): a guest; Logga in is their own app.
   startGuest(root, route.id, route.code, () => location.assign('/'));
-} else if (stored && route.page !== 'invite' && route.page !== 'signedIn' && !sessionStorage.getItem(REPAIR_KEY)) {
+} else if (stored && !otherServer && route.page !== 'invite' && route.page !== 'signedIn' && !sessionStorage.getItem(REPAIR_KEY)) {
   // Signed in: straight into the local database, with or without a network. A start that fails, or waits on the
   // database for long, says so with a way out rather than staying blank: a reload can wait some seconds for the
   // page before to let go of the database file.
@@ -199,7 +202,7 @@ else if (route.page === 'watch') {
     if (route.page === 'oauthAllow' || route.page === 'kiosk' || route.page === 'kioskAdd') sessionStorage.setItem(SIGN_IN_RETURN, location.pathname + location.search);
     root.render(
       <StrictMode>
-        <Boot boot={route.page === 'invite' ? { invite: route.token } : route.page === 'signedIn' ? { signedIn: true } : { error: route.page === 'signIn' ? route.error : null }} />
+        <Boot boot={otherServer ? { otherServer } : route.page === 'invite' ? { invite: route.token } : route.page === 'signedIn' ? { signedIn: true } : { error: route.page === 'signIn' ? route.error : null }} />
       </StrictMode>,
     );
   };

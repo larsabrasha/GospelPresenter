@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbStatus } from '../src/db/protocol.ts';
 import { initials, syncState } from '../src/ui/syncState.ts';
 
 const synced: DbStatus = { storage: 'opfs', connected: true, unreachable: false, syncing: false, failedRuns: 0, fault: null, failing: false, pending: 0, updateRequired: false, authError: null, rejected: [] };
+
+beforeEach(() => vi.stubGlobal('window', {})); // a browser; the desktop app's own window below
+afterEach(() => vi.unstubAllGlobals());
 
 describe('syncState', () => {
   it('a page not yet connected is no problem yet', () => {
@@ -67,6 +70,22 @@ describe('syncState', () => {
 
   it('an update the server needs is a problem', () => {
     expect(syncState({ ...synced, updateRequired: true }, false).problem).toBe(true);
+  });
+});
+
+describe('syncState in the window of a computer used without an account', () => {
+  beforeEach(() => vi.stubGlobal('window', { gpDesktop: { isHost: true } }));
+
+  it('says that everything is saved on the computer, as nothing is synced anywhere', () => {
+    expect(syncState(synced, false)).toMatchObject({ problem: false, text: 'Sparat på den här datorn' });
+  });
+
+  it('says that it saves while a change is on its way', () => {
+    expect(syncState({ ...synced, pending: 2 }, false)).toMatchObject({ problem: false, text: 'Sparar…' });
+  });
+
+  it('says what is wrong as every device does', () => {
+    expect(syncState({ ...synced, fault: 'failed', failing: true }, true)).toMatchObject({ problem: true, text: 'Kan inte synka just nu' });
   });
 });
 

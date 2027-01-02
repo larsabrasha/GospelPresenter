@@ -133,6 +133,36 @@ export async function newEventFrom(page: Page, name: RegExp, title?: string) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
+/**
+ * Presses `button`, which saves Lilla Kyrkan as a zip file, and returns the zip: the file and the link that saves it are
+ * caught, not followed.
+ */
+export async function exported(page: Page, button: 'Exportera' | 'Spara en kopia'): Promise<Buffer> {
+  await page.evaluate(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob: Blob | MediaSource) => {
+      Object.assign(window, { gpSavedBlob: blob });
+      return create(blob);
+    };
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      Object.assign(window, { gpSavedName: this.download });
+    };
+  });
+  await page.getByRole('button', { name: button, exact: true }).click();
+  await expect(page.getByText('Klart. Zip-filen är sparad.')).toBeVisible({ timeout: 15_000 });
+  const saved = await page.evaluate(async () => {
+    const { gpSavedBlob: blob, gpSavedName: name } = window as unknown as { gpSavedBlob: Blob; gpSavedName: string };
+    const url = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.addEventListener('load', () => resolve(String(reader.result)));
+      reader.readAsDataURL(blob);
+    });
+    return { name, base64: url.slice(url.indexOf(',') + 1) };
+  });
+  expect(saved.name).toMatch(/^gospel-presenter-Lilla-Kyrkan-\d{4}-\d{2}-\d{2}\.zip$/);
+  return Buffer.from(saved.base64, 'base64');
+}
+
 /** Logga ut, in the menu behind the user's picture in the bar. */
 export async function signOut(page: Page, { toSignIn = true } = {}) {
   await closeAdmin(page);

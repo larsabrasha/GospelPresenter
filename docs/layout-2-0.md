@@ -263,7 +263,7 @@ and how a phone has it: the church's name in the bar, the search and ⋯ in a ca
 the search (Lars, 2026-12-06, 2026-12-07).
 
 The bar has only the user's picture (+ for Ny presentation is in the page's heading row, as on every page that lists something). The cog and the cloud go: the picture's menu holds the
-name (no role or organisation), Inställningar (Mina inställningar is a row in it; since 2026-11-04 not in the menu, as the bar's cog is the one way there), Byt organisation (only with two organisations or more), the sync's state only while it has a problem, and Logga ut, with no line under each (Lars, 2026-11-02). The cloud shows
+name (no role or organisation), Inställningar (Mina inställningar is a row in it; since 2026-11-04 not in the menu, as the bar's cog is the one way there), on a computer used without an account that it is, with the way to one (issue 153; the start page has it as a calm grey button beside the church's name, or on a row of its own in a narrow window), Byt organisation (only with two organisations or more), the sync's state only while it has a problem, and Logga ut, with no line under each (Lars, 2026-11-02). The cloud shows
 in the bar only when the sync has a problem (pending changes, offline, a server that goes on failing: spec 06 "Sync status"), with a dot on the picture; the menu says
 what and offers Synka nu. The page keeps Visas nu at the top (a card as the list's, red only in its pulsing dot and the line "Visas just nu", the whole card opening it with a ›, as Music's Now Playing; the row below has only a small red dot: Lars, 2026-11-03), then Lista, Kalender or Tabell, chosen
 in a segmented control under the heading (Lars, 2026-11-27, spec 03 screen 1: a church plans half a year at a time).
