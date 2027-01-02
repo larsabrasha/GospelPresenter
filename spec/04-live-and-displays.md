@@ -925,6 +925,7 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   item, the slide shown stays where it is on the phone's screen if it was in view, else what the user had scrolled to does.
   A slide tapped in another item stays where it is as the item shown before closes, on a phone that controls (§2) too; one
   tapped half hidden is moved just enough to be seen whole, also when it is the one shown already (issue 118).
+  An item the user opened stays where it is too when another device shows another item after it.
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to

@@ -261,6 +261,14 @@ async function controlledFromPhone(): Promise<[Page, Page]> {
   return [phone, page];
 }
 
+/** The computer shows the first slide of `song`, and the phone that controls it has it and rests. */
+async function showOnComputer(computer: Page, phone: Page, song: string) {
+  await pickItem(computer, song);
+  await computer.getByRole('button', { name: `${song} 1` }).click();
+  await expect(inOrder(phone, `${song} 1`)).toContainText('VISAS');
+  await still(phone);
+}
+
 /** Scrolls the list so that `name`'s slide has its top `below` px under its item's row (above it: half hidden). */
 async function placeUnderRow(page: Page, name: string, below: number) {
   await inOrder(page, name).evaluate((el, by) => {
@@ -328,6 +336,53 @@ test('on a phone that controls, a slide tapped in the next song stays in place, 
   expect(Math.abs((await top(phone, 'Sång B 1')) - before), 'the next shown from the computer').toBeLessThan(2);
 });
 
+test('on a phone that controls, a song opened and shown by a tap stays in place as the computer goes back to the one before', async () => {
+  const [phone, computer] = await controlledFromPhone();
+  await inOrder(phone, 'Sång B').click();
+  await placeUnderRow(phone, 'Sång B 1', 20);
+  await tapFoot(phone, 'Sång B 1');
+  await expect(inOrder(phone, 'Sång A 1')).toHaveCount(0);
+  const before = await top(phone, 'Sång B 2');
+
+  await showOnComputer(computer, phone, 'Sång A');
+
+  expect(Math.abs((await top(phone, 'Sång B 2')) - before)).toBeLessThan(2);
+});
+
+test('on a phone that controls, what the user scrolled to stays in place as the computer goes back, the song they opened out of view', async () => {
+  const [phone, computer] = await controlledFromPhone();
+  for (const song of ['Sång D', 'Sång C', 'Sång B']) await inOrder(phone, song).click();
+  await placeUnderRow(phone, 'Sång B 1', 20);
+  await tapFoot(phone, 'Sång B 1');
+  await placeUnderRow(phone, 'Sång D 2', 20);
+  await expect(inOrder(phone, 'Sång B 4')).not.toBeInViewport();
+  const before = await top(phone, 'Sång D 2');
+
+  await showOnComputer(computer, phone, 'Sång A');
+
+  expect(Math.abs((await top(phone, 'Sång D 2')) - before)).toBeLessThan(2);
+});
+
+test('on a phone that controls in a low window, Släck stays in place as the computer goes back from a song opened and tapped', async () => {
+  const [phone, computer] = await controlledFromPhone();
+  await phone.setViewportSize({ width: 390, height: 340 }); // the whole page scrolls
+  await inOrder(phone, 'Sång B').click();
+  await inOrder(phone, 'Sång B 1').click();
+  await expect(inOrder(phone, 'Sång B 1')).toContainText('VISAS');
+  const black = phone.getByRole('button', { name: 'Släck' });
+  await order(phone).evaluate((list) => {
+    list.parentElement!.style.overflowAnchor = 'none'; // as Safari
+    list.parentElement!.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await expect(order(phone).getByRole('region', { name: 'Sång B' })).toBeInViewport();
+  const before = (await black.boundingBox())!.y;
+
+  await showOnComputer(computer, phone, 'Sång A');
+
+  await expect(black).toBeInViewport(WHOLE);
+  expect(Math.abs((await black.boundingBox())!.y - before)).toBeLessThan(2);
+});
+
 test('on a phone the slide already shown, tapped half out of view, is shown whole', async () => {
   const page = await prepared(4);
   await presentOnPhone(page);
@@ -366,11 +421,8 @@ for (const [name, tap] of Object.entries(TAPS_WITHOUT_CHANGE)) {
     await still(phone);
     const before = await top(phone, 'Sång D');
 
-    await pickItem(computer, 'Sång B');
-    await computer.getByRole('button', { name: 'Sång B 1' }).click();
+    await showOnComputer(computer, phone, 'Sång B');
 
-    await expect(inOrder(phone, 'Sång B 1')).toContainText('VISAS');
-    await still(phone);
     expect(Math.abs((await top(phone, 'Sång D')) - before)).toBeLessThan(2);
   });
 }
