@@ -24,7 +24,7 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
   // -------------------------------------------------------------- first run, sign-in, sign-out
 
   app.get('/api/auth/state', async (c) =>
-    c.json({ setupRequired: !(await accounts.members.setupDone()), google: !!google, passkeys: !!passkeys, mail: !!deps.mail, newFeatures: [...accounts.newFeaturesForAll] } satisfies AuthState),
+    c.json({ setupRequired: !(await accounts.members.setupDone()), google: !!google, passkeys: !!passkeys, mail: !!deps.mail, newFeatures: [...(await accounts.newFeaturesForAll())] } satisfies AuthState),
   );
 
   /** First run (D19): makes the first Admin, a Superadmin, and answers with their invite, which they accept with Google or a new passkey. */

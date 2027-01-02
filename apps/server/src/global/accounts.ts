@@ -1,5 +1,5 @@
 // `Accounts`: the global tables' services, built in dependency order.
-import { ACCOUNT_LIMITS, type NewFeatureName } from '@gp/core';
+import { ACCOUNT_LIMITS, NEW_FEATURES, type NewFeatureList, type NewFeatureName } from '@gp/core';
 import { BugReportService } from './bug-reports.ts';
 import { CalendarFeedService } from './calendar-feeds.ts';
 import { DebugService } from './debug.ts';
@@ -12,6 +12,7 @@ import { McpKeyService } from './mcp-keys.ts';
 import { OAuthService } from './oauth.ts';
 import { DesktopOwnerService } from './desktop-owner.ts';
 import { MemberService } from './members.ts';
+import { NewFeatureService } from './new-features.ts';
 import { PairingService } from './pairing.ts';
 import { PasskeyService } from './passkeys.ts';
 import { SessionService } from './sessions.ts';
@@ -28,8 +29,10 @@ export interface AccountOptions {
    * confirmed one of them is a Superadmin. Absent: the mark in the database counts (a desktop host: whoever ran setup).
    */
   superAdmins?: readonly string[] | null;
-  /** The new features the server's setting turns on, for everyone (docs/new-features.md); absent: none. */
+  /** The new features the server's setting turns on where nobody has made a choice (docs/new-features.md); absent: none. */
   newFeatures?: ReadonlySet<NewFeatureName>;
+  /** The tests' own list of new features, for the app's. */
+  newFeatureList?: NewFeatureList;
 }
 
 /**
@@ -66,8 +69,7 @@ export class Accounts {
   readonly desktopOwner: DesktopOwnerService;
   /** Debug servers and tests only. */
   readonly debug: DebugService;
-  /** The new features that are on for everyone here: what `/api/auth/state` says to anyone. */
-  readonly newFeaturesForAll: ReadonlySet<NewFeatureName>;
+  private readonly newFeatures: NewFeatureService;
 
   constructor(
     readonly sql: GlobalSql,
@@ -92,15 +94,19 @@ export class Accounts {
     this.kiosks = new KioskService(sql, now);
     this.desktopOwner = new DesktopOwnerService(sql, this.members);
     this.debug = new DebugService(sql, now, this.members);
-    this.newFeaturesForAll = opts.newFeatures ?? new Set();
+    this.newFeatures = new NewFeatureService(sql, now, opts.newFeatureList ?? NEW_FEATURES, opts.newFeatures ?? new Set());
   }
 
   /**
    * The new features that are on for a person in an organisation, or without `userId` for a guest or a kiosk there: the
-   * one question the server's code asks before it answers something new (docs/new-features.md). For now the same for
-   * everyone; issue 176 makes it theirs.
+   * one question the server's code asks before it answers something new (docs/new-features.md).
    */
-  async newFeaturesFor(_who: { orgId: string; userId?: string }): Promise<ReadonlySet<NewFeatureName>> {
-    return this.newFeaturesForAll;
+  newFeaturesFor(who: { orgId: string; userId?: string }): Promise<ReadonlySet<NewFeatureName>> {
+    return this.newFeatures.on(who);
+  }
+
+  /** The new features that are on for everyone now: what `/api/auth/state` says to anyone, and no more than that. */
+  newFeaturesForAll(): Promise<ReadonlySet<NewFeatureName>> {
+    return this.newFeatures.on({});
   }
 }

@@ -4,7 +4,7 @@ import { MutationError, schemaMetaDdl } from '@gp/core';
 import type { GlobalSql } from './sql.ts';
 
 /** Bumped when a global table changes shape. Separate from the organisation schema, which clients hold. */
-export const GLOBAL_SCHEMA_VERSION = 20;
+export const GLOBAL_SCHEMA_VERSION = 21;
 
 const membershipsDdl = `CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
      PRIMARY KEY (user_id, org_id))`;
@@ -273,6 +273,18 @@ const screenSaveDdl = [`ALTER TABLE screens ADD COLUMN save_code TEXT`, `ALTER T
 /** Version 20: a kiosk's room (spec 04 LIVE-R64), one of the organisation's `rooms` by id; null: for members only. */
 const kioskRoomDdl = [`ALTER TABLE kiosks ADD COLUMN room_id TEXT`];
 
+/**
+ * Version 21: whom a Superadmin has turned a new feature on for (docs/new-features.md, "Choices"; new-features.ts).
+ * `feature` is its name in the core's list. Its row in `new_features` says whether it is on for everyone, and is made
+ * with its first choice and kept without one, so that removing the last choice leaves it off rather than as the
+ * server's setting has it. A target is an organisation (`kind` 'org') or a user ('user'). Times are in ms, UTC; null: at once.
+ */
+const newFeaturesDdl = [
+  `CREATE TABLE IF NOT EXISTS new_features (feature TEXT PRIMARY KEY NOT NULL, everyone INTEGER NOT NULL, everyone_from INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS new_feature_targets (feature TEXT NOT NULL, kind TEXT NOT NULL, target_id TEXT NOT NULL, starts_at INTEGER,
+     PRIMARY KEY (feature, kind, target_id))`,
+];
+
 const globalDdl = [
   membershipsDdl,
   ...accountDdl,
@@ -290,6 +302,7 @@ const globalDdl = [
   ...kiosksDdl,
   ...screenSaveDdl,
   ...kioskRoomDdl,
+  ...newFeaturesDdl,
 ];
 
 const globalMigrations: Record<number, string[]> = {
@@ -363,6 +376,8 @@ const globalMigrations: Record<number, string[]> = {
   19: screenSaveDdl,
   // A kiosk's room, for the guest mode.
   20: kioskRoomDdl,
+  // Whom the new features are on for.
+  21: newFeaturesDdl,
 };
 
 /**

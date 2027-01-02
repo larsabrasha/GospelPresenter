@@ -270,7 +270,7 @@ client refuses an organisation database older than that, with "delete it and sta
 clear the site's data. A change after the
 baseline is a migration in `orgMigrations` again, run when the database is opened; a client then pulls
 everything again, because the schema is part of the pull cookie. The server's global database has
-its own version (`GLOBAL_SCHEMA_VERSION`, now 10): the placeholder memberships of milestones 1 and 2
+its own version (`GLOBAL_SCHEMA_VERSION`, now 21): the placeholder memberships of milestones 1 and 2
 are dropped when it migrates, so data made by the old desktop host belongs to no account afterwards.
 Version 3 drops milestone 3's passwords and its per-account lockout, and adds `user_logins` and
 `login_flows`; users, memberships and sessions stay. Nobody has a linked login after it, so setup opens
@@ -281,4 +281,6 @@ Version 10 is the account model of [accounts-and-roles.md](accounts-and-roles.md
 `audit_log`; `users.email_confirmed` (an address a linked Google account has counts as confirmed), unique only when
 confirmed; a `superAdmin` membership becomes the mark (`users.super_admin`) and an Admin membership;
 `sessions.super_until`; and an unused reset link of someone who can sign in is deleted.
-The global database keeps its migrations.
+Version 21 adds whom the new features are on for ([new-features.md](new-features.md), "Choices"). The versions between
+are told beside each in `apps/server/src/global/schema.ts`. The global database keeps its migrations, and a server
+refuses one newer than its own, so a deploy that raises the version cannot be rolled back.

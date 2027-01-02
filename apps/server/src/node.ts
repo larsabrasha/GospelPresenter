@@ -7,7 +7,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import type { WebSocket } from 'ws';
-import type { NewFeatureName, Poke } from '@gp/core';
+import type { NewFeatureList, NewFeatureName, Poke } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import type { PptxPages } from './pptx-routes.ts';
 import { playRoutes } from './video-routes.ts';
@@ -88,8 +88,10 @@ export interface NodeServerOptions {
   google?: GoogleConfig;
   /** E-mail through Resend (`mailConfigFrom`): invites by mail and "Glömt hur du loggar in?". */
   mail?: MailConfig | null;
-  /** The new features that are on (docs/new-features.md): in development and the tests only; absent, none. */
+  /** The new features on where nobody has made a choice (docs/new-features.md): in development and the tests only; absent, none. */
   newFeatures?: ReadonlySet<NewFeatureName>;
+  /** The tests' own list of new features, for the app's. */
+  newFeatureList?: NewFeatureList;
   /**
    * Passkeys: the RP ID and the origins ceremonies may come from. Without it
    * and without Google nobody can sign in or set up; paired devices and
@@ -138,7 +140,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
   mkdirSync(opts.dataDir, { recursive: true });
   const log = cappedLog(opts.log ?? ((e) => void process.stderr.write(JSON.stringify(e) + '\n')));
   const { file: globalFile, sql: globalSql } = await openGlobalFile(log, join(opts.dataDir, 'global.sqlite'), driver);
-  const accounts = new Accounts(globalSql, { sessionIdleMs: opts.sessionIdleMs, superAdmins: opts.superAdmins, newFeatures: opts.newFeatures });
+  const accounts = new Accounts(globalSql, { sessionIdleMs: opts.sessionIdleMs, superAdmins: opts.superAdmins, newFeatures: opts.newFeatures, newFeatureList: opts.newFeatureList });
   const watch = new WatchRegistry(globalSql);
   const screens = new ScreenRegistry(globalSql);
   const playTokens = new PlayTokens(globalSql);
