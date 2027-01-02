@@ -33,8 +33,8 @@ function signedIn(r: SignInResponse) {
   enterApp();
 }
 
-/** What Boot was opened for, from the address. */
-export type BootFor = { invite: string } | { signedIn: true } | { error: string | null };
+/** What Boot was opened for, from the address; `otherServer`, a server's "Annan server…" (DesktopStart), signed in here or not. */
+export type BootFor = { invite: string } | { signedIn: true } | { otherServer: true } | { error: string | null };
 
 type Screen = 'loading' | 'offline' | 'pair' | 'repair' | 'desktop' | 'setup' | 'signin' | 'invite' | 'handoff';
 /** The screen, how one signs in here, and whether a development host pairs without a code. */
@@ -53,7 +53,7 @@ async function firstScreen(boot: BootFor): Promise<View> {
     const state = (await api<AuthState>('GET', '/api/auth/state')).body ?? undefined;
     if ('invite' in boot) return { screen: 'invite', state };
     // Signed in and only here to pair again: back to the app.
-    if (storedSession()) {
+    if (storedSession() && !('otherServer' in boot)) {
       enterApp();
       return { screen: 'loading' };
     }

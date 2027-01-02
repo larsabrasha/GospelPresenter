@@ -301,7 +301,7 @@ files dragged in frame the dialog, with no "eller släpp filerna här", and a li
 its heading and the room under a short list too (Lars, 2026-11-05); and from an item's ⋯ under **Lägg till efter…** (the same
 choices). There is no "Ny programpunkt ovanför": an item's menu adds after it, whatever the kind, as Keynote's Ny bild
 adds after the slide, and what should stand first is moved there (Lars, 2026-11-18). A small dialog asks for its name, its field showing
-"Till exempel Kollekt eller Bön"; **Byt namn** in its ⋯ renames it (an item's name is still not edited in the list).
+"Till exempel Kollekt eller Bön" and in focus, on a phone too, so one types at once (issue 139); **Byt namn** in its ⋯ renames it (an item's name is still not edited in the list).
 It has no arrangement and no overlay.
 
 Every item, a programme point too, can carry a **Kommentar** for those who run it ("Solosång, men texten ska visas ändå"):

@@ -18,8 +18,10 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | Present from Chrome on a computer with a projector: Välj skärm, then the projector by its name | `no-output.spec.ts`: "in Chrome with another screen" |
 | Keep presenting through a reload; only Avsluta stops | `editor.spec.ts`: "a reload while presenting" |
 | Avsluta confirmed and the page left at once, by the way back, a reload or the phone locked: it is ended all the same | `end-presentation.spec.ts`: "going back while Avsluta still fades", `end-presentation.spec.ts`: "a reload while Avsluta still fades", `end-presentation.spec.ts`: "the page put in the background" |
+| Last Sunday's presentation was never ended: today's says which one is shown in place of Starta, leads to it, and has Starta again once it is ended, in every tab; one put in the trash meanwhile can be ended too | `other-shown.spec.ts`: "the line names the presentation another tab shows", `other-shown.spec.ts`: "the line leads to the presentation shown", `other-shown.spec.ts`: "a presentation put in the trash" |
 | Present from a phone: the picture, Släck, each item a row opened by a tap, and a song added after what is shown | `phone.spec.ts`: "on a phone the presentation is one column before and while presenting" |
 | Change the running order while presenting from a phone, or from another device meanwhile: the list goes on following what is shown | `phone-follow.spec.ts`: "on a phone the list follows the slide shown after an added song was removed", `phone-follow.spec.ts`: "on a phone what the user scrolled to stays in place" |
+| Show the next song's slide with a tap on a phone, the presenting one or one that controls it: the slide tapped is seen whole as the song before closes | `phone-follow.spec.ts`: "on a phone a slide tapped in the next song", `phone-follow.spec.ts`: "on a phone that controls, a slide tapped" |
 | Present by someone who sees poorly, the browser zoomed to 400 %: the picture, Släck and the outputs are reached, and no button lies over the running order | `low-window.spec.ts`: "zoomed to 400 % the live picture", `low-window.spec.ts`: "zoomed to 400 % no round button" |
 | Change the running order while live | `editor.spec.ts`: "presenting keeps the running order" |
 | Change the running order while live on a computer: drag a row, its menu, Lägg till efter, Delete | `live-order.spec.ts`: "presenting on a computer" |
@@ -95,6 +97,7 @@ tests (`packages/architecture/test/scenarios.test.ts`) check that every one exis
 | --- | --- |
 | First setup and sign-in | `milestone3.spec.ts`: "sign-in", `passkeys.spec.ts`: "the computer without an account: a passkey added" |
 | The desktop app's first start: an account on a server, or this computer alone | `desktop-connect.spec.ts`: "the first start offers two choices", `desktop-connect.spec.ts`: "the cloud chosen is kept", `desktop-connect.spec.ts`: "the computer used without an account", `desktop-connect.spec.ts`: "Enheter i nätverket lets" |
+| A computer used without an account says so, and leads to an account and back; while presenting it asks first | `without-account.spec.ts`: "the start page, the menu and the sync say", `without-account.spec.ts`: "a copy to bring to the account", `without-account.spec.ts`: "to the account's sign-in and back", `without-account.spec.ts`: "while presenting it asks first", `without-account.spec.ts`: "another device presenting through the computer" |
 | Add a user and invite them | `milestone3.spec.ts`: "creating a person on the host", `milestone3.spec.ts`: "invites on the host", `mail.spec.ts`: "a link is mailed" |
 | Connect a second computer | `milestone3.spec.ts`: "pairing" |
 | A user removed or demoted | `milestone3.spec.ts`: "membership" |

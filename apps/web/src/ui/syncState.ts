@@ -2,6 +2,7 @@
 // the core's `syncStatus`; the words are the web's.
 import { syncStatus as coreSyncStatus, type SyncStatus } from '@gp/core/core';
 import type { DbStatus } from '../db/protocol.ts';
+import { isHostWindow } from '../hostWindow.ts';
 import { t } from '../i18n.ts';
 import { fun, funPick } from './playful.ts';
 import { useHeldFor } from './useHeldFor.ts';
@@ -24,13 +25,16 @@ function syncStatus(s: DbStatus | null, waitedLong: boolean): SyncStatus {
   });
 }
 
-/** The words of a text of the core's, each key written out. */
+/**
+ * The words of a text of the core's, each key written out. A computer used without an account syncs with its own server
+ * alone, so its window says saved, and where (issue 153); what is wrong it says as every device.
+ */
 function word(text: StatusText): string {
   switch (text.code) {
     case 'idle':
-      return funPick(t('status.idle'), [t('fun.idle1'), t('fun.idle2'), t('fun.idle3')]);
+      return isHostWindow() ? t('status.idleHere') : funPick(t('status.idle'), [t('fun.idle1'), t('fun.idle2'), t('fun.idle3')]);
     case 'syncing':
-      return t('status.syncing');
+      return isHostWindow() ? t('status.syncingHere') : t('status.syncing');
     case 'offline':
       return fun(t('status.offline'), t('fun.offline'));
     case 'failing':

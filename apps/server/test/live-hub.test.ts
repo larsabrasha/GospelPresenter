@@ -25,6 +25,7 @@ function socket(id: string, userId: string, role: LiveSocket['role'] = 'admin'):
     id,
     userId,
     role,
+    order: 0,
     got: [] as LiveServerMessage[],
     refuseAttachment: false,
     get owns() {

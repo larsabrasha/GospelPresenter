@@ -35,6 +35,8 @@ import { SlideList } from '../live/SlideList.tsx';
 import { LivePanel } from '../live/LivePanel.tsx';
 import { PhoneLive } from '../live/phone/PhoneLive.tsx';
 import { RemoteBanner } from '../live/RemoteBanner.tsx';
+import { EndGone } from '../live/OtherShown.tsx';
+import { useNewFeature } from '../../newFeatures.ts';
 import { EditTemplateDialog } from '../Templates.tsx';
 import { useToast } from '../../ui/Toast.tsx';
 import { playful, trashedText } from '../../ui/playful.ts';
@@ -237,6 +239,9 @@ export function PresentationEditor({
   // while nothing else is presented, and never a template (the core's `canStart`).
   const startable = page.canStart;
   const start = () => send({ type: 'start' });
+  // Another presentation shown here, told of where Starta would be (LIVE-R85).
+  const tellsOther = useNewFeature('otherShown');
+  const otherId = tellsOther && !template && !presenting ? pointer.presentationId : null;
   useShortcutGroup(KEYS);
   // Starta presentation by the desktop app's menu bar, as by F5 and ⌥⌘P.
   useAppCommand('start', start);
@@ -255,6 +260,7 @@ export function PresentationEditor({
           <BackToPresentations />
         </nav>
         <p className="text-sm text-center text-stone-500 pt-10">{t(template ? 'templates.notFound' : 'presentation.notFound')}</p>
+        {tellsOther && owner && <EndGone id={id} live={live} />}
       </section>
     );
 
@@ -322,6 +328,7 @@ export function PresentationEditor({
           owner={owner}
           onKioskEnd={presenting?.kioskEnd}
           canStart={startable}
+          otherId={otherId}
           onStart={start}
           onInfo={() => setInfo(true)}
         />
@@ -372,6 +379,7 @@ export function PresentationEditor({
             presenting={presenting}
             page={page}
             canStart={startable}
+            otherId={otherId}
             onStart={start}
             onInfo={() => setInfo(true)}
             onPairScreen={() => setPairing(true)}

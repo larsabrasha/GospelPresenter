@@ -87,7 +87,8 @@ tapped shows nothing, and ▶ starts it.
   the left, half the width, with Släck at its right and Visning's button under Släck, as wide, to keep room to scroll the
   parts (Lars, 2026-11-08: the picture over Släck took too much).
   A phone lying down has two columns: the running order at the left, the picture and Släck at the right, the +
-  at the foot of the order (Lars, 2026-11-02).
+  at the foot of the order (Lars, 2026-11-02). In a low window, as a phone's browser with its bars, the picture is smaller
+  than its column, so Släck and the outputs under it are always whole (issue 139).
   A computer's window zoomed to 400 % is wider than it is tall too, 320 × 256, and had the two columns with no room for an
   item's name (issue 80, LIVE-R79): two columns are from 560 px (`lying` in app.css; the smallest phone lying down is
   568), and under 560 px wide and 345 px high (`low`) the whole page scrolls, the round buttons at its foot. Up
@@ -109,7 +110,10 @@ tapped shows nothing, and ▶ starts it.
   another item moves the selection of the window that stepped, and the others keep theirs, a remote control's step
   too.
 - **One presentation presented at a time** (Lars, 2026-11-18): while one is, another's ▶ is not offered, in any window
-  of the device; the core refuses a start (`liveChangeView`).
+  of the device; the core refuses a start (`liveChangeView`). In its place the page says which one is shown, and leads
+  to it (issue 170, spec 04 LIVE-R85; `pages/live/OtherShown.tsx`; a new feature, `otherShown`): a flat grey pill in a
+  computer's bar, and on a phone, whose bar has room for an icon only, a line of its own under the bar. Grey and not
+  orange, as nothing is wrong.
 - **While presenting**, ↵ shows the next slide, unless one is made ready, outlined in blue: the arrows make one ready
   and move it through the slides as they stand (← → a slide, ↑ ↓ a row), ⌘↑ ⌘↓ the item before or after, a number
   that slide; it is said over the live picture with its item's name, ↵ shows it and the outline goes, Esc lets it
@@ -170,7 +174,9 @@ tapped shows nothing, and ▶ starts it.
   shows, has a blue outline and "Tryck Enter för att visa", and a number typed lights the number of the slide it names; nothing is said
   over or under the live picture, and a number with no slide makes none ready.
 - **The list follows the shown part** only when it changed some other way than a tap in the list (the arrows,
-  someone controlling it remotely), and only when the part is out of view: nothing moves under a finger.
+  someone controlling it remotely), and only when the part is out of view: nothing moves under a finger. On a phone a part
+  tapped while it is half hidden, under its item's row or at the foot, is moved just enough to be seen whole, also the
+  one shown already, and one tapped in another item stays where it is as the item shown before closes over it (issue 118).
   Where the whole page scrolls (`low`) it follows only when the live picture is out of view too, so Släck stays in place;
   a start, and zooming in to there, scrolls up to them, and zooming out again goes to the shown part (LIVE-R79).
   It goes on following after an item was added or removed, and another device's change moves nothing on a phone's
@@ -257,7 +263,7 @@ and how a phone has it: the church's name in the bar, the search and ⋯ in a ca
 the search (Lars, 2026-12-06, 2026-12-07).
 
 The bar has only the user's picture (+ for Ny presentation is in the page's heading row, as on every page that lists something). The cog and the cloud go: the picture's menu holds the
-name (no role or organisation), Inställningar (Mina inställningar is a row in it; since 2026-11-04 not in the menu, as the bar's cog is the one way there), Byt organisation (only with two organisations or more), the sync's state only while it has a problem, and Logga ut, with no line under each (Lars, 2026-11-02). The cloud shows
+name (no role or organisation), Inställningar (Mina inställningar is a row in it; since 2026-11-04 not in the menu, as the bar's cog is the one way there), on a computer used without an account that it is, with the way to one (issue 153; the start page has it as a calm grey button beside the church's name, or on a row of its own in a narrow window), Byt organisation (only with two organisations or more), the sync's state only while it has a problem, and Logga ut, with no line under each (Lars, 2026-11-02). The cloud shows
 in the bar only when the sync has a problem (pending changes, offline, a server that goes on failing: spec 06 "Sync status"), with a dot on the picture; the menu says
 what and offers Synka nu. The page keeps Visas nu at the top (a card as the list's, red only in its pulsing dot and the line "Visas just nu", the whole card opening it with a ›, as Music's Now Playing; the row below has only a small red dot: Lars, 2026-11-03), then Lista, Kalender or Tabell, chosen
 in a segmented control under the heading (Lars, 2026-11-27, spec 03 screen 1: a church plans half a year at a time).

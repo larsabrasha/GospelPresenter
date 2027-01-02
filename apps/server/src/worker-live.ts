@@ -2,7 +2,7 @@ import type { Role } from '@gp/core';
 import type { SerialQueue } from '@gp/sync/server';
 import type { Accounts } from './global/index.ts';
 import type { LiveHub } from './live-hub.ts';
-import type { LiveSocket } from './live-socket.ts';
+import { nextOrder, type LiveSocket } from './live-socket.ts';
 import { endIfGone, recheckDue, sweepMs } from './live-session.ts';
 
 // An organisation's Durable Object's live sockets: hibernatable, so who each is, what it owns and its session to check
@@ -18,6 +18,8 @@ export interface LiveAttachment {
   /** The hash of the session token it was let in with (live-session.ts), never the token; none once the server closed it. */
   tokenHash?: string | null;
   checkedAt: number;
+  /** `LiveSocket.order`; none on one let in before sockets had it. */
+  order?: number;
   /** Whether the server closed it (`endLive`): there from the start, so the mark takes no more room. */
   closed: boolean;
 }
@@ -66,12 +68,13 @@ export function answerCode(code: number): number {
 
 /** A hibernatable live socket as the hub sees it. */
 export function liveSocket(ws: WebSocket): LiveSocket {
-  const { id, userId, role, tokenHash } = attachment(ws);
+  const { id, userId, role, tokenHash, order = 0 } = attachment(ws);
   return {
     id,
     userId,
     role,
     tokenHash,
+    order,
     get owns() {
       return attachment(ws).owns.slice();
     },
@@ -118,6 +121,9 @@ export function clientOf(ctx: DurableObjectState, ws: WebSocket): string {
 
 /** The object's sockets of `kind`, which a socket's first tag says: the runtime finds a tag wherever it is among them. */
 export const socketsOf = (ctx: DurableObjectState, kind: 'live' | 'poke' | 'viewer') => ctx.getWebSockets(kind).filter((ws) => ctx.getTags(ws)[0] === kind);
+
+/** The `order` of a live socket let in now; it is among the object's already, with nothing saved on it yet. */
+export const orderOfNext = (ctx: DurableObjectState) => nextOrder(socketsOf(ctx, 'live').map((ws) => (ws.deserializeAttachment() as LiveAttachment | null) ?? {}));
 
 /**
  * The Worker's `liveSessionsChanged` in the object: `userId` was signed out, removed or given another role, or a kiosk

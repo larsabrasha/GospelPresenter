@@ -212,7 +212,7 @@ export function SignIn({ error, methods, onSignedIn, onBack }: { error: string |
       footer={
         <>
           {methods?.mail && <Recover />}
-          <LeaveServer />
+          <LeaveServer withoutAccount />
           {/* The desktop app's own computer: back to its start (DesktopStart). */}
           {onBack && (
             <div className="pt-6 flex justify-center">

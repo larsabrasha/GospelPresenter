@@ -59,6 +59,7 @@ import { Rooms } from './pages/calendar/Rooms.tsx';
 import { Calendars } from './pages/calendar/Calendars.tsx';
 import { Labels } from './pages/Labels.tsx';
 import { Trash } from './pages/Trash.tsx';
+import { UseAccountHost } from './pages/UseAccount.tsx';
 import { UserDetail } from './pages/UserDetail.tsx';
 import { Users } from './pages/Users.tsx';
 import { RejectedChanges, SyncWarnings, UnexpectedError } from './Shell.tsx';
@@ -213,6 +214,7 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       <UnexpectedError />
       <RejectedChanges />
       {!DEMO && <BugReportHost me={me} live={live} />}
+      <UseAccountHost me={me} live={live} />
       <ResumeOffer role={me.role} live={live} link={link} sessionId={sessionId} />
       <SuperModeLine me={me} />
       {DEMO && <DemoBand />}

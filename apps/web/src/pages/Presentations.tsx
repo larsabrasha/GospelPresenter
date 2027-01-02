@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDataReading, useDb } from '../db/react.tsx';
 import { itemsOf, listPresentations, recentTemplates } from '../db/queries.ts';
 import { startPage } from '../db/views.ts';
+import { isHostWindow } from '../hostWindow.ts';
 import { locale, t } from '../i18n.ts';
 import { funPick, loadingText } from '../ui/playful.ts';
 import { newId } from '../ids.ts';
@@ -41,6 +42,7 @@ import { StartCapsule, StartNew, StartViews } from './StartHeader.tsx';
 import { readStartUrl, START_VIEWS, startSearch, type StartView } from './startUrl.ts';
 import { UndatedRows } from './StartRows.tsx';
 import { TemplatePicker } from './TemplatePicker.tsx';
+import { HereOnlyButton } from './UseAccount.tsx';
 import { detailsArgs, PresentationDetailsDialog } from './presentation-editor/PresentationDetailsDialog.tsx';
 
 /**
@@ -332,9 +334,9 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
   // stays as on Lista).
   const wide = view !== 'list' && !empty;
   // Lista's column is 720 px with the container's 12 px padding inside it; here the padding is the column's own, so
-  // the heading stays put as the views change (Lars, 2026-12-07), and the column is as much wider than its room.
-  // `mx-auto` for a block, where `self-center` does nothing.
-  const column = wide ? 'w-full sm:w-[calc(100%+1.5rem)] sm:max-w-180 sm:px-3 self-center mx-auto' : '';
+  // the heading stays put as the views change (Lars, 2026-12-07), and the column is as much wider than its room: by
+  // margins, as one centred with `auto` starts at its room's left when it is wider than it (issue 139).
+  const column = wide ? 'sm:mx-[max(-0.75rem,calc((100%-45rem)/2))] sm:px-3' : '';
   // Tabell as tall as the page's room under the heading, scrolling itself (CalendarTable), and so is a computer's Vecka,
   // its hours scrolling under its days' names (WeekView).
   const sheet = (view === 'table' || (view === 'week' && !phone)) && wide;
@@ -349,9 +351,16 @@ export function Presentations({ link, ownSessionId, manageTemplates, orgName, us
         {phone && <h1 className="sr-only">{orgName}</h1>}
         <div className={phone ? '-mt-5' : ''}>
           {phone ? (
-            <div className="flex items-center gap-2 px-2">{headingRow}</div>
+            <>
+              <div className="flex items-center gap-2 px-2">{headingRow}</div>
+              {isHostWindow() && (
+                <div className="flex px-2 pt-3">
+                  <HereOnlyButton />
+                </div>
+              )}
+            </>
           ) : (
-            <PageHeader title={orgName} large>
+            <PageHeader title={orgName} large beside={isHostWindow() && <HereOnlyButton />}>
               {/* At the right as far out as the search's ✕ under it (Lars, 2026-12-08). */}
               <span className="flex items-center gap-2 -mr-3">{headingRow}</span>
             </PageHeader>
