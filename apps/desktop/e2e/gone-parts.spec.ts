@@ -72,7 +72,12 @@ test('a text written offline in a part removed meanwhile is told of once, and co
   await expect(strip(bo)).toHaveText(/^Texten du skrev i Chorus \(del 2\) i ”Båten vid bron” sparades inte, för delen är borttagen\. Texten finns i sångens historik\.Visa historikenStäng$/, { timeout: 45_000 });
   await strip(bo).getByRole('button', { name: 'Visa historiken' }).click();
   await expect(strip(bo)).toHaveCount(0);
-  await bo.getByTestId('version').first().click();
+  // Marked in the list, in the row's own name, so that a screen reader says it too; the song as it was is not (issue 151).
+  // The newest has the text with the verse written after it.
+  const versions = bo.getByTestId('version');
+  await expect(versions.first()).toHaveAccessibleName(/^Båten vid bron \d\d:\d\d Text till borttagen del$/);
+  await expect(versions.last()).toHaveAccessibleName(/^Ny sång \d\d:\d\d$/);
+  await versions.first().click();
   await expect(bo.getByRole('region', { name: 'Förhandsvisning' })).toContainText('Ro hem till land');
   await bo.getByRole('button', { name: 'Återställ version' }).click();
   await bo.getByRole('dialog', { name: 'Återställ version' }).getByRole('button', { name: 'Återställ', exact: true }).click();

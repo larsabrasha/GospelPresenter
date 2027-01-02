@@ -55,6 +55,18 @@ export function versionSlides(v: SongVersion): Shown {
 }
 
 /**
+ * Whether the version keeps a text written in a part that someone else had removed (SONG-R24). False where the version
+ * cannot be read: the list asks this of every version, and one broken version must not take the whole list with it.
+ */
+export function hasGoneText(v: SongVersion): boolean {
+  try {
+    return parseSongSnapshot(v.data).parts.some((p) => p.gone);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The question before a version is restored: whether the song's translations go back with it, and whether any there are
  * now go (SONG-R68). A version from before versions had them (`translations` undefined) leaves them be.
  */

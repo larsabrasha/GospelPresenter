@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SongVersion } from '@gp/core';
-import { restoreQuestion, versionDay, versionSlides, versionTime } from '../src/pages/songHistory.ts';
+import { hasGoneText, restoreQuestion, versionDay, versionSlides, versionTime } from '../src/pages/songHistory.ts';
 
 const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m - 1, d, h, min).getTime();
 
@@ -65,6 +65,23 @@ describe('the question before a version is restored (SONG-R68)', () => {
     ['its first ones', [], now('uk')],
   ])('says that those added since go where the song has got %s', (_what, then, here) => {
     expect(question(then, here)).toContain('de som har tillkommit sedan dess tas bort');
+  });
+});
+
+describe('whether a version has a text to a removed part (SONG-R24)', () => {
+  const part = { id: 'P1', labelId: null, labelText: 'Chorus', labelColor: null, content: 'Ro hem' };
+  const withParts = (...parts: unknown[]) => version({ name: 'Ett', author: null, publisher: null, year: null, ccli: null, parts, arrangements: [] });
+
+  it('is so where one of its parts was gone when its text came', () => {
+    expect(hasGoneText(withParts(part, { ...part, id: 'P2', gone: { index: 1, device: 'd' } }))).toBe(true);
+  });
+
+  it('is not so for a version of the song as it was', () => {
+    expect(hasGoneText(withParts(part))).toBe(false);
+  });
+
+  it('is not so for a version that cannot be read, so that the list still shows', () => {
+    expect(hasGoneText({ ...withParts(part), data: '{' })).toBe(false);
   });
 });
 
