@@ -521,6 +521,31 @@ test('the start page opened anew, not gone back to, starts at its top', async ()
   await expect(page.getByRole('link', { name: /^Samling 1\b/ })).toBeInViewport();
 });
 
+test('the heading and its buttons stand where they are as Lista, Tabell and Vecka are chosen, in a narrow window too', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Nästa vecka', fromToday(7));
+  await openPresentations(page);
+  const places = async () => {
+    const [heading, add] = [await page.getByRole('heading', { name: 'Lilla Kyrkan', exact: true }).boundingBox(), await page.getByRole('button', { name: 'Ny', exact: true }).boundingBox()];
+    return [heading!.x, heading!.y, add!.x, add!.y].map(Math.round);
+  };
+
+  // About as wide as the reading column (issue 139), narrower and wider.
+  for (const width of [660, 740, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByRole('radio', { name: 'Lista' }).click();
+    await expect(page.getByRole('link', { name: /^Nästa vecka/ })).toBeVisible();
+    const inList = await places();
+
+    for (const view of ['Tabell', 'Vecka']) {
+      await page.getByRole('radio', { name: view }).click();
+      await expect.poll(places, `${view}, ${width} px`).toEqual(inList);
+    }
+  }
+});
+
 test('the start page’s round buttons at its top are 36 px high on a computer, as ‹ and × are: +, the views and the capsule', async () => {
   // Arrange
   host = await launch();

@@ -115,11 +115,13 @@ export function Sheet({ title, onClose, trailing, back, children }: { title: str
           <div className="flex justify-center pt-1.5 sm:invisible">
             <span className="w-9 h-1.5 rounded-full bg-stone-300 dark:bg-raised-2" aria-hidden="true" />
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 pt-1 pb-3">
+          {/* The title in the middle while there is room, else beside the buttons, never under one (issue 139: Skapa
+              presentation at 320 px). */}
+          <div className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-1 min-[360px]:gap-2 px-4 pt-1 pb-3">
             {/* ✕ at the right; where the sheet has an action of its own (`trailing`, as Klar), ✕ at the left and the
                 action at the right, as iOS's sheets have them (Lars, 2026-11-29). */}
             <div className="justify-self-start">{(trailing || back) && close}</div>
-            <h2 id={titleId} className="text-[17px] font-semibold truncate">
+            <h2 id={titleId} className="text-[17px] max-[359px]:text-base font-semibold truncate">
               {title}
             </h2>
             <div className="justify-self-end">{trailing ?? (!back && close)}</div>

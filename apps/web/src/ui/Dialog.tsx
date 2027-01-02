@@ -76,10 +76,12 @@ function DialogFrame({
     else {
       const seen = (x: HTMLElement) => x.getClientRects().length > 0 && !x.matches(':disabled');
       const first = [...el.querySelectorAll<HTMLElement>('[autofocus], input, textarea, select, button:not([data-close])')].find(seen);
-      const target = el.querySelector<HTMLElement>('[data-default]') ?? first;
+      const chosen = el.querySelector<HTMLElement>('[data-default]');
+      const target = chosen ?? first;
       // Not a text field below `md`: a phone would bring its keyboard up over the dialog, or hold a field in focus with
-      // none (Lars, 2026-11-25: Lägg till sång's search; as useFocusWhenShown in ui/Picker.tsx). The box, then.
-      if (target?.matches('input:not([type=checkbox], [type=radio]), textarea') && matchMedia('(max-width: 767.98px)').matches) el.focus();
+      // none (Lars, 2026-11-25: Lägg till sång's search; as useFocusWhenShown in ui/Picker.tsx). The box, then, unless
+      // the field is marked as what the dialog is for (`data-default`: a new programme point's name, issue 139).
+      if (!chosen && target?.matches('input:not([type=checkbox], [type=radio]), textarea') && matchMedia('(max-width: 767.98px)').matches) el.focus();
       else target?.focus();
     }
   }, [page]);
