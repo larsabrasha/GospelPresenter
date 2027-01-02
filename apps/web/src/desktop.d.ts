@@ -84,5 +84,7 @@ interface Window {
     openSignIn(path: string): Promise<boolean>;
     /** Called with the session token when the system browser hands it back. Returns an unsubscribe. */
     onSignInCallback(cb: (token: string) => void): () => void;
+    /** Called when the system browser hands back that the Google account is not linked. Absent in a desktop app older than this. */
+    onSignInEnded?(cb: (why: 'not-linked') => void): () => void;
   };
 }

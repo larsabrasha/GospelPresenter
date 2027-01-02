@@ -26,11 +26,10 @@ test('sign-in: Google in the system browser; signing out and in again; a strange
   await createSong(page, 'Härlig är jorden', [['Verse 1', 'Härlig är jorden']]);
 
   await signOut(page);
-  // A Google account no one invited gets the error page in the browser, and the app no token.
+  // A Google account no one invited gets the error page in the browser; the app waits no more, and says why too.
   const refused = await signInWithGoogle(host, { sub: 'google-stranger', email: 'stranger@gmail.com' });
-  expect(refused.link).toBeNull();
   expect(refused.html).toContain('Inloggningsfel');
-  await page.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(page.getByRole('alert')).toContainText('Det här Google-kontot är inte kopplat till något konto i Gospel Presenter.');
   // Anna, by her linked Google account.
   await signInWithGoogle(host, ANNA);
   await expect(page.getByTestId('me')).toHaveAccessibleName('Anna · Lilla Kyrkan');
@@ -42,8 +41,9 @@ test('sign-in: Google in the system browser; signing out and in again; a strange
   // A callback nobody waits for, or for another installation's scheme, is ignored (spec 06).
   await host.app.evaluate(({ app }) => app.emit('open-url', { preventDefault() {} }, 'gospelpresenter-local://auth#token=gpdt_' + 'x'.repeat(43)));
   await host.app.evaluate(({ app }) => app.emit('open-url', { preventDefault() {} }, 'gospelpresenter://auth#token=gpdt_' + 'y'.repeat(43)));
-  // Anna's sign-in above is the one accepted: the computer's own setup needs no sign-in, so it sends no callback.
-  expect(host.events.filter((e) => e.event === 'sign-in-callback').map((e) => e.accepted)).toEqual([true, false]);
+  await host.app.evaluate(({ app }) => app.emit('open-url', { preventDefault() {} }, 'gospelpresenter-local://auth#error=not-linked'));
+  // The stranger's and Anna's above are the ones accepted: the computer's own setup needs no sign-in, so it sends no callback.
+  expect(host.events.filter((e) => e.event === 'sign-in-callback').map((e) => e.accepted)).toEqual([true, true, false, false]);
 
   // A restart opens straight into the app (spec 06: no sign-in flash) without asking Google: the internet is needed only to sign in.
   const { dataDir, port } = host;

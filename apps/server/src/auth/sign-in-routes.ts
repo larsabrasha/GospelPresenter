@@ -6,7 +6,7 @@ import { ACCOUNT_LIMITS, googleBeginRequest, googleFinishRequest, hostWindowRequ
 import { constantTimeEqual, newSecret, sha256 } from '../crypto.ts';
 import { LOGIN_FLOW, PASSKEY_FLOW, THROTTLE } from '../global/index.ts';
 import { body, fail, FLOW_COOKIE, HANDOFF_COOKIE, type AuthKit } from './kit.ts';
-import { APP_CALLBACK_JS, callbackLink, escapeHtml, joinPage, page, passkeyPage, signInFailed } from './pages.ts';
+import { APP_CALLBACK_JS, callbackLink, joinPage, notLinkedPage, openApp, page, passkeyPage, signInFailed } from './pages.ts';
 import { deviceOf } from './pairing-guard.ts';
 
 /** What Google may answer a sign-in with instead of a code (RFC 6749 4.1.2.1, OpenID Connect 3.1.2.6, and its own). */
@@ -179,6 +179,7 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
     const isApp = flow.callbackScheme !== null;
     const refused = (error: AuthError, reason: string) => {
       log({ event: 'google-refused', reason });
+      if (error === 'not-linked' && isCallbackScheme(flow.callbackScheme)) return notLinkedPage(c, flow.callbackScheme);
       return isApp ? signInFailed(c, error, true) : c.redirect(`/signin?error=${error}`, 302);
     };
     const code = c.req.query('code');
@@ -215,12 +216,7 @@ export function signInRoutes(app: Hono, kit: AuthKit) {
       if (!r) return refused('not-a-member', 'not-a-member');
       // The token travels in the fragment, which the app reads and no server sees (spec 01).
       const link = callbackLink(flow.callbackScheme, r);
-      return page(
-        c,
-        200,
-        'Du är inloggad',
-        `<p>Gospel Presenter öppnas. Du kan stänga den här fliken.</p><p><a id="app-callback" href="${escapeHtml(link)}">Öppna Gospel Presenter</a></p><script src="/api/auth/app-callback.js"></script>`,
-      );
+      return page(c, 200, 'Du är inloggad', openApp(link));
     }
     // A web sign-in: the session is made when the page collects it, so no token is ever in a URL.
     const handoff = newSecret('');

@@ -78,7 +78,7 @@ test('the computer without an account: a passkey added, Google linked from the s
   await signOut(page);
   // Google no longer gets in.
   const refused = await signInWithGoogle(host, ANNA);
-  expect(refused.link).toBeNull();
+  expect(refused.link).toBe('gospelpresenter-local://auth#error=not-linked');
 });
 
 test('desktop host: a Google user adds a passkey in the system browser, then signs in with it', async () => {

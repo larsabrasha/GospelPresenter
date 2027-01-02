@@ -1,9 +1,9 @@
 // The pages the server renders itself, in the system browser or any browser:
 // the sign-in error, the app's handover, and the passkey ceremony, with their scripts.
 import type { Context } from 'hono';
-import type { AuthError, PasskeyOptions, SignInResponse } from '@gp/core';
+import type { AuthError, CallbackScheme, PasskeyOptions, SignInResponse } from '@gp/core';
 
-export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 /** The handover page's only script: it follows the link, so the system browser hands the app its token. */
 export const APP_CALLBACK_JS = `const a = document.getElementById('app-callback');\nif (a) location.href = a.href;\n`;
@@ -75,7 +75,10 @@ export function page(c: Context, status: 200 | 400 | 403 | 503, title: string, h
   );
 }
 
-/** A sign-in that cannot go on (spec 01 "/authentication-error"). The reason is in `data-error` and the log, not in the text. */
+/**
+ * A sign-in that cannot go on (spec 01 "/authentication-error"). The reason is in `data-error` and the log, not in the
+ * text; only an app's `not-linked` says it (`notLinkedPage`).
+ */
 export const signInFailed = (c: Context, error: AuthError, app: boolean) =>
   page(
     c,
@@ -95,6 +98,39 @@ type Language = 'sv' | 'en';
 
 /** The language of a page the server renders: English for a browser that prefers it, else Swedish. */
 const pageLanguage = (c: Context): Language => ((c.req.header('accept-language') ?? '').trim().toLowerCase().startsWith('en') ? 'en' : 'sv');
+
+/** An app's sign-in with a Google account that is linked to no one; the app's own page says the same (`error.not-linked`). */
+const NOT_LINKED: Record<Language, { title: string; text: string }> = {
+  sv: {
+    title: 'Inloggningsfel',
+    text: 'Det här Google-kontot är inte kopplat till något konto i Gospel Presenter. Logga in på ett annat sätt, välj ett annat Google-konto eller be om en inbjudan.',
+  },
+  en: {
+    title: 'Sign-in failed',
+    text: 'This Google account is not linked to an account in Gospel Presenter. Sign in another way, choose another Google account or ask for an invitation.',
+  },
+};
+
+const OPEN_APP: Record<Language, { text: string; open: string }> = {
+  sv: { text: 'Gospel Presenter öppnas. Du kan stänga den här fliken.', open: 'Öppna Gospel Presenter' },
+  en: { text: 'Gospel Presenter opens. You can close this tab.', open: 'Open Gospel Presenter' },
+};
+
+/** The foot of a page that hands the browser back to the app: the script follows the link, and a click does if it may not. */
+export const openApp = (link: string, lang: Language = 'sv') =>
+  `<p>${OPEN_APP[lang].text}</p><p><a id="app-callback" href="${escapeHtml(link)}">${OPEN_APP[lang].open}</a></p><script src="/api/auth/app-callback.js"></script>`;
+
+/**
+ * Says that the Google account is not linked (spec 01 AUTH-A6), and sends the app back to its sign-in with that reason
+ * in the callback link, where a token would be. The same for every account refused so: nothing in it tells whether its
+ * address has an account.
+ */
+export function notLinkedPage(c: Context, scheme: CallbackScheme) {
+  const lang = pageLanguage(c);
+  const t = NOT_LINKED[lang];
+  const error: AuthError = 'not-linked';
+  return page(c, 400, t.title, `<p>${t.text}</p>${openApp(`${scheme}://auth#error=${error}`, lang)}`, ` data-error="${error}"`, lang);
+}
 
 /** The question an app's sign-in with an invitation asks before it accepts it, in the browser that opened it. */
 const JOIN: Record<Language, { title: (org: string) => string; text: (org: string) => string; go: string }> = {

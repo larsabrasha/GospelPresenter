@@ -102,9 +102,11 @@ const outputs = outputWindows({ hidden, webPreferences, main: () => mainWindow, 
 let signInUntil = 0;
 
 /**
- * A callback URL from the operating system: `{scheme}://auth#token=…`. Taken
+ * A callback URL from the operating system: `{scheme}://auth#token=…`, or
+ * `#error=not-linked` when the Google account is linked to no one. Taken
  * only while a sign-in waits, only on this installation's scheme, and only
- * with a token of the right shape; anything else is ignored (spec 06).
+ * with a token of the right shape or that reason; anything else is ignored
+ * (spec 06).
  */
 function signInCallback(url: string) {
   let u: URL;
@@ -115,11 +117,15 @@ function signInCallback(url: string) {
   }
   if (u.protocol !== `${CALLBACK_SCHEME}:` || u.host !== 'auth') return;
   const waiting = Date.now() < signInUntil;
-  const token = new URLSearchParams(u.hash.slice(1)).get('token') ?? '';
-  log({ event: 'sign-in-callback', accepted: waiting && /^gpdt_[\w-]{43}$/.test(token) });
-  if (!waiting || !/^gpdt_[\w-]{43}$/.test(token)) return;
+  const answer = new URLSearchParams(u.hash.slice(1));
+  const token = answer.get('token') ?? '';
+  const signedIn = /^gpdt_[\w-]{43}$/.test(token);
+  const accepted = waiting && (signedIn || answer.get('error') === 'not-linked');
+  log({ event: 'sign-in-callback', accepted });
+  if (!accepted) return;
   signInUntil = 0;
-  mainWindow?.webContents.send('sign-in-callback', token);
+  if (signedIn) mainWindow?.webContents.send('sign-in-callback', token);
+  else mainWindow?.webContents.send('sign-in-not-linked');
   if (hidden) return;
   if (mainWindow?.isMinimized()) mainWindow.restore();
   mainWindow?.focus();

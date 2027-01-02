@@ -203,7 +203,9 @@ describe('text', () => {
 describe('auth error texts', () => {
   it('every refusal has a Swedish text; a lock says how long; anything else is the generic one', async () => {
     const { errorText } = await import('../src/auth/errors.ts');
-    expect(errorText({ error: 'not-linked', body: null })).toBe('Det här Google-kontot är inte kopplat till någon användare. Be din administratör om en inbjudan.');
+    expect(errorText({ error: 'not-linked', body: null })).toBe(
+      'Det här Google-kontot är inte kopplat till något konto i Gospel Presenter. Logga in på ett annat sätt, välj ett annat Google-konto eller be om en inbjudan.',
+    );
     expect(errorText({ error: 'too-many-attempts', body: { retryAfter: 61 } })).toBe('För många misslyckade försök. Vänta 2 min och försök igen.');
     expect(errorText({ error: 'pair-code-invalid', body: null })).toBe('Ogiltig eller utgången kod');
     expect(errorText({ error: 'last-login', body: null })).toBe('Du kan inte ta bort ditt sista sätt att logga in.');
