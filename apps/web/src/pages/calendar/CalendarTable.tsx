@@ -10,7 +10,7 @@ import { CARD } from '../../ui/List.tsx';
 import { loadingText } from '../../ui/playful.ts';
 import { href } from '../../ui/router.ts';
 import { fullDate, tileOf } from '../dashboard.ts';
-import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, type Calendar, type Person, type Scope, type TableData } from './data.ts';
+import { calendarTable, CALENDAR_READS, eventSuggestions, usePeople, whenText, type Calendar, type Person, type Scope, type TableData } from './data.ts';
 import { CalendarBar, calendarOf, calendarsShown, useStartCalendars } from './CalendarPill.tsx';
 import { EarlierCount, EarlierTop, FoundHeading, TodayLine } from './EarlierRows.tsx';
 import { PresentationButton } from './EventList.tsx';
@@ -18,6 +18,7 @@ import { byWeek, earlierTitle, groupTitle, listed, type Listing } from './week.t
 import { FieldEntries } from './FieldEntries.tsx';
 import { fieldOf, PLACE, SCREEN, useHeldPlaces, useHeldWidths } from './heldColumns.ts';
 import { useEarlier, usePastRead, type Past } from './usePast.ts';
+import { endsNextDay } from './when.ts';
 
 // Tabell (docs/planning.md): the sheet the church had, a row per event and a column per task. The date and time stay
 // in view as it scrolls sideways, the presentation last; a cell is edited where it is, all alike: one the event has no
@@ -290,7 +291,8 @@ const TableRow = memo(function TableRow({ e, columns, today, people, texts, onSa
             {/* Not in the weeks Visa tidigare shows, whose headings have it: it made the column wider as they came. */}
             {year && e.date && e.date.slice(0, 4) !== today.slice(0, 4) ? ` ${e.date.slice(0, 4)}` : ''}
           </span>
-          <span className="text-stone-400 ml-2">{e.time ?? t('event.allDay')}</span>
+          {/* The start alone, but for an event past midnight, whose end is another day's (issue 172). */}
+          <span className="text-stone-400 ml-2">{endsNextDay(e) ? whenText(e) : (e.time ?? t('event.allDay'))}</span>
         </Cell>
       </td>
       <td className={TD}>

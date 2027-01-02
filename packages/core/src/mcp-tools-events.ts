@@ -9,7 +9,7 @@ import { MutationError } from './mutation.ts';
 import type { MutatorName } from './mutator-args.ts';
 import { addEventFieldArgs, updateEventArgs } from './mutators/events.ts';
 import { setEventRentalArgs } from './mutators/rentals.ts';
-import { nextWeekday } from './calendar.ts';
+import { endDateFrom, endsBeforeStart, keepLength, nextWeekday, type EventWhen } from './calendar.ts';
 import { clockIn, dayIn } from './time-zone.ts';
 import { calendarListView, calendarsView, eventTemplatesView, eventView, rentalsView, roomClashesView, roomsView, timeZoneView } from './views/calendar.ts';
 import { templatesView } from './views/lists.ts';
@@ -84,22 +84,30 @@ async function fieldEvent(sql: RunSql, fieldId: string): Promise<string> {
   return String(r[0]);
 }
 
-const clock = (v: unknown) => (typeof v === 'string' ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) : null);
+const text = (v: unknown) => (typeof v === 'string' ? v : null);
 
 /**
- * The end of an event made from template `t` with a start of its own: the template's length kept, at most 23:59 as Ny
- * händelse's hour after a start picked; none for an event all day or a template without an end.
+ * The end of an event on `day`, its time and its date, as Ny händelse gives them: what is named; else the end of template
+ * `t`, moved with a start of the event's own (`keepLength`), none for an event all day; and the day after for an end
+ * after midnight.
  */
-function endFrom(t: Row, startTime: string | null): string | null {
-  const [start, from, to] = [clock(startTime), clock(t.time), clock(t.endTime)];
-  if (start === null || from === null || to === null) return null;
-  const end = Math.min(Math.max(start + to - from, start), 23 * 60 + 59);
-  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+function endOf(day: string, named: Partial<EventWhen>, t: Row | undefined): { endTime: string | null; endDate: string | null } {
+  const own = { date: null, endDate: null, time: text(t?.time), endTime: text(t?.endTime) };
+  const start = named.time === undefined ? own.time : named.time;
+  const moved = start && own.time ? (keepLength(own, { time: start }).endTime ?? own.endTime) : null;
+  const endTime = named.endTime === undefined ? moved : named.endTime;
+  const night = named.endTime === undefined && !!own.time && !!own.endTime && own.endTime < own.time;
+  return { endTime, endDate: named.endDate ?? endDateFrom(day, start, endTime, night) };
+}
+
+/** An end before the start is refused and said, as the app's forms do; an assistant has no field to see it in. */
+function requireEndAfterStart(when: EventWhen) {
+  if (endsBeforeStart(when)) throw new MutationError('invalid-args', 'the event ends before it starts; an end more than 12 hours after the start, past midnight, needs its endDate');
 }
 
 const details = {
   time: time.optional(),
-  endDate: keeps(ev.endDate, 'The last day, YYYY-MM-DD, for an event over several days'),
+  endDate: keeps(ev.endDate, 'The last day, YYYY-MM-DD, for an event over several days; an end time before the start, at most 12 hours on, is the day after without it'),
   endTime: keeps(ev.endTime, 'HH:MM'),
   place: keeps(ev.place, 'Where it is, as written, beside its rooms ("Annan plats" in the app)'),
   description: keeps(ev.description, 'What it is about'),
@@ -186,11 +194,11 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
       if (templateId && !t) throw new MutationError('not-found', 'no such event template');
       const day = fields.date ?? (await templateDay(cx, t, fields.time));
       if (!day) throw new MutationError('invalid-args', 'a date, or a template with a weekday');
+      const end = endOf(day, fields, t);
+      requireEndAfterStart({ date: day, time: fields.time === undefined ? text(t?.time) : fields.time, ...end });
       const eventId = cx.newId();
-      // The template's end with a start of the event's own would end it before it begins (11–12 started at 18:00).
-      const end = t && fields.time !== undefined && fields.endTime === undefined ? { endTime: endFrom(t, fields.time) } : {};
-      const from = t ? { template: templateId, presentationId: cx.newId(), ...end } : {};
-      await cx.mutate('createEvent', { id: eventId, ...fields, date: day, ...from, at: cx.now() });
+      const from = t ? { template: templateId, presentationId: cx.newId() } : {};
+      await cx.mutate('createEvent', { id: eventId, ...fields, date: day, ...from, ...end, at: cx.now() });
       if (roomIds) await cx.mutate('setEventRooms', { eventId, roomIds, at: cx.now() });
       return { eventId, event: await event(cx.sql, eventId) };
     },
@@ -198,11 +206,18 @@ export const EVENT_TOOLS: Record<string, Tool<z.ZodType>> = {
   update_event: tool({
     kind: 'change',
     description:
-      "Changes an event's title, day, times, place, description, note, who may see it or its calendar. A start moved moves the end as far, unless the end is named too. " +
+      "Changes an event's title, day, times, place, description, note, who may see it or its calendar. A start moved moves the end as far, past midnight too, unless the end is named too; an end before the start is refused. " +
       'Its presentation follows the title, day, time and place. Answers with the event after it.',
     args: z.object({ eventId: id, title: ev.title, date: date.optional(), ...details }),
     run: async ({ eventId, ...fields }, cx) => {
       await requireCalendars(cx.sql, [fields.calendarId]);
+      const named: Partial<EventWhen> = pick(fields, ['date', 'time', 'endDate', 'endTime'].filter((k) => k in fields));
+      // Only where the times are changed: an event stored with its end before its start can still get a new title or day.
+      if (Object.keys(named).some((k) => k !== 'date')) {
+        const e = (await event(cx.sql, eventId)) as Row;
+        const was = { date: text(e.date), time: text(e.time), endDate: text(e.endDate), endTime: text(e.endTime) };
+        requireEndAfterStart({ ...was, ...keepLength(was, named), ...named });
+      }
       return change(cx, eventId, 'updateEvent', { id: eventId, ...fields });
     },
   }),

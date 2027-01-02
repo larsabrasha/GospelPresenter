@@ -125,7 +125,8 @@ draft of the add dialog, is `not-found` to every tool. A change answers with the
 The calendar is in `packages/core/src/mcp-tools-events.ts` (Lars, 2026-12-02: the tools had none of it, only the date,
 time and place of an event with a presentation). An event is read as its page reads it (`eventView`), with the other
 events that take one of its rooms at the same time; it is changed by the mutators its page runs, so a start moved moves
-its end, its presentation follows it, and a rental is changed only by an Admin while the church has Uthyrning on, whose
+its end, an end after midnight is the day after ([planning.md](planning.md), "Ending after midnight") and one before the
+start is refused (`invalid-args`), its presentation follows it, and a rental is changed only by an Admin while the church has Uthyrning on, whose
 renter is shown only then. An event template is `not-found`, as a presentation template is. A room or a template named
 that is not there is refused (`not-found`), where the mutator would pass over it. `list_events` takes the days from
 `from` (today, by the server's clock in UTC, when left out) to `to`, and a query searched as the start page's search is.

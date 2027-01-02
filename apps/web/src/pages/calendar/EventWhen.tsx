@@ -8,8 +8,9 @@ import { FieldError } from '../../ui/Floating.tsx';
 import { FIELD_LABEL, GROUP_ROW, PopUp, SwitchRow } from '../../ui/Group.tsx';
 import { PickerInput } from '../../ui/PickerInput.tsx';
 import { WEEKDAYS, weekdayName } from '../templates.ts';
+import { fullDate } from '../dashboard.ts';
 import type { EventPage } from './data.ts';
-import { madeWrong, whenBack, whenToWrite, whenWith, type HalfTyped } from './when.ts';
+import { endsNextDay, madeWrong, whenBack, whenToWrite, whenWith, type HalfTyped } from './when.ts';
 
 /** Writes a change to the event `id`, as its form's fields do. */
 export function useEventSave(id: string) {
@@ -23,10 +24,11 @@ export function useEventSave(id: string) {
  * form; on the event's page the sheet its time chip opens (EventHeader). A template has its Veckodag first, Ingen or a
  * day from Monday (Lars, 2026-12-07): Ny händelse's date starts on its next one. What is typed is written as in other
  * fields (AutoSaveField): a moment after the last key, and at once when the field is left, the sheet closes or the page
- * goes out of sight; a start emptied, which makes the event all day, only once it is left so. A change that ends the
- * event before it starts is shown with what is wrong and kept here, not written, until another makes it right (the day
- * after as the end date, for an end after midnight); then both are written. What a pause in the typing wrote before it
- * went wrong is taken back, so the event left with the error has the times it had (issue 136).
+ * goes out of sight; a start emptied, which makes the event all day, only once it is left so. An end after midnight is
+ * the day after by itself (issue 172). A change that ends the event before it starts is shown with what is wrong and
+ * kept here, not written, until another makes it right (the day after as the end date, for more than 12 hours); then
+ * both are written. What a pause in the typing wrote before it went wrong is taken back, so the event left with the
+ * error has the times it had (issue 136).
  */
 export function EventWhenRows({ page }: { page: EventPage }) {
   const save = useEventSave(page.id);
@@ -107,7 +109,7 @@ const AN_HOUR = { time: '11:00', endTime: '12:00' };
  * Hela dagen, then Börjar and Slutar, each its date and time side by side, as Apple's Calendar (Lars, 2026-11-28): the
  * event's Tid and Ny händelse's second step, one and the same (Lars, 2026-12-07). An event has times or is all day; no
  * time is all day. A template has no dates, and all day neither row. `hour`: the times turning Hela dagen off gives.
- * `wrong`, an end before the start, is said under Slutar, on both its fields; an end after midnight is the day after.
+ * `wrong`, an end before the start, is said under Slutar, on both its fields; so is an end after midnight, the day after.
  * `onChange` hears of each digit, with the times as they were when its field got focus (`from`), and whether the change
  * is whole as it is, Hela dagen's. `onLeave`: a field was left, or (`typing`) only its window. A start is empty for a
  * moment while another is typed, so its field stays until it is left; left empty, the event is all day.
@@ -122,8 +124,9 @@ export function WhenRows({ when, wrong, template = false, hour = AN_HOUR, onChan
 }) {
   const [emptied, setEmptied] = useState(false);
   const allDay = !when.time && !emptied;
-  const errorId = useId();
-  const ends = { 'aria-invalid': wrong || undefined, 'aria-describedby': wrong ? errorId : undefined };
+  const noteId = useId();
+  const nextDay = !wrong && endsNextDay(when);
+  const ends = { 'aria-invalid': wrong || undefined, 'aria-describedby': wrong || nextDay ? noteId : undefined };
   const entered = useRef<{ field: EventTarget; when: When } | null>(null);
   const typed = (patch: Partial<When>) => onChange(patch, entered.current?.when ?? when, false);
   const focus = {
@@ -170,9 +173,14 @@ export function WhenRows({ when, wrong, template = false, hour = AN_HOUR, onChan
               </span>
             </div>
             {wrong && (
-              <FieldError id={errorId} className="px-4 pb-2">
+              <FieldError id={noteId} className="px-4 pb-2">
                 {t(allDay || (when.endDate && when.endDate !== when.date) ? 'event.endsBefore' : 'event.endsBeforeSameDay')}
               </FieldError>
+            )}
+            {nextDay && (
+              <p id={noteId} role="status" className="px-4 pb-2 text-sm text-stone-500 dark:text-stone-400">
+                {t('event.endsNextDay', { when: [when.endDate && fullDate(when.endDate, false), when.endTime].filter(Boolean).join(' ') })}
+              </p>
             )}
           </div>
         </>

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../i18n.ts';
 import { fullDate } from '../dashboard.ts';
+import { whenText } from './data.ts';
 import type { WeekEvent } from './week.ts';
 
 // A card with more of an event, beside its block in Vecka once the mouse has rested on it half a second (Lars,
@@ -39,12 +40,6 @@ export function useHoverCard(event: WeekEvent) {
   return { handlers: { onMouseEnter, onMouseLeave, 'aria-describedby': at ? id : undefined }, card };
 }
 
-/** The times as the event's page writes them: "08:30–10:00", or Hela dagen. */
-function timesOf(e: WeekEvent): string {
-  if (!e.time) return t('event.allDay');
-  return e.endTime ? `${e.time}–${e.endTime}` : e.time;
-}
-
 function HoverCard({ id, event, at }: { id: string; event: WeekEvent; at: DOMRect }) {
   // At the block's right, or its left where the window ends; level with its top, kept inside the window.
   const left = at.right + GAP + WIDTH <= window.innerWidth ? at.right + GAP : Math.max(GAP, at.left - GAP - WIDTH);
@@ -58,7 +53,7 @@ function HoverCard({ id, event, at }: { id: string; event: WeekEvent; at: DOMRec
       style={{ left, top, width: WIDTH }}
     >
       <p className="text-[13px] font-semibold leading-snug">{event.title || t('calendar.untitled')}</p>
-      <p className="text-stone-500 dark:text-stone-400">{[event.date && fullDate(event.date), timesOf(event)].filter(Boolean).join(' · ')}</p>
+      <p className="text-stone-500 dark:text-stone-400">{[event.date && fullDate(event.date), whenText(event)].filter(Boolean).join(' · ')}</p>
       {event.where && <p>{event.where}</p>}
       {event.note && <p className="text-stone-500 dark:text-stone-400 line-clamp-2">{event.note}</p>}
       {event.filled?.map((f) => (

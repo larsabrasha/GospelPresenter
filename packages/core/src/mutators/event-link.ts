@@ -1,5 +1,5 @@
 import { and, eq, isNull, type SQL } from 'drizzle-orm';
-import { EVENT_LIMITS } from '../calendar.ts';
+import { EVENT_LIMITS, keepLength } from '../calendar.ts';
 import { events, presentations } from '../schema.ts';
 import type { MutatorCtx, Tx } from './base.ts';
 import { firstCalendar } from './calendars.ts';
@@ -13,21 +13,22 @@ import { requireRentalRight } from './rentals.ts';
 // from its presentation too.
 
 /**
- * The event of presentation `presentationId` after its date, time or place was set: written there; made when it has a
- * date and no event (its id the presentation's, the same on every device); let go when its date was taken away, the
+ * The event of presentation `presentationId` after its date, time or place was set: written there, the end moving with
+ * the start (`keepLength`); made when it has a date and no event (its id the presentation's, the same on every device); let go when its date was taken away, the
  * event staying in the calendar. An event of that id already there (one in the trash) leaves it without one.
  */
 export async function eventFollowsPresentation(tx: Tx, presentationId: string, at: number, ctx: MutatorCtx) {
   const [p] = await tx.select().from(presentations).where(and(eq(presentations.id, presentationId), eq(presentations.isTemplate, false)));
   if (!p) return;
   const [linked] = await tx
-    .select({ id: events.id, renter: events.renter })
+    .select({ id: events.id, renter: events.renter, date: events.date, time: events.time, endDate: events.endDate, endTime: events.endTime })
     .from(events)
     .where(and(eq(events.presentationId, p.id), eq(events.isTemplate, false), isNull(events.deletedAt)));
   if (linked) {
     await requireRentalRight(tx, linked.renter, ctx);
+    const when = { date: p.eventDate, time: p.time };
     if (p.eventDate) await keepEventVersion(tx, linked.id, ctx);
-    if (p.eventDate) await tx.update(events).set({ date: p.eventDate, time: p.time, place: p.location, updatedAt: at }).where(eq(events.id, linked.id));
+    if (p.eventDate) await tx.update(events).set({ ...when, ...keepLength(linked, when), place: p.location, updatedAt: at }).where(eq(events.id, linked.id));
     else await tx.update(events).set({ presentationId: null, updatedAt: at }).where(eq(events.id, linked.id));
     return;
   }
