@@ -3,7 +3,8 @@ import { can, resumableSession, resumedSession, type Role } from '@gp/core';
 import { t } from '../../i18n.ts';
 import type { LiveChannel } from '../../live/live.ts';
 import { setOutput } from '../../live/owner.ts';
-import { adoptWindowSession, forgetOwned, lastOwned, type LiveLink } from '../../live/remote.ts';
+import type { LiveLink } from '../../live/remote.ts';
+import { adoptWindowSession, forgetOwned, lastOwned } from '../../live/sessionIds.ts';
 import { useConfirm } from '../../ui/Dialog.tsx';
 import { href } from '../../ui/router.ts';
 

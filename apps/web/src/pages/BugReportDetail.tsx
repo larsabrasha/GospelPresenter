@@ -12,10 +12,11 @@ import { DetailHeader, PageContainer } from '../ui/PageContainer.tsx';
 import { href, navigate } from '../ui/router.ts';
 import { useToast } from '../ui/Toast.tsx';
 import { ReportThread } from '../report/ReportThread.tsx';
+import { shotsOf } from '../report/shots.ts';
 import { reportedAt } from './BugReports.tsx';
 import { load } from './Orgs.tsx';
 
-// One bug report (docs/bug-reports.md): what the user wrote, who and where, the thread with them, the screenshot, the
+// One bug report (docs/bug-reports.md): what the user wrote, who and where, the thread with them, the screenshots, the
 // steps before it, and the whole state; Markera som klar and Ta bort.
 
 const STEP: Record<StepKind, TextKey> = {
@@ -64,6 +65,7 @@ export function BugReportDetail({ id }: { id: string }) {
     );
   const s = report.state;
   const steps = Array.isArray(s.steps) ? (s.steps as SentStep[]) : [];
+  const shots = shotsOf(report);
   const setDone = async (done: boolean) => {
     const r = await api('PATCH', path, { done });
     if (r.error) setReport(errorText(r));
@@ -105,9 +107,14 @@ export function BugReportDetail({ id }: { id: string }) {
           }
         }}
       />
-      {report.shot && (
-        <Group title={t('reports.screenshot')}>
-          <img src={report.shot} alt={t('reports.screenshot')} className="block w-full" data-testid="report-detail-shot" />
+      {!!shots.length && (
+        <Group title={t('reports.screenshots')}>
+          {/* Apart and each with an edge, so two light ones do not look like one. */}
+          <div className="flex flex-col gap-4 p-4">
+            {shots.map((shot, i) => (
+              <img key={i} src={shot} alt={t('report.shot', { n: i + 1 })} className="block w-full rounded-lg border border-separator" data-testid="report-detail-shot" />
+            ))}
+          </div>
         </Group>
       )}
       {!!steps.length && (
