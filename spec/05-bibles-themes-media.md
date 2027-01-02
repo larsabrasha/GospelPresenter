@@ -418,6 +418,14 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
   its own way: Schlachter 1951, the Douay-Rheims, the Vulgate, the néo-Crampon, Wycliffe's and the English Septuagints, whatever the import is called.
   The guest sees them in Följ med with that Bible's own numbers, drawn as an item's are, signed with the place and its abbreviation ("Psalms 51:1 · WEB");
   without an answer, the item's own text and place.
+- **BIBLE-R18** A translation's language and abbreviation are an Admin's to set, on its page (issue 99, Lars 2027-01-01). **Språk** is what the file says, in
+  the app's own code (`swe` and `sv-SE` are Svenska), or "Inte angivet", and is chosen among the app's languages (LANGUAGES); until there is one the
+  page says "Ange språket för att kunna visa bibeln i Följ med.", and Biblar's row "Språk inte angivet" in the language's place. **Förkortning** is a field
+  that saves as it is typed, never blank. Both stay when the file is imported again, which is the same translation by the abbreviation
+  in the file (R5); a language the file has is taken only where none is set. A file without an abbreviation is known by its text instead: two of them are two
+  translations, the same text again is the same one, and a new edition is a new one. Its field is empty, and guests see the place alone, never "UNKNOWN".
+  Readings added before keep the abbreviation they were added with. Biblar says under the list, and where it is empty, "Importera bara en översättning
+  som organisationen har rätt att använda."
 
 ### Themes
 - **THEME-R1** Resolution for a presentation: its `ThemeId` if set → else org `DefaultThemeId` → else
@@ -585,7 +593,7 @@ presentationer.", "Inga ljudfiler matchar din sökning", "{n} fil(er) kunde inte
 - A corrupt zip / malformed XML throws a non-`InvalidOperationException` → 500 → web UI shows
   "Importen misslyckades: Upload failed" (`…/UploadEndpoints.cs:220-223`, `…/Bibles.razor:307-308`).
 - Two translations without metadata both get abbreviation "UNKNOWN" → the second import **replaces**
-  the first.
+  the first. *The rewrite does not keep this*: each is a translation of its own (BIBLE-R18).
 - Re-importing a translation does not change existing presentation slides (frozen parts).
 - An empty verse produces a slide word with only the verse number.
 - Bible import on the web through Kestrel is effectively limited by the default 30 000 000-byte request

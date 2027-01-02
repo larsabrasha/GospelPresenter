@@ -90,6 +90,7 @@ describe.each(adapters)('%s adapter: Bible texts in the guests’ languages', (a
       slide: {
         ...slide(runs(3, 4)),
         lang: 'sv',
+        places: { sv: 'Psaltaren 51:3-4 · SV', en: 'Psalms 51:3-4 · SV' },
         translations: [
           { lang: 'en', text: `1 ${verse('en', 51, 1)} 2 ${verse('en', 51, 2)}`, verses: [{ n: 1, t: verse('en', 51, 1) }, { n: 2, t: verse('en', 51, 2) }], credits: 'Psalms 51:1-2 · EN' },
           { lang: 'ru', text: `3 ${verse('ru', 51, 1)} 4 ${verse('ru', 51, 2)}`, verses: [{ n: 3, t: verse('ru', 51, 1) }, { n: 4, t: verse('ru', 51, 2) }], credits: 'Psalms 50:3-4 · RU' },
@@ -129,7 +130,7 @@ describe.each(adapters)('%s adapter: Bible texts in the guests’ languages', (a
     await church.passage('I1', 3, 4, SV);
     const { id, code } = await church.output();
     const v = await follow(code);
-    const made = { lang: 'sv', translations: [{ lang: 'en', text: 'Made up', verses: [{ n: 1, t: 'Made up' }], credits: 'Psalms 51:1 · EN' }] };
+    const made = { lang: 'sv', places: { sv: 'Made up', en: 'Made up' }, translations: [{ lang: 'en', text: 'Made up', verses: [{ n: 1, t: 'Made up' }], credits: 'Psalms 51:1 · EN' }] };
 
     expect(await showThenSong(await presents(), v, [id], slide(runs(3, 4), made))).toEqual([slide(runs(3, 4))]);
   });
@@ -153,7 +154,7 @@ describe.each(adapters)('%s adapter: Bible texts in the guests’ languages', (a
     owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide(runs(3, 4)), pointer: at('I1', 0, 3) }) });
     await v.next(translated); // the item's own slide, which has them: only what was named was wrong
 
-    expect(refused).toEqual([slide(verses)]);
+    expect(refused.at(-1)).toEqual(slide(verses, { translations: [] })); // and that there are none is said
   });
 
   it('never come from another church’s Bibles (LIVE-R84)', async () => {
@@ -205,14 +206,14 @@ describe.each(adapters)('%s adapter: Bible texts in the guests’ languages', (a
   it.each([
     ['is removed', (c: Church) => c.push(['deleteBible', { id: 'bible:sv' }])],
     ['has another text by now', async (c: Church) => void (await c.bible('SV', 'swe', psalms('ny', { headings: true })))],
-  ])('are none where the Bible the passage is from %s (LIVE-R84)', async (_what, change) => {
+  ])('are none, and the page is told so, where the Bible the passage is from %s (LIVE-R84)', async (_what, change) => {
     await choose();
     await church.passage('I1', 3, 4, SV);
     await change(church);
     const { id, code } = await church.output();
     const v = await follow(code);
 
-    expect(await showThenSong(await presents(), v, [id], slide(runs(3, 4)))).toEqual([slide(runs(3, 4))]);
+    expect(await showThenSong(await presents(), v, [id], slide(runs(3, 4)))).toEqual([slide(runs(3, 4)), slide(runs(3, 4), { translations: [] })]);
   });
 
   it.each<[string, (c: Church) => Promise<unknown>, string[]]>([

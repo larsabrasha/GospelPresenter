@@ -48,7 +48,10 @@ export class Church {
     return bibleId(abbreviation);
   }
 
-  /** The languages the church translates to, and the Bible its guests read in, by language: a setting no page writes yet. */
+  /**
+   * The languages the church translates to, and the Bible its guests read in, by language: the setting itself, as what an
+   * Admin may choose (`setWatchBible`) is not all it may hold.
+   */
   async reads(languages: string[], bibles: Record<string, string>) {
     await this.push(...languages.map((lang): [string, unknown] => ['addTranslationLanguage', { lang }]));
     await this.h.orgSql!(this.org, 'INSERT INTO org_settings (id, value) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value', WATCH_BIBLES_SETTING, JSON.stringify(bibles));

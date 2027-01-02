@@ -113,6 +113,18 @@ as above; "Med presentation" is the filter, on and off; a search's first key rea
 
 Vecka's week holds about 14 events, and its search and filters took 2-15 ms before and after.
 
+Visa tidigare (2027-01-01, issue 156), with 2 600 events behind today, normal / 4×; the flows above took as long with it
+as without, and a search emptied 2 / 14 and 4 / 17, as what has been is put away before the rows are read again:
+
+| Flow                                          | Lista    | Tabell    |
+| --------------------------------------------- | -------: | --------: |
+| Visa tidigare, until the four weeks are drawn | 99 / 128 | 121 / 208 |
+| Visa tidigare again, four more                |  12 / 48 |  28 / 117 |
+| Dölj tidigare                                 |   4 / 16 |    9 / 40 |
+
+The first press reads all that has been, as a search's first key reads every event, and only then: a start page opened
+reads how many there are. The rows from today on keep their numbers in the list (`useRovingList`) and are not drawn again.
+
 - **Lista and Tabell draw from their top as far as they are seen** (`useGrowing`, ui/growing.ts): the rows down to a
   screen below the view, more as the page scrolls to them, and room kept under them, as tall as the rest would be by
   the rows drawn, so the scrollbar is about the whole list's. Their rows are of different heights, so

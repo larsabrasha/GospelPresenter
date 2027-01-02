@@ -62,6 +62,8 @@ export const itemsOf = (db: ReadDb, presentationId: string): Promise<Presentatio
 // ------------------------------------------------------------------ Bibles and themes
 
 export interface InstalledBible extends Bible {
+  /** Its language by the app's code, where the file or an Admin has said one the app has. */
+  lang: string | null;
   /** Its text is on this device, so it can be searched offline. */
   stored: boolean;
   /** This device has chosen to keep its text ("Tillgänglig offline"). A desktop host keeps every text regardless. */
@@ -74,6 +76,16 @@ export interface InstalledBible extends Bible {
 export async function listBibles(db: ReadDb): Promise<InstalledBible[]> {
   return db.view<InstalledBible[]>('biblesView', { locale: locale() });
 }
+
+/** A language a guest may read in: the Bibles in it, and the one chosen for it (LIVE-R84). */
+export interface LanguageBibles {
+  lang: string;
+  bibles: { id: string; name: string; contentHash: string }[];
+  chosen: string | null;
+}
+
+/** Each language a guest may read in, the songs' own first; none without translation languages (watchBiblesView). */
+export const watchBibles = (db: ReadDb): Promise<LanguageBibles[]> => db.view<LanguageBibles[]>('watchBiblesView', { locale: locale() });
 
 export const orgDefaultThemeId = (db: ReadDb): Promise<string | null> => db.view<string | null>('defaultThemeIdView', {});
 

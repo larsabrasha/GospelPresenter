@@ -316,7 +316,7 @@ describe.each(adapters)('%s adapter: Bibles and themes', (adapterName) => {
     await bob.client.sync();
 
     const s = await serverDump(h, org, 'alice');
-    expect(s.tables.bibles).toMatchObject([{ id: 'bible:web', name: 'World English Bible (2026)', abbreviation: 'web', verse_count: 1 }]);
+    expect(s.tables.bibles).toMatchObject([{ id: 'bible:web', name: 'World English Bible (2026)', abbreviation: 'WEB', verse_count: 1 }]); // what an Admin may have written stays (BIBLE-R18)
     expect(await syncBibleTexts(bob.client, downloader(h, org, 'bob'))).toEqual({ downloaded: [hash], missing: [], removed: 1 });
     expect(await loadBibleText(bob.client, old)).toBeNull();
     expect(await loadBibleText(bob.client, hash)).toEqual(fixed);
@@ -464,6 +464,21 @@ describe.each(adapters)('%s adapter: Bibles and themes', (adapterName) => {
     await setRole(h, 'eve', other, 'admin');
     expect(await downloader(h, other, 'eve')(hash)).toBeNull();
     expect((await fetch(`${h.url}/api/bibles/${hash}`)).status).toBe(401);
+  });
+
+  it('a member is told which of the organisation’s own texts order verses in their own way (BIBLE-R17, LIVE-R84)', async () => {
+    const beatitudes = (first: string, second: string): BibleBookText[] => [{ code: 'MAT', verses: [[5, 4, first], [5, 5, second]] }];
+    const own = await upload(h, org, alice, beatitudes('Blessed are the meek.', 'Blessed are they that mourn.'));
+    const usual = await upload(h, org, alice, beatitudes('Blessed are those who mourn.', 'Blessed are the gentle.'));
+    await alice.client.mutate('importBible', { ...importArgs(own), abbreviation: 'DRA' });
+    await alice.client.mutate('importBible', { ...importArgs(usual), abbreviation: 'WEB' });
+    await alice.client.sync();
+    const other = `org-${crypto.randomUUID()}`;
+    await setRole(h, 'eve', other, 'admin');
+    const asks = (of: string, user: string) => fetch(`${h.url}/api/bibles/own-way`, { headers: { authorization: `Bearer ${tokenOf(h, of, user)}` } }).then((r) => r.json());
+
+    expect([await asks(org, 'bob'), await asks(other, 'eve')]).toEqual([{ hashes: [own] }, { hashes: [] }]);
+    expect((await fetch(`${h.url}/api/bibles/own-way`)).status).toBe(401);
   });
 
   it('at most ten translations; replacing one does not count (BIBLE-R6)', async () => {

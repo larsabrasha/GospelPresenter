@@ -47,7 +47,9 @@ en händelse." A row is a **händelse** (English: event).
   event's page is `/calendar/{id}`; `/calendar` alone leads to the start page. Back from an event, or anywhere, the
   start page stands where it was scrolled to, each view its own place, as every page does (docs/look.md).
 - **Search and quick filters**, under the title, always on a computer (Lars, 2026-12-08: behind 🔍 from 2026-12-07, and always before), on a phone once 🔍 opens them, on a computer without ✕ (Lars, 2026-12-09: one way to clear each thing, the field's own ⓧ its text and Rensa the filters; Escape the one, then the other); each with its icon, adding up: a search through the titles, places, descriptions and what
-  the fields say (all of it, past events too, while something is typed); **Datum** (Välj dag before; Lars, 2026-11-30,
+  the fields say (all of it, past events too, while something is typed: in Lista and Tabell what is to come under Idag och
+  framåt, the nearest first, then what has been under Tidigare, the latest first, a heading only over something; issue
+  156: oldest first before, so last Sunday stood under years of others; with Datum on, the month in its order); **Datum** (Välj dag before; Lars, 2026-11-30,
   variant A of a mockup), a month above the list or the table (each week's number at its row's left; Lars, 2026-12-08), which then shows that month, or a day tapped in it, the
   past too, the chip showing what it has chosen ("December", "Idag", "tors 5 november") with ✕ while it is on; filters
   are white with a hairline, ✓ and light blue while on, and Rensa after them turns them all off; **Med presentation**, what the start page
@@ -224,8 +226,8 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   edited in place, every cell alike: one where the event has no field of that name makes it with the first name typed;
   Lars, 2026-12-07; a click anywhere in a cell writes there, a hovered cell lightens and the one written in is framed in
   blue, as a sheet's, an empty one then saying "Lägg till namn": Lars, 2026-12-08). On a phone, Lista only.
-  Lista and Tabell show what is to come; the past is reached through Vecka, Datum and the search, which finds it too
-  (Lars, 2026-12-07: a list of the past grows long; "Tidigare händelser (n)" at the list's end before). An event's page (Lars, 2026-12-02, from a mockup:
+  Lista and Tabell show what is to come, and what has been when asked for (Visa tidigare, below); Vecka, Datum and the
+  search reach it too. An event's page (Lars, 2026-12-02, from a mockup:
   the narrow form left most of a computer's screen empty, and told the time and the place in a dozen rows), in the
   page's column of at most 720 px: a header of the title, typed in where it stands as the heading ("Lägg till titel", focused,
   while empty; under ‹, which stands alone on its row as iOS 27's large title has it, the title and the chips in line
@@ -238,6 +240,24 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   vad" (Medverkande since 2026-11-29; a row per field, edited in place, Lägg till medverkande at its foot, a link that adds a row above it to name: Enter or leaving
   it adds it, empty or Escape takes it away; Lars, 2026-12-07), and "Presentation" ("På skärmen" until Lars, 2026-11-29; the link
   above). A presentation's info sheet keeps the form of rows.
+- **Visa tidigare** (issue 156; Lars, 2027-01-01, from sketches, in place of 2026-12-07, when "Tidigare händelser (n)"
+  at the list's end went as a list of the past grows long, and nothing then said that there was more): a grey button
+  over the first week of Lista and Tabell, while the church has events behind it. A press shows the four nearest weeks with something
+  in them that fits the filters, oldest first, above what is there; the next press four more, and "Inget tidigare."
+  stands in its place once there are none. Under them a line, Idag och framåt, with Dölj tidigare at its end. This
+  week's days that have been are under Tidigare denna vecka, and a past event's date has no white sheet, its name and
+  buttons as clear as any. What one looks at stays where it is on the screen as the weeks come and go (`usePast.ts`:
+  the place of what is under them is measured before they are drawn, and the page scrolled by as much as it moved).
+  Back from an event the same weeks stand where they stood; a reload, another view, another filter, or the church's name pressed starts
+  at today, so the page opened for today's service never opens at Christmas. With Datum on or a word in the search the
+  button is not there. "Inget planerat framåt" has it beside Ny händelse. By the keyboard the focus goes to the latest
+  of the weeks that came, and ↑ goes on back. Skriv ut… takes the weeks shown with it. All that has been is read, but
+  only while some of it is shown ([performance.md](performance.md), "The start page"). Tabell has the same, the button a
+  row under the columns' names, which stays at the left as the table scrolls sideways; a column only the weeks that have
+  been have a field for (or Lokal, when only they have a place) comes last of all, after Presentation, and none of
+  those there were moves or gets narrower (`heldColumns.ts`), so no row to come gets higher: the table scrolls sideways when they do
+  not all fit. Each column keeps its place until Dölj tidigare, whoever writes in it or takes the last name out of it, and
+  a new one comes last, so the cell being written in is never moved. An earlier week's rows leave the year to its heading.
 - **Who may**: any member edits events and their fields, as in a shared sheet; an Admin edits the templates.
 - **Rentals** (Uthyrning; Lars, 2026-11-30, from a mockup; schema 33): an experiment, off for every church until a
   Superadmin, in superadminläge, turns it on for one under Organisationen, Experiment (`org_settings` `rentals`). While

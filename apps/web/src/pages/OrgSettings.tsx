@@ -12,6 +12,7 @@ import { LegacyImport } from './LegacyImport.tsx';
 import { OrgExport } from './OrgExport.tsx';
 import { PublicCalendar } from './settings/PublicCalendar.tsx';
 import { TranslationLanguages } from './settings/TranslationLanguages.tsx';
+import { WatchBibles } from './settings/WatchBibles.tsx';
 import { DEMO } from '../demo/demo.ts';
 import { NotInDemoGroup } from '../demo/NotInDemo.tsx';
 
@@ -23,7 +24,7 @@ const POLICIES: { value: RemoteControlPolicy; label: TextKey; description: TextK
 
 /**
  * The organisation's settings (`/admin/settings`, TODO.md "Remote control for
- * the whole organisation"): remote control, the songs' languages, the time zone, the public calendar, the export, and the import of an export (docs/import-from-1x.md). There is no such page in
+ * the whole organisation"): remote control, the songs' languages, the guests' Bibles, the time zone, the public calendar, the export, and the import of an export (docs/import-from-1x.md). There is no such page in
  * the current app; it looks like "Mina inställningar" (Pages/Settings.razor).
  */
 export function OrgSettings({ orgName, experiments }: { orgName: string; experiments: boolean }) {
@@ -75,6 +76,7 @@ export function OrgSettings({ orgName, experiments }: { orgName: string; experim
         </Group>
         <GuestControl />
         <TranslationLanguages />
+        <WatchBibles />
         <TimeZone />
         {/* The server's parts: the demo has none (docs/demo.md). */}
         {DEMO ? <NotInDemoGroup title={t('publicCalendar.title')} /> : <PublicCalendar />}

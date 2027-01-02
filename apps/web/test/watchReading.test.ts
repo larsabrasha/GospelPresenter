@@ -1,7 +1,7 @@
 // What a public output's page shows of a slide to one who has chosen a language (watchReading.ts, LIVE-R81, R82, R84).
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicSlide } from '@gp/core';
-import { awaitsVerses, readingOf } from '../src/watchReading.ts';
+import { awaitsVerses, readingOf, VersesWait } from '../src/watchReading.ts';
 
 const slide = (over: Partial<PublicSlide>): PublicSlide => ({ kind: 'song', text: 'Ljuset vaknar', verses: null, image: null, credits: 'Text: Anna Exempel', themeId: 'classic', overlay: null, ...over });
 const SWEDISH = [{ n: 2, t: 'HERRE, huru många äro icke mina ovänner!' }];
@@ -37,7 +37,7 @@ describe('a slide to one who has chosen a language', () => {
   it("is the whole original, never some of each, where the guest's Bible has no answer (LIVE-R84)", () => {
     const read = readingOf(bible({ lang: 'sv', translations: [IN_ENGLISH] }), reads('uk'));
 
-    expect(read).toMatchObject({ verses: SWEDISH, lang: 'sv', credits: 'Psaltaren 3:2 · SV1917', creditsLang: 'sv' });
+    expect(read).toMatchObject({ verses: SWEDISH, lang: 'sv', credits: 'Psaltaren 3:2 · SV1917' });
   });
 
   it.each([
@@ -45,7 +45,41 @@ describe('a slide to one who has chosen a language', () => {
     ["its Bible's, which runs from the right", 'ar', 'uk', 'ar', 'rtl'],
     ["the songs', where it is not", undefined, 'uk', 'sv', 'auto'],
   ])('has the original of a Bible text in %s (LIVE-R84)', (_what, lang, guest, expected, dir) => {
-    expect(readingOf(bible({ lang }), reads(guest))).toMatchObject({ lang: expected, creditsLang: expected, dir });
+    expect(readingOf(bible({ lang }), reads(guest))).toMatchObject({ lang: expected, dir });
+  });
+
+  it.each([
+    ['in English to one who reads English', 'en', 'Psalms 3:2 · SV1917', 'en'],
+    ['in English to one who reads Ukrainian', 'uk', 'Psalms 3:2 · SV1917', 'en'],
+    ['in Swedish to one who reads Swedish', 'sv', 'Psaltaren 3:2 · SV1917', 'sv'],
+  ])('has the place of an original named %s (LIVE-R84)', (_who, guest, credits, creditsLang) => {
+    const places = { sv: 'Psaltaren 3:2 · SV1917', en: 'Psalms 3:2 · SV1917' };
+
+    expect(readingOf(bible({ places }), reads(guest))).toMatchObject({ credits, creditsLang });
+  });
+
+  it('has the place as it came, in no language that is said, where the server has not named it (LIVE-R84)', () => {
+    const read = readingOf(bible({ lang: 'en' }), reads('uk'));
+
+    expect([read.credits, read.creditsLang]).toEqual(['Psaltaren 3:2 · SV1917', undefined]);
+  });
+
+  it("is the original to one who reads the songs' own language, though the song was translated to it before (LIVE-R81)", () => {
+    const song = slide({ translations: [{ lang: 'sv', text: 'En gammal text' }] });
+
+    expect(readingOf(song, reads('sv'))).toMatchObject({ text: 'Ljuset vaknar', lang: 'sv' });
+  });
+
+  it("is the original to one who reads its Bible's language, though there are verses in it from another (LIVE-R84)", () => {
+    const shown = bible({ lang: 'sv', translations: [{ ...inSwedish, text: 'ur en annan bibel' }] });
+
+    expect(readingOf(shown, reads('sv'))).toMatchObject({ text: '2 HERRE, huru många', lang: 'sv' });
+  });
+
+  it('is in Swedish for one who reads Swedish, where the Bible on the screen has not said that it is English (LIVE-R84)', () => {
+    const shown = bible({ text: '1 LORD', verses: ENGLISH, credits: 'Psaltaren 3:1 · WEB', translations: [inSwedish] });
+
+    expect(readingOf(shown, reads('sv'))).toMatchObject({ text: inSwedish.text, verses: SWEDISH, lang: 'sv', creditsLang: 'sv' });
   });
 
   it('is in Swedish for one who reads Swedish, where an English Bible is on the screen (LIVE-R84)', () => {
@@ -64,6 +98,8 @@ describe('a Bible slide whose verses may be on their way (LIVE-R84)', () => {
     ['one whose language has none', bible(), 'uk', false],
     ['one who has them', bible({ lang: 'sv', translations: [IN_ENGLISH] }), 'en', false],
     ['one who is told that there are none', bible({ lang: 'sv' }), 'en', false],
+    ["one who has them, from a Bible whose language is not known", bible({ translations: [IN_ENGLISH] }), 'en', false],
+    ['one who is told that there are none, from such a Bible', bible({ translations: [] }), 'en', false],
     ['one who is sent a song', slide({}), 'en', false],
   ])('is waited for by %s: %#', (_who, shown, lang, expected) => {
     expect(awaitsVerses(shown, languages, lang)).toBe(expected);
@@ -71,5 +107,61 @@ describe('a Bible slide whose verses may be on their way (LIVE-R84)', () => {
 
   it('is never waited for from an older server, which does not say that there are Bibles', () => {
     expect(awaitsVerses(bible(), { original: 'sv', translated: ['en'] }, 'en')).toBe(false);
+  });
+});
+
+describe('the wait for a Bible slide’s verses (LIVE-R84)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** A wait, and what it has shown. */
+  function setup() {
+    const shown: string[] = [];
+    return { shown, wait: new VersesWait<string>((s) => shown.push(s)) };
+  }
+
+  it('is over after 150 ms, not before', () => {
+    const { shown, wait } = setup();
+
+    wait.waitsFor('a');
+    vi.advanceTimersByTime(149);
+    const before = [...shown];
+    vi.advanceTimersByTime(1);
+
+    expect([before, shown]).toEqual([[], ['a']]);
+  });
+
+  it('is counted from the first slide that waits, and shows the newest', () => {
+    const { shown, wait } = setup();
+
+    wait.waitsFor('a');
+    vi.advanceTimersByTime(100);
+    wait.waitsFor('b');
+    vi.advanceTimersByTime(50);
+
+    expect(shown).toEqual(['b']);
+  });
+
+  it('shows nothing when it is stopped, as the verses have come', () => {
+    const { shown, wait } = setup();
+
+    wait.waitsFor('a');
+    wait.stop();
+    vi.advanceTimersByTime(1000);
+
+    expect(shown).toEqual([]);
+  });
+
+  it('is as long again for a slide that comes after it is over', () => {
+    const { shown, wait } = setup();
+    wait.waitsFor('a');
+    vi.advanceTimersByTime(150);
+
+    wait.waitsFor('b');
+    vi.advanceTimersByTime(149);
+    const before = [...shown];
+    vi.advanceTimersByTime(1);
+
+    expect([before, shown]).toEqual([['a'], ['a', 'b']]);
   });
 });

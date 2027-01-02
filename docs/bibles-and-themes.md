@@ -80,8 +80,12 @@ and how it is sent: [Live](live.md)). `packages/core/src/bible-match.ts` does it
 2. The same verses in the guest's Bible (`versification/`), below. They are shown whole, one after the other as they stand there; if one is missing, empty
    or unsure, the slide is the original.
 
-The choice is the row `watchBibles` in `org_settings`, `{ lang: bibleId }`; no page writes it yet. A Bible's own language is as its file
-says it (`swe`, `en-GB`), read as the app's code; one without is taken to be in the language it is chosen for.
+The choice is the row `watchBibles` in `org_settings`, `{ lang: bibleId }`, made in Organisationens inställningar (`settings/WatchBibles.tsx`, the
+mutator `setWatchBible`). A Bible's language is as its file says it (`swe`, `en-GB`), read as the app's code (`bibleLanguage`), or as an Admin has
+set it on the Bible's page (`setBibleLanguage`), and only a Bible in the row's language can be chosen. Removing a Bible or changing its language takes
+it out of the row in the same change. A device of an older version can still leave a Bible there that is gone: the page then shows Ingen, and the
+server finds nothing. A file without an abbreviation is stored as `UNKNOWN` (`NO_ABBREVIATION`), its id made of its text (`importedBibleId`); the place
+guests see leaves the word out (`placeOf`).
 
 ### Verses that are numbered differently
 
@@ -112,6 +116,8 @@ What SIL's tables lack is in `versification/corrections.ts`, apart from them:
   6:2, Exodus 21:16 and 37:1, Genesis 27:6, 1 John 5:7). So the file's name, the abbreviation and a new import do not matter, and another Bible with the
   same fault is stopped too. Of 104 Bibles it stops eleven: Schlachter, the Douay-Rheims, the Vulgate, the néo-Crampon, three Wycliffe's, three
   Septuagints, and the Dutch Petrus Canisius of 1939, where only Matthew 5:4–5 is known to be wrong: all of it is the original all the same, to be safe.
+  Where the guests' Bibles are chosen, such a one cannot be, and its row says why: the page asks the server (`GET /api/bibles/own-way`, `ownWayTexts` in
+  `live-bible.ts`), as the tables are only there. Not reached, or without the text yet, nothing is said, and a guest who reads in it gets the original.
   **It does not see** a Bible with faults of other kinds, one with the meek first in a language whose word for them is not in the file (unless its chapters
   are the Vulgate's: then those two verses are the original), an edition with other words in those very verses, or a file without the books they are in.
 

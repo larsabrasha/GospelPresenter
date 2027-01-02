@@ -35,7 +35,7 @@ test('a Bible reading, imported from a zip, is shown on the output in the chosen
   await page.getByTestId('bible-file').setInputFiles({ name: 'web.zip', mimeType: 'application/zip', buffer: Buffer.from(sampleDblZip()) });
   await expect(page.getByTestId('bible-import-message')).toHaveText('Importerade World English Bible (exempel) med 15 verser.');
   await expect(page.locator('[data-library-item]')).toHaveCount(1);
-  await expect(page.getByText('WEB · 15 verser')).toBeVisible();
+  await expect(page.getByText('WEB · Engelska · 15 verser')).toBeVisible();
   await expect(page.getByText('Tillgänglig offline')).toBeVisible();
 
   // The organisation's default theme: Ljust.
@@ -124,7 +124,7 @@ test('a Bible imported while the host is down is kept, and reaches the host when
   await expect(page.getByTestId('bible-import-message')).toHaveText(
     'Importerade World English Bible (exempel) med 15 verser. Servern går inte att nå just nu. Bibeln finns på den här enheten och skickas till servern när du är ansluten igen.',
   );
-  await expect(page.getByText('WEB · 15 verser')).toBeVisible();
+  await expect(page.getByText('WEB · Engelska · 15 verser')).toBeVisible();
   await expect(page.getByText('Tillgänglig offline')).toBeVisible();
   await expect(page.getByTestId('status')).toContainText('1 ändring väntar');
 
@@ -133,7 +133,7 @@ test('a Bible imported while the host is down is kept, and reaches the host when
   await host.page.getByTestId('status').waitFor();
   await expect(page.getByTestId('status')).toHaveText(/^Synkad$/, { timeout: 10_000 });
   await openAdmin(host.page, 'Biblar');
-  await expect(host.page.getByText('WEB · 15 verser')).toBeVisible({ timeout: 10_000 });
+  await expect(host.page.getByText('WEB · Engelska · 15 verser')).toBeVisible({ timeout: 10_000 });
   await expect(host.page.getByText('Tillgänglig offline')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('En ändring kunde inte synkas.')).toHaveCount(0);
 });
@@ -145,7 +145,7 @@ test('a second computer keeps a Bible offline only when asked, and can remove th
   await createUser(host.page, 'Bo', 'bo@kyrkan.se', 'Admin');
   await openAdmin(host.page, 'Biblar');
   await host.page.getByTestId('bible-file').setInputFiles({ name: 'web.zip', mimeType: 'application/zip', buffer: Buffer.from(sampleDblZip()) });
-  await expect(host.page.getByText('WEB · 15 verser')).toBeVisible();
+  await expect(host.page.getByText('WEB · Engelska · 15 verser')).toBeVisible();
   // Years ahead, so it stays among the planned on the start page.
   await createPresentation(host.page, 'Gudstjänst', '2036-11-01');
 
