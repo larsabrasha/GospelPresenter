@@ -3,6 +3,9 @@
 import { clockIn, instantOf, newFeatureChoiceRequest, type NewFeatureChange, type NewFeatureChoices, type NewFeatureStart } from '@gp/core';
 import { language, locale, t } from '../i18n.ts';
 
+/** Whom a choice is for; everyone has no id. */
+export type Whom = { kind: 'everyone'; name: string } | { kind: 'org' | 'user'; id: string; name: string };
+
 /** The zone the start times are written and shown in: the device's own. */
 export const deviceZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -47,10 +50,44 @@ export function plannedText(f: NewFeatureChoices): string | null {
 
 /** A line of Senaste ändringar: "Slog på för Exempelkyrkan". */
 export function changeText(c: NewFeatureChange): string {
-  const who = c.name ?? t('newFeatures.everyoneIn');
+  const who = c.kind === 'everyone' ? t('newFeatures.everyoneIn') : (c.name ?? (c.kind === 'org' ? t('newFeatures.deletedOrg') : t('newFeatures.deletedUser')));
   if (c.what === 'on') return t('newFeatures.changeOn', { who });
   if (c.what === 'off') return t('newFeatures.changeOff', { who });
   return t('newFeatures.changePlanned', { who, time: c.startsAt === null ? '' : timeText(c.startsAt) });
+}
+
+/**
+ * What saving `start` for `whom` also does, said above the button: a time that has been is at once, and a start to come
+ * turns off until then what is on now. A choice for one where the server's setting has it on ends the setting for all.
+ */
+export function startEffects(f: NewFeatureChoices, whom: Whom, start: number | 'now', now: number): string[] {
+  const passed = start !== 'now' && start <= now;
+  // A start that came while the page was open is on too.
+  const onNow = (c: NewFeatureStart) => isOn(c) || c.startsAt! <= now;
+  const turnsOff = turnsOffText(f, whom, start === 'now' || passed ? null : timeText(start), onNow);
+  return [...(passed ? [t('newFeatures.passed')] : []), ...(turnsOff ? [turnsOff] : [])];
+}
+
+/** What a choice for `whom` turns off; `time`: its start, null for at once. */
+function turnsOffText(f: NewFeatureChoices, whom: Whom, time: string | null, onNow: (c: NewFeatureStart) => boolean): string | null {
+  if (f.everyone && onNow(f.everyone)) {
+    if (whom.kind !== 'everyone') {
+      if (!f.everyone.bySetting) return null;
+      return time ? t('newFeatures.offAllUntil', { who: whom.name, time }) : t('newFeatures.offOthers');
+    }
+    if (!time) return null;
+    return [t('newFeatures.offUntil', { time }), ...([...f.orgs, ...f.users].some(onNow) ? [t('newFeatures.ownKeep')] : [])].join(' ');
+  }
+  if (whom.kind === 'everyone' || !time) return null;
+  const own = (whom.kind === 'org' ? f.orgs : f.users).find((o) => o.id === whom.id);
+  return own && onNow(own) ? t('newFeatures.choiceOffUntil', { who: whom.name, time }) : null;
+}
+
+/** What the button that saves a start says; `start` is null while the date or the time is half written. */
+export function startButton(isNew: boolean, start: number | 'now' | null, now: number): string {
+  if (typeof start === 'number' && start <= now) return t('newFeatures.turnOn');
+  if (!isNew) return t('common.save');
+  return start === 'now' ? t('newFeatures.turnOn') : t('newFeatures.plan');
 }
 
 /** The date and the time the fields start with: the choice's own, else the next whole hour. */

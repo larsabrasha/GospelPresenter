@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import type { NewFeatureTargets } from '@gp/core';
+import type { NewFeatureChoices, NewFeatureTargets } from '@gp/core';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { CAPTION } from '../ui/Group.tsx';
-import { CheckIcon } from '../ui/icons.tsx';
+import { CheckIcon, WarningIcon } from '../ui/icons.tsx';
 import { matches } from '../ui/ListSearch.tsx';
 import { SearchField, useFocusWhenShown } from '../ui/Picker.tsx';
 import { PickerInput } from '../ui/PickerInput.tsx';
 import { loadingText } from '../ui/playful.ts';
 import { GROUP, SHEET_ROW, Sheet } from '../ui/Sheet.tsx';
-import { deviceZone, startFields, startOf } from './newFeatureTexts.ts';
+import { deviceZone, startButton, startEffects, startFields, startOf, type Whom } from './newFeatureTexts.ts';
 import { load } from './Orgs.tsx';
 
 // The two steps of a choice on a new feature's page (NewFeatureDetail.tsx): whom it is for, and when it starts.
@@ -78,16 +78,24 @@ export function PickTarget({ kind, taken, onPick, onClose }: { kind: 'org' | 'us
 }
 
 /**
- * When the feature starts for `name`: at once, or at a time on the device's own clock. Without a whole date and time
- * there is nothing to save. `onSave` answers with what went wrong, which the sheet then says.
+ * When the feature starts for `whom`: at once, or at a time on the device's own clock. Without a whole date and time
+ * there is nothing to save. What saving also does, as turning it off for others, is said above the button. `onSave`
+ * answers with what went wrong, which the sheet then says.
  */
-export function StartSheet({ name, startsAt, isNew, back, onSave, onClose }: { name: string; startsAt: number | null; isNew: boolean; back: boolean; onSave: (startsAt: number | 'now') => Promise<string | null>; onClose: () => void }) {
+export function StartSheet({ feature, whom, startsAt, isNew, back, onSave, onClose }: { feature: NewFeatureChoices; whom: Whom; startsAt: number | null; isNew: boolean; back: boolean; onSave: (startsAt: number | 'now') => Promise<string | null>; onClose: () => void }) {
   const zone = deviceZone();
   const [timed, setTimed] = useState(startsAt !== null);
   const [fields, setFields] = useState(() => startFields(startsAt, zone, Date.now()));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The time can pass while the sheet is open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(clock);
+  }, []);
   const start = timed ? startOf(fields.day, fields.time, zone) : 'now';
+  const effects = start === null ? [] : startEffects(feature, whom, start, now);
   const save = async () => {
     if (start === null) return;
     setSaving(true);
@@ -101,7 +109,7 @@ export function StartSheet({ name, startsAt, isNew, back, onSave, onClose }: { n
     </AppButton>
   );
   return (
-    <Sheet title={name} back={back} onClose={onClose}>
+    <Sheet title={whom.name} back={back} onClose={onClose}>
       <div className="space-y-1.5">
         <p className={CAPTION}>{t('newFeatures.when')}</p>
         <div className={GROUP} role="radiogroup" aria-label={t('newFeatures.when')}>
@@ -119,13 +127,23 @@ export function StartSheet({ name, startsAt, isNew, back, onSave, onClose }: { n
         </div>
         {timed && <p className={`px-4 text-secondary ${QUIET}`}>{t('newFeatures.zone', { zone })}</p>}
       </div>
+      {!!effects.length && (
+        <div role="status" className="px-4 flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-300">
+          <WarningIcon className="size-4 mt-0.5 shrink-0" />
+          <div className="space-y-1.5">
+            {effects.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+          </div>
+        </div>
+      )}
       {error && (
         <p role="alert" className="px-4 text-sm text-red-500 dark:text-red-400">
           {error}
         </p>
       )}
       <AppButton className="w-full" disabled={start === null} loading={saving} onClick={() => void save()}>
-        {!isNew ? t('common.save') : timed ? t('newFeatures.plan') : t('newFeatures.turnOn')}
+        {startButton(isNew, start, now)}
       </AppButton>
     </Sheet>
   );

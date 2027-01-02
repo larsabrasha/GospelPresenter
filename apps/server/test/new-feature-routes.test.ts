@@ -262,12 +262,19 @@ describe.each(adapters)('%s adapter: a choice of a new feature', (adapter) => {
     expect(answers.map((a) => a!.users)).toEqual([[{ id: 'anna', name: 'Anna', orgs: ['Ateljén'], startsAt: NOW + 1000 }], [{ id: 'anna', name: 'Anna', orgs: ['Ateljén'], startsAt: null }]]);
   });
 
-  it('keeps the name of whom it was for in the log when the account is deleted', async () => {
-    await choices().choose('sam', 'singingFish', { kind: 'user', id: 'anna', startsAt: 'now' });
+  it.each([
+    ['user', 'anna', 'Anna'],
+    ['org', 'b', 'Brygghuset'],
+  ] as const)('leaves no name in the log of a deleted %s (ORG-R12)', async (kind, id, name) => {
+    await choices().choose('sam', 'singingFish', { kind, id, startsAt: 'now' });
+    await choices().remove('sam', 'singingFish', kind, id);
+    const before = (await choices().one('singingFish'))!.changes;
 
-    await server().members.deleteUser('anna');
+    await (kind === 'user' ? server().members.deleteUser(id) : server().members.deleteOrg(id));
 
-    expect((await choices().one('singingFish'))!.changes).toMatchObject([{ what: 'on', kind: 'user', name: 'Anna' }]);
+    const after = (await choices().one('singingFish'))!.changes;
+    expect([before, after].map((changes) => changes.map((c) => [c.what, c.kind, c.name]))).toEqual([name, null].map((n) => [['off', kind, n], ['on', kind, n]]));
+    expect(JSON.stringify(await db.sql.all('SELECT * FROM audit_log'))).not.toContain(name);
   });
 
   it('taken away twice is logged once', async () => {

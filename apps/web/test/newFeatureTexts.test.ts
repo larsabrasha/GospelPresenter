@@ -1,7 +1,7 @@
 // What the Superadmin's page of new features says of a feature's choices, and what its date and time mean.
 import { describe, expect, it } from 'vitest';
 import type { NewFeatureChoices } from '@gp/core';
-import { changeText, onForAny, onText, plannedText, startFields, startOf, timeText } from '../src/pages/newFeatureTexts.ts';
+import { changeText, onForAny, onText, plannedText, startButton, startEffects, startFields, startOf, timeText, type Whom } from '../src/pages/newFeatureTexts.ts';
 
 const SWEDEN = 'Europe/Stockholm';
 const SOON = Date.UTC(2027, 0, 11, 8);
@@ -46,8 +46,54 @@ describe('a change of a new feature', () => {
     ['Slog på för alla', { ...change, what: 'on', kind: 'everyone', name: null }],
     ['Tog bort Anna', { ...change, what: 'off', kind: 'user', name: 'Anna' }],
     [`Planerade start för Exempelkyrkan ${timeText(LATER)}`, { ...change, what: 'planned', kind: 'org', name: 'Exempelkyrkan', startsAt: LATER }],
+    ['Slog på för en raderad användare', { ...change, what: 'on', kind: 'user', name: null }],
+    ['Tog bort en raderad organisation', { ...change, what: 'off', kind: 'org', name: null }],
   ] as const)('reads "%s"', (text, made) => {
     expect(changeText(made)).toBe(text);
+  });
+});
+
+describe('what saving a start also does', () => {
+  const NOW = Date.UTC(2027, 0, 2, 12);
+  const PASSED = Date.UTC(2026, 0, 11, 8);
+  const all: Whom = { kind: 'everyone', name: 'Alla' };
+  const church: Whom = { kind: 'org', id: 'Exempelkyrkan', name: 'Exempelkyrkan' };
+  const anna: Whom = { kind: 'user', id: 'Anna', name: 'Anna' };
+  const bySetting = { everyone: { startsAt: null, bySetting: true } };
+  const onForAll = { everyone: { startsAt: null, bySetting: false } };
+  const time = timeText(SOON);
+  const passed = 'Tiden har passerat, så funktionen slås på direkt.';
+
+  it.each<[string, Partial<NewFeatureChoices>, Whom, number | 'now', string[]]>([
+    ['at once for one, on by the setting: off for the others', bySetting, church, 'now', ['Funktionen är på för alla nu. Den slås av direkt för alla andra.']],
+    ['planned for one, on by the setting: off for that one too', bySetting, church, SOON, [`Funktionen är på för alla nu. Den slås av direkt för alla, även för Exempelkyrkan, som får den ${time}.`]],
+    ['planned for everyone, on by the setting: off until then', bySetting, all, SOON, [`Funktionen är på för alla nu. Den slås av direkt och slås på igen ${time}.`]],
+    ['planned for everyone, on for everyone: off until then', onForAll, all, SOON, [`Funktionen är på för alla nu. Den slås av direkt och slås på igen ${time}.`]],
+    ['planned for everyone, on for one too: that one keeps it', { ...onForAll, users: [on('Anna')] }, all, SOON, [`Funktionen är på för alla nu. Den slås av direkt och slås på igen ${time}. De som har ett eget val som är på behåller den.`]],
+    ['planned for one that has it: off until then', { orgs: [on('Exempelkyrkan')] }, church, SOON, [`Valet för Exempelkyrkan är på nu. Det slås av direkt och slås på igen ${time}.`]],
+    ['planned for one whose start came while the page was open: off until then', { users: [on('Anna', NOW - 1)] }, anna, SOON, [`Valet för Anna är på nu. Det slås av direkt och slås på igen ${time}.`]],
+    ['planned for one, on for everyone by a choice: nothing', onForAll, anna, SOON, []],
+    ['planned for one, off for that one: nothing', { orgs: [on('Exempelkyrkan')] }, anna, SOON, []],
+    ['planned anew for one still to come: nothing', { users: [on('Anna', LATER)] }, anna, SOON, []],
+    ['at once for one: nothing', {}, church, 'now', []],
+    ['at once for everyone, on by the setting: nothing', bySetting, all, 'now', []],
+    ['a time that has been: on at once', {}, church, PASSED, [passed]],
+    ['a time that has been, on by the setting: on at once, and off for the others', bySetting, church, PASSED, [passed, 'Funktionen är på för alla nu. Den slås av direkt för alla andra.']],
+  ])('%s', (_what, choices, whom, start, said) => {
+    expect(startEffects(feature(choices), whom, start, NOW)).toEqual(said);
+  });
+
+  it.each<[string, boolean, number | 'now' | null]>([
+    ['Slå på', true, 'now'],
+    ['Planera', true, SOON],
+    ['Planera', true, null],
+    ['Spara', false, SOON],
+    ['Spara', false, 'now'],
+    ['Slå på', true, PASSED],
+    ['Slå på', false, PASSED],
+    ['Slå på', true, NOW],
+  ])('is behind the button "%s" (new: %s, start: %s)', (text, isNew, start) => {
+    expect(startButton(isNew, start, NOW)).toBe(text);
   });
 });
 

@@ -44,7 +44,7 @@ on now, never a plan, nor whom a feature is on for:
 | A Superadmin visiting an organisation | the same | everyone, that organisation, and them |
 | A kiosk | `GET /api/kiosk/me` | everyone and its organisation |
 | A kiosk's guest, Följ med, a saved screen, a paired one | `GET /api/new-features?kiosk=`, `watch=`, `display=`, `screen=` | everyone and that organisation |
-| A screen not paired, the sign-in page | `GET /api/auth/state` | everyone |
+| A screen not paired, the sign-in page | `GET /api/new-features`, which a desktop host answers a device not paired too | everyone |
 | An MCP key | nothing: the server's own code asks | everyone, the key's organisation, and its owner |
 
 - **Kept with the sign-in.** Someone signed in has the answer with their session on the device, so the app opens as it
@@ -54,7 +54,10 @@ on now, never a plan, nor whom a feature is on for:
 - **While it is open.** What is turned on shows at once; what is turned off goes at the next move to another page. In a
   window that presents, or controls another's presentation, neither happens before it has ended, and a reload meanwhile
   opens the same. The server's own parts follow the choices at once, so a button may for some minutes lead to a 404.
-- **An app older than the server.** It shows what it has the code for and the server names. A feature approved since is
+- **To solve before the first feature seen on a screen is released.** Only the window that presents or controls waits, so
+  a paired or saved screen, a TV and Följ med can lose a feature in the middle of a presentation when it is turned off.
+- **An app older than the server.** An app from before the choices asks `GET /api/auth/state`, which still answers with
+  what is on for everyone. An app shows what it has the code for and the server names. A feature approved since is
   no longer named, so the older app hides it until it is updated.
 - **An app newer than the server.** The server does not know the name, so the feature is off.
 
@@ -68,15 +71,17 @@ and `new_feature_targets`, a row per organisation or user.
 
 - **One change a call** (`/api/new-feature-choices`, `apps/server/src/auth/new-feature-routes.ts`), each refused without
   superadminläge. It is written in one batch with the feature's own row and its line in the Superadmins' log
-  (`audit_log`), which keeps the name of whom it was for, as an account or an organisation may be deleted since; the
-  feature's page shows the latest five.
+  (`audit_log`), which has whom it was for by their id alone. The feature's page shows the latest five, with the names
+  looked up as it is read: one deleted since is "en raderad användare" or "en raderad organisation" (ORG-R12).
 - **The rule** (`apps/server/src/global/new-features.ts`). A feature is on when it is on for everyone, for the
   organisation or for the user, and that choice is at once or its start time has come. There is no "off for this one".
   When the choices cannot be read, all of them are off, and the log says so (`new-features-failed`).
 - **The setting counts only until the first choice.** Then the feature's row is there, and stays when the last choice
   goes, so removing choices, or deleting whom they were for, never turns a feature on. Where the setting has it on, as in
-  the test environment, the first choice for an organisation or a user therefore turns it off for all others; the page
-  says so.
+  the test environment, the first choice for an organisation or a user therefore turns it off for all others, and with a
+  start time for that one too until it comes.
+- **A start time turns off what is on.** A choice that is on, for everyone or for one, goes off at once when it is given
+  a start to come. The sheet says above its button what a start turns off, and that a time that has been is at once.
 - **A user's own choice** follows them to every organisation they are in, and never counts for a guest, a kiosk or a
   screen there.
 - **Times** are written in the device's own zone, which the page names, kept in UTC, in ms, and compared with the

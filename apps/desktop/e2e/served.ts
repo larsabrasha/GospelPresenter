@@ -34,9 +34,9 @@ function changed(source: string, from: RegExp, to: string): string {
 
 /**
  * The same with `features` in the list of new features (packages/core/src/features.ts), which may be empty: in the
- * server's build as Node loads it, and in a copy of the web app's. Off by the server's setting.
+ * server's build as Node loads it, and in a copy of the web app's. `setting` is the server's own.
  */
-export async function serveWithFeatures(features: NewFeatureList): Promise<{ url: string; server: ChildProcess }> {
+export async function serveWithFeatures(features: NewFeatureList, setting: 'on' | 'off' = 'off'): Promise<{ url: string; server: ChildProcess }> {
   const rows = JSON.stringify(features);
   const hook = `import { registerHooks } from 'node:module';
     registerHooks({ load(url, context, next) {
@@ -53,7 +53,7 @@ export async function serveWithFeatures(features: NewFeatureList): Promise<{ url
   // `installNewFeatures(whose, list = NEW_FEATURES)`: its list, as the minifier writes it.
   const source = readFileSync(join(assets, main), 'utf8');
   writeFileSync(join(assets, main), changed(source, /(?<=function\(\w+,\w+=)[\w$]+(?=\)\{if\(!Object\.keys\(\w+\)\.length\)return)/, rows));
-  return serve({ node: ['--import', `data:text/javascript,${encodeURIComponent(hook)}`], env: { GP_WEB_ROOT: dir, GP_NEW_FEATURES: 'off' } });
+  return serve({ node: ['--import', `data:text/javascript,${encodeURIComponent(hook)}`], env: { GP_WEB_ROOT: dir, GP_NEW_FEATURES: setting } });
 }
 
 /**

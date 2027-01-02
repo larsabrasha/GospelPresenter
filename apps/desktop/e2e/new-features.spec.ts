@@ -22,8 +22,8 @@ test.afterEach(async () => {
 });
 
 /** The first Admin in superadminläge, at Nya funktioner, in a window that is then `width` wide. */
-async function atNewFeatures(width: number): Promise<Page> {
-  const started = await serveWithFeatures(FEATURES);
+async function atNewFeatures(width: number, setting?: 'on'): Promise<Page> {
+  const started = await serveWithFeatures(FEATURES, setting);
   server = started.server;
   browser = await passkeyBrowser();
   const page = await setUpAdmin(browser, started.url);
@@ -104,6 +104,30 @@ async function turnOnPlanAndTakeAway(width: number) {
 
 test('a Superadmin turns a new feature on for an organisation, plans it for a user and takes it all away', () => turnOnPlanAndTakeAway(1280));
 test('the same on a phone: a new feature on for an organisation, planned for a user and all taken away', () => turnOnPlanAndTakeAway(390));
+
+test('a start says before it is saved whom it turns the feature off for, and that its time has been', async () => {
+  // Arrange: on for everyone by the server's setting, as in the test environment.
+  const page = await atNewFeatures(390, 'on');
+  await list(page).getByRole('link', { name: /Sjungande fisk/ }).click();
+  await page.getByRole('button', { name: 'Lägg till organisation' }).click();
+  await page.getByRole('dialog', { name: 'Lägg till organisation' }).getByRole('button', { name: 'Lilla Kyrkan' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Lilla Kyrkan' });
+  const says = sheet.getByRole('status').filter({ hasText: 'Funktionen' }); // not superadminläge's line, which is in the dialog too
+  const atOnce = await says.allInnerTexts();
+
+  // Act
+  await sheet.getByRole('radio', { name: 'Vid en viss tid' }).click();
+  await sheet.getByLabel('Datum').fill('2031-01-11');
+  await sheet.getByLabel('Tid', { exact: true }).fill('09:00');
+  const planned = [await says.innerText(), await sheet.getByRole('button', { name: 'Planera' }).count()];
+  await sheet.getByLabel('Datum').fill('2026-01-11');
+  const passed = [await says.innerText(), await sheet.getByRole('button', { name: 'Slå på' }).count()];
+
+  // Assert
+  expect(atOnce).toEqual(['Funktionen är på för alla nu. Den slås av direkt för alla andra.']);
+  expect(planned).toEqual([expect.stringMatching(/Den slås av direkt för alla, även för Lilla Kyrkan, som får den 11\sjan\.\s2031\s09:00\./), 1]);
+  expect(passed).toEqual([expect.stringMatching(/^Tiden har passerat, så funktionen slås på direkt\.\s+Funktionen är på för alla nu\. Den slås av direkt för alla andra\.$/), 1]);
+});
 
 test('an app that presents gets a new feature once the presentation has ended', async () => {
   // Arrange

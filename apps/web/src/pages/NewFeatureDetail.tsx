@@ -13,7 +13,7 @@ import { loadingText } from '../ui/playful.ts';
 import { href } from '../ui/router.ts';
 import { useToast } from '../ui/Toast.tsx';
 import { PickTarget, StartSheet } from './NewFeatureSheets.tsx';
-import { changeText, dayText, featureTitle, timeText } from './newFeatureTexts.ts';
+import { changeText, dayText, featureTitle, timeText, type Whom } from './newFeatureTexts.ts';
 import { load } from './Orgs.tsx';
 
 // One new feature (docs/new-features.md, "Choices"): whom it is on for, each with a ⋯ to change when it starts or take
@@ -21,9 +21,6 @@ import { load } from './Orgs.tsx';
 // page shows next, so it never shows a choice that was not saved.
 
 const GREY = 'text-secondary text-stone-500 dark:text-stone-400';
-
-/** Whom a choice is for; everyone has no id. */
-type Whom = { kind: 'everyone'; name: string } | { kind: 'org' | 'user'; id: string; name: string };
 
 /** What is open over the page: picking whom to add, or when the feature starts for them (`back`: after picking). */
 type Step = { pick: 'org' | 'user' } | { when: Whom; startsAt: number | null; isNew: boolean; back?: 'org' | 'user' };
@@ -166,7 +163,8 @@ export function NewFeatureDetail({ id }: { id: string }) {
       )}
       {step && 'when' in step && (
         <StartSheet
-          name={step.when.name}
+          feature={feature}
+          whom={step.when}
           startsAt={step.startsAt}
           isNew={step.isNew}
           back={!!step.back}

@@ -96,6 +96,12 @@ describe('a new feature on a page nobody is signed in on', () => {
     expect((await openPage()).shows()).toBe(false);
   });
 
+  it('is asked for where a desktop host answers a device that is not paired too', async () => {
+    await openPage();
+
+    expect(asked).toEqual([{ path: '/api/new-features', token: null }]);
+  });
+
   it("is not turned on by the page's address", async () => {
     vi.stubGlobal('location', new URL('https://app.example.org/?newFeatures=on&singingFish=1#singingFish'));
 

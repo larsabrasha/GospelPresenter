@@ -1,7 +1,7 @@
 // A Superadmin's choices of whom the new features are on for (docs/new-features.md, "Choices"): reading them, and making
 // and removing one at a time. What each means is new-features.ts's to say. Every change is written together with the
 // feature's own row, without which the server's setting would count for everyone else, and with its line in the
-// Superadmins' log, which keeps the name of whom it was for: an account or an organisation may be deleted since.
+// Superadmins' log, which has whom it was for by their id alone: a deleted account leaves no name there (ORG-R12).
 import type { NewFeatureChange, NewFeatureChoiceRequest, NewFeatureChoices, NewFeatureDetail, NewFeatureKind, NewFeatureList, NewFeatureName, NewFeatureTarget, NewFeatureTargets } from '@gp/core';
 import { newRowId } from '../crypto.ts';
 import type { GlobalSql, Row } from './sql.ts';
@@ -81,7 +81,7 @@ export class NewFeatureChoiceService {
     if (choice.kind === 'everyone') {
       await this.sql.batch([
         ['INSERT INTO new_features (feature, everyone, everyone_from) VALUES (?, 1, ?) ON CONFLICT (feature) DO UPDATE SET everyone = 1, everyone_from = excluded.everyone_from', [feature, from]],
-        [`${LOG} VALUES (?, ?, ?, ?, NULL, NULL, ?)`, [newRowId(), now, actorId, action, detail(feature, 'everyone', null, from)]],
+        [`${LOG} VALUES (?, ?, ?, ?, NULL, NULL, ?)`, [newRowId(), now, actorId, action, detail(feature, 'everyone', from)]],
       ]);
       return true;
     }
@@ -94,7 +94,7 @@ export class NewFeatureChoiceService {
          ON CONFLICT (kind, target_id, feature) DO UPDATE SET starts_at = excluded.starts_at`,
         [choice.kind, feature, from, choice.id],
       ],
-      [`${LOG} SELECT ?, ?, ?, ?, id, NULL, json_set(?, '$.name', name) ${there}`, [newRowId(), now, actorId, action, detail(feature, choice.kind, null, from), choice.id]],
+      [`${LOG} SELECT ?, ?, ?, ?, id, NULL, ? ${there}`, [newRowId(), now, actorId, action, detail(feature, choice.kind, from), choice.id]],
     ]);
     return saved === 1;
   }
@@ -122,15 +122,14 @@ export class NewFeatureChoiceService {
     const isOn = this.bySetting.has(feature as NewFeatureName)
       ? 'NOT EXISTS (SELECT 1 FROM new_features WHERE feature = ? AND everyone = 0)'
       : 'EXISTS (SELECT 1 FROM new_features WHERE feature = ? AND everyone = 1)';
-    return [`${LOG} SELECT ?, ?, ?, ?, NULL, NULL, ? WHERE ${isOn}`, [newRowId(), this.now(), actorId, ACTIONS.off, detail(feature, 'everyone', null, 0), feature]];
+    return [`${LOG} SELECT ?, ?, ?, ?, NULL, NULL, ? WHERE ${isOn}`, [newRowId(), this.now(), actorId, ACTIONS.off, detail(feature, 'everyone', 0), feature]];
   }
 
   /** A line for each of the targets `where` finds, before they go. */
   private logTargetsOff(actorId: string, feature: string, kind: 'org' | 'user', where: string, params: unknown[]): [string, unknown[]] {
     return [
-      `${LOG} SELECT lower(hex(randomblob(16))), ?, ?, ?, target_id, NULL, json_set(?, '$.name', (SELECT name FROM ${TABLE[kind]} WHERE id = target_id))
-       FROM new_feature_targets WHERE ${where}`,
-      [this.now(), actorId, ACTIONS.off, detail(feature, kind, null, 0), ...params],
+      `${LOG} SELECT lower(hex(randomblob(16))), ?, ?, ?, target_id, NULL, ? FROM new_feature_targets WHERE ${where}`,
+      [this.now(), actorId, ACTIONS.off, detail(feature, kind, 0), ...params],
     ];
   }
 
@@ -152,27 +151,30 @@ export class NewFeatureChoiceService {
   /** The feature's latest changes, newest first. Another action's detail may be no JSON, so it is read only for these. */
   private async changes(feature: string): Promise<NewFeatureChange[]> {
     const rows = await this.sql.all(
-      `SELECT a.at, a.action, a.detail, u.name AS by_name FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+      `SELECT a.at, a.action, a.detail, actor.name AS by_name, o.name AS org_name, u.name AS user_name FROM audit_log a
+       LEFT JOIN users actor ON actor.id = a.actor_id LEFT JOIN orgs o ON o.id = a.target_id LEFT JOIN users u ON u.id = a.target_id
        WHERE CASE WHEN a.action IN (?, ?, ?) THEN json_extract(a.detail, '$.feature') END = ? ORDER BY a.at DESC, a.rowid DESC LIMIT ?`,
       [...Object.values(ACTIONS), feature, CHANGES],
     );
     return rows.map((r) => {
       const d = JSON.parse(String(r.detail)) as Detail;
       const what = (Object.keys(ACTIONS) as (keyof typeof ACTIONS)[]).find((w) => ACTIONS[w] === r.action)!;
-      return { at: Number(r.at), by: r.by_name == null ? null : String(r.by_name), what, kind: d.kind, name: d.name, startsAt: d.startsAt };
+      const name = d.kind === 'everyone' ? null : d.kind === 'org' ? r.org_name : r.user_name;
+      return { at: Number(r.at), by: textOrNull(r.by_name), what, kind: d.kind, name: textOrNull(name), startsAt: d.startsAt };
     });
   }
 }
+
+const textOrNull = (v: unknown) => (v == null ? null : String(v));
 
 /** What the log's `detail` keeps of a change, as JSON. */
 interface Detail {
   feature: string;
   kind: NewFeatureKind;
-  name: string | null;
   startsAt: number | null;
 }
 
-const detail = (feature: string, kind: NewFeatureKind, name: string | null, from: number) => JSON.stringify({ feature, kind, name, startsAt: from || null } satisfies Detail);
+const detail = (feature: string, kind: NewFeatureKind, from: number) => JSON.stringify({ feature, kind, startsAt: from || null } satisfies Detail);
 
 /** The feature's own row, made or changed to off for everyone. */
 const everyoneOff = (feature: string): [string, unknown[]] => [

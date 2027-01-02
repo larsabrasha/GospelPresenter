@@ -161,6 +161,10 @@ describe.each(['better-sqlite3', 'node:sqlite'] as const)('desktop host pairing,
     expect(await socketOpens(ws, socketProtocols({ token: admin.token, device: HOST }))).toBe(true);
   });
 
+  it('a device that is not paired is told the new features on for everyone, as a screen before its pairing is', async () => {
+    expect(await req('GET', '/api/new-features')).toEqual({ status: 200, body: { newFeatures: [] } });
+  });
+
   it('only the host window starts a Google sign-in, and only for itself; a paired device signs in by pairing', async () => {
     const { body: code } = await req<{ code: string }>('POST', '/api/pair/code', { device: HOST, token: admin.token, body: {} });
     const paired = await req<PairClaimResponse>('POST', '/api/pair/claim', { body: { code: code.code, name: 'iPad' } });

@@ -35,7 +35,7 @@ const listeners = new Set<() => void>();
 let latest = 0;
 
 const pathOf = (whose: NewFeaturesOf) => {
-  if (whose === 'everyone') return '/api/auth/state';
+  if (whose === 'everyone') return '/api/new-features'; // not `/api/auth/state`, which a desktop host refuses a device not paired
   if ('output' in whose) return `/api/new-features?${whose.output}`;
   return whose.session.me.role === 'kiosk' ? '/api/kiosk/me' : '/api/auth/me';
 };
