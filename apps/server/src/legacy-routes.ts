@@ -8,10 +8,12 @@ import {
   PRESENTATION_EVENTS_SQL,
   legacyRowsSchema,
   tableByName,
+  translationsFit,
   type LegacyImportRefusal,
   type LegacyRow,
   type LegacyRows,
   type TableInfo,
+  type TextOwner,
 } from '@gp/core';
 import { legacyBlobs, legacyRowsProblem } from '@gp/core/core';
 import { currentSeq, type OrgStore } from '@gp/sync/server';
@@ -60,6 +62,26 @@ function refusal(store: OrgStore, rows: LegacyRows): Refused | null {
 }
 
 /**
+ * The translations of the slideshows and overlays that are here: one removed here since an earlier import stays removed.
+ * Those that would give a slideshow or an overlay more translated text than it may have are left out, all of them.
+ */
+function textTranslationsToImport(store: OrgStore, rows: LegacyRow[]): LegacyRow[] {
+  const idsOf = (table: string) => store.query(`SELECT id FROM ${table}`).map((r) => String(r.id));
+  const owners = { slide: new Set(idsOf('custom_slides')), overlay: new Set(idsOf('overlays')) };
+  const there = new Set(idsOf('text_translations'));
+  const added = new Map<string, LegacyRow[]>();
+  for (const r of rows) {
+    const owner = String(r.owner_id);
+    if (there.has(String(r.id)) || !owners[r.owner_kind as TextOwner].has(owner)) continue;
+    if (!added.has(owner)) added.set(owner, []);
+    added.get(owner)!.push(r);
+  }
+  const ofOwner = 'SELECT element_id, lang, content, source_text FROM text_translations WHERE owner_id = ?';
+  const held = (r: Record<string, unknown>) => ({ partId: String(r.element_id), lang: String(r.lang), content: String(r.content), sourceText: String(r.source_text) });
+  return [...added].flatMap(([owner, own]) => (translationsFit([...store.query(ofOwner, [owner]), ...own].map(held)) ? own : []));
+}
+
+/**
  * Writes the rows whose ids are new, parents first. A version's `user_id` (HISTORIES) is the importing admin's; an
  * output gets a new code when another output here has its code, or when it is not a code 2.0 uses (1.x let one be
  * typed, "scene"): 2.0's addresses take only its own. Of the settings, only those a change of an Admin's makes, with a
@@ -88,6 +110,7 @@ function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Re
       const songOf = new Map(store.query('SELECT id, song_id FROM song_parts').map((r) => [String(r.id), String(r.song_id)]));
       all = all.flatMap((r) => (songOf.has(String(r.part_id)) ? [{ ...r, song_id: songOf.get(String(r.part_id))! }] : []));
     }
+    if (t === 'text_translations') all = textTranslationsToImport(store, all);
     if (t === 'displays') {
       all = all.map((d) => {
         const code = String(d.code);

@@ -1,7 +1,7 @@
 // The steps the sync properties (sync-properties.test.ts) generate and play: edits on three devices, from a small pool
 // of ids so they collide, and the network failing between them. fast-check shrinks a failing list to the steps that matter.
 import * as fc from 'fast-check';
-import type { MutatorArgs, MutatorName } from '@gp/core';
+import { blankPage, type MutatorArgs, type MutatorName } from '@gp/core';
 import type { Device, Harness } from './harness.ts';
 
 const items = ['I1', 'I2', 'I3', 'I4', 'I5'];
@@ -9,6 +9,8 @@ const presentations = ['P', 'Q'];
 const songs = ['S1', 'S2', 'S3', 'S4'];
 const parts = ['SP1', 'SP2', 'SP3', 'SP4'];
 const langs = ['uk', 'am'];
+const slides = ['CS1', 'CS2'];
+const elements = ['a', 'b', 'c'];
 const events = ['E1', 'E2'];
 const fields = ['F1', 'F2', 'F3'];
 
@@ -25,6 +27,11 @@ const pick = (xs: string[]) => fc.constantFrom(...xs);
 const text = fc.oneof(fc.constantFrom('Lovsång', 'Predikan', 'Kyrkkaffe', ' ', ''), fc.string({ unit: 'grapheme', maxLength: 12 }));
 const at = fc.integer({ min: 1_800_000_000_000, max: 1_800_100_000_000 });
 const after = fc.option(pick(items), { nil: null });
+/** A slideshow's one page, with some of the texts. */
+const slidePages = fc.uniqueArray(fc.record({ id: pick(elements), text }), { maxLength: 3, selector: (e) => e.id }).map((texts) => [
+  { ...blankPage(), elements: texts.map((t) => ({ ...t, kind: 'text' as const, x: 0, y: 0, w: 800, h: 160, size: 96, bold: false, italic: false, align: 'center' as const, color: null })) },
+]);
+const slideText = fc.record({ kind: fc.constant('slide' as const), ownerId: pick(slides), elementId: pick(elements), lang: pick(langs), content: text, sourceText: text });
 
 const edit: fc.Arbitrary<Edit> = fc.oneof(
   fc.record({ itemId: pick(items), presentationId: pick(presentations), songId: pick(songs), afterItemId: after }).map((args) => ({ name: 'addSongToPresentation' as const, args })),
@@ -51,6 +58,12 @@ const edit: fc.Arbitrary<Edit> = fc.oneof(
   fc
     .record({ songId: pick(songs), lang: pick(langs), parts: fc.array(fc.record({ partId: pick(parts), content: text, sourceText: text }), { minLength: 1, maxLength: 3 }) })
     .map((args) => ({ name: 'pasteTranslation' as const, args })),
+  fc.record({ id: pick(slides), name: text, pages: slidePages, at }).map((args) => ({ name: 'createCustomSlide' as const, args })),
+  fc.record({ id: pick(slides), pages: slidePages, copies: fc.array(fc.record({ from: pick(elements), to: pick(elements) }), { maxLength: 2 }), at }).map((args) => ({ name: 'updateCustomSlide' as const, args })),
+  fc.record({ id: pick(slides), at }).map((args) => ({ name: 'trashCustomSlide' as const, args })),
+  fc.record({ id: pick(slides) }).map((args) => ({ name: 'purgeCustomSlide' as const, args })),
+  slideText.chain((t) => fc.option(text, { nil: undefined }).map((replaces) => ({ name: 'setTextTranslation' as const, args: { ...t, replaces } }))),
+  slideText.map((args) => ({ name: 'confirmTextTranslation' as const, args })),
   fc.record({ lang: pick(langs) }).map((args) => ({ name: 'addTranslationLanguage' as const, args })),
   fc.record({ lang: pick(langs) }).map((args) => ({ name: 'removeTranslationLanguage' as const, args })),
   fc.record({ text: fc.constantFrom('Jul', 'jul', 'Påsk'), color: fc.constantFrom('#ff0000', '#00ff00') }).map((args) => ({ name: 'createLabel' as const, args })),

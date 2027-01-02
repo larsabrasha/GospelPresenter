@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { can } from '../permissions.ts';
-import { audios, customSlides, images, presentationItems, presentations, presentationVersions, songs, videos } from '../schema.ts';
+import { audios, customSlides, images, presentationItems, presentations, presentationVersions, songs, textTranslations, videos } from '../schema.ts';
 import { TRASH_RETENTION_MS } from '../trash.ts';
 import type { MutatorCtx, Tx } from './base.ts';
 import { deleteSongRows } from './songs.ts';
@@ -58,6 +58,8 @@ async function purgeTrashedUntil(tx: Tx, cutoff: number, ctx: MutatorCtx) {
     await tx.delete(videos).where(and(isNotNull(videos.deletedAt), lte(videos.deletedAt, cutoff)));
   }
   if (can(ctx.role, 'ManagePresentations')) {
-    await tx.delete(customSlides).where(and(isNotNull(customSlides.deletedAt), lte(customSlides.deletedAt, cutoff)));
+    const expired = and(isNotNull(customSlides.deletedAt), lte(customSlides.deletedAt, cutoff));
+    await tx.delete(textTranslations).where(inArray(textTranslations.ownerId, tx.select({ id: customSlides.id }).from(customSlides).where(expired)));
+    await tx.delete(customSlides).where(expired);
   }
 }

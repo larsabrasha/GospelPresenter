@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
@@ -209,6 +209,14 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     hour: async () => void (await (await mf.getWorker()).scheduled({ cron: '17 * * * *' })),
     close: () => mf.dispose(),
   };
+}
+
+/** The file of a stopped server's database under `dir` (`AdapterOptions.dataDir`): an organisation's or the global one, not Miniflare's own. */
+export function fileOf(dir: string, which: 'org' | 'global'): string {
+  const ours = which === 'org' ? /^org-|OrgDurableObject/ : /^global\.|D1DatabaseObject/;
+  const file = readdirSync(dir, { recursive: true }).map(String).find((f) => ours.test(f) && f.endsWith('.sqlite') && basename(f) !== 'metadata.sqlite');
+  if (!file) throw new Error(`no ${which} database in ${dir}`);
+  return join(dir, file);
 }
 
 /** Session tokens the debug route handed out, by server, organisation and user. */

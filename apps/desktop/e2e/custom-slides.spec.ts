@@ -1,7 +1,7 @@
 // Slideshows (Bildspel, docs/custom-slides.md): one made in Inställningar → Bildspel, a text and a shape put on it
 // from +, undone and done again, and the slideshow added to a presentation from Lägg till's Bildspel, drawn there.
-import { expect, test } from '@playwright/test';
-import { LEGACY_ENTRIES, LEGACY_FORMAT, LEGACY_TABLES, makeZip, utf8Encode } from '@gp/core';
+import { expect, test, type Page } from '@playwright/test';
+import { LEGACY_ENTRIES, LEGACY_FORMAT, LEGACY_TABLES, makeZip, PROTOCOL_VERSION, SCHEMA_VERSION, utf8Encode, type CustomPage } from '@gp/core';
 import { launch, type Desktop } from './apps.ts';
 import { addToSlide, closeAdmin, createPresentation, nameNew, openAdmin, setUpHost } from './flows.ts';
 import { solidPng } from './png.ts';
@@ -137,9 +137,10 @@ test('a triangle and an arrow are drawn on a slide, and the arrow is turned by i
   await expect.poll(tip).toBe('280,0');
 });
 
-/** An export of this app's with one slideshow, `pages` as they are kept. */
-function slideshowZip(name: string, pages: unknown[]): Buffer {
+/** An export of this app's with one slideshow, `pages` as they are kept, and its texts' translations. */
+function slideshowZip(name: string, pages: unknown[], translations: unknown[] = []): Buffer {
   const rows: Record<string, unknown[]> = Object.fromEntries(LEGACY_TABLES.map((t) => [t, []]));
+  rows.text_translations = translations;
   rows.custom_slides = [{ id: 'cs-1', name, pages: JSON.stringify(pages), created_at: 1, updated_at: 1, deleted_at: null, name_at: 1, pages_at: 1 }];
   const manifest = { format: LEGACY_FORMAT, orgName: 'Kyrkan', exportedAt: 1, counts: { songs: 0, presentations: 0, users: 0, blobs: 0 } };
   const json = (v: unknown) => utf8Encode(JSON.stringify(v));
@@ -175,4 +176,52 @@ test("an element of a kind this app does not know is a box saying so in the edit
   await page.getByRole('link', { name: 'Framtid' }).first().click();
   await expect(canvas.locator('[data-element]')).toHaveCount(3);
   await expect(canvas).toContainText('Okänt element');
+});
+
+/** The organisation's rows as the host's server has them, read as a new device of the signed-in person would. */
+async function serverRows(page: Page, table: string): Promise<Record<string, unknown>[]> {
+  const body = { protocol: PROTOCOL_VERSION, schemaVersion: SCHEMA_VERSION, clientId: 'e2e-reader', cookie: null, lastMutationId: 0 };
+  const { patch } = await page.evaluate(async (sent) => {
+    const { token } = JSON.parse(localStorage.getItem('gp.session')!) as { token: string };
+    const headers = { 'content-type': 'application/json', authorization: `Bearer ${token}` };
+    return (await fetch('/api/sync/pull', { method: 'POST', headers, body: JSON.stringify(sent) })).json() as Promise<{ patch: { op: string; tbl: string; row: Record<string, unknown> }[] }>;
+  }, body);
+  return patch.filter((p) => p.op === 'put' && p.tbl === table).map((p) => p.row);
+}
+
+test("a text's translation goes with it when it is duplicated, cut and pasted, and when its page is duplicated", async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  const text = { id: 'text', kind: 'text', x: 600, y: 400, w: 800, h: 160, text: 'Kollekt', size: 96, bold: false, italic: false, align: 'center', color: null };
+  const translation = { id: 'cs-1:text:uk', owner_kind: 'slide', owner_id: 'cs-1', element_id: 'text', lang: 'uk', content: 'Збір', source_text: 'Kollekt' };
+  await openAdmin(page, 'Organisationen');
+  await page.getByTestId('legacy-zip').setInputFiles({ name: 'kollekt.zip', mimeType: 'application/zip', buffer: slideshowZip('Kollekt', [{ background: null, backgroundPicture: null, backgroundPage: null, elements: [text] }], [translation]) });
+  await page.getByRole('button', { name: 'Importera', exact: true }).click();
+  await expect(page.getByText(/Klart\./)).toBeVisible();
+  await openAdmin(page, 'Bildspel');
+  await page.getByRole('link', { name: 'Kollekt' }).first().click();
+  const canvas = page.getByTestId('slide-canvas');
+  const elements = canvas.locator('[data-element]');
+  await expect(elements).toHaveCount(1);
+  const savedTexts = async () => {
+    const [slide] = await serverRows(page, 'custom_slides');
+    return (JSON.parse(String(slide!.pages)) as CustomPage[]).map((p) => p.elements.map((e) => e.id));
+  };
+
+  await canvas.click();
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(elements).toHaveCount(2);
+  // The copy is cut, and that is saved, before it is pasted: the text it is of is then on no page.
+  await expect.poll(async () => (await savedTexts())[0]!.length).toBe(2);
+  await page.keyboard.press('ControlOrMeta+x');
+  await expect.poll(async () => (await savedTexts())[0]!.length).toBe(1);
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(elements).toHaveCount(2);
+  await page.getByRole('option', { name: 'Sida 1', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicera sidan' }).click();
+
+  await expect.poll(async () => (await savedTexts()).map((p) => p.length)).toEqual([2, 2]);
+  const translated = new Map((await serverRows(page, 'text_translations')).map((t) => [t.element_id, t.content]));
+  expect((await savedTexts()).flat().map((id) => translated.get(id))).toEqual(['Збір', 'Збір', 'Збір', 'Збір']);
 });

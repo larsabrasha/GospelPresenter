@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { CLASSIC, FIELD_RULES, type CustomElement, type CustomPage } from '@gp/core';
+import { CLASSIC, FIELD_RULES, type CustomElement, type CustomPage, type ElementCopy } from '@gp/core';
 import { defaultTheme } from '../../db/queries.ts';
 import { useData, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
@@ -74,6 +74,13 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
   const dirty = useRef(false);
   /** The newest version taken over or saved here: a read of it, or of an older one, changes nothing. */
   const known = useRef(0);
+  /** The elements made as copies since the last save, which take the others' translations with it. */
+  const copies = useRef<ElementCopy[]>([]);
+  const copyOf = (from: string) => {
+    const to = newId();
+    copies.current.push({ from, to });
+    return to;
+  };
   const pages = h?.present ?? null;
 
   // The stored slide, at first and whenever another device saved a newer one and nothing here waits to be saved.
@@ -88,9 +95,13 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
     dirty.current = false;
     const when = Math.max(Date.now(), known.current + 1);
     known.current = when;
-    const ok = await trySave(savePages(db, edits, id, next, when));
+    const made = copies.current.splice(0);
+    const ok = await trySave(savePages(db, edits, id, next, made, when));
     if (ok) saved.show();
-    else dirty.current = true; // refused, it is only here: tried again at the next change, and told of when the page leaves
+    else {
+      dirty.current = true; // refused, it is only here: tried again at the next change, and told of when the page leaves
+      copies.current.unshift(...made);
+    }
     return ok;
   };
   useEffect(() => {
@@ -134,14 +145,19 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
   };
   const duplicate = () => {
     if (!element) return;
-    const copy = newId();
+    const copy = copyOf(element.id);
     onPage('', (p) => model.duplicateElement(p, element.id, copy));
     pick(copy);
   };
-  const paste = () => clip && insert({ ...clip, id: newId(), x: clip.x + 40, y: clip.y + 40 });
+  const paste = () => clip && insert({ ...clip, id: copyOf(clip.id), x: clip.x + 40, y: clip.y + 40 });
   const openPage = (i: number) => {
     setAt(i);
     pick(null);
+  };
+  const duplicatePage = (i: number) => {
+    const copy = model.copyPage(pages[i]!, copyOf); // made once, outside the change, which React may run twice
+    change('', (p) => model.addPage(p, i, copy));
+    openPage(i + 1);
   };
 
   // Keynote's keys on a computer: ⌘Z, ⇧⌘Z, ⌘C, ⌘X, ⌘V, ⌘D and Delete, when no field has them.
@@ -234,8 +250,8 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
               theme={theme}
               at={pageAt}
               onOpen={openPage}
-              onAdd={() => (change('', (p) => model.addPage(p, pageAt, false, newId)), openPage(pageAt + 1))}
-              onDuplicate={(i) => (change('', (p) => model.addPage(p, i, true, newId)), openPage(i + 1))}
+              onAdd={() => (change('', (p) => model.addPage(p, pageAt)), openPage(pageAt + 1))}
+              onDuplicate={duplicatePage}
               onMove={(i, to) => (change('', (p) => model.movePage(p, i, to)), openPage(to))}
               onRemove={(i) => (change('', (p) => model.removePage(p, i)), openPage(Math.max(0, i - 1)))}
             />

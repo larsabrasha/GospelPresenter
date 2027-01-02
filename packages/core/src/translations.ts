@@ -2,6 +2,7 @@
 // which ones the organisation uses, and whether a part's translation still goes with its text. The rows are
 // `song_part_translations` (schema-songs.ts), written by mutators/translations.ts.
 import { z } from 'zod';
+import { CUSTOM_LIMITS } from './custom-slides.ts';
 import { FIELD_RULES } from './mutation.ts';
 import { utf8Encode } from './platform.ts';
 import { readStoredJson } from './stored-json.ts';
@@ -133,7 +134,28 @@ export const translationSchema = z.object({
   sourceText: z.string().max(FIELD_RULES.partContent.max),
 });
 
-/** A song's translation as its versions hold it, its original written out. */
+/** What the translations of texts on pages belong to (`text_translations`, docs/custom-slides.md): a slideshow or an overlay. */
+export const TEXT_OWNERS = ['slide', 'overlay'] as const;
+export type TextOwner = (typeof TEXT_OWNERS)[number];
+
+/** The most characters of such a translation: twice a text's own, as some languages take more room. */
+export const TEXT_TRANSLATION_MAX = 2 * CUSTOM_LIMITS.text;
+
+/** Its id: one a text and language. */
+export const textTranslationId = (ownerId: string, elementId: string, lang: string) => `${ownerId}:${elementId}:${lang}`;
+
+/** What one holds, wherever it comes from, as `translationSchema` says of a part's. */
+export const textTranslationSchema = z.object({
+  kind: z.enum(TEXT_OWNERS),
+  lang: languageSchema,
+  content: z
+    .string()
+    .max(TEXT_TRANSLATION_MAX)
+    .refine((s) => s.trim() !== ''),
+  sourceText: z.string().max(CUSTOM_LIMITS.text),
+});
+
+/** A song's translation as its versions hold it, its original written out; a slideshow's or an overlay's, `partId` its text's id. */
 export interface TranslationRow {
   partId: string;
   lang: string;
@@ -144,7 +166,7 @@ export interface TranslationRow {
 /**
  * The most a song's translations may take, originals included, as UTF-8 of the JSON a version keeps them in (SONG-R66). A
  * version is one value, and a Durable Object and an import take 2 MB: this leaves the other half to the song itself,
- * whose 50 parts of 5 000 characters and 10 arrangements take at most that.
+ * whose 50 parts of 5 000 characters and 10 arrangements take at most that. A slideshow's, or an overlay's, take no more.
  */
 export const TRANSLATIONS_MAX_BYTES = 1_000_000;
 

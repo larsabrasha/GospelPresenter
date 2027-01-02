@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 39;
+export const SCHEMA_VERSION = 41;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -38,6 +38,13 @@ const songPartTranslationsDdl = [
      part_id TEXT NOT NULL REFERENCES song_parts(id), lang TEXT NOT NULL, content TEXT NOT NULL, source_text TEXT NOT NULL)`,
   'CREATE INDEX IF NOT EXISTS song_part_translations_by_song ON song_part_translations (song_id)',
   'CREATE INDEX IF NOT EXISTS song_part_translations_by_part ON song_part_translations (part_id)',
+];
+
+/** The texts of slideshows and overlays in other languages (docs/custom-slides.md "Translations", schema 41). */
+const textTranslationsDdl = [
+  `CREATE TABLE IF NOT EXISTS text_translations (id TEXT PRIMARY KEY NOT NULL, owner_kind TEXT NOT NULL, owner_id TEXT NOT NULL,
+     element_id TEXT NOT NULL, lang TEXT NOT NULL, content TEXT NOT NULL, source_text TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS text_translations_by_owner ON text_translations (owner_id)',
 ];
 
 const songMaterialsDdl = [
@@ -180,6 +187,7 @@ export const orgDdl: string[] = [
   `CREATE TABLE IF NOT EXISTS kept_bibles (id TEXT PRIMARY KEY NOT NULL, kept_at INTEGER NOT NULL)`,
   videoFilesDdl,
   customSlidesDdl,
+  ...textTranslationsDdl,
   themesDdl,
   ...eventsDdl,
   eventNoteDdl,
@@ -333,6 +341,11 @@ export const orgMigrations: Record<number, string[]> = {
   38: [],
   // Songs' translations (Lars, 2026-12-31).
   39: songPartTranslationsDdl,
+  // Nothing: the number was set aside for that same branch, which takes the next free one instead. A database at 41
+  // never runs a step put here later.
+  40: [],
+  // The slideshows' and overlays' translations (Lars, 2027-01-02).
+  41: textTranslationsDdl,
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */

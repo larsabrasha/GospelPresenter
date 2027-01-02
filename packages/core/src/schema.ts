@@ -231,6 +231,24 @@ export const overlays = sqliteTable('overlays', {
 });
 
 /**
+ * A text of a slideshow's page or an overlay's in another language (docs/custom-slides.md, "Translations", schema 41),
+ * its id `{owner_id}:{element_id}:{lang}` (`textTranslationId`), as a song's is its part's and language's. Not in the
+ * page's own JSON, which is saved whole: one who moves a text and one who translates it would undo each other. A text
+ * taken off its page leaves its rows, unseen, so Ångra has them; they go with the slideshow or the overlay.
+ */
+export const textTranslations = sqliteTable('text_translations', {
+  id: text('id').primaryKey(),
+  /** One of TEXT_OWNERS (translations.ts): which table `ownerId` is of. */
+  ownerKind: text('owner_kind').notNull(),
+  ownerId: text('owner_id').notNull(),
+  elementId: text('element_id').notNull(),
+  /** One of LANGUAGES' codes (translations.ts). */
+  lang: text('lang').notNull(),
+  content: text('content').notNull(),
+  sourceText: text('source_text').notNull(),
+});
+
+/**
  * An output a presentation can send to (spec 04 `RemoteDisplay`): a public
  * output, which anyone opens at `/watch/{code}` (LIVE-R30), or a saved screen,
  * a TV that opens `/display?id={code}` (spec 04 §5). The code is registered
@@ -361,6 +379,7 @@ export const schema = {
   overlays,
   videos,
   customSlides,
+  textTranslations,
   calendars,
   events,
   eventFields,
@@ -378,7 +397,7 @@ export const schema = {
 };
 
 /** Synced tables in parent-before-child order. */
-export const syncedTables = [labels, songs, songParts, songPartTranslations, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, themes, calendars, events, eventFields, rooms, eventRooms, eventVersions, presentationVersions, calendarSubscriptions, subscribedEvents];
+export const syncedTables = [labels, songs, songParts, songPartTranslations, songArrangements, songVersions, songMaterials, ccliEntries, presentations, presentationItems, bibles, orgSettings, images, displays, audios, overlays, videos, customSlides, textTranslations, themes, calendars, events, eventFields, rooms, eventRooms, eventVersions, presentationVersions, calendarSubscriptions, subscribedEvents];
 
 export type Label = typeof labels.$inferSelect;
 export type Song = typeof songs.$inferSelect;

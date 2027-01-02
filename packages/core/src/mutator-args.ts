@@ -7,6 +7,7 @@ import type { CustomPage } from './custom-slides.ts';
 import type { ImageEdit } from './mutation.ts';
 import type { SeenPart } from './protocol.ts';
 import type { ThemeDefinition } from './themes.ts';
+import type { TextOwner } from './translations.ts';
 
 /** Each mutator's version, which a push carries. The server takes from this version up: none has a second yet. */
 export const MUTATOR_VERSIONS = {
@@ -26,7 +27,7 @@ export const MUTATOR_VERSIONS = {
   addAudio: 1, trashAudio: 1, renameAudio: 1, restoreAudio: 1, purgeAudio: 1,
   addVideo: 1, trashVideo: 1, renameVideo: 1, restoreVideo: 1, purgeVideo: 1,
   createCustomSlide: 1, updateCustomSlide: 1, trashCustomSlide: 1, restoreCustomSlide: 1, purgeCustomSlide: 1, addCustomSlideToPresentation: 1,
-  createOverlay: 1, updateOverlay: 1, deleteOverlay: 1, createDisplay: 1, newDisplayCode: 1, renameDisplay: 1, deleteDisplay: 1,
+  createOverlay: 1, updateOverlay: 1, deleteOverlay: 1, setTextTranslation: 1, confirmTextTranslation: 1, createDisplay: 1, newDisplayCode: 1, renameDisplay: 1, deleteDisplay: 1,
   createEvent: 1, updateEvent: 1, trashEvent: 1, restoreEvent: 1, purgeEvent: 1,
   addEventField: 1, updateEventField: 1, moveEventField: 1, removeEventField: 1,
   linkEventPresentation: 1, createPresentationForEvent: 1, setTemplatePresentation: 1, createRoom: 1, renameRoom: 1, deleteRoom: 1, setEventRooms: 1, createEventFromPresentation: 1, importEvents: 1,
@@ -47,6 +48,8 @@ type ImportedSongArgs = {
   replaces: string | null;
 };
 type FromItem = { from: string; id: string };
+/** An element of a page made as a copy of another since the last save, by their ids: it takes the other's translations. */
+export type ElementCopy = { from: string; to: string };
 type EventFields = { eventDate?: string | null; time?: string | null; location?: string | null; description?: string | null };
 type CalendarDetails = {
   title?: string; time?: string | null; endDate?: string | null; endTime?: string | null; place?: string | null;
@@ -162,14 +165,16 @@ interface AllMutatorArgs {
   restoreVideo: { id: string };
   purgeVideo: { id: string };
   createCustomSlide: { id: string; name: string; pages: CustomPage[]; at: number };
-  updateCustomSlide: { id: string; name?: string; pages?: CustomPage[]; at: number };
+  updateCustomSlide: { id: string; name?: string; pages?: CustomPage[]; copies?: ElementCopy[]; at: number };
   trashCustomSlide: { id: string; at: number };
   restoreCustomSlide: { id: string };
   purgeCustomSlide: { id: string };
   addCustomSlideToPresentation: { itemId: string; presentationId: string; slideId: string; afterItemId?: string | null };
   createOverlay: { id: string; title: string; page?: CustomPage; at: number };
-  updateOverlay: { id: string; title?: string; page?: CustomPage; at: number };
+  updateOverlay: { id: string; title?: string; page?: CustomPage; copies?: ElementCopy[]; at: number };
   deleteOverlay: { id: string };
+  setTextTranslation: { kind: TextOwner; ownerId: string; elementId: string; lang: string; content: string; sourceText: string; replaces?: string };
+  confirmTextTranslation: { kind: TextOwner; ownerId: string; elementId: string; lang: string; content: string; sourceText: string };
   createDisplay: { id: string; name: string; code: string; kind: 'public' | 'screen' };
   newDisplayCode: { id: string; code: string };
   renameDisplay: { id: string; name: string };

@@ -29,7 +29,8 @@ came back, but as a move, not a restore.
   a test holds it to them; a night of format 9 or older imports with the planning empty. What stays out is not the
   church's: the device's own choices (`pinned_presentations`, `kept_bibles`, `video_files`), the server's record of
   what it has (`media_blobs`, `bible_blobs`, `bible_texts`, whose files and texts the night carries) and the sync
-  tables. Prod's nights hold the planning from the first night after the deploy that brings format 10. Format 12 (2026-12-31) added the songs' translations.
+  tables. Prod's nights hold the planning from the first night after the deploy that brings format 10. Format 12 (2026-12-31) added the songs' translations,
+  and format 14 (2027-01-02) the slideshows' and overlays'.
 
 The Docker image's own backup (`apps/server/src/backup-node.ts`) has none of these faults: it copies every database
 file whole, and a restore is putting the files back (docs/self-hosting.md, "Backups"). The plan gives Cloudflare's

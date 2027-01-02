@@ -5,6 +5,7 @@ import { OVERLAY_LIMITS } from '../live.ts';
 import { overlays, presentationItems } from '../schema.ts';
 import { id, limit, name, requirePermission, storedPages, type MutatorCtx, type Tx, updateFields } from './base.ts';
 import { requirePictures } from './custom-slides.ts';
+import { copiesArgs, copyTextTranslations, deleteTextTranslations } from './text-translations.ts';
 
 // ------------------------------------------------------------------ overlays (docs/custom-slides.md, spec 04 LIVE-R15)
 
@@ -24,19 +25,21 @@ export async function createOverlay(tx: Tx, a: z.output<typeof createOverlayArgs
   await tx.insert(overlays).values({ id: a.id, title: a.title, content, imageId: null, sort: (n?.last ?? -1) + 1, updatedAt: a.at, titleAt: a.at, contentAt: a.at });
 }
 
-export const updateOverlayArgs = z.object({ id, title: name.optional(), page: page.optional(), at: z.number().int() });
-/** Its name, its page, or both; the page is written whole, as a custom slide's pages are. */
+export const updateOverlayArgs = z.object({ id, title: name.optional(), page: page.optional(), copies: copiesArgs, at: z.number().int() });
+/** Its name, its page, or both; the page is written whole, as a custom slide's pages are, and `copies` is as theirs. */
 export async function updateOverlay(tx: Tx, a: z.output<typeof updateOverlayArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageOverlays');
   if (a.page) await requirePictures(tx, [a.page]);
   const fields = { ...(a.title !== undefined ? { title: a.title } : {}), ...(a.page !== undefined ? { content: storedPages(a.page) } : {}) };
   await updateFields(tx, overlays, a.id, fields, a.at);
+  if (a.page) await copyTextTranslations(tx, 'overlay', a.id, [a.page], a.copies);
 }
 
 export const deleteOverlayArgs = z.object({ id });
-/** Permanent, no trash (PRES-R29). Items that carried it carry none. */
+/** Permanent, no trash (PRES-R29), its translations with it. Items that carried it carry none. */
 export async function deleteOverlay(tx: Tx, a: z.output<typeof deleteOverlayArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageOverlays');
   await tx.update(presentationItems).set({ overlayId: null }).where(eq(presentationItems.overlayId, a.id));
+  await deleteTextTranslations(tx, a.id);
   await tx.delete(overlays).where(eq(overlays.id, a.id));
 }

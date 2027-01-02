@@ -640,8 +640,8 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
   permission. The server refuses every mutation it pushes (403, before any mutator runs) and every API of a
   person's. Its pull is not the change log: it answers with the presentation's rows alone (the presentation, its
   items, and the songs, parts, arrangements, labels, pictures, audio, video, custom slides, themes, overlays,
-  organization settings its views read: the default theme, remote control and the time zone; not the songs'
-  translations, as the kiosk sends what is shown; a Bible item keeps its verses in its own row), as a reset,
+  organization settings its views read: the default theme, remote control and the time zone; not the translations of
+  the songs, the custom slides and the overlays, as the kiosk sends what is shown; a Bible item keeps its verses in its own row), as a reset,
   so the phone holds nothing else of the organization. `GET /api/media/{hash}` answers it only for a blob
   those rows name (403 otherwise). Every other route answers 403; a token that no longer holds, 401.
 
