@@ -13,6 +13,10 @@ export type AxeRun = { name: string; results: Awaited<ReturnType<AxeBuilder['ana
  */
 const KNOWN: Record<string, Record<string, number>> = {
   'start page': { 'color-contrast': 7 },
+  // The same as the start page's (the logo, Beta, a week's heading, the line under a row's name), with five weeks shown,
+  // and with what a search finds.
+  'start page, earlier': { 'color-contrast': 13 },
+  'start page, search': { 'color-contrast': 13 },
   event: { 'color-contrast': 11 },
   presentation: { 'color-contrast': 4 },
   live: { 'color-contrast': 6, 'label-content-name-mismatch': 1 },
@@ -23,6 +27,7 @@ const KNOWN: Record<string, Record<string, number>> = {
   'pasting a translation': { 'color-contrast': 1 },
   // Every settings group's own colours: its caption, its blue action and the line under it.
   'the languages of the songs': { 'color-contrast': 3 },
+  'the guests’ Bibles': { 'color-contrast': 1 },
   // The credits, in the theme's own colour.
   'Följ med, a song': { 'color-contrast': 1 },
 };

@@ -98,6 +98,22 @@ export function watchBibles(value: string | null | undefined): Map<string, strin
   return new Map(Object.entries(chosen.data ?? {}).flatMap(([lang, id]) => (languageSchema.safeParse(lang).success && typeof id === 'string' ? [[lang, id]] : [])));
 }
 
+/** Whether `value` is a `watchBibles` as its mutator writes it, and each Bible in it `isIn` its language. */
+export function isWatchBibles(value: string, isIn: (bibleId: string, lang: string) => boolean): boolean {
+  const chosen = [...watchBibles(value)];
+  return JSON.stringify(Object.fromEntries(chosen)) === value && chosen.every(([lang, id]) => isIn(id, lang));
+}
+
+/** A Bible's language as the app names it: a file says `swe` or `en-GB` where the app says `sv` and `en`. Null for none, or one the app has not. */
+export function bibleLanguage(language: string | null): string | null {
+  try {
+    const code = new Intl.Locale(language ?? '').language;
+    return languageSchema.safeParse(code === 'no' ? 'nb' : code).data ?? null;
+  } catch {
+    return null; // no language tag
+  }
+}
+
 /** Whether `value` is a `translationLanguages` as its mutators write it: known codes, each once, not too many. */
 export function isTranslationLanguages(value: string): boolean {
   const codes = translationLanguages(value);

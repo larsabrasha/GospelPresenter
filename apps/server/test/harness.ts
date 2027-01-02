@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
-import { SyncClient, httpTransport, socketProtocols, type SyncClientOptions, type Transport } from '@gp/sync/client';
+import { SyncClient, httpTransport, socketProtocols, type Patience,type SyncClientOptions, type Transport } from '@gp/sync/client';
 import { openWaSqlite } from '@gp/sync/wa-sqlite-node';
 import type { Dump, MutatorCtx, Role } from '@gp/core';
 import { memoryStorage } from '../src/media.ts';
@@ -301,11 +301,12 @@ export async function device(
   org: string,
   user: string,
   role: Role,
-  extra: { protocol?: number; beforePush?: SyncClientOptions['beforePush'] } = {},
+  extra: { protocol?: number; beforePush?: SyncClientOptions['beforePush']; url?: string; patience?: Patience } = {},
 ): Promise<Device> {
   const net = new Net();
-  const http = httpTransport({ baseUrl: h.url, token: tokenOf(h, org, user) });
+  const http = httpTransport({ baseUrl: extra.url ?? h.url, token: tokenOf(h, org, user), patience: extra.patience });
   const transport: Transport = {
+    hurry: () => http.hurry?.(),
     async post(path, body) {
       if (!net.online) throw new Error('offline');
       net.requests.push(path);

@@ -3,7 +3,7 @@ import { locale, t } from '../../i18n.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { CARD } from '../../ui/List.tsx';
 import { StickyBar } from '../../ui/PageContainer.tsx';
-import { cameBack } from '../../ui/router.ts';
+import { cameBack } from '../../ui/cameBack.ts';
 import { TRACK, useSwipe } from '../../ui/swipe.ts';
 import type { EventRow } from './data.ts';
 import { AllDay, DayColumn, HourLabels, type Look } from './WeekDay.tsx';

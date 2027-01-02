@@ -13,7 +13,7 @@ const SECRET_AFTER = ['/cal/', '/api/calendar/', '/api/play/', '/api/screen/', '
 const WORDS = new Set(
   `api cal .well-known oauth-authorization-server oauth-protected-resource admin assistants sessions users app-login auth app-callback.js calendar-feeds email
   confirm google begin callback finish start host-window invites lookup logins passkey mcp-keys me orgs passkey.js recover setup signout state superadmin switch
-  bibles calendar-import calendar-subscriptions refresh calendar client-errors debug counts dump membership session display guest import legacy invitations kiosk
+  bibles own-way calendar-import calendar-subscriptions refresh calendar client-errors debug counts dump membership session display guest import legacy invitations kiosk
   kiosks restart room check claim live screens save cancel token socket mcp media play upload my-reports messages unread oauth authorize client register org
   public-calendar pair code dev devices status people reports screen slides pptx sync poke pull push watch
   open digits events exists image images video canvas now internal drop live-recheck backup subscriptions mcp-blob`.split(/\s+/),

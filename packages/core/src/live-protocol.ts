@@ -99,8 +99,11 @@ export const publicSlideSchema = z.object({
     .optional()
     .catch(undefined),
 });
-/** `lang`: the language of the Bible a Bible slide's text is from (LIVE-R84), where the server knows it; never a report's. */
-export type PublicSlide = Omit<z.infer<typeof publicSlideSchema>, 'translations'> & { translations?: PublicTranslation[]; lang?: string };
+/**
+ * What the server knows of a Bible slide (LIVE-R84), never a report's: `lang`, the language of the Bible its text is from,
+ * and `places`, where it is from, for who reads the text itself: named in Swedish, and in English for everyone else.
+ */
+export type PublicSlide = Omit<z.infer<typeof publicSlideSchema>, 'translations'> & { translations?: PublicTranslation[]; lang?: string; places?: { sv: string; en: string } };
 
 /**
  * A slide as a public output gets it, cut to PUBLIC_SLIDE_LIMITS. A song part

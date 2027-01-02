@@ -181,6 +181,12 @@ import {
   renameBibleArgs,
   renameBible,
   deleteBible,
+  setBibleAbbreviationArgs,
+  setBibleAbbreviation,
+  setBibleLanguageArgs,
+  setBibleLanguage,
+  setWatchBibleArgs,
+  setWatchBible,
 } from './bibles-and-themes.ts';
 import {
   setDefaultThemeArgs,
@@ -342,6 +348,9 @@ export const mutators = {
   importBible: m(importBibleArgs, importBible),
   deleteBible: m(deleteBibleArgs, deleteBible),
   renameBible: m(renameBibleArgs, renameBible),
+  setBibleAbbreviation: m(setBibleAbbreviationArgs, setBibleAbbreviation),
+  setBibleLanguage: m(setBibleLanguageArgs, setBibleLanguage),
+  setWatchBible: m(setWatchBibleArgs, setWatchBible),
   setDefaultTheme: m(setDefaultThemeArgs, setDefaultTheme),
   createTheme: m(createThemeArgs, createTheme),
   updateTheme: m(updateThemeArgs, updateTheme),

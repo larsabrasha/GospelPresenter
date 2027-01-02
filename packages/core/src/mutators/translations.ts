@@ -103,7 +103,7 @@ export async function pasteTranslation(tx: Tx, a: z.output<typeof pasteTranslati
 
 // ------------------------------------------------------------------ the languages
 
-const setSetting = (tx: Tx, setting: string, value: string) => tx.insert(orgSettings).values({ id: setting, value }).onConflictDoUpdate({ target: orgSettings.id, set: { value } });
+export const setSetting = (tx: Tx, setting: string, value: string) => tx.insert(orgSettings).values({ id: setting, value }).onConflictDoUpdate({ target: orgSettings.id, set: { value } });
 
 export const languageArgs = z.object({ lang: languageSchema });
 

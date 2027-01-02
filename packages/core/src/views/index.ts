@@ -10,7 +10,7 @@ import { calendarMonthView, presentationTableView, startPageView } from './start
 import { pagePureViews, pageViews } from './page.ts';
 import { filesPureViews, filesViews } from './files.ts';
 import { audiosView, customSlidesView, customSlideView, imagesView, overlayRowView, overlaysView, videosView } from './lists-media.ts';
-import { biblesView, ccliReportView, defaultThemeIdView, ownThemesView, ownThemeView } from './lists-settings.ts';
+import { biblesView, ccliReportView, defaultThemeIdView, ownThemesView, ownThemeView, watchBiblesView } from './lists-settings.ts';
 import { songHistoryView, songMaterialsView, songPageView, songPresentationsView, songSearchPrepare, songSearchView, songsView, songTranslationsView, songView } from './lists-songs.ts';
 import { itemsView, labelsView, pinnedView, presentationListView, songPartsView, templatesView, trashEntriesView } from './lists.ts';
 
@@ -20,7 +20,7 @@ export const views: Record<string, View> = {
   presentationListView, templatesView, itemsView, labelsView, songPartsView, pinnedView, trashEntriesView,
   imagesView, audiosView, videosView, customSlidesView, customSlideView, overlaysView, overlayRowView,
   songsView, songSearchPrepare, songSearchView, songView, songPageView, songPresentationsView, songHistoryView, songMaterialsView, songTranslationsView,
-  biblesView, ownThemesView, ownThemeView, defaultThemeIdView, ccliReportView,
+  biblesView, watchBiblesView, ownThemesView, ownThemeView, defaultThemeIdView, ccliReportView,
   startPageView, calendarMonthView, presentationTableView,
   calendarListView, calendarTableView, eventView, eventTemplatesView, eventSuggestionsView, personEventsView, presentationEventView, roomsView, roomClashesView, rentalsView, timeZoneView, calendarFeedView, calendarsView, eventCountsView, eventHistoryView, presentationHistoryView, calendarSubscriptionsView,
   ...pageViews,

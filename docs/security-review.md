@@ -58,7 +58,8 @@ or read past what it shows.
     is checked with `requireRentalRight`, every such write through one helper (`updateLinkedEvents`, Lägg i kalendern
     too), and emptying the trash leaves a rental to those who may change it.
 14. **The row import turns on Uthyrning.** Fixed: only the known setting ids (`defaultThemeId`, `ccliCollection`,
-    `remoteControl`, `timeZone`, and since 2026-12-31 `songLanguage` and `translationLanguages`) are imported, checked as their mutators check them; others are left out.
+    `remoteControl`, `timeZone`, since 2026-12-31 `songLanguage` and `translationLanguages`, and since 2027-01-01
+    `watchBibles`) are imported, checked as their mutators check them; others are left out.
 15. **A removed member's live socket on the Worker stays open while it only pings.** Fixed: an alarm checks the
     sockets due, a timer on Node; signing out, removing a member, changing their role or a reset link used checks
     theirs at once.

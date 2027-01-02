@@ -230,9 +230,12 @@ export class SyncClient {
     return this.send({ type: 'sync' }, { asked: true, wait: 'run' });
   }
 
-  /** A sync, coalesced with the one running: resolves when the device is idle again; never rejects (a failed one is tried again by itself: SYNC-R48). */
-  requestSync(): Promise<void> {
-    return this.send({ type: 'sync' }, { asked: true, wait: 'idle' });
+  /**
+   * A sync, coalesced with the one running: resolves when the device is idle again; never rejects (a failed one is tried
+   * again by itself: SYNC-R48). `now` when a person asks for it: a request the server is quiet about is not waited out.
+   */
+  requestSync(o: { now?: boolean } = {}): Promise<void> {
+    return this.send({ type: 'sync', ...o }, { asked: true, wait: 'idle' });
   }
 
   /** Keeps the poke socket open and syncs on every poke, on every (re)connection and on the backstop poll (SYNC-R43). */
@@ -403,6 +406,9 @@ export class SyncClient {
           const res = await this.opts.transport.post<unknown>(e.path, JSON.parse(e.body));
           await this.send({ type: 'answer', status: res.status, body: answerHead(res.body) }, { page: res.body });
         })().catch((err: unknown) => this.failed(run, err));
+        return;
+      case 'hurry':
+        this.opts.transport.hurry?.();
         return;
       case 'keepPage':
         this.pages.push(page);

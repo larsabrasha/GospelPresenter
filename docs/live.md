@@ -401,20 +401,20 @@ the last 8 items, by the item's title and content, the settings and the Bibles' 
 Durable Object that slept looks up again. Whether a Bible is one that goes its own way takes a look into five of its books, so that is kept by the text's
 hash, and asked once. A look-up is one turn, but for an item no Bible has where its title says: then whole Bibles are
 searched, one a turn, so a slide shown meanwhile goes between them, and another item's takes its place. Nobody on a public output: nothing is looked up until someone comes. Without
-`watchBibles`, one read of three settings for a Bible slide is all there is. What fails is `live-bible-failed` in the log, by its kind and place alone.
+`watchBibles`, all there is for a Bible slide is the three settings read. What fails is `live-bible-failed` in the log, by its kind and place alone.
 
 A changed client can choose among the slides of its own presentation and nothing else: the item named must be a Bible item of
 the presentation shown, its slide at that place must have the very text reported, and the text must be that of one of the organisation's
-Bibles. A row in `org_settings` that is changed while a slide is shown comes with the next slide; nothing tells the open pages, as no page
-of the app writes it yet. An item added a moment ago is the original until it has synced.
+Bibles. Bibles chosen while a slide is shown come with the next slide. An item added a moment ago is the original until it has synced.
 
 On the page, `watchReading.ts` says what a slide is to one who reads a language: `readingOf`, the text or the verses, the place, and the
 language and direction of each; for songs too. The verses are drawn by `BibleText`, as on the slides. As the slide comes before its verses, the page would show the
 original for some 10 ms: `useShown` keeps what was there until they come, 150 ms at most (the songs' limit, which for them is kept where they are
 sent). It waits only in a language that `meta`'s `languages.bibles` names (`live-meta.ts`), so a church without chosen Bibles, or an older
-server, has no wait. What writes `watchBibles` must be one of `LANGUAGE_MUTATORS`, or an open page does not know of the change until it connects
-again; until then it waits for nothing and may show the original first. Where the server finds nothing at all for an item (its Bible removed or changed), it does not say so, and each of its slides
-comes 150 ms late in those languages.
+server, has no wait. What writes `watchBibles` is among `LANGUAGE_MUTATORS` (`setWatchBible`, `setBibleLanguage`, `deleteBible`), so the open pages are told of a
+change at once; a new mutator that writes it must be there too, or a page waits for nothing until it connects again. Where the server finds nothing at all for an item (its Bible removed or changed, or
+the item not synced yet), it says so, `translations: []`: after the item's first slide, and with each one after it, so none of them is held back. Only a look-up
+that fails (it is in the log) leaves the page to wait the 150 ms.
 
 Measured in Chromium with the host's own server, five languages, 12 items' first slides each (2027-01-01), the network slowed by a proxy; ms, median / most:
 

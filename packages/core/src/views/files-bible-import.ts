@@ -3,7 +3,7 @@
 // a desktop host needs no internet and the server never parses a zip: the core's zip reader (zip.ts), a small XML
 // reader, and readers of the two formats.
 import { compareBooks, swedishBookName } from '../bible-books.ts';
-import { BIBLE_LIMITS, BIBLE_ZIP_MAX_BYTES, type BibleBookText } from '../bible.ts';
+import { BIBLE_LIMITS, BIBLE_ZIP_MAX_BYTES, NO_ABBREVIATION, type BibleBookText } from '../bible.ts';
 import { cutChars } from '../chars.ts';
 import { FIELD_RULES, MutationError } from '../mutation.ts';
 import { utf8Decode } from '../platform.ts';
@@ -321,7 +321,7 @@ export function importZip(data: Uint8Array): unknown {
   if (data.length > BIBLE_ZIP_MAX_BYTES) refuse('too-large');
   const entries = readZip(data).filter((e) => !e.name.endsWith('/') && e.size > 0);
   let name = 'Unknown Bible';
-  let abbreviation = 'UNKNOWN';
+  let abbreviation: string = NO_ABBREVIATION;
   let language: string | null = null;
   const metadata = entries.find((e) => fileOf(e.name) === 'metadata.xml');
   const root = metadata ? dirOf(metadata.name) : '';

@@ -150,6 +150,75 @@ describe('syncStepView', () => {
   });
 });
 
+// SYNC-R54, issue 152: one sync runs at a time, so a request never answered holds the next ones back.
+describe('a server gone quiet', () => {
+  const types = (s: Step) => s.effects.map((e) => e.type);
+  const openingTimer = { type: 'timer', name: 'opening' };
+
+  it('has its request hurried when a person asks for a sync, which then follows', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, { type: 'sync', now: true });
+
+    expect([types(s), s.state]).toMatchObject([['hurry', 'queued'], { again: { push: true, pull: true } }]);
+  });
+
+  it('has its request hurried when the device has a new connection', async () => {
+    const d = await online();
+
+    const s = await d.after(d.state, { type: 'sync' }, { type: 'socketClosed' }, { type: 'timer', name: 'reconnect' }, { type: 'socketOpened' });
+
+    expect(types(s)).toEqual(['hurry', 'queued']);
+  });
+
+  it('is not hurried by a change or a poke, which come often', async () => {
+    const d = await online();
+
+    const changed = await d.after(d.state, { type: 'sync' }, { type: 'sync' });
+    const poked = await d.step(changed.state, { type: 'poke' });
+
+    expect([types(changed), types(poked)]).toEqual([['queued'], ['queued']]);
+  });
+
+  it('is not hurried twice in one sync, nor in the one begun in its place, but again after that', async () => {
+    const d = await online();
+    const now = { type: 'sync', now: true };
+
+    const first = await d.after(d.state, { type: 'sync' }, now);
+    const same = await d.step(first.state, now);
+    const inItsPlace = await d.after(same.state, offline, now);
+    const after = await d.after(inItsPlace.state, lastPage, { type: 'rebased' }, now);
+
+    expect([first, same, inItsPlace, after].map((s) => types(s).includes('hurry'))).toEqual([true, false, false, true]);
+  });
+
+  it('has nothing to hurry while the device is idle', async () => {
+    const d = await online();
+
+    const s = await d.step(d.state, { type: 'sync', now: true });
+
+    expect(types(s)).not.toContain('hurry');
+  });
+
+  it('is unreachable once its socket has not opened in time, and the socket is tried again', async () => {
+    const d = await device();
+
+    const late = await d.after(d.state, { type: 'start' }, openingTimer);
+    const after = await d.step(late.state, offline);
+
+    expect([types(late)[0], late.state]).toMatchObject(['closeSocket', { socket: 'closed', unreachable: true, busy: true }]);
+    expect(after.effects).toContainEqual({ type: 'timer', name: 'reconnect', ms: 3_000 });
+  });
+
+  it('is not found unreachable by that time once its socket has opened', async () => {
+    const d = await online();
+
+    const s = await d.step(d.state, openingTimer);
+
+    expect([s.effects, s.state]).toMatchObject([[], { connected: true, unreachable: false }]);
+  });
+});
+
 // SYNC-R48, issue 135: with its socket open nothing else would wake the device before the poll.
 describe('a failed sync tried again', () => {
   afterEach(() => void vi.restoreAllMocks());

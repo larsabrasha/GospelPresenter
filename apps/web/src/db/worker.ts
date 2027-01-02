@@ -6,13 +6,14 @@ import SQLiteESMFactory from '@journeyapps/wa-sqlite/dist/wa-sqlite.mjs';
 import wasmUrl from '@journeyapps/wa-sqlite/dist/wa-sqlite.wasm?url';
 import * as SQLite from '@journeyapps/wa-sqlite';
 import { OPFSCoopSyncVFS } from '@journeyapps/wa-sqlite/src/examples/OPFSCoopSyncVFS.js';
-import { bibleId, MutationError, recordMediaBlobSql, sha256HexBytes, sniffMedia, verseCount, type MutatorName } from '@gp/core';
+import { importedBibleId, MutationError, recordMediaBlobSql, sha256HexBytes, sniffMedia, verseCount, type MutatorName } from '@gp/core';
 import {
   authHeaders,
   BibleTextUploads,
   chainBeforePush,
   httpTransport,
   MediaUploads,
+  Patience,
   socketProtocols,
   storeBibleText,
   DEFAULT_MEDIA_POLICY,
@@ -38,6 +39,7 @@ import { dbFileName, serveReads, shareChannelName, type MediaBytes } from './sha
 import { mediaAdds } from './mediaAdds.ts';
 import { letGoWhileAway, setAway } from './letGo.ts';
 import { socketUrl } from '../server.ts';
+import { upload } from './upload.ts';
 
 let client: SyncClient | undefined;
 let session: Session | undefined;
@@ -93,11 +95,14 @@ async function view(name: string, args: unknown): Promise<unknown> {
   return rows && new Core().view('bibleView', args, rows);
 }
 
+/** How long this device waits for a server gone quiet (SYNC-R54): one for every request, so "Synka nu" hurries whichever is stuck. */
+const patience = new Patience();
+
 /** The demo has no server (docs/demo.md): nothing is fetched from one or sent to one, as if offline. */
-const toServer: typeof fetch = (input, init) => (session?.demo ? Promise.reject(new TypeError('the demo has no server')) : fetch(input, init));
+const toServer: typeof fetch = (input, init) => (session?.demo ? Promise.reject(new TypeError('the demo has no server')) : patience.fetch(input, init));
 
 /** Asks for a sync, coalesced with the one running; the demo never syncs, and its changes stay only here. */
-const requestSync = (): Promise<void> => (session?.demo ? Promise.resolve() : client!.requestSync());
+const requestSync = (o?: { now: boolean }): Promise<void> => (session?.demo ? Promise.resolve() : client!.requestSync(o));
 
 async function status(): Promise<DbStatus> {
   // The demo is as a device with nothing left to sync: no cloud, no "offline", no changes waiting.
@@ -134,17 +139,14 @@ function serialStore<T>(fn: () => Promise<T>): Promise<T> {
 
 const credentials = () => authHeaders({ token: session!.token, device: session!.device });
 
+/** PUTs a file a queued change needs; the answer's status. The demo never syncs, so never comes here. */
+const sendFile = (path: string, type: string, body: BlobPart) => upload(patience, server + path, { 'content-type': type, ...credentials() }, new Blob([body]));
+
 /** Uploads the text of each queued import before the import is pushed, so imports work offline. */
-const uploads = new BibleTextUploads(async (hash, json) => {
-  const res = await toServer(`${server}/api/bibles/${hash}`, { method: 'PUT', headers: { 'content-type': 'application/json', ...credentials() }, body: json });
-  return res.status;
-});
+const uploads = new BibleTextUploads((hash, json) => sendFile(`/api/bibles/${hash}`, 'application/json', json));
 
 /** Uploads the blobs of each queued `addImage` before it is pushed, so a picture can be added offline. */
-const mediaUploads = new MediaUploads(async (hash, bytes) => {
-  const res = await toServer(`${server}/api/media/${hash}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream', ...credentials() }, body: bytes as BodyInit });
-  return res.status;
-});
+const mediaUploads = new MediaUploads((hash, bytes) => sendFile(`/api/media/${hash}`, 'application/octet-stream', bytes as BlobPart));
 
 /** The presentation this window presents: its files are fetched at once. */
 let presenting: string | null = null;
@@ -322,7 +324,7 @@ function importBible(data: Uint8Array): Promise<BibleImportResult> {
   return serialStore(async () => {
     const bible = importBibleZip(data);
     const { hash } = await storeBibleText(client!, bible.books);
-    const id = bibleId(bible.abbreviation);
+    const id = importedBibleId({ abbreviation: bible.abbreviation, contentHash: hash });
     const replaced = (await client!.query('SELECT 1 FROM bibles WHERE id = ?', [id])).length > 0;
     // Imported here, so kept here: its text stays once the import has been uploaded.
     await setBibleKept(client!, id, true);
@@ -344,7 +346,7 @@ async function handle(call: DbCall): Promise<unknown> {
       const sqlite = await openDb(dbFileName(s), s);
       const c = await SyncClient.open(sqlite, {
         // The demo's never posts, as it never syncs; should it, the answer is a network failure's.
-        transport: s.demo ? { post: () => Promise.reject(new TypeError('the demo has no server')) } : httpTransport({ baseUrl: server, token: s.token, device: s.device }),
+        transport: s.demo ? { post: () => Promise.reject(new TypeError('the demo has no server')) } : httpTransport({ baseUrl: server, token: s.token, device: s.device, patience }),
         ctx: { userId: s.userId, role: s.role },
         core: new Core(),
         beforePush: chainBeforePush(uploads.beforePush, mediaUploads.beforePush),
@@ -407,7 +409,7 @@ async function handle(call: DbCall): Promise<unknown> {
     case 'status':
       return status();
     case 'syncNow':
-      await requestSync();
+      await requestSync({ now: true });
       syncBibles();
       syncMediaBlobs();
       return status();

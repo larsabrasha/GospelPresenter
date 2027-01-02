@@ -1,11 +1,9 @@
 // A Bible text in the visitor's language on a public output (spec 04 §6, LIVE-R84): the verses out of their own Bible,
 // which language each text says it is in, and that the original is not seen while the verses are on their way. The
-// output's socket is played by the test, but for the last one: two free Bibles all the way from their files to a phone.
-import { DatabaseSync } from 'node:sqlite';
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+// output's socket is played by the test, but for the last one: two free Bibles all the way from their files, by the choice
+// in the settings, to a phone.
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
-import { bibleId, type PublicSlide, type PublicTranslation, type WatchEvent, type WatchLanguages } from '@gp/core';
+import { type PublicSlide, type PublicTranslation, type WatchEvent, type WatchLanguages } from '@gp/core';
 import { type Desktop, launch, MUTED } from './apps.ts';
 import { addSongs, createPresentation, openAdmin, pickItem, setUpHost } from './flows.ts';
 import { bibleZip, SWEDISH_1917, WORLD_ENGLISH } from './free-bibles.ts';
@@ -42,8 +40,9 @@ const SWEDISH: PublicTranslation = { lang: 'sv', text: plain(IN_SWEDISH), verses
 /** Psalm 3's first verses as they are sent at first, in the Swedish Bible; `more`, what comes with them after. */
 const psalm = (more: Partial<PublicSlide> = {}, rev = 2): WatchEvent => song(plain(IN_SWEDISH), { kind: 'bible', verses: IN_SWEDISH, credits: SWEDISH.credits, ...more }, rev);
 const FOUND: Partial<PublicSlide> = { lang: 'sv', translations: [ENGLISH, ARABIC] };
-/** The same out of the English Bible, on the screen of a church whose songs are in Swedish. */
-const englishPsalm = (more: Partial<PublicSlide> = {}): WatchEvent => song(ENGLISH.text, { kind: 'bible', verses: IN_ENGLISH, credits: ENGLISH.credits, ...more }, 2);
+/** The same out of the English Bible, on the screen of a church whose songs are in Swedish, as the one who added it is; `PLACES`, what the server says of it then. */
+const englishPsalm = (more: Partial<PublicSlide> = {}): WatchEvent => song(ENGLISH.text, { kind: 'bible', verses: IN_ENGLISH, credits: 'Psaltaren 3:1-2 · WEB', ...more }, 2);
+const PLACES = { sv: 'Psaltaren 3:1-2 · WEB', en: 'Psalms 3:1-2 · WEB' };
 
 /** A phone on which `chosen` was chosen before; `stopped`, one whose clock only goes as the test says. */
 async function visit(chosen: string, { languages = LANGUAGES, stopped = false } = {}) {
@@ -121,9 +120,10 @@ test('without them in the language the whole slide is the original, which the bu
 });
 
 for (const [who, chosen, more, expected, button] of [
-  ['is said to be English to one who reads Ukrainian', 'uk', { lang: 'en' }, ENGLISH, true],
-  ['is what one who reads English reads, without the button', 'en', { lang: 'en' }, ENGLISH, false],
-  ['is in Swedish for one who reads Swedish, where there is a Bible for it', 'sv', { lang: 'en', translations: [SWEDISH] }, SWEDISH, false],
+  ['is said to be English to one who reads Ukrainian', 'uk', { lang: 'en', places: PLACES }, ENGLISH, true],
+  ['is what one who reads English reads, its place in English, without the button', 'en', { lang: 'en', places: PLACES }, ENGLISH, false],
+  ['is in Swedish for one who reads Swedish, where there is a Bible for it', 'sv', { lang: 'en', places: PLACES, translations: [SWEDISH] }, SWEDISH, false],
+  ['is in Swedish for one who reads Swedish, though its file does not say that it is English', 'sv', { places: PLACES, translations: [SWEDISH] }, SWEDISH, false],
 ] as const) {
   test(`an English Bible text in a church that sings in Swedish ${who}`, async () => {
     const { page, send } = await visit(chosen);
@@ -133,6 +133,7 @@ for (const [who, chosen, more, expected, button] of [
     await expect(text(page)).toHaveText(expected.text);
     await expect(text(page)).toHaveAttribute('lang', expected.lang);
     await expect(credits(page)).toHaveText(expected.credits!);
+    await expect(credits(page)).toHaveAttribute('lang', expected.lang);
     await expect(original(page)).toBeVisible({ visible: button });
   });
 }
@@ -210,15 +211,6 @@ for (const [who, chosen, languages] of [
   });
 }
 
-/** What no page writes yet: the Bible read in each language, in the host's own database. */
-function chooseBibles(dataDir: string, bibles: Record<string, string>) {
-  const server = join(dataDir, 'server');
-  const db = new DatabaseSync(join(server, readdirSync(server).find((f) => /^org-.*\.sqlite$/.test(f))!));
-  db.exec('PRAGMA busy_timeout = 5000'); // the server may be writing to it
-  db.prepare(`INSERT INTO org_settings (id, value) VALUES ('watchBibles', ?)`).run(JSON.stringify(bibles));
-  db.close();
-}
-
 test('a guest chooses a language once and reads both the song and the Bible text in it', async () => {
   const church = await launch();
   const phone = await browser.newPage({ locale: 'sv-SE', viewport: PHONE });
@@ -244,7 +236,8 @@ test('a guest chooses a language once and reads both the song and the Bible text
       await page.getByTestId('bible-file').setInputFiles({ name: 'bible.zip', mimeType: 'application/zip', buffer: bibleZip(name, abbreviation, iso, psalms) });
       await expect(page.getByTestId('bible-import-message')).toContainText(`Importerade ${name}`);
     }
-    chooseBibles(church.dataDir, { en: bibleId('WEB') });
+    await openAdmin(page, 'Organisationen');
+    await page.getByRole('region', { name: 'Bibel i Följ med' }).getByRole('combobox', { name: 'Engelska' }).selectOption({ label: 'World English Bible' });
     await createPresentation(page, 'Söndag');
     await addSongs(page, ['Lyktorna']);
     await page.getByRole('button', { name: 'Lägg till', exact: true }).click();
