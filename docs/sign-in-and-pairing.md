@@ -18,6 +18,18 @@ start (`connection.json` in the app's data folder, `apps/desktop/src/connection.
 wins, and `GP_CLOUD` stands in for our cloud in the e2e tests). Each origin keeps its own data (D3). Only the computer's own page may send the app to a server, never a server's page. A server that does not answer
 when the app opens it gets a dialog: try again, or this computer. The UI never says host or server for this computer.
 
+**From this computer to an account** (issue 153; Lars, 2027-01-02; spec 06 DESK-R19). The computer's own window says that
+it is used without an account: "Bara på den här datorn" on the start page and in the picture's menu, and "Sparat på den
+här datorn" where others read Synkad. Its dialog leads to our cloud's sign-in. Nothing is moved: the computer's own data
+stays in its data folder, and an admin brings it along by hand with a copy (the same zip as Exportera). The import adds
+by id, so what was made on both sides by hand becomes two, and it invites the copy's users who have an address
+(`POST /api/import/users`; no mail is sent). The sign-in page has "Använd utan konto" back. The window may
+never have signed out on the computer, so that leads straight into the app, and "Annan server…" opens the address all
+the same (`main.tsx`, `Boot.tsx`). The main process answers `presenting`, and changes nothing, while an output is open
+or, on the computer itself, any device presents through it; only the person's choice to end it goes on
+(`useServerChange.ts`). The page asks the main process once more after that choice, and ends the presentation only when
+the server still answers; then nothing but the change is left to do. `connection.json` is written as the sign-in page opens, not once signed in.
+
 **Used without an account**, the computer's own window never signs in (Lars, 2026-11-26): whoever sits at the
 computer is its owner. The first time, the person names themselves and the church, and Kom igång posts them to
 `POST /api/auth/host-window` (`apps/server/src/auth/sign-in-routes.ts`), which answers only the computer's own window
@@ -270,7 +282,7 @@ client refuses an organisation database older than that, with "delete it and sta
 clear the site's data. A change after the
 baseline is a migration in `orgMigrations` again, run when the database is opened; a client then pulls
 everything again, because the schema is part of the pull cookie. The server's global database has
-its own version (`GLOBAL_SCHEMA_VERSION`, now 10): the placeholder memberships of milestones 1 and 2
+its own version (`GLOBAL_SCHEMA_VERSION`, now 21): the placeholder memberships of milestones 1 and 2
 are dropped when it migrates, so data made by the old desktop host belongs to no account afterwards.
 Version 3 drops milestone 3's passwords and its per-account lockout, and adds `user_logins` and
 `login_flows`; users, memberships and sessions stay. Nobody has a linked login after it, so setup opens
@@ -281,4 +293,6 @@ Version 10 is the account model of [accounts-and-roles.md](accounts-and-roles.md
 `audit_log`; `users.email_confirmed` (an address a linked Google account has counts as confirmed), unique only when
 confirmed; a `superAdmin` membership becomes the mark (`users.super_admin`) and an Admin membership;
 `sessions.super_until`; and an unused reset link of someone who can sign in is deleted.
-The global database keeps its migrations.
+Version 21 adds whom the new features are on for ([new-features.md](new-features.md), "Choices"). The versions between
+are told beside each in `apps/server/src/global/schema.ts`. The global database keeps its migrations, and a server
+refuses one newer than its own, so a deploy that raises the version cannot be rolled back.

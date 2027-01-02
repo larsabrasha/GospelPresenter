@@ -291,6 +291,7 @@ export class MemberService {
       [`DELETE FROM user_logins WHERE user_id IN ${only}`, [orgId, orgId]],
       [`DELETE FROM invites WHERE user_id IN ${only}`, [orgId, orgId]],
       [`DELETE FROM sessions WHERE user_id IN ${only}`, [orgId, orgId]],
+      [`DELETE FROM new_feature_targets WHERE kind = 'user' AND target_id IN ${only}`, [orgId, orgId]],
       [`DELETE FROM users WHERE id IN ${only}`, [orgId, orgId]],
       ['DELETE FROM memberships WHERE org_id = ?', [orgId]],
       ['DELETE FROM invites WHERE org_id = ?', [orgId]],
@@ -306,6 +307,7 @@ export class MemberService {
       ['DELETE FROM play_tokens WHERE org_id = ?', [orgId]],
       ['DELETE FROM kiosk_codes WHERE kiosk_id IN (SELECT id FROM kiosks WHERE org_id = ?)', [orgId]],
       ['DELETE FROM kiosks WHERE org_id = ?', [orgId]],
+      ["DELETE FROM new_feature_targets WHERE kind = 'org' AND target_id = ?", [orgId]],
       ['UPDATE users SET last_org_id = NULL WHERE last_org_id = ?', [orgId]],
       ['DELETE FROM orgs WHERE id = ?', [orgId]],
     ]);
@@ -482,6 +484,7 @@ export class MemberService {
       ['DELETE FROM host_owner WHERE user_id = ?', [userId]],
       ['DELETE FROM invites WHERE user_id = ?', [userId]],
       ['DELETE FROM email_links WHERE user_id = ?', [userId]],
+      ["DELETE FROM new_feature_targets WHERE kind = 'user' AND target_id = ?", [userId]],
       ['DELETE FROM memberships WHERE user_id = ?', [userId]],
       ['DELETE FROM users WHERE id = ?', [userId]],
     ];

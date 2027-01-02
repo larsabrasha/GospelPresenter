@@ -11,7 +11,7 @@ same everywhere, and not for a fix, which should reach everyone at once. A featu
 column for everyone, and has only what is seen behind its name.
 
 The name hides the way in (buttons, pages, making something new), never what has been made already: that is shown, and
-played on a Sunday, for everyone. Two people in one organisation may come to have a feature on and off (issue 176), and
+played on a Sunday, for everyone. Two people in one organisation may have a feature on and off ("Choices"), and
 they share its data.
 
 ## In the middle of a showing
@@ -22,11 +22,13 @@ keeps the answer on the session's row (`live_sessions.features`, `apps/server/sr
 when the server starts again or the organisation's object has slept. The next presentation, or the next session, asks
 anew. Nothing waits for the answer: until it has come every feature is off, and then the slide is sent again to the
 public outputs, if it changes anything there. A question that fails is asked again at the next slide or guest, and is
-`live-features-failed` in the log. A condition in what the hub sends asks `featureOn(row, 'singingFish')`.
+`live-features-failed` in the log. Choices that cannot be read are an answer, not a failure: every feature is then off
+for the whole showing ("Choices"). A condition in what the hub sends asks `featureOn(row, 'singingFish')`.
 
 ## Who has them on
 
-The server decides, from one setting, and only the exact value `on` counts: a missing, empty or unknown one is off.
+The server decides. A feature somebody has made a choice for is on for whom the choice says ("Choices"); any other is as
+the server's setting says, where only the exact value `on` counts: a missing, empty or unknown one is off.
 
 | Where | The setting | New features |
 |---|---|---|
@@ -42,7 +44,7 @@ The desktop app connected to a server, and the phone app, have what that server 
 test environment unless it is built with another `GP_APP_SERVER` (docs/phone-app.md), and shows the new features there.
 
 The web app asks with `GET /api/auth/state`, on every page, signed in or not; with the list empty it asks nothing. Its
-`newFeatures` are the names on for everyone on that server. Anyone may ask, so it must never become an answer for one
+`newFeatures` are the names on for everyone on that server now, nothing planned. Anyone may ask, so it must never become an answer for one
 organisation or person. The answer is not kept on the device yet (issue 176), only in the page's memory
 (`apps/web/src/newFeatures.ts`), and nothing in the address or the browser's storage turns a feature on. So:
 
@@ -53,6 +55,26 @@ organisation or person. The answer is not kept on the device yet (issue 176), on
   no longer named, so the older app hides it until it is updated.
 - **An app newer than the server.** The server does not know the name, so the feature is off.
 
+## Choices
+
+A feature can be on for everyone, for some organisations and for some users, at once or from a start time (issue 176).
+The server keeps and follows the choices; nothing in the app makes one yet. They are two tables in the global database
+(version 21, `apps/server/src/global/schema.ts`): `new_features`, a row per feature with whether it is on for everyone,
+and `new_feature_targets`, a row per organisation or user.
+
+- **The rule** (`apps/server/src/global/new-features.ts`). A feature is on when it is on for everyone, for the
+  organisation or for the user, and that choice is at once or its start time has come. There is no "off for this one".
+  When the choices cannot be read, all of them are off, and the log says so (`new-features-failed`).
+- **The setting counts only until the first choice.** Then the feature's row is there, and stays when the last choice
+  goes, so removing choices, or deleting whom they were for, never turns a feature on.
+- **A guest or a kiosk** has what is on for everyone and for the organisation. A user's own choice follows them to every
+  organisation they are in.
+- **Times** are kept in UTC, in ms, and compared with the server's clock each time it is asked, so no job runs when one
+  comes. 0 is at once; the tables refuse an empty or a broken time, which could otherwise turn a feature on.
+- **A deleted organisation or user** takes its choices along (`apps/server/src/global/members.ts`).
+- **A name not in this server's list** does nothing, and its choices are kept: the server cannot tell an approved feature
+  from a deploy rolled back. So a name is never used again for something else.
+
 ## Adding one
 
 1. A line in `packages/core/src/features.ts`, with what it is called in both languages:
@@ -62,8 +84,8 @@ organisation or person. The answer is not kept on the device yet (issue 176), on
    as an argument.
 3. On the server, if it answers anything new, one question on Node, in the Worker and in its objects alike:
    `(await accounts.newFeaturesFor({ orgId, userId })).has('singingFish')` (`apps/server/src/global/accounts.ts`),
-   without `userId` for a guest or a kiosk. For now it answers the same for everyone. Turned off, the route answers 404
-   to those it would otherwise have answered; an address that needs a sign-in still answers 401 to someone not signed in.
+   without `userId` for a guest or a kiosk. Turned off, the route answers 404 to those it would otherwise have answered;
+   an address that needs a sign-in still answers 401 to someone not signed in.
 4. Tests of both: on as it is, and off with `launch({ env: { GP_NEW_FEATURES: 'off' } })` in e2e.
 
 A name that is misspelt, or not in the list, fails the typecheck.

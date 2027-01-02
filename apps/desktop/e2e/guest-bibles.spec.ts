@@ -2,7 +2,7 @@
 // guest reads in, under Organisationens inställningar (spec 04 LIVE-R84). The way from there to a phone: watch-bibles.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { checkAccessibility, openAdmin, setUpHost } from './flows.ts';
+import { checkAccessibility, openAdmin, reloadSaved, setUpHost } from './flows.ts';
 import { bibleZip, DOUAY_RHEIMS_MATTHEW, SWEDISH_1917, WORLD_ENGLISH } from './free-bibles.ts';
 import { push } from './timing.ts';
 
@@ -67,7 +67,7 @@ test('no Bible is chosen from the start; one is chosen for a language, and kept'
   await expect(choice(page, 'Engelska').locator('option')).toHaveText(['Ingen', 'World English Bible']);
   await expect(group(page)).toContainText('Sidan är öppen för alla som har länken. Organisationen ansvarar för att bibeln får visas där.');
   await choice(page, 'Engelska').selectOption({ label: 'World English Bible' });
-  await page.reload();
+  await reloadSaved(host);
 
   await expect(choice(page, 'Engelska').locator('option:checked')).toHaveText('World English Bible');
   await expect(choice(page, 'Svenska').locator('option:checked')).toHaveText('Ingen');

@@ -2,12 +2,13 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ACCOUNT_LIMITS, type SignInResponse } from '@gp/core';
 import { api } from '../auth/api.ts';
 import { errorText } from '../auth/errors.ts';
-import { deviceName } from '../auth/session.ts';
+import { deviceName, storedSession } from '../auth/session.ts';
 import { t } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { FloatingInput } from '../ui/Floating.tsx';
 import { SMALL_ACTION } from '../ui/Group.tsx';
 import { AUTH_SUBMIT, AUTH_TEXT, AuthCard, FormError, TEXT_CHOICE } from './AuthCard.tsx';
+import { useServerChange } from './useServerChange.ts';
 
 /** What a refusal of the desktop app's `connectServer` says. */
 const refusal = (r: 'invalid' | 'unreachable' | 'refused') => t(r === 'unreachable' ? 'server.unreachable' : 'desktop.invalidServer');
@@ -33,14 +34,15 @@ export function DesktopStart({ setUp, onSignedIn, onSignInHere }: { setUp: boole
   const [orgName, setOrgName] = useState('');
   const [busy, setBusy] = useState<'cloud' | 'other' | 'local' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { dialog, change } = useServerChange();
 
   const connect = async (typed: string, which: 'cloud' | 'other') => {
     setBusy(which);
     setError(null);
     try {
-      const r = await desktop.connectServer!(typed);
-      // On 'ok' the window is already on its way to the server.
-      if (r !== 'ok') setError(refusal(r));
+      const r = await change((end) => desktop.connectServer!(typed, end), t('desktop.endAndGoOn'));
+      // On 'ok' the window is already on its way to the server; null for one who stays.
+      if (r && r !== 'ok') setError(refusal(r));
     } catch {
       setError(t('auth.offline'));
     }
@@ -65,7 +67,12 @@ export function DesktopStart({ setUp, onSignedIn, onSignInHere }: { setUp: boole
     setBusy(null);
   };
 
-  const back = () => (setView('start'), setError(null));
+  const back = () => {
+    // Here from a server, the computer's own window never signed out (`OTHER_SERVER`): back into the app.
+    if (storedSession()) return location.reload();
+    setView('start');
+    setError(null);
+  };
   const otherChoice = (
     <AppButton variant="plain" className={TEXT_CHOICE} disabled={!!busy} onClick={() => (setView('other'), setError(null))}>
       {t('desktop.otherServer')}
@@ -130,25 +137,35 @@ export function DesktopStart({ setUp, onSignedIn, onSignInHere }: { setUp: boole
     <AuthCard title={t(title)} centered>
       {body}
       <FormError text={error} center />
+      {dialog}
     </AuthCard>
   );
 }
 
-/** Where a server's "Annan server…" sends this computer's start: straight to the address (LeaveServer). */
-const OTHER_SERVER = '#other-server';
+/** Where a server's "Annan server…" sends this computer's start: straight to the address (LeaveServer, main.tsx). */
+export const OTHER_SERVER = '#other-server';
 
 /**
  * "Annan server…" on a server's sign-in and pairing pages in the desktop app, our cloud's too: back to this
- * computer's start, at the address of another server, whose Avbryt is the start (Lars, 2026-11-26).
+ * computer's start, at the address of another server, whose Avbryt is the start (Lars, 2026-11-26). `withoutAccount`,
+ * where one signs in: also "Använd utan konto", back to what is on this computer (issue 153).
  */
-export function LeaveServer() {
+export function LeaveServer({ withoutAccount }: { withoutAccount?: boolean }) {
   const desktop = window.gpDesktop;
+  const { dialog, change } = useServerChange();
   if (!desktop || desktop.isHost || !desktop.leaveServer || desktop.serverFixed) return null;
+  const leave = (hash?: string) => void change((end) => desktop.leaveServer!(hash, end), t('desktop.endAndGoOn'));
   return (
-    <div className="pt-6 flex justify-center">
-      <AppButton variant="plain" className={SMALL_ACTION} onClick={() => void desktop.leaveServer!(OTHER_SERVER)}>
+    <div className="pt-6 flex flex-col items-center gap-3">
+      <AppButton variant="plain" className={SMALL_ACTION} onClick={() => leave(OTHER_SERVER)}>
         {t('desktop.otherServer')}
       </AppButton>
+      {withoutAccount && (
+        <AppButton variant="plain" className={SMALL_ACTION} onClick={() => leave()}>
+          {t('desktop.withoutAccount')}
+        </AppButton>
+      )}
+      {dialog}
     </div>
   );
 }

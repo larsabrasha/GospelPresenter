@@ -31,10 +31,12 @@ interface Window {
     /**
      * From the host's own page: makes the app a client of the server typed (`app.gospelpresenter.com`, a LAN host's
      * address), kept for the next start, the window going there. Refused unless it is a server's address that answers.
+     * 'presenting' while an output is open here or a device presents through this computer, unless `end`: the outputs
+     * close with the change (useServerChange.ts).
      */
-    connectServer?(typed: string): Promise<'ok' | 'invalid' | 'unreachable' | 'refused'>;
-    /** From a server's sign-in page: back to this machine as the host ("Annan server…"), its start at `hash`. */
-    leaveServer?(hash?: string): Promise<boolean>;
+    connectServer?(typed: string, end?: boolean): Promise<'ok' | 'invalid' | 'unreachable' | 'refused' | 'presenting'>;
+    /** From a server's sign-in page: back to this machine as the host ("Annan server…"), its start at `hash`; 'presenting' as above. */
+    leaveServer?(hash?: string, end?: boolean): Promise<boolean | 'presenting'>;
     /** The environment (`GP_SERVER`) decides the server: no page offers to change it. */
     serverFixed?: boolean;
     /**

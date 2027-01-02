@@ -2,10 +2,10 @@
 // Exportera, sees what it holds and imports it; its songs, presentations, Bibles, videos and users are there after,
 // beside what was there.
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { bibleTextHash, blankPage, LEGACY_ENTRIES, LEGACY_FORMAT, LEGACY_TABLES, makeZip, serializeBibleText, utf8Encode } from '@gp/core';
 import { launch, type Desktop } from './apps.ts';
-import { ANNA, closeAdmin, createSong, openAdmin, openPresentations, openStartSearch, setUpHost } from './flows.ts';
+import { ANNA, closeAdmin, createSong, exported, openAdmin, openPresentations, openStartSearch, setUpHost } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -112,33 +112,6 @@ test('an export is imported into an organisation that has songs, keeping them', 
 
 const fixture = (name: string) => readFileSync(new URL(`../../../packages/core/test/fixtures/${name}`, import.meta.url));
 
-/** Clicks Exportera and returns the zip the page saved: the file and the link that saves it are caught, not followed. */
-async function exported(page: Page): Promise<Buffer> {
-  await page.evaluate(() => {
-    const create = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = (blob: Blob | MediaSource) => {
-      Object.assign(window, { gpSavedBlob: blob });
-      return create(blob);
-    };
-    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      Object.assign(window, { gpSavedName: this.download });
-    };
-  });
-  await page.getByRole('button', { name: 'Exportera', exact: true }).click();
-  await expect(page.getByText('Klart. Zip-filen är sparad.')).toBeVisible({ timeout: 15_000 });
-  const saved = await page.evaluate(async () => {
-    const { gpSavedBlob: blob, gpSavedName: name } = window as unknown as { gpSavedBlob: Blob; gpSavedName: string };
-    const url = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.addEventListener('load', () => resolve(String(reader.result)));
-      reader.readAsDataURL(blob);
-    });
-    return { name, base64: url.slice(url.indexOf(',') + 1) };
-  });
-  expect(saved.name).toMatch(/^gospel-presenter-Lilla-Kyrkan-\d{4}-\d{2}-\d{2}\.zip$/);
-  return Buffer.from(saved.base64, 'base64');
-}
-
 test("an organisation exported on one host is imported on another: its song and its video, the video's file in parts", async () => {
   host = await launch();
   await setUpHost(host);
@@ -147,7 +120,7 @@ test("an organisation exported on one host is imported on another: its song and 
   await host.page.getByTestId('video-file').setInputFiles({ name: 'Dop.mp4', mimeType: 'video/mp4', buffer: fixture('h264-long.mp4') });
   await expect(host.page.locator('[data-library-item]')).toHaveCount(1, { timeout: 15_000 });
   await openAdmin(host.page, 'Organisationen');
-  const zip = await exported(host.page);
+  const zip = await exported(host.page, 'Exportera');
   await host.app.close();
 
   host = await launch();

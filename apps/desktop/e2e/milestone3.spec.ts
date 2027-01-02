@@ -22,7 +22,7 @@ test('sign-in: Google in the system browser; signing out and in again; a strange
   const page = host.page;
   await setUpHost(host);
   // The host window's poke socket is open: its requests carry the host token, the socket's too.
-  await expect(page.getByTestId('status')).toHaveText(/^Synkad$/);
+  await expect(page.getByTestId('status')).toHaveText('Sparat på den här datorn');
   await createSong(page, 'Härlig är jorden', [['Verse 1', 'Härlig är jorden']]);
 
   await signOut(page);
@@ -55,7 +55,7 @@ test('sign-in: Google in the system browser; signing out and in again; a strange
   await adminDialog(host.page).getByRole('button', { name: 'Stäng', exact: true }).first().click();
   await expect(host.page.getByTestId('me')).toHaveAccessibleName('Anna · Lilla Kyrkan');
   await expect(host.page.getByRole('heading', { name: 'Logga in' })).toHaveCount(0);
-  await expect(host.page.getByTestId('status')).toHaveText(/^Synkad$/);
+  await expect(host.page.getByTestId('status')).toHaveText('Sparat på den här datorn');
   expect(google.tokens.ok).toBe(before);
   expect(host.events.filter((e) => e.event === 'blocked-request')).toEqual([]); // the window itself never left for Google
 });

@@ -222,9 +222,22 @@ async function connect(server: string | null) {
   lockNetwork(new URL(base).origin);
 }
 
+/** Whether something is presented here: an output is open, or on the host any device presents through it. */
+const presenting = async () => outputs.openTargets().length > 0 || (!!host && (await host.presenting()));
+
+/**
+ * Waits until the host's server has heard that the window ended what it presents, which comes over the window's own
+ * socket: the server keeps its sessions, and one not ended would stand there when the computer is used again. For a
+ * second at most, as another device's session is not ended by it.
+ */
+async function endHeard(server: NonNullable<typeof host>) {
+  for (const until = Date.now() + 1000; Date.now() < until && (await server.presenting()); ) await new Promise((r) => setTimeout(r, 20));
+}
+
 /**
  * Goes to `server`, or with none back to this machine as the host: the outputs close, the host's server stops or
- * starts, the choice is kept for the next start, and the window opens the new origin, whose data is its own (D3).
+ * starts, the choice is kept for the next start, and the window opens the new origin, whose data is its own (D3), at
+ * the start page: this computer's own window may be signed in there still.
  */
 async function reconnect(server: string | null, hash = '') {
   outputs.hide();
@@ -233,7 +246,7 @@ async function reconnect(server: string | null, hash = '') {
   saveServer(app.getPath('userData'), server);
   await connect(server);
   log({ event: 'connected', base, host: !!host });
-  await mainWindow?.loadURL(pageUrl(base) + hash);
+  await mainWindow?.loadURL(pageUrl(base, '') + hash);
 }
 
 app.whenReady().then(async () => {
@@ -249,18 +262,24 @@ app.whenReady().then(async () => {
   // GP_SERVER decides the server (the e2e tests, development): no page offers to change it.
   ipcMain.on('server-fixed', (e) => (e.returnValue = !!process.env.GP_SERVER));
   // The first start's choice, on the host's own page only: a server's page never sends the app elsewhere. A server
-  // that does not answer is refused before the host is left. Not while GP_SERVER decides.
-  ipcMain.handle('connect-server', async (_e, typed: unknown) => {
+  // that does not answer is refused before the host is left. Not while GP_SERVER decides. Nor while something is
+  // presented, unless the page says that the person chose to end it (`end`; spec 06 DESK-R19): that page was just told
+  // 'presenting', so the server answers, and has ended what it presents, so nothing may stop the change any more.
+  ipcMain.handle('connect-server', async (_e, typed: unknown, end: unknown) => {
     if (!host || process.env.GP_SERVER) return 'refused';
     const server = typeof typed === 'string' ? serverUrl(typed) : null;
     if (!server) return 'invalid';
-    if (!(await answers(server))) return 'unreachable';
+    if (end === true) await endHeard(host);
+    else if (!(await answers(server))) return 'unreachable';
+    else if (await presenting()) return 'presenting';
     await reconnect(server);
     return 'ok';
   });
-  // Back to this machine as the host, from a server's sign-in page ("Annan server…"); the one hash its start knows.
-  ipcMain.handle('leave-server', async (_e, hash: unknown) => {
+  // Back to this machine as the host, from a server's sign-in page ("Använd utan konto"; "Annan server…", the one hash
+  // its start knows). The same while an output is open.
+  ipcMain.handle('leave-server', async (_e, hash: unknown, end: unknown) => {
     if (host || process.env.GP_SERVER) return false;
+    if (end !== true && (await presenting())) return 'presenting';
     await reconnect(null, hash === '#other-server' ? hash : '');
     return true;
   });
@@ -322,8 +341,7 @@ app.whenReady().then(async () => {
       );
   ipcMain.handle('update-state', () => updates.state());
   ipcMain.handle('install-update', async () => {
-    if (outputs.openTargets().length > 0) return false;
-    if (host && (await host.presenting())) return false;
+    if (await presenting()) return false;
     return updates.install();
   });
   // Opens a sign-in of this app's own server in the system browser: only its entry paths, never another URL.
@@ -370,11 +388,14 @@ app.whenReady().then(async () => {
  */
 async function serverUnreachable() {
   const sv = app.getLocale().startsWith('sv');
+  // A page loaded again while an output shows: going back to this computer closes it, so the choice says so.
+  const shown = outputs.openTargets().length > 0;
+  const useThis = sv ? (shown ? 'Avsluta presentationen och använd den här datorn' : 'Använd den här datorn') : shown ? 'Stop the presentation and use this computer' : 'Use this computer';
   const { response } = await dialog.showMessageBox({
     type: 'warning',
     message: sv ? 'Servern svarar inte' : 'The server does not answer',
     detail: `${new URL(base).host}\n\n${sv ? 'Kontrollera internetanslutningen och försök igen.' : 'Check the internet connection and try again.'}`,
-    buttons: sv ? ['Försök igen', 'Använd den här datorn'] : ['Try again', 'Use this computer'],
+    buttons: [sv ? 'Försök igen' : 'Try again', useThis],
     defaultId: 0,
   });
   if (response === 0) await mainWindow?.loadURL(pageUrl(base)).catch(() => undefined);

@@ -105,6 +105,31 @@ describe.each(adapters)('%s adapter: a database that will not open', (name) => {
   });
 });
 
+/** The global database as version 20 had it, before the new features' choices (migration-new-features.test.ts). */
+const VERSION_20 = 'DROP TABLE new_features; DROP TABLE new_feature_targets; UPDATE _schema SET version = 20';
+
+describe.each(adapters)('%s adapter: a server updated past global version 20', (name) => {
+  it('goes on with the sessions it had', async () => {
+    const { token, start, failures } = await changed(name, 'global', sql(VERSION_20));
+    const h = await start();
+
+    const statuses = await asked(h, token);
+
+    expect(statuses).toEqual([200]);
+    expect(failures()).toEqual([]);
+  });
+
+  it('is at version 20 still when the migration stops halfway, and says so', async () => {
+    // An index with the second table's name stops the second statement, when the first has run.
+    const { token, start, failures } = await changed(name, 'global', sql(`${VERSION_20}; CREATE INDEX new_feature_targets ON orgs (name)`));
+
+    await start().then((h) => asked(h, token), () => undefined);
+
+    await waitFor(async () => failures().length > 0, 5000);
+    expect(failures()[0]).toMatchObject({ scope: 'global', from: 20, to: GLOBAL_SCHEMA_VERSION });
+  });
+});
+
 describe.each(adapters.filter((a) => a !== 'workers'))('%s adapter: a file that is no database', (name) => {
   const broken = (file: string) => {
     for (const f of [`${file}-wal`, `${file}-shm`]) rmSync(f, { force: true });

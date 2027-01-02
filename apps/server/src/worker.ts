@@ -122,7 +122,7 @@ export class OrgDurableObject extends DurableObject<Env> {
         }, media, cloudflareAddress, (c, info, wire) => this.viewers.accept(c, info, wire)),
       );
     }
-    this.accounts = accountsOf(env);
+    this.accounts = accountsOf(env, log);
     this.liveSessionCheckMs = env.LIVE_SESSION_CHECK_MS ? Number(env.LIVE_SESSION_CHECK_MS) : LIVE_SESSION_CHECK_MS;
     this.app.route('/', screenPairRoutes(resolveCaller, { screens, accounts: this.accounts, clientAddress: cloudflareAddress }));
     this.app.route('/', guestEntryRoutes(guestFromHeaders(this.org, this.live))); // a guest at a kiosk: the Worker found it
@@ -265,7 +265,7 @@ let ready: Promise<{ accounts: Accounts; auth: Hono }> | undefined;
 function globals(env: Env) {
   ready ??= (async () => {
     await openedGlobal(log, () => d1Sql(env.DB));
-    const accounts = accountsOf(env);
+    const accounts = accountsOf(env, log);
     const auth = authRoutes({
       accounts,
       setupToken: env.SETUP_TOKEN || null,

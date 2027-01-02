@@ -293,12 +293,17 @@ test('with nothing to save the app closes at once', async () => {
   expect(host.events.find((e) => e.event === 'closing')).toMatchObject({ answer: 'saved' });
 });
 
-/** The server takes its time with the page's changes. */
-const slowSync = (d: Desktop) =>
-  d.app.context().route('**/api/sync/push', async (r) => {
+/**
+ * The server takes its time with the page's changes from now on. Those before are there first: one still on its way
+ * would have the next wait for it too, together longer than the page waits before it asks.
+ */
+async function slowSync(d: Desktop) {
+  await expect(d.page.getByTestId('status')).toHaveText(/^Synkad$/);
+  await d.app.context().route('**/api/sync/push', async (r) => {
     await new Promise((resolve) => setTimeout(resolve, 1_500)); // longer than a reload takes, shorter than the page waits
     await r.continue().catch(() => undefined);
   });
+}
 
 test('"Ladda om" after an unexpected error waits for a change on its way to the server', async () => {
   // On an event's page: a song's is in Inställningar's dialog, which what is under it cannot be pressed through.
