@@ -5,6 +5,7 @@ import { listTemplates } from '../../db/queries.ts';
 import { presentationPage, PRESENTATION_PAGE_READS } from '../../db/views.ts';
 import { t } from '../../i18n.ts';
 import { newId } from '../../ids.ts';
+import { leaveWhenSaved } from '../../leaving.ts';
 import { addAfter } from '../../live/liveList.ts';
 import { removeItemsAsk } from '../../live/removeItem.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
@@ -100,7 +101,7 @@ export function EventProgram({ page }: { page: EventPage }) {
       return route ? href(route) : undefined;
     },
     // A picture item's pictures are edited beside its slides, in the presentation.
-    onEditImages: () => presentationId && window.location.assign(href({ page: 'presentation', id: presentationId })),
+    onEditImages: () => presentationId && void leaveWhenSaved(() => window.location.assign(href({ page: 'presentation', id: presentationId }))),
     onAddAfter: (item, choice) => void choose(item.id, choice),
     ...texts.menu,
     onTick: (item) => {

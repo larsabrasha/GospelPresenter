@@ -554,6 +554,17 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   from the local store with HTTP Range support (audio seeking) (`GospelPresenter/GospelPresenter.Desktop/Program.cs:301-353`).
 - **DESK-R17** Imports on desktop/MAUI: images, audio, songs, Bibles run locally through the domain
   services (work offline / without server); PowerPoint/PDF requires the web app (see Capabilities).
+- **DESK-R18** (rewrite, issue 150) Closing the window or quitting the app first saves what was typed or changed last,
+  with or without an account and without a network. It never keeps the app open: a page that does not answer within
+  **3 s** is closed. What could not be saved within **2 s** is told before anything closes ("Allt är inte sparat":
+  **Fortsätt redigera**, **Stäng ändå**), except while the computer is being turned off. Outputs show on until the app
+  closes. Before the app loads its page again itself (language, organisation, superadminläge, "Ladda om") it saves the
+  same way, and asks when something could not be saved, before anything is changed: the one who stays is in the same
+  organisation, with the same session. Signing out does so in a browser; in the desktop app it saves for up to 2 s and
+  then signs out without a question, so what could not be saved in a host's window is lost (issue 160). When a browser's
+  page is closed or loaded again, the browser's own question shows while something is not saved. A text written whole,
+  by Enter or as its field is left (a name in an event's field, a new row's name), is saved too as the page leaves, and
+  is not saved until then (`apps/desktop/src/closing.ts`, `apps/web/src/leaving.ts`, `apps/web/src/ui/wholeText.ts`).
 
 ### Platform / operations
 
@@ -797,6 +808,9 @@ Device scenarios assume the new local-first client (desktop/PWA) with a "simulat
   webbappen" message; image/audio/song/Bible import works offline.
 - **DESK-A10** Given a second display attached, When a presentation goes live, Then the projector window
   opens fullscreen on the non-primary display and the operator window stays on the primary.
+- **DESK-A11** Given a text just typed, When the window is closed or the app quits at once, Then the text is there after
+  the next start; When it cannot be saved, Then the app asks before it closes; When the page hangs, Then the app closes
+  all the same.
 - **PLAT-A1** Given an empty database, When visiting any page, Then redirect to `/setup`; `/health/live`
   still answers 200.
 - **PLAT-A2** Given no auth provider configured, Then the server refuses to start with the stated message.

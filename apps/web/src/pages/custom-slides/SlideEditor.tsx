@@ -6,7 +6,7 @@ import { t } from '../../i18n.ts';
 import { loadingText } from '../../ui/playful.ts';
 import { newId } from '../../ids.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { useSavedIndicator, useTrySave } from '../../ui/AutoSave.tsx';
+import { useFlushOnLeaving, useSavedIndicator, useTrySave } from '../../ui/AutoSave.tsx';
 import { CONTEXT_ROW } from '../../ui/ContextMenu.tsx';
 import { MENU_ITEM } from '../../ui/Dropdown.tsx';
 import { PhotoIcon, PlusIcon } from '../../ui/icons.tsx';
@@ -88,7 +88,10 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
     dirty.current = false;
     const when = Math.max(Date.now(), known.current + 1);
     known.current = when;
-    if (await trySave(savePages(db, edits, id, next, when))) saved.show();
+    const ok = await trySave(savePages(db, edits, id, next, when));
+    if (ok) saved.show();
+    else dirty.current = true; // refused, it is only here: tried again at the next change, and told of when the page leaves
+    return ok;
   };
   useEffect(() => {
     if (!pages || !dirty.current) return;
@@ -96,18 +99,7 @@ export function SlideEditor({ id, edits = 'slide' }: { id: string; edits?: Edite
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- saved once the changes stop
   }, [pages]);
-  // Leaving the page saves what waits at once.
-  const pending = useRef(pages);
-  useEffect(() => {
-    pending.current = pages;
-  });
-  useEffect(
-    () => () => {
-      if (dirty.current && pending.current) void save(pending.current);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- on leaving only
-    [],
-  );
+  useFlushOnLeaving(() => (dirty.current && pages ? save(pages) : undefined));
 
   if (!slide || !pages || !h)
     return <PageContainer>{slide === null ? <p className="px-5 text-stone-500">{t('slideEditor.missing')}</p> : <div className="loading-line px-5 text-stone-400">{loadingText()}</div>}</PageContainer>;

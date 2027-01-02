@@ -1,5 +1,6 @@
 import type { SuperModeResponse } from '@gp/core';
 import { t } from '../i18n.ts';
+import { okToLeave } from '../leaving.ts';
 import { api } from './api.ts';
 import { errorText } from './errors.ts';
 import { enterWith } from './orgs.ts';
@@ -13,6 +14,7 @@ import { storedSession } from './session.ts';
  * a refusal is the text returned. Turned off in an organisation one is no member of, the page opens one's own.
  */
 export async function setSuperMode(on: boolean): Promise<string | void> {
+  if (!(await okToLeave())) return; // stays, with something not saved
   try {
     const r = await api<SuperModeResponse>('POST', '/api/auth/superadmin', { on });
     if (r.error) return errorText(r);

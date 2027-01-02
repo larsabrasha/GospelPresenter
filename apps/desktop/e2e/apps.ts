@@ -95,11 +95,14 @@ export async function launch(
     });
   });
   const base = await ready;
-  // The system browser is this test: the URL the app would open is kept for `browserSignIn` instead.
-  await app.evaluate(({ shell }) => {
+  // The system browser is this test: the URL the app would open is kept for `browserSignIn` instead. And a test that
+  // ends with something unsaved closes all the same: the question of closing.ts, the one asked over a window, is Stäng ändå.
+  await app.evaluate(({ shell, dialog }) => {
     const urls: string[] = [];
     (globalThis as { gpOpened?: string[] }).gpOpened = urls;
     shell.openExternal = async (url: string) => void urls.push(url);
+    const show = dialog.showMessageBox as (...args: unknown[]) => Promise<Electron.MessageBoxReturnValue>;
+    dialog.showMessageBox = (...args: unknown[]) => (args.length > 1 ? Promise.resolve({ response: 1, checkboxChecked: false }) : show(...args));
   });
   const page = await app.firstWindow();
   // Playwright takes every file picker, from the start and all the while: it otherwise begins with each

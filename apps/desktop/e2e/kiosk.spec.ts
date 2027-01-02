@@ -2,14 +2,14 @@
 // of a server alone (the cloud's part, `serve` here: a desktop host is not a kiosk's server in step 1). An Admin adds
 // it from its QR code, a member's phone opens a presentation on it from the kiosk's QR code and ends it from the
 // controller's page, and Koppla från on its page under Utgångar sends it back to its code.
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
-import { launch, MUTED, passkeyBrowser, testPort, type Desktop, type PasskeyBrowser } from './apps.ts';
+import { launch, MUTED, passkeyBrowser, type Desktop, type PasskeyBrowser } from './apps.ts';
 import { addSongs, backToPresentation, closeAdmin, createPresentation, createSong, openAdmin, openEventOf, pickItem } from './flows.ts';
 import { liveNetwork } from './network.ts';
 import { solidPng } from './png.ts';
 import { catchPrint, printFrame, prints } from './printing.ts';
-import { testDir } from './temp.ts';
+import * as served from './served.ts';
 
 let server: ChildProcess | undefined;
 let browser: PasskeyBrowser | undefined;
@@ -25,39 +25,15 @@ test.afterEach(async () => {
   server = browser = kiosk = phones = undefined;
 });
 
-const SETUP_TOKEN = 'gpst_e2e-setup-token';
-
-/** `pnpm --filter @gp/desktop serve` with passkeys: the server alone, no pairing, on localhost. */
 async function serve(): Promise<string> {
-  const port = testPort();
-  const url = `http://localhost:${port}`;
-  server = spawn(process.execPath, ['dist/serve.mjs'], {
-    env: { ...process.env, PORT: String(port), GP_DATA_DIR: testDir('gp-serve-'), GP_SETUP_TOKEN: SETUP_TOKEN, GP_PASSKEY_RP_ID: 'localhost', GP_PASSKEY_ORIGINS: url, GP_LAN: '', GP_GOOGLE_CLIENT_ID: '' },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-  await new Promise<void>((resolve, reject) => {
-    server!.stdout!.on('data', (c: Buffer) => String(c).includes('Gospel Presenter:') && resolve());
-    server!.once('exit', (code) => reject(new Error(`serve exited with ${code}`)));
-  });
-  return url;
+  const started = await served.serve();
+  server = started.server;
+  return started.url;
 }
 
-/**
- * The first Admin, set up with a passkey in a browser: signed in just now, as adding a kiosk needs (AUTH-R20). `before`
- * the page is opened, what the test needs in place by then.
- */
 async function setUpAdmin(url: string, before?: (page: Page) => Promise<void>): Promise<Page> {
   browser = await passkeyBrowser();
-  const page = browser.page;
-  await before?.(page);
-  await page.goto(`${url}/?storage=memory`);
-  await page.getByLabel('Ditt namn').fill('Anna');
-  await page.getByLabel('Organisationens namn').fill('Lilla Kyrkan');
-  await page.getByLabel('Installationskod').fill(SETUP_TOKEN);
-  await page.getByRole('button', { name: 'Kom igång' }).click();
-  await page.getByRole('button', { name: 'Skapa passkey' }).click();
-  await expect(page.getByTestId('me')).toHaveAccessibleName('Anna · Lilla Kyrkan');
-  return page;
+  return served.setUpAdmin(browser, url, before);
 }
 
 /** Opens a link from a QR code in the signed-in page, as the app's own links do: the database in memory stays. */

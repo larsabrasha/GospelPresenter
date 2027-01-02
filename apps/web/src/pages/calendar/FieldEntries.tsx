@@ -5,11 +5,13 @@ import { AppButton } from '../../ui/AppButton.tsx';
 import { withMaxChars } from '../../ui/maxChars.ts';
 import { CloseIcon } from '../../ui/icons.tsx';
 import { href } from '../../ui/router.ts';
+import { useWholeText } from '../../ui/wholeText.ts';
 import type { Person } from './data.ts';
 
 // What is in a field of an event (docs/planning.md, "Fields"): its names as chips, a member as a link to them and
 // anything else as text, and a field to type the next one in, offering the members first and then what was written
-// before in fields of this name. Enter or a comma adds what is typed; Backspace in an empty field takes the last back.
+// before in fields of this name. Enter, a comma or leaving the field adds what is typed (useWholeText); Backspace in an
+// empty field takes the last back.
 
 const CHIP = 'inline-flex items-center gap-0.5 max-w-full rounded-full pl-2.5 pr-1 py-0.5';
 
@@ -38,28 +40,28 @@ export function FieldEntries({
   entries: FieldEntry[];
   people: Person[];
   texts: string[];
-  onChange: (entries: FieldEntry[]) => void;
+  /** Writes them, and answers whether they are stored. */
+  onChange: (entries: FieldEntry[]) => Promise<boolean>;
   /** A cell of Tabell: one line, no border. */
   compact?: boolean;
 }) {
-  const [query, setQuery] = useState('');
+  const full = entries.length >= EVENT_LIMITS.entriesPerField;
+  const addEntry = async (e: FieldEntry) => full || onChange([...entries, e]);
+  const { text: query, type: setQuery, take, done } = useWholeText((text) => addEntry({ text: text.slice(0, EVENT_LIMITS.entry) }));
   const [at, setAt] = useState(0);
   const listId = useId();
   // Where the offers show in a table's cell: fixed under the input, so the table's scrolling does not cut them off.
   const [box, setBox] = useState<{ top: number; left: number } | null>(null);
   const offers = offersFor(query, people, texts, entries);
-  const full = entries.length >= EVENT_LIMITS.entriesPerField;
 
-  const add = (e: FieldEntry) => {
-    setQuery('');
-    setAt(0);
-    if (!full) onChange([...entries, e]);
-  };
   const addTyped = () => {
-    const text = query.trim().slice(0, EVENT_LIMITS.entry);
-    if (text) add({ text });
+    setAt(0);
+    void done();
   };
-  const pick = (o: Offer) => add(o.kind === 'person' ? { person: o.person.id, name: o.person.name } : { text: o.text });
+  const pick = (o: Offer) => {
+    setAt(0);
+    void take(() => addEntry(o.kind === 'person' ? { person: o.person.id, name: o.person.name } : { text: o.text }));
+  };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     const move = (by: number) => {
@@ -73,7 +75,7 @@ export function FieldEntries({
       const o = offers[at];
       if (o && e.key === 'Enter') pick(o);
       else addTyped();
-    } else if (e.key === 'Backspace' && !query && entries.length) onChange(entries.slice(0, -1));
+    } else if (e.key === 'Backspace' && !query && entries.length) void onChange(entries.slice(0, -1));
     else if (e.key === 'Escape' && query) {
       e.preventDefault();
       e.stopPropagation();
@@ -97,7 +99,7 @@ export function FieldEntries({
             variant="plain"
             aria-label={t('event.removeEntry', { name: entryText(e) })}
             className="size-5 shrink-0 grid place-items-center rounded-full text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
-            onClick={() => onChange(entries.filter((_, j) => j !== i))}
+            onClick={() => void onChange(entries.filter((_, j) => j !== i))}
           >
             <CloseIcon className="size-3.5" />
           </AppButton>

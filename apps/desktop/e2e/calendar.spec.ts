@@ -3,7 +3,7 @@
 // it belongs to; a presentation made with a date is an event; "Med presentation" shows only those. The names are made up.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, backToPresentation, checkAccessibility, closeAdmin, closeInfo, dragTo, createPresentation, createSong, openAdmin, openEventOf, openInfo, openPresentations, setUpHost, startPage, newEventFrom, openStartSearch } from './flows.ts';
+import { addSongs, backToPresentation, checkAccessibility, closeAdmin, closeInfo, dragTo, createPresentation, createSong, openAdmin, openEventOf, openInfo, openPresentations, reloadSaved, setUpHost, startPage, newEventFrom, openStartSearch } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -330,7 +330,7 @@ test('an event’s Anteckning, told to be seen only in the app, is kept', async 
   // Act
   await note.fill('Nyckel hos vaktmästaren');
   await note.blur();
-  await page.reload();
+  await reloadSaved(host);
 
   // Assert: the note is there, and nothing asks who may see the event outside the church.
   await expect(note).toHaveValue('Nyckel hos vaktmästaren');

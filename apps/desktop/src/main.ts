@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import type { GoogleConfig } from '@gp/server';
 import { mailConfigFrom, type RunningServer } from '@gp/server/node';
+import { saveBeforeClosing } from './closing.ts';
 import { answers, CLOUD, savedLan, saveLan, savedServer, saveServer, serverUrl } from './connection.ts';
 import { chooseLan, lanUrls, onLan, pageUrl, startHost } from './host.ts';
 import { pptxPages, pptxProgram } from './pptx.ts';
@@ -354,6 +355,7 @@ app.whenReady().then(async () => {
   });
   mainWindow = main;
   guardWindow(main);
+  if (!kioskMode) saveBeforeClosing(main, log); // nothing is typed at a kiosk
   outputs.watchDisplays(main);
   if (kioskMode) makeKiosk(main, () => pageUrl(base), log);
   else main.webContents.on('did-fail-load', (_e, _code, _text, _url, mainFrame) => mainFrame && !host && void serverUnreachable());

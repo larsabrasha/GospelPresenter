@@ -3,6 +3,11 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import type { UpdateState } from './update-mode.ts';
 
+/** The page's own saving (apps/web leaving.ts); a page without any (the sign-in, an output) has nothing to save. */
+let saveNow: () => Promise<boolean> = async () => true;
+// Before the window closes (closing.ts): every page answers, so only one that hangs makes the window wait its time out.
+ipcRenderer.on('save-now', async () => ipcRenderer.send('save-now-done', await saveNow().catch(() => false)));
+
 contextBridge.exposeInMainWorld('gpDesktop', {
   openOutput: (target: string) => ipcRenderer.send('open-output', target),
   closeOutput: (target?: string) => ipcRenderer.send('close-output', target),
@@ -43,6 +48,9 @@ contextBridge.exposeInMainWorld('gpDesktop', {
     };
     ipcRenderer.on('menu', on);
     return () => void ipcRenderer.off('menu', on);
+  },
+  onSaveNow(cb: () => Promise<boolean>) {
+    saveNow = cb;
   },
   deviceName: String(ipcRenderer.sendSync('device-name')),
   kiosk: Boolean(ipcRenderer.sendSync('kiosk')),
