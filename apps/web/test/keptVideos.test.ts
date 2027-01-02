@@ -151,6 +151,27 @@ describe('what the device says is here', () => {
 
     expect(await anna.noted()).toEqual({ [one.hash]: SIZE });
   });
+
+  it('is checked at each run too: a video whose file is gone is fetched again', async () => {
+    const anna = await account('anna', 'kyrkan', one);
+    await anna.note(one.hash);
+
+    await anna.keep();
+
+    expect(videosOnDisk()).toEqual({ [`${anna.folder}/${one.hash}`]: SIZE });
+  });
+
+  it.each(['the folder shared before', 'its own folder'])('is unchanged when %s cannot be read this once', async (which) => {
+    const anna = await account('anna', 'kyrkan', one);
+    await anna.note(one.hash);
+    const folder = which === 'its own folder' ? anna.folder : 'videos';
+    await (await disk.root.getDirectoryHandle(folder, { create: true })).put(one.hash, one.bytes);
+    disk.failing = folder;
+
+    await expect(checkVideos(anna.client, anna.folder)).rejects.toThrow(folder);
+
+    expect(await anna.noted()).toEqual({ [one.hash]: SIZE });
+  });
 });
 
 describe('a video in a player', () => {
@@ -306,6 +327,17 @@ describe('moving the videos every account shared before', () => {
     expect(videosOnDisk()).toEqual({ [`${anna.folder}/${one.hash}`]: SIZE });
   });
 
+  it('neither moves nor deletes when the window begins to present while the files are looked at', async () => {
+    const anna = await account('anna', 'kyrkan', one);
+    await anna.note(one.hash);
+    await sharedWith({ [one.hash]: one.bytes, [two.hash]: two.bytes });
+    const mayMove = vi.fn(async () => false).mockResolvedValueOnce(true);
+
+    await moveShared([anna], { mayMove });
+
+    expect(videosOnDisk()).toEqual({ [`videos/${one.hash}`]: SIZE, [`videos/${two.hash}`]: SIZE });
+  });
+
   it('loses nothing when two tabs start at once', async () => {
     const anna = await account('anna', 'kyrkan', one, two);
     const bo = await account('bo', 'kyrkan', one);
@@ -323,16 +355,45 @@ describe('moving the videos every account shared before', () => {
 });
 
 describe('when the videos shared before may be moved', () => {
-  /** The worker's runs for an account that is alone on the device, until the run asked for is over. */
-  async function run(a: Awaited<ReturnType<typeof account>>, idle = true) {
+  afterEach(() => vi.doUnmock('../src/db/otherDatabases.ts'));
+
+  /** The worker's start for an account: what is here is checked, then a run, until it is over. `others` is what the other databases name. */
+  async function run(a: Awaited<ReturnType<typeof account>>, { idle = true, others = null as Map<string, ReadonlySet<string>> | null } = {}) {
+    vi.resetModules();
+    vi.doMock('../src/db/otherDatabases.ts', () => ({ videosOfOthers: async () => others }));
     const { videoRuns } = await import('../src/db/videoRuns.ts');
     const failed = vi.fn();
     const runs = videoRuns({ client: () => a.client, dbFile: () => a.dbFile, policy: () => policy, room: () => 0, get: server().get, changed: () => {}, idle: () => idle, failed });
+    await runs.check();
     runs.sync();
     await runs.clear();
-    expect(failed).not.toHaveBeenCalled();
-    return videosOnDisk();
+    return { files: videosOnDisk(), failed };
   }
+
+  it('is not at a start that could not read them: the video and what is noted of it are left, and moved by the run after', async () => {
+    const anna = await account('anna', 'kyrkan', one);
+    await anna.note(one.hash);
+    await sharedWith({ [one.hash]: one.bytes });
+    disk.failing = 'videos';
+
+    const { files, failed } = await run(anna);
+
+    expect(files).toEqual({ [`${anna.folder}/${one.hash}`]: SIZE });
+    expect(await anna.noted()).toEqual({ [one.hash]: SIZE });
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('is not while another database cannot be read: a video only that one names is left', async () => {
+    const anna = await account('anna', 'kyrkan', one);
+    await account('bo', 'kyrkan', two);
+    await anna.note(one.hash);
+    await sharedWith({ [one.hash]: one.bytes, [two.hash]: two.bytes });
+
+    const { files, failed } = await run(anna, { others: null });
+
+    expect(files).toEqual({ [`videos/${one.hash}`]: SIZE, [`videos/${two.hash}`]: SIZE });
+    expect(failed).not.toHaveBeenCalled();
+  });
 
   it('is when nothing is presented from this window and every tab holds what it plays', async () => {
     const anna = await account('anna', 'kyrkan', one);
@@ -340,7 +401,7 @@ describe('when the videos shared before may be moved', () => {
     await sharedWith({ [one.hash]: one.bytes });
     locks.held.push({ name: '.ahp-mine', mode: 'exclusive', clientId: 'here' });
 
-    expect(await run(anna)).toEqual({ [`${anna.folder}/${one.hash}`]: SIZE });
+    expect((await run(anna)).files).toEqual({ [`${anna.folder}/${one.hash}`]: SIZE });
   });
 
   it('is not while this window presents', async () => {
@@ -348,7 +409,7 @@ describe('when the videos shared before may be moved', () => {
     await anna.note(one.hash);
     await sharedWith({ [one.hash]: one.bytes });
 
-    expect(await run(anna, false)).toEqual({ [`videos/${one.hash}`]: SIZE });
+    expect((await run(anna, { idle: false })).files).toEqual({ [`videos/${one.hash}`]: SIZE });
   });
 
   it('is not while a tab runs a build from before, which holds nothing', async () => {
@@ -357,6 +418,6 @@ describe('when the videos shared before may be moved', () => {
     await sharedWith({ [one.hash]: one.bytes });
     locks.held.push({ name: '.ahp-older', mode: 'exclusive', clientId: 'older' });
 
-    expect(await run(anna)).toEqual({ [`videos/${one.hash}`]: SIZE });
+    expect((await run(anna)).files).toEqual({ [`videos/${one.hash}`]: SIZE });
   });
 });

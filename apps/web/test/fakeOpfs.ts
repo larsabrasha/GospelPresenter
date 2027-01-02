@@ -55,6 +55,10 @@ class FakeFolder {
   constructor(private disk: Disk) {}
 
   async getDirectoryHandle(name: string, { create = false } = {}) {
+    if (this.disk.failing === name) {
+      this.disk.failing = null;
+      throw new DOMException(name, 'UnknownError');
+    }
     return this.get(name, create, () => new FakeFolder(this.disk)) as FakeFolder;
   }
 
@@ -105,6 +109,8 @@ class FakeFolder {
 /** The disk: its root folder, and how many bytes it has room for. */
 export class Disk {
   room = Infinity;
+  /** A folder that cannot be read the next time it is asked for, though it is there. */
+  failing: string | null = null;
   root = new FakeFolder(this);
   used = () => this.root.size();
 }

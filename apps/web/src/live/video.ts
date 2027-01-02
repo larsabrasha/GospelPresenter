@@ -402,15 +402,19 @@ export class VideoEngine implements VideoControl {
     this.notify();
   }
 
-  /** The presentation ended: the video stops with it, and its file, and the next one's, may go. */
+  /**
+   * The presentation ended: the video stops with it, and its file, and the next one's, may go. Told also when only the
+   * next one's was here, as the other outputs hold that one too.
+   */
   stop() {
     this.turn++;
     const playing = this.itemId !== null;
+    const had = playing || this.current.ref !== null || this.spare.ref !== null;
     this.itemId = null;
     if (playing) this.halt(this.current.el);
     empty(this.current);
     empty(this.spare);
-    if (playing) this.notify();
+    if (had) this.notify();
   }
 
   /** Another window plays from here on: the video stops, and where it was goes with it. */

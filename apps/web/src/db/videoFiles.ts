@@ -21,13 +21,17 @@ interface SyncHandle {
 }
 export type FileHandle = FileSystemFileHandle & { createSyncAccessHandle(): Promise<SyncHandle> };
 
-/** A folder of the private storage; null when it is not there and is not to be made. */
+/**
+ * A folder of the private storage; null when it is not there and is not to be made. One that cannot be read now is not
+ * taken for gone: it throws, before any row or file goes for want of what is in it.
+ */
 export async function folderNamed(name: string, create = false): Promise<FileSystemDirectoryHandle | null> {
+  const root = await navigator.storage.getDirectory();
   try {
-    return await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create });
+    return await root.getDirectoryHandle(name, { create });
   } catch (e) {
-    if (create) throw e;
-    return null;
+    if (!create && (e as Error).name === 'NotFoundError') return null;
+    throw e;
   }
 }
 
@@ -131,8 +135,8 @@ export async function keepVideos(
     await client.localWrite([{ sql: 'DELETE FROM video_files WHERE hash = ?', params: [hash] }]);
     result.dropped.push(hash);
   }
-  await removeUnnamed(dir, new Set(files.map((f) => f.hash).filter((h) => !result.dropped.includes(h))));
   if (result.dropped.length) changed();
+  await removeUnnamed(dir, new Set(files.map((f) => f.hash).filter((h) => !result.dropped.includes(h))));
   return result;
 }
 

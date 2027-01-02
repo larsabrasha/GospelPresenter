@@ -271,7 +271,8 @@ only there (issue 161: the one folder they shared, `videos`, was cleaned by whoe
 kept by two of them is there twice.
 
 **What the table says is checked against the files** when the database opens, before the page shows anything, and at
-each run: a video whose file is gone is not whole, so "Allt finns på enheten" is not said, and it is fetched again.
+each run: a video whose file is gone is not whole, so "Allt finns på enheten" is not said, and it is fetched again. A folder that cannot be read just then is not taken
+for gone: nothing is changed, moved or deleted, and the next run looks again.
 
 **A video in a player stays where it is.** A file dropped or moved under a player plays what has been read and then
 stands still. So whatever plays a video holds it with a Web Lock (`holdVideo` in `db/videoFolders.ts`), in whichever

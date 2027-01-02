@@ -373,6 +373,18 @@ describe('the files of the presenting window’s videos', () => {
     expect(held).toEqual([]);
   });
 
+  it('are let go by the other outputs too when the presentation ends on something else than a video', async () => {
+    const { engine } = await engineHolding();
+    await engine.show(null);
+    await engine.buffer(video('third'));
+    const told: (string | null)[] = [];
+    engine.subscribe(() => told.push(engine.next()?.hash ?? null)); // what owner.ts sends the outputs
+
+    engine.stop();
+
+    expect(told).toEqual([null]);
+  });
+
   it('are not held for one that cannot be had', async () => {
     const { held } = await engineHolding(async (hash) => (hash === 'second' ? null : `blob:${hash}`));
 
