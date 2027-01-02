@@ -51,8 +51,9 @@ organisation or person. The answer is not kept on the device yet (issue 176), on
    links and menu rows, and its page, which a typed address also reaches. A view in `packages/core` is given the answer
    as an argument.
 3. On the server, if it answers anything new, one question on Node, in the Worker and in its objects alike:
-   `(await accounts.newFeaturesFor({ orgId, userId })).has('singingFish')` (`apps/server/src/global/accounts.ts`). For
-   now it answers the same for everyone. Turned off, the route answers 404, as for an address that is not there.
+   `(await accounts.newFeaturesFor({ orgId, userId })).has('singingFish')` (`apps/server/src/global/accounts.ts`),
+   without `userId` for a guest or a kiosk. For now it answers the same for everyone. Turned off, the route answers 404
+   to those it would otherwise have answered; an address that needs a sign-in still answers 401 to someone not signed in.
 4. Tests of both: on as it is, and off with `launch({ env: { GP_NEW_FEATURES: 'off' } })` in e2e.
 
 A name that is misspelt, or not in the list, fails the typecheck.
@@ -60,7 +61,8 @@ A name that is misspelt, or not in the list, fails the typecheck.
 ## Taking it away
 
 When Lars has approved the feature, its line goes, and every condition on its name, which the typecheck then points
-out; the code for when it was off goes too, and the tests of it. That turns it on for everyone at the next deploy. A
+out; the code for when it was off goes too, and the tests of it. The typecheck does not find the e2e tests: search for
+the name, and for `GP_NEW_FEATURES`, in `apps/desktop/e2e`. That turns it on for everyone at the next deploy. A
 feature that is not wanted goes the same way, with its code.
 
 `pnpm lint` tells of a line older than 30 days (`scripts/check-new-features.mjs`), on GitHub as a warning on the run's

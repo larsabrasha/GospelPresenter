@@ -96,10 +96,11 @@ export class Accounts {
   }
 
   /**
-   * The new features that are on for a person in an organisation: the one question the server's code asks before it
-   * answers something new (docs/new-features.md). For now the same for everyone; issue 176 makes it theirs.
+   * The new features that are on for a person in an organisation, or without `userId` for a guest or a kiosk there: the
+   * one question the server's code asks before it answers something new (docs/new-features.md). For now the same for
+   * everyone; issue 176 makes it theirs.
    */
-  async newFeaturesFor(_who: { orgId: string; userId: string }): Promise<ReadonlySet<NewFeatureName>> {
+  async newFeaturesFor(_who: { orgId: string; userId?: string }): Promise<ReadonlySet<NewFeatureName>> {
     return this.newFeaturesForAll;
   }
 }

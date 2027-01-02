@@ -69,12 +69,12 @@ export interface AdapterOptions {
   newFeatures?: { setting?: string; list: NewFeatureList };
 }
 
-/** Adds `list` to the features the bundled Worker knows, which it takes from the core itself. */
+/** Puts `list` in place of the features the bundled Worker knows, which it takes from the core itself. */
 const withFeatures = (list: NewFeatureList): Plugin => ({
   name: 'made-up-features',
   setup: (b) =>
     b.onLoad({ filter: /packages\/core\/src\/features\.ts$/ }, ({ path }) => ({
-      contents: `${readFileSync(path, 'utf8')}\nObject.assign(NEW_FEATURES, ${JSON.stringify(list)});`,
+      contents: `${readFileSync(path, 'utf8')}\nfor (const name of Object.keys(NEW_FEATURES)) delete NEW_FEATURES[name];\nObject.assign(NEW_FEATURES,${JSON.stringify(list)});`,
       loader: 'ts',
     })),
 });

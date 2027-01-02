@@ -1,4 +1,4 @@
-import { newFeaturesOn } from '@gp/core';
+import { newFeaturesOn, type NEW_FEATURES } from '@gp/core';
 import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
 import { Accounts } from './global/index.ts';
 import type { OrgDurableObject } from './worker.ts';
@@ -74,7 +74,7 @@ export function accountsOf(env: Env): Accounts {
   return new Accounts(d1Sql(env.DB), {
     sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined,
     superAdmins: superAdminsOf(env),
-    newFeatures: newFeaturesOn(env.NEW_FEATURES),
+    newFeatures: newFeaturesOn<typeof NEW_FEATURES>(env.NEW_FEATURES),
   });
 }
 

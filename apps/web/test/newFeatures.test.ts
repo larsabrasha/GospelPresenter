@@ -102,6 +102,20 @@ describe('a new feature in the web app', () => {
     expect(page.shows()).toBe(false);
   });
 
+  it("does not come back with an older question's answer that arrives after a newer one's", async () => {
+    const answers: ((names: string[]) => void)[] = [];
+    vi.stubGlobal('fetch', () => new Promise((resolve) => answers.push((newFeatures) => resolve({ ok: true, status: 200, text: async () => JSON.stringify({ newFeatures }) }))));
+    const page = await openPage();
+    onDocument.get('visibilitychange')!();
+
+    answers[1]!([]);
+    await answered();
+    answers[0]!(['singingFish']);
+    await answered();
+
+    expect(page.shows()).toBe(false);
+  });
+
   it('stays on an open page that loses its network, and is gone from one opened without it', async () => {
     server = { body: { newFeatures: ['singingFish'] } };
     const page = await openPage();

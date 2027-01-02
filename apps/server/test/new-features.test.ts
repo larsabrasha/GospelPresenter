@@ -44,6 +44,10 @@ describe('the new features for a person in an organisation', () => {
     expect([...(await accounts('on').newFeaturesFor(who))]).toEqual(['singingFish']);
   });
 
+  it('are asked for with the organisation alone for a guest or a kiosk', async () => {
+    expect([...(await accounts('on').newFeaturesFor({ orgId: 'org1' }))]).toEqual(['singingFish']);
+  });
+
   it('are none where the setting is missing', async () => {
     expect([...(await accounts().newFeaturesFor(who))]).toEqual([]);
   });

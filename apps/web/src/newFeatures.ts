@@ -8,10 +8,14 @@ import { api } from './auth/api.ts';
 let on: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
 
+/** The latest question's number: an older one's answer that arrives after it is let go. */
+let latest = 0;
+
 /** Asks the server. No answer (no network, an error) changes nothing; an older server's answer names none. */
 async function ask(): Promise<void> {
+  const mine = ++latest;
   const r = await api<AuthState>('GET', '/api/auth/state').catch(() => null);
-  if (!r || r.error) return;
+  if (!r || r.error || mine !== latest) return;
   const names = r.body?.newFeatures;
   on = new Set(Array.isArray(names) ? names : []);
   for (const fn of listeners) fn();
