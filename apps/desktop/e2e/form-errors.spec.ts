@@ -103,7 +103,18 @@ async function type2000(page: Page) {
   await page.keyboard.type((await usesHalfDays(page)) ? '0800P' : '2000');
 }
 
-const WAYS_OUT: [string, (page: Page) => Promise<unknown>][] = [
+/** Every part of the time field that has focus emptied with the keyboard, then back to its first. */
+async function emptyTime(page: Page) {
+  const others = (await usesHalfDays(page)) ? 2 : 1;
+  await page.keyboard.press('Backspace');
+  for (let i = 0; i < others; i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Backspace');
+  }
+  for (let i = 0; i < others; i++) await page.keyboard.press('ArrowLeft');
+}
+
+const WAYS_OUT:[string, (page: Page) => Promise<unknown>][] = [
   ['Escape', (page) => page.keyboard.press('Escape')],
   ['a click beside it', (page) => page.mouse.click(5, 5)],
   ['Back, as on a phone', (page) => page.goBack().then(() => page.goForward())],
@@ -277,9 +288,9 @@ test("a start emptied in an event's Tid keeps its field until it is left: typed 
   const { chip, sheet, start } = await eveningEvent(page);
   const allDay = sheet.getByRole('switch', { name: 'Hela dagen' });
 
-  // Act: the hour taken away.
+  // Act
   await start.focus();
-  await page.keyboard.press('Backspace');
+  await emptyTime(page);
 
   // Assert
   await expect(start).toHaveValue('');
@@ -295,7 +306,7 @@ test("a start emptied in an event's Tid keeps its field until it is left: typed 
   // Act
   await chip.click();
   await start.focus();
-  await page.keyboard.press('Backspace');
+  await emptyTime(page);
   await start.blur();
 
   // Assert
@@ -311,7 +322,7 @@ test('Hela dagen pressed on an emptied start turns it on', async () => {
   await setUpHost(host);
   const { chip, sheet, start } = await eveningEvent(page);
   await start.focus();
-  await page.keyboard.press('Backspace');
+  await emptyTime(page);
 
   // Act
   await sheet.getByRole('switch', { name: 'Hela dagen' }).click();
@@ -333,7 +344,7 @@ test('a start emptied and typed anew in Ny händelse keeps its field and the len
 
   // Act
   await start.focus();
-  await page.keyboard.press('Backspace');
+  await emptyTime(page);
   await type2000(page);
 
   // Assert

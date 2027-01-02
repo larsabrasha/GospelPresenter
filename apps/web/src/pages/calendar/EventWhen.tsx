@@ -109,8 +109,8 @@ const AN_HOUR = { time: '11:00', endTime: '12:00' };
  * time is all day. A template has no dates, and all day neither row. `hour`: the times turning Hela dagen off gives.
  * `wrong`, an end before the start, is said under Slutar, on both its fields; an end after midnight is the day after.
  * `onChange` hears of each digit, with the times as they were when its field got focus (`from`), and whether the change
- * is whole as it is, Hela dagen's. `onLeave`: a field was left, or (`typing`) only its window. A start is empty for a
- * moment while another is typed, so its field stays until it is left; left empty, the event is all day.
+ * is whole as it is, Hela dagen's. `onLeave`: a field was left, or (`typing`) only its window. A start emptied may be on
+ * its way to another, so its field stays until it is left; left empty, the event is all day.
  */
 export function WhenRows({ when, wrong, template = false, hour = AN_HOUR, onChange, onLeave }: {
   when: When;
@@ -125,7 +125,11 @@ export function WhenRows({ when, wrong, template = false, hour = AN_HOUR, onChan
   const errorId = useId();
   const ends = { 'aria-invalid': wrong || undefined, 'aria-describedby': wrong ? errorId : undefined };
   const entered = useRef<{ field: EventTarget; when: When } | null>(null);
-  const typed = (patch: Partial<When>) => onChange(patch, entered.current?.when ?? when, false);
+  const typed = (patch: Partial<When>) => {
+    // WebKit sends no focusin, so no `onFocus`, for a date or time field that Tab leads to: nothing has changed until its first key.
+    entered.current ??= { field: document.activeElement!, when };
+    onChange(patch, entered.current.when, false);
+  };
   const focus = {
     onFocus: (e: FocusEvent) => {
       if (entered.current?.field !== e.target) entered.current = { field: e.target, when };
@@ -164,8 +168,8 @@ export function WhenRows({ when, wrong, template = false, hour = AN_HOUR, onChan
             <div className={GROUP_ROW}>
               <span className={FIELD_LABEL}>{t('event.ends')}</span>
               <span className="flex items-center gap-2">
-                {/* No end date ends on the start's day, shown faint; an empty field would show today's (Lars, 2026-12-02). */}
-                {!template && <PickerInput type="date" {...focus} {...ends} aria-label={t('event.endDate')} muted={!when.endDate} value={when.endDate ?? when.date ?? ''} onValue={(v) => typed({ endDate: v || null })} />}
+                {/* No end date ends on the start's day, shown faint; an empty field would show today's (Lars, 2026-12-02). Put back to that day, it is none again. */}
+                {!template && <PickerInput type="date" {...focus} {...ends} aria-label={t('event.endDate')} muted={!when.endDate} value={when.endDate ?? when.date ?? ''} onValue={(v) => typed({ endDate: v === when.date && !(entered.current?.when ?? when).endDate ? null : v || null })} />}
                 {!allDay && <PickerInput type="time" {...focus} {...ends} aria-label={t('event.endTime')} value={when.endTime ?? ''} onValue={(v) => typed({ endTime: v || null })} />}
               </span>
             </div>
