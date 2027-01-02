@@ -29,6 +29,16 @@ export function followsShown({ byTap, top, bottom, viewHeight, headingHeight }: 
 }
 
 /**
+ * How far a phone's list scrolls for a part that was tapped: nothing when it is seen whole, else just enough to show it
+ * with `room` around it, so it moves as little as it can under the finger. One taller than the list shows its top.
+ */
+export function scrollToTapped({ top, bottom, viewHeight, headingHeight }: { top: number; bottom: number; viewHeight: number; headingHeight: number }, room: number): number {
+  const toTop = top - headingHeight - room;
+  if (top < headingHeight) return toTop;
+  return bottom > viewHeight ? Math.max(0, Math.min(bottom - viewHeight + room, toTop)) : 0;
+}
+
+/**
  * What an item's menu in the live list offers (docs/layout-2-0.md): moving it up or down while there is room, and
  * removing it unless it is the one shown.
  */

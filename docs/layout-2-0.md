@@ -170,7 +170,9 @@ tapped shows nothing, and ▶ starts it.
   shows, has a blue outline and "Tryck Enter för att visa", and a number typed lights the number of the slide it names; nothing is said
   over or under the live picture, and a number with no slide makes none ready.
 - **The list follows the shown part** only when it changed some other way than a tap in the list (the arrows,
-  someone controlling it remotely), and only when the part is out of view: nothing moves under a finger.
+  someone controlling it remotely), and only when the part is out of view: nothing moves under a finger. On a phone a part
+  tapped while it is half hidden, under its item's row or at the foot, is moved just enough to be seen whole, and one
+  tapped in another item stays where it is as the item shown before closes over it (issue 118).
   Where the whole page scrolls (`low`) it follows only when the live picture is out of view too, so Släck stays in place;
   a start, and zooming in to there, scrolls up to them, and zooming out again goes to the shown part (LIVE-R79).
   It goes on following after an item was added or removed, and another device's change moves nothing on a phone's

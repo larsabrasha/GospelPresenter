@@ -923,6 +923,8 @@ dialog is let go, `POST /api/live/screens/save/cancel`, and shows a new code). S
   Only an item the user opened with a tap makes the list stay, until they add something or the item is removed.
   Klar in Markera goes to the slide shown, or to what was added in Markera. When another device adds, moves or removes an
   item, the slide shown stays where it is on the phone's screen if it was in view, else what the user had scrolled to does.
+  A slide tapped in another item stays where it is as the item shown before closes, on a phone that controls (§2) too; one
+  tapped half hidden is moved just enough to be seen whole (issue 118).
 
 ### Propagation, latency and robustness expectations
 - Every change to a session (slide, black, overlay, activation, remote toggle, audio) is pushed to

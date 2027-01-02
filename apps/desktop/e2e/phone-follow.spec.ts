@@ -2,7 +2,7 @@
 // shown, goes to what was added here, and stays where it is when another device changes the running order.
 import { expect, test, type Page } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, createPresentation, createSong, createUser, dragTo, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
+import { addSongs, allowRemote, createPresentation, createSong, createUser, dragTo, openPresentations, pair, pickItem, setUpHost, startRow } from './flows.ts';
 
 let host: Desktop | undefined;
 let second: Desktop | undefined;
@@ -46,13 +46,13 @@ async function showNext(page: Page, name: string) {
   await still(page);
 }
 
-/** Söndag with Sång A of six parts, then Sång B, C and D, in the host's window; Ny sång is in the library. */
-async function prepared(): Promise<Page> {
+/** Söndag with Sång A of six parts, then Sång B, C and D of `parts`, in the host's window; Ny sång is in the library. */
+async function prepared(parts = 1): Promise<Page> {
   host = await launch();
   const page = host.page;
   await setUpHost(host);
   await createSong(page, 'Sång A', Array.from({ length: 6 }, (_, i): [string, string] => [`Verse ${i + 1}`, `A rad ${i + 1}`]));
-  for (const name of ['Sång B', 'Sång C', 'Sång D', 'Ny sång']) await createSong(page, name, [['Verse 1', `${name} ett`]]);
+  for (const name of ['Sång B', 'Sång C', 'Sång D', 'Ny sång']) await createSong(page, name, Array.from({ length: parts }, (_, i): [string, string] => [`Verse ${i + 1}`, `${name} rad ${i + 1}`]));
   await createPresentation(page, 'Söndag');
   await addSongs(page, ['Sång A', 'Sång B', 'Sång C', 'Sång D']);
   return page;
@@ -229,6 +229,95 @@ test('on a phone the slide shown stays in view when another device moves its ite
   await still(page);
   await expect(inOrder(page, 'Sång A 4')).toContainText('VISAS');
   await inView(page, 'Sång A 4');
+});
+
+/** A phone that controls what the host's window presents, Sång A's first slide: the phone's page, then the host's. */
+async function controlledFromPhone(): Promise<[Page, Page]> {
+  const page = await prepared(4);
+  await createUser(page, 'Bo', 'bo@kyrkan.se');
+  second = await launch({ server: host!.base });
+  const phone = second.page;
+  await pair(page, phone, 'Telefonen', 'Bo');
+  await openPresentations(page);
+  await (await startRow(page, 'Söndag')).click();
+  await page.getByRole('button', { name: 'Starta presentation' }).click();
+  await allowRemote(page);
+  await pickItem(page, 'Sång A');
+  await page.getByRole('button', { name: 'Sång A 1' }).click();
+  await openPresentations(phone);
+  await phone.setViewportSize(PHONE);
+  await phone.getByRole('link', { name: 'Ta kontroll' }).click();
+  await expect(inOrder(phone, 'Sång A 1')).toContainText('VISAS');
+  await order(phone).evaluate((el) => (el.style.overflowAnchor = 'none')); // as Safari, which anchors nothing by itself
+  await still(phone);
+  return [phone, page];
+}
+
+/** Scrolls the list so that `name`'s slide has its top `below` px under its item's row (above it: half hidden). */
+async function placeUnderRow(page: Page, name: string, below: number) {
+  await inOrder(page, name).evaluate((el, by) => {
+    const list = el.closest('[data-testid="live-order"]')!;
+    const row = el.closest('section')!.querySelector<HTMLElement>('[data-heading]')!;
+    list.scrollBy({ top: el.getBoundingClientRect().top - list.getBoundingClientRect().top - row.offsetHeight - by, behavior: 'instant' });
+  }, below);
+  await still(page);
+}
+
+/** How much of a slide's top its item's row, which sticks at the list's top, lies over. */
+const underRow = (page: Page, name: string) =>
+  inOrder(page, name).evaluate((el) => Math.round(Math.max(0, el.closest('section')!.querySelector('[data-heading]')!.getBoundingClientRect().bottom - el.getBoundingClientRect().top)));
+
+/** Taps a slide at its foot, where it is seen, without the test scrolling to it first. */
+async function tapFoot(page: Page, name: string) {
+  const box = (await inOrder(page, name).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 20);
+  await expect(inOrder(page, name)).toContainText('VISAS');
+  await still(page);
+}
+
+test('on a phone a slide tapped in the next song stays in place as the song before it closes', async () => {
+  const page = await prepared(4);
+  await presentOnPhone(page);
+  await order(page).evaluate((el) => (el.style.overflowAnchor = 'none')); // as Safari, which anchors nothing by itself
+  await inOrder(page, 'Sång B').click();
+  await placeUnderRow(page, 'Sång B 1', 20);
+  const before = await top(page, 'Sång B 1');
+
+  await tapFoot(page, 'Sång B 1');
+
+  await expect(inOrder(page, 'Sång A 1')).toHaveCount(0);
+  expect(Math.abs((await top(page, 'Sång B 1')) - before)).toBeLessThan(2);
+  await inView(page, 'Sång B 1');
+});
+
+test("on a phone a slide tapped half under its song's row is shown whole", async () => {
+  const page = await prepared(4);
+  await presentOnPhone(page);
+  await inOrder(page, 'Sång B').click();
+  await placeUnderRow(page, 'Sång B 1', -60);
+  expect(await underRow(page, 'Sång B 1')).toBeGreaterThan(50);
+
+  await tapFoot(page, 'Sång B 1');
+
+  expect(await underRow(page, 'Sång B 1')).toBe(0);
+  await inView(page, 'Sång B 1');
+});
+
+test('on a phone that controls, a slide tapped in the next song stays in place, and the list rests while the shown one is in view', async () => {
+  const [phone, computer] = await controlledFromPhone();
+  await inOrder(phone, 'Sång B').click();
+  await placeUnderRow(phone, 'Sång B 1', 20);
+  const before = await top(phone, 'Sång B 1');
+
+  await tapFoot(phone, 'Sång B 1');
+
+  await expect(inOrder(phone, 'Sång A 1')).toHaveCount(0);
+  expect(Math.abs((await top(phone, 'Sång B 1')) - before), 'tapped').toBeLessThan(2);
+
+  await computer.keyboard.press('Space');
+  await expect(inOrder(phone, 'Sång B 2')).toContainText('VISAS');
+  await still(phone);
+  expect(Math.abs((await top(phone, 'Sång B 1')) - before), 'the next shown from the computer').toBeLessThan(2);
 });
 
 test('on a phone the list follows again after another device removed the item shown', async () => {
