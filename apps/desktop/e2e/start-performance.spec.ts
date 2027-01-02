@@ -57,11 +57,18 @@ function steps(view: string): [string, string][] {
           ['search emptied', `gpGo(() => gpHas('${FIRST}'), () => gpType(''))`],
         ]
       : [
-          // The first key reads every event, the past too, oldest first; the rest are the same events filtered.
-          ['search first key', `gpGo(() => gpHas('e0'), () => gpType('g'))`],
-          ['search narrows', `gpGo(() => !gpHas('e0') && gpHas('e1234'), () => gpType('gudstjänst 1234'))`],
-          ['search widens', `gpGo(() => gpHas('e0'), () => gpType('g'))`],
-          ['search emptied', `gpGo(() => gpHas('${FIRST}') && !gpHas('e0'), () => gpType(''))`],
+          // The first key reads every event, the past too; the rest are the same events filtered. Only past ones are
+          // searched for first: what is to come stands over them and is there already. Widened to today's second event,
+          // as the first has had its title changed in the view before.
+          ['search first key', `gpGo(() => gpHas('e1239'), () => gpType('gudstjänst 123'))`],
+          ['search narrows', `gpGo(() => !gpHas('e1239') && gpHas('e1234'), () => gpType('gudstjänst 1234'))`],
+          ['search widens', `gpGo(() => gpHas('e${PAST + 1}'), () => gpType('g'))`],
+          ['search emptied', `gpGo(() => gpHas('${FIRST}') && !gpText('Idag och framåt'), () => gpType(''))`],
+          // Visa tidigare reads all that has been and draws four weeks of it, 56 events; the next press only draws. Five
+          // weeks back is among the second's, whatever day it is.
+          ['Visa tidigare', `gpGo(() => gpText('Dölj tidigare'), () => gpClick('Visa tidigare'))`],
+          ['Visa tidigare again', `gpGo(() => gpHas('e${PAST - 70}'), () => gpClick('Visa tidigare'))`],
+          ['Dölj tidigare', `gpGo(() => !gpText('Dölj tidigare'), () => gpClick('Dölj tidigare'))`],
         ];
   return [...search, ['filter on', `gpGo(() => !gpHas('${FIRST}'), () => gpClick('Med presentation'))`], ['filter off', `gpGo(() => gpHas('${FIRST}'), () => gpClick('Med presentation'))`]];
 }
@@ -125,6 +132,9 @@ const LIMITS: Record<string, [number, number]> = {
   'list: search narrows': [100, 200],
   'list: search widens': [100, 200],
   'list: search emptied': [150, 300],
+  'list: Visa tidigare': [300, 500],
+  'list: Visa tidigare again': [200, 400],
+  'list: Dölj tidigare': [100, 200],
   'list: filter on': [100, 200],
   'list: filter off': [100, 200],
   'list: a change synced': [200, 300],
@@ -133,6 +143,9 @@ const LIMITS: Record<string, [number, number]> = {
   'table: search narrows': [100, 200],
   'table: search widens': [100, 300],
   'table: search emptied': [200, 500],
+  'table: Visa tidigare': [400, 800],
+  'table: Visa tidigare again': [300, 800],
+  'table: Dölj tidigare': [200, 400],
   'table: filter on': [100, 300],
   'table: filter off': [100, 300],
   'table: a change synced': [300, 400],

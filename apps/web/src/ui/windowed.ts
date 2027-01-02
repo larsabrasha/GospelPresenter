@@ -9,7 +9,7 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
 const scrolls = (el: HTMLElement) => /auto|scroll/.test(getComputedStyle(el).overflowY);
 
 /** The box `list` scrolls in: itself, or the nearest one round it. */
-function scrollerOf(list: HTMLElement): HTMLElement | null {
+export function scrollerOf(list: HTMLElement): HTMLElement | null {
   for (let el: HTMLElement | null = list; el; el = el.parentElement) if (scrolls(el)) return el;
   return null;
 }

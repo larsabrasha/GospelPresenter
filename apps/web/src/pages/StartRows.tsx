@@ -38,9 +38,10 @@ const EMPTY_TILE = `${SHEET} h-14 text-stone-400 dark:text-stone-500`;
 /**
  * The weekday, the day and the month, on white; a Sunday's weekday red, as an almanac's red days, so the Sundays stand
  * out down a list (Lars, 2026-12-10: every weekday red before). `month` false under a month's heading, which says it
- * (Lista). A calendar for one without a date.
+ * (Lista). A calendar for one without a date. `past`, what has been, without the sheet, straight on the card: its name
+ * and its button are as clear as any, as it opens the same (issue 156).
  */
-export function DateTile({ date, month: withMonth = true }: { date: string | null | undefined; month?: boolean }) {
+export function DateTile({ date, month: withMonth = true, past }: { date: string | null | undefined; month?: boolean; past?: boolean }) {
   if (!date)
     return (
       <span aria-hidden="true" className={EMPTY_TILE}>
@@ -49,7 +50,7 @@ export function DateTile({ date, month: withMonth = true }: { date: string | nul
     );
   const { weekday, day, month, sunday } = tileOf(date);
   return (
-    <span aria-hidden="true" className={`${SHEET} h-14`}>
+    <span aria-hidden="true" className={`${past ? TILE : SHEET} h-14`}>
       <span className={`text-[10px]/3.5 font-bold uppercase tracking-wide ${sunday ? 'text-red-600 dark:text-red-400' : 'text-stone-500 dark:text-stone-400'}`}>{weekday}</span>
       <span className="text-lg/5 font-semibold tabular-nums">{day}</span>
       {withMonth && <span className="text-[11px]/3.5 text-stone-500 dark:text-stone-400">{month}</span>}
