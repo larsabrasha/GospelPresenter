@@ -70,7 +70,7 @@ export async function purgeCustomSlide(tx: Tx, a: z.output<typeof purgeCustomSli
   const [s] = await tx.select({ deletedAt: customSlides.deletedAt }).from(customSlides).where(eq(customSlides.id, a.id));
   if (!s) return;
   if (s.deletedAt === null) throw new MutationError('not-in-trash', 'custom slide is not in the trash');
-  await deleteTextTranslations(tx, a.id);
+  await deleteTextTranslations(tx, 'slide', a.id);
   await tx.delete(customSlides).where(eq(customSlides.id, a.id));
 }
 

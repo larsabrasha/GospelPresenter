@@ -28,7 +28,10 @@ async function pagesOf(tx: Tx, kind: TextOwner, ownerId: string): Promise<Custom
 /** Every text on `pages`, by its element's id. */
 const textsOf = (pages: readonly CustomPage[]) => new Map(pages.flatMap((p) => p.elements.flatMap((e): [string, string][] => (e.kind === 'text' ? [[e.id, e.text]] : []))));
 
-const rowsOf = (tx: Tx, ownerId: string) => tx.select().from(textTranslations).where(eq(textTranslations.ownerId, ownerId)).orderBy(textTranslations.id);
+/** The owner's rows: by its kind too, so a change of an overlay by a slideshow's id reaches none of the slideshow's. */
+const ownedBy = (kind: TextOwner, ownerId: string) => and(eq(textTranslations.ownerKind, kind), eq(textTranslations.ownerId, ownerId));
+
+const rowsOf = (tx: Tx, kind: TextOwner, ownerId: string) => tx.select().from(textTranslations).where(ownedBy(kind, ownerId)).orderBy(textTranslations.id);
 type Row = Awaited<ReturnType<typeof rowsOf>>[number];
 
 const fit = (rows: readonly Row[]) => translationsFit(rows.map((r) => ({ partId: r.elementId, lang: r.lang, content: r.content, sourceText: r.sourceText })));
@@ -37,17 +40,17 @@ const fit = (rows: readonly Row[]) => translationsFit(rows.map((r) => ({ partId:
  * Whether the owner has room for `more` translations beside those it has (TRANSLATIONS_MAX_BYTES). Where it has not, those
  * kept for a text no longer on its pages go first.
  */
-async function hasRoom(tx: Tx, ownerId: string, texts: ReadonlyMap<string, string>, more: readonly Row[] = []) {
-  const rows = await rowsOf(tx, ownerId);
+async function hasRoom(tx: Tx, kind: TextOwner, ownerId: string, texts: ReadonlyMap<string, string>, more: readonly Row[] = []) {
+  const rows = await rowsOf(tx, kind, ownerId);
   if (fit([...rows, ...more])) return true;
   for (const gone of new Set(rows.map((r) => r.elementId).filter((e) => !texts.has(e)))) {
-    await tx.delete(textTranslations).where(and(eq(textTranslations.ownerId, ownerId), eq(textTranslations.elementId, gone)));
+    await tx.delete(textTranslations).where(and(ownedBy(kind, ownerId), eq(textTranslations.elementId, gone)));
   }
   return fit([...rows.filter((r) => texts.has(r.elementId)), ...more]);
 }
 
-async function requireRoom(tx: Tx, ownerId: string, texts: ReadonlyMap<string, string>) {
-  if (!(await hasRoom(tx, ownerId, texts))) throw new MutationError('limit', 'there is as much translated text here as there may be');
+async function requireRoom(tx: Tx, kind: TextOwner, ownerId: string, texts: ReadonlyMap<string, string>) {
+  if (!(await hasRoom(tx, kind, ownerId, texts))) throw new MutationError('limit', 'there is as much translated text here as there may be');
 }
 
 const translation = z.object({
@@ -72,7 +75,8 @@ export const setTextTranslationArgs = translation.extend({ replaces: z.string().
 export async function setTextTranslation(tx: Tx, a: z.output<typeof setTextTranslationArgs>, ctx: MutatorCtx) {
   may(ctx, a.kind);
   const rowId = textTranslationId(a.ownerId, a.elementId, a.lang);
-  const [here] = await tx.select({ content: textTranslations.content }).from(textTranslations).where(eq(textTranslations.id, rowId));
+  const [here] = await tx.select({ kind: textTranslations.ownerKind, content: textTranslations.content }).from(textTranslations).where(eq(textTranslations.id, rowId));
+  if (here && here.kind !== a.kind) throw new MutationError('not-found', 'the text belongs to something else');
   if (here && a.replaces !== undefined && here.content !== a.replaces && here.content !== a.content) throw new MutationError('newer-change', 'another translation was written here');
   if (a.content.trim() === '') {
     await tx.delete(textTranslations).where(eq(textTranslations.id, rowId));
@@ -86,7 +90,7 @@ export async function setTextTranslation(tx: Tx, a: z.output<typeof setTextTrans
     .insert(textTranslations)
     .values({ id: rowId, ownerKind: a.kind, ownerId: a.ownerId, elementId: a.elementId, lang: a.lang, content: a.content, sourceText: a.sourceText })
     .onConflictDoUpdate({ target: textTranslations.id, set: { content: a.content, ...(renew ? { sourceText: a.sourceText } : {}) } });
-  await requireRoom(tx, a.ownerId, texts);
+  await requireRoom(tx, a.kind, a.ownerId, texts);
 }
 
 export const confirmTextTranslationArgs = translation;
@@ -96,8 +100,8 @@ export async function confirmTextTranslation(tx: Tx, a: z.output<typeof confirmT
   await tx
     .update(textTranslations)
     .set({ sourceText: a.sourceText })
-    .where(and(eq(textTranslations.id, textTranslationId(a.ownerId, a.elementId, a.lang)), eq(textTranslations.content, a.content)));
-  await requireRoom(tx, a.ownerId, textsOf(await pagesOf(tx, a.kind, a.ownerId)));
+    .where(and(eq(textTranslations.id, textTranslationId(a.ownerId, a.elementId, a.lang)), eq(textTranslations.ownerKind, a.kind), eq(textTranslations.content, a.content)));
+  await requireRoom(tx, a.kind, a.ownerId, textsOf(await pagesOf(tx, a.kind, a.ownerId)));
 }
 
 // ------------------------------------------------------------------ with the pages (custom-slides.ts, overlays.ts)
@@ -124,7 +128,7 @@ export async function copyTextTranslations(tx: Tx, kind: TextOwner, ownerId: str
     there.add(r.id);
     of.set(r.elementId, [...(of.get(r.elementId) ?? []), r]);
   };
-  for (const r of await rowsOf(tx, ownerId)) add(r);
+  for (const r of await rowsOf(tx, kind, ownerId)) add(r);
   const made: Row[] = [];
   let length = 0;
   for (const { from, to } of copies) {
@@ -137,9 +141,10 @@ export async function copyTextTranslations(tx: Tx, kind: TextOwner, ownerId: str
       if (length > TRANSLATIONS_MAX_BYTES) return; // never room for, so not measured whole
     }
   }
-  if (!made.length || !(await hasRoom(tx, ownerId, textsOf(pages), made))) return;
-  for (const row of made) await tx.insert(textTranslations).values(row);
+  if (!made.length || !(await hasRoom(tx, kind, ownerId, textsOf(pages), made))) return;
+  // A row's id does not say the kind: one that the other kind has by the same owner's id stays.
+  for (const row of made) await tx.insert(textTranslations).values(row).onConflictDoNothing();
 }
 
 /** With the slideshow or the overlay, deleted for good. */
-export const deleteTextTranslations = (tx: Tx, ownerId: string) => tx.delete(textTranslations).where(eq(textTranslations.ownerId, ownerId));
+export const deleteTextTranslations = (tx: Tx, kind: TextOwner, ownerId: string) => tx.delete(textTranslations).where(ownedBy(kind, ownerId));

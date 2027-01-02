@@ -40,6 +40,6 @@ export const deleteOverlayArgs = z.object({ id });
 export async function deleteOverlay(tx: Tx, a: z.output<typeof deleteOverlayArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManageOverlays');
   await tx.update(presentationItems).set({ overlayId: null }).where(eq(presentationItems.overlayId, a.id));
-  await deleteTextTranslations(tx, a.id);
+  await deleteTextTranslations(tx, 'overlay', a.id);
   await tx.delete(overlays).where(eq(overlays.id, a.id));
 }

@@ -222,6 +222,32 @@ describe('copies of a text', () => {
   });
 });
 
+describe("a change of an overlay by a slideshow's id", () => {
+  const asOverlay = { kind: 'overlay', ownerId: 'CS' } as const;
+
+  it.each([
+    ['a save with copies', 'updateOverlay', { id: 'CS', page: pageOf(['z', 'Välkommen']), copies: [{ from: 'a', to: 'z' }], at: 2 }],
+    ['a confirmation', 'confirmTextTranslation', { ...asOverlay, elementId: 'a', lang: 'uk', content: 'Ласкаво просимо', sourceText: 'Ny text' }],
+    ['a deletion', 'deleteOverlay', { id: 'CS' }],
+  ] as const)("leaves the slideshow's translations as they are: %s", async (_what, name, args) => {
+    const o = await org();
+    await o.write();
+
+    await o.run(name, args as never);
+
+    expect(o.rows('SELECT id, owner_kind, source_text FROM text_translations')).toEqual([['CS:a:uk', 'slide', 'Välkommen']]);
+  });
+
+  it.each(['Інше', ''])('is refused when it writes "%s" over the slideshow’s', async (content) => {
+    const o = await org();
+    await o.write();
+
+    await expect(o.write({ ...asOverlay, content })).rejects.toMatchObject({ code: 'not-found' });
+
+    expect(o.translations()).toEqual([['CS:a:uk', 'Ласкаво просимо', 'Välkommen']]);
+  });
+});
+
 describe('a text removed from its page', () => {
   it('keeps its translation, unseen, so Ångra brings both back', async () => {
     const o = await org();

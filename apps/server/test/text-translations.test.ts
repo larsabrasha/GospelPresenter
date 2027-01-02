@@ -211,7 +211,23 @@ describe.each(adapters)('%s adapter: the translations of slideshows and overlays
       expect([r.status, now.custom_slides, now.text_translations.map((t) => t.id), now.songs.map((s) => s.id)]).toEqual([200, [], ['O:b:uk'], ['song-1']]);
     });
 
-    it('that are more than a slideshow may have are left out for that one only', async () => {
+    it('of a slideshow deleted for good here, written elsewhere since, and of one that is an overlay here, stay out', async () => {
+      const tables = await exported();
+      await fx.alice.client.mutate('trashCustomSlide', { id: 'CS', at: 5 });
+      await fx.alice.client.mutate('purgeCustomSlide', { id: 'CS' });
+      await fx.alice.client.sync();
+      // Neither was ever here, so no deletion here names them: only what they belong to keeps them out.
+      const unknown = [
+        { id: 'CS:a:am', owner_kind: 'slide', owner_id: 'CS', element_id: 'a', lang: 'am', content: 'እንኳን', source_text: 'Välkommen' },
+        { id: 'O:b:am', owner_kind: 'slide', owner_id: 'O', element_id: 'b', lang: 'am', content: 'መባ', source_text: 'Kollekt' },
+      ];
+
+      const r = await send({ ...tables, text_translations: [...tables.text_translations, ...unknown] });
+
+      expect([r, (await fx.server()).tables.text_translations.map((t) => t.id)]).toEqual([{ status: 200, body: { ok: true, textTranslationsLeftOut: 0 } }, ['O:b:uk']]);
+    });
+
+    it('that are more than a slideshow may have are left out for that one only, and the answer says how many', async () => {
       const tables = await exported();
       const other = `org-${crypto.randomUUID()}`;
       await setRole(fx.h, 'alice', other, 'admin');
@@ -220,7 +236,8 @@ describe.each(adapters)('%s adapter: the translations of slideshows and overlays
       const r = await send({ ...empty, custom_slides: tables.custom_slides, overlays: tables.overlays, text_translations: [...many, ...tables.text_translations] }, other);
 
       const there = (await serverDump(fx.h, other, 'alice')).tables;
-      expect([r.status, there.custom_slides.length, there.text_translations.map((t) => t.id)]).toEqual([200, 1, ['O:b:uk']]);
+      // The 60, and the slideshow's own one of before.
+      expect([r, there.custom_slides.length, there.text_translations.map((t) => t.id)]).toEqual([{ status: 200, body: { ok: true, textTranslationsLeftOut: 61 } }, 1, ['O:b:uk']]);
     });
 
     it('are refused, and named, in a language there is not', async () => {

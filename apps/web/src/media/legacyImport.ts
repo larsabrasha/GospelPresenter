@@ -103,6 +103,8 @@ export interface LegacyImportResult {
   manifest: LegacyManifest;
   /** What became of the users (`/api/import/users`). */
   users: { created: number; member: number; kept: number; invited: number; limit: number };
+  /** The translations of slideshows and overlays there was no room for (`/api/import/legacy`). */
+  textTranslationsLeftOut: number;
 }
 
 const json = async (e: Entry | undefined) => {
@@ -168,7 +170,7 @@ export async function importLegacy(file: Blob, progress: (p: LegacyProgress) => 
   );
 
   progress({ step: 'rows', done: 0, total: 1 });
-  const imported = await api('POST', '/api/import/legacy', rows, { timeoutMs: null });
+  const imported = await api<Pick<LegacyImportResult, 'textTranslationsLeftOut'>>('POST', '/api/import/legacy', rows, { timeoutMs: null });
   if (imported.error) throw new LegacyImportError('refused', said(imported));
-  return { manifest, users: added.body };
+  return { manifest, users: added.body, textTranslationsLeftOut: imported.body.textTranslationsLeftOut };
 }

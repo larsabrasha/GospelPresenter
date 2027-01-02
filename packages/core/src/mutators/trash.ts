@@ -59,7 +59,7 @@ async function purgeTrashedUntil(tx: Tx, cutoff: number, ctx: MutatorCtx) {
   }
   if (can(ctx.role, 'ManagePresentations')) {
     const expired = and(isNotNull(customSlides.deletedAt), lte(customSlides.deletedAt, cutoff));
-    await tx.delete(textTranslations).where(inArray(textTranslations.ownerId, tx.select({ id: customSlides.id }).from(customSlides).where(expired)));
+    await tx.delete(textTranslations).where(and(eq(textTranslations.ownerKind, 'slide'), inArray(textTranslations.ownerId, tx.select({ id: customSlides.id }).from(customSlides).where(expired))));
     await tx.delete(customSlides).where(expired);
   }
 }

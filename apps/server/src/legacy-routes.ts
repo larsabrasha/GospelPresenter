@@ -63,9 +63,10 @@ function refusal(store: OrgStore, rows: LegacyRows): Refused | null {
 
 /**
  * The translations of the slideshows and overlays that are here: one removed here since an earlier import stays removed.
- * Those that would give a slideshow or an overlay more translated text than it may have are left out, all of them.
+ * Those that would give a slideshow or an overlay more translated text than it may have are left out, all of them, and
+ * counted (`noRoom`), so the admin is told.
  */
-function textTranslationsToImport(store: OrgStore, rows: LegacyRow[]): LegacyRow[] {
+function textTranslationsToImport(store: OrgStore, rows: LegacyRow[]): { fitting: LegacyRow[]; noRoom: number } {
   const idsOf = (table: string) => store.query(`SELECT id FROM ${table}`).map((r) => String(r.id));
   const owners = { slide: new Set(idsOf('custom_slides')), overlay: new Set(idsOf('overlays')) };
   const there = new Set(idsOf('text_translations'));
@@ -78,7 +79,15 @@ function textTranslationsToImport(store: OrgStore, rows: LegacyRow[]): LegacyRow
   }
   const ofOwner = 'SELECT element_id, lang, content, source_text FROM text_translations WHERE owner_id = ?';
   const held = (r: Record<string, unknown>) => ({ partId: String(r.element_id), lang: String(r.lang), content: String(r.content), sourceText: String(r.source_text) });
-  return [...added].flatMap(([owner, own]) => (translationsFit([...store.query(ofOwner, [owner]), ...own].map(held)) ? own : []));
+  const fitting = [...added].flatMap(([owner, own]) => (translationsFit([...store.query(ofOwner, [owner]), ...own].map(held)) ? own : []));
+  const all = [...added.values()].reduce((n, own) => n + own.length, 0);
+  return { fitting, noRoom: all - fitting.length };
+}
+
+/** What an import that was made left out, for the admin who made it. */
+interface Imported {
+  /** The translations of slideshows and overlays there was no room for. */
+  textTranslationsLeftOut: number;
 }
 
 /**
@@ -87,9 +96,10 @@ function textTranslationsToImport(store: OrgStore, rows: LegacyRow[]): LegacyRow
  * typed, "scene"): 2.0's addresses take only its own. Of the settings, only those a change of an Admin's makes, with a
  * value it takes (`importableSetting`): never Uthyrning, a Superadmin's switch.
  */
-function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Refused | null {
+function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Refused | Imported {
   const refused = refusal(store, rows);
   if (refused) return refused;
+  let textTranslationsLeftOut = 0;
   const codes = new Map(store.query('SELECT id, code FROM displays').map((r) => [String(r.code), String(r.id)]));
   const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
   const ownThemes = new Set([...rows.themes.map((r) => String(r.id)), ...store.query('SELECT id FROM themes').map((r) => String(r.id))]);
@@ -110,7 +120,7 @@ function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Re
       const songOf = new Map(store.query('SELECT id, song_id FROM song_parts').map((r) => [String(r.id), String(r.song_id)]));
       all = all.flatMap((r) => (songOf.has(String(r.part_id)) ? [{ ...r, song_id: songOf.get(String(r.part_id))! }] : []));
     }
-    if (t === 'text_translations') all = textTranslationsToImport(store, all);
+    if (t === 'text_translations') ({ fitting: all, noRoom: textTranslationsLeftOut } = textTranslationsToImport(store, all));
     if (t === 'displays') {
       all = all.map((d) => {
         const code = String(d.code);
@@ -128,7 +138,7 @@ function importLegacyRows(store: OrgStore, rows: LegacyRows, userId: string): Re
   }
   // A presentation with a date is one of an event (docs/planning.md): the imported ones get theirs, as the upgrade gave.
   store.query(PRESENTATION_EVENTS_SQL);
-  return null;
+  return { textTranslationsLeftOut };
 }
 
 /**
@@ -156,7 +166,7 @@ export function legacyRoutes(resolve: (c: Context) => Promise<{ caller: Caller; 
     const parsed = legacyRowsSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'invalid-rows', detail: parsed.error.issues[0]?.path.join(' ') ?? '' }, 400);
     const rows = watch ? await freeCodes(parsed.data, caller.orgId, watch) : parsed.data;
-    const refused = await org.queue.run(async () => {
+    const imported = await org.queue.run(async () => {
       const before = currentSeq(org.store);
       // A row the database refuses (a constraint, a limit) undoes the whole import and is named, not a 500.
       const result = await org.store
@@ -166,14 +176,14 @@ export function legacyRoutes(resolve: (c: Context) => Promise<{ caller: Caller; 
       if (after > before) org.poke.changed('', after);
       return result;
     });
-    if (refused) return c.json(refused, 400);
+    if ('error' in imported) return c.json(imported, 400);
     // After the rows are in, not as part of them: a failure here leaves the import done, and the codes are
     // registered again by the next change to an output.
     if (watch) {
       const codes = await org.queue.run(async () => org.store.query('SELECT id, code FROM displays') as { id: string; code: string }[]);
       await watch.sync(caller.orgId, codes).catch(() => undefined);
     }
-    return c.json({ ok: true });
+    return c.json({ ok: true, ...imported });
   });
 
   return app;
