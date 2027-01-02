@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { FIELD_RULES, listThemes, PLAYFUL_THEME_IDS, type Presentation } from '@gp/core';
 import { ownThemes } from '../../db/queries.ts';
 import { useData, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
-import { AutoSaveField, useTrySave } from '../../ui/AutoSave.tsx';
+import { AutoSaveField, useFlushOnLeaving, useTrySave } from '../../ui/AutoSave.tsx';
 import { FIELD_LABEL, Group, GROUP_ROW, PopUp } from '../../ui/Group.tsx';
 import { playful } from '../../ui/playful.ts';
 import { themeName } from '../../themes.ts';
@@ -61,6 +62,33 @@ export function ThemeRow({ presentation: p }: { presentation: Presentation }) {
 }
 
 /**
+ * The date that makes the presentation's event, and with it takes this field away: one chosen is given at once, one
+ * typed only when the field is left, Enter is pressed or the sheet closes, as the 12th is typed by way of the 1st.
+ */
+function DateToGive({ onGive }: { onGive: (date: string) => Promise<boolean> }) {
+  const [typed, setTyped] = useState('');
+  const give = () => {
+    if (!typed) return undefined;
+    setTyped('');
+    return onGive(typed);
+  };
+  useFlushOnLeaving(give);
+  return (
+    <PickerInput
+      type="date"
+      aria-label={t('event.date')}
+      value={typed}
+      onValue={(v, byKey) => {
+        setTyped(byKey ? v : '');
+        if (v && !byKey) void onGive(v);
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && void give()}
+      onBlur={(e) => document.activeElement !== e.target && void give()}
+    />
+  );
+}
+
+/**
  * The info sheet's edit mode, behind its pen, for a presentation without an event (Lars, 2026-12-12: an event is
  * changed on its own page only): its name, a date to give, which makes its event, its theme and its description, as
  * fields that save as they are changed.
@@ -77,7 +105,7 @@ export function InfoEdit({ presentation: p }: { presentation: Presentation }) {
       <Group title={t('presentation.inCalendar')}>
         <label className={GROUP_ROW}>
           <span className={FIELD_LABEL}>{t('event.date')}</span>
-          <PickerInput type="date" aria-label={t('event.date')} value="" onValue={(v) => v && void save({ eventDate: v })} />
+          <DateToGive onGive={(eventDate) => save({ eventDate })} />
         </label>
       </Group>
       <PresentationTheme presentation={p} />

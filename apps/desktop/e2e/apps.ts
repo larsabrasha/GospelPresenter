@@ -56,11 +56,12 @@ export interface Desktop {
 /**
  * Starts the desktop app: as the host (embedded server) by default, or as a
  * client of `server`. A fresh data directory unless one is given. `memory`
- * keeps the pages' databases in memory, as where OPFS is missing. The page
+ * keeps the pages' databases in memory, as where OPFS is missing. `lang`: the
+ * computer's language, which a date or time field is written in. The page
  * starts wherever the app does: setup, sign-in, pairing or the app itself.
  */
 export async function launch(
-  opts: { server?: string; dataDir?: string; port?: number; memory?: boolean; lan?: boolean; env?: Record<string, string> } = {},
+  opts: { server?: string; dataDir?: string; port?: number; memory?: boolean; lan?: boolean; lang?: string; env?: Record<string, string> } = {},
 ): Promise<Desktop> {
   const dataDir = opts.dataDir ?? testDir('gp-desktop-');
   const env: Record<string, string> = { ...(process.env as Record<string, string>), GP_DATA_DIR: dataDir };
@@ -78,7 +79,7 @@ export async function launch(
   else delete env.GP_LAN;
   const fake = await fakeGoogle();
   Object.assign(env, { GP_GOOGLE_CLIENT_ID: fake.clientId, GP_GOOGLE_CLIENT_SECRET: fake.clientSecret, GP_GOOGLE_TEST_ISSUER: fake.url });
-  const app = await electron.launch({ args: [...MUTED, 'dist/main.mjs'], env });
+  const app = await electron.launch({ args: [...MUTED, ...(opts.lang ? [`--lang=${opts.lang}`] : []), 'dist/main.mjs'], env });
   const events: Record<string, unknown>[] = [];
   const ready = new Promise<string>((resolve, reject) => {
     // An app that quits before it is ready (a port still taken, say) fails the launch instead of leaving it waiting.

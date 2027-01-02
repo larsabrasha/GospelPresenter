@@ -142,6 +142,11 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   .ics event of a date only is); with an end date, all of several days. A switch Hela dagen hides the times; turned
   off, it gives 11–12 to change. A new event without a template, and a new template, start at 11–12, as iOS gives a
   new event an hour; imported rows without a time are all day.
+- **A date or a time typed** (issue 186, `apps/web/src/ui/PickerInput.tsx`): what is typed stays in the field while it
+  has focus. Half typed, with a part of it empty or a year not yet four digits long (2027 is typed by way of 0002), it
+  is no value: nothing of it is saved, and the old value is back once the field is left. Only a field with every part
+  emptied is empty. A presentation's date, which makes its event, is saved when it is chosen in the calendar, but typed
+  only when the field is left or Enter is pressed: the 12th is typed by way of the 1st.
 - **Its length** (Lars, 2026-11-28): an event from a template takes the template's start and end time, so its length.
   A start moved moves the end as far, as Apple's and Google's calendars do: the end time with the start time (unless
   the change names the end too, or the end would pass midnight, when it stays), the end date with the date. No end is
