@@ -46,6 +46,7 @@ afterEach(() => {
   FakeSocket.cut = false;
   FakeSocket.opensAfter = null;
   page.visibilityState = 'visible';
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -138,7 +139,7 @@ describe('while the server cannot be reached (LIVE-R51)', () => {
     expect(link.contact).toBe(true);
   });
 
-  it.each([15, 60])('a try that takes %i s to open is let to, and none is made beside it', async (opens) => {
+  it.each([15, 29])('a try that takes %i s to open is let to, and none is made beside it', async (opens) => {
     controller();
     await cutFor(1, opens);
     const before = FakeSocket.made.length;
@@ -146,6 +147,18 @@ describe('while the server cannot be reached (LIVE-R51)', () => {
     await seconds(opens + 2);
 
     expect([link.contact, FakeSocket.made.length - before]).toEqual([true, 1]);
+  });
+
+  it('a controller’s page is in contact within 5 s of giving up a try that got no answer', async () => {
+    controller();
+    vi.spyOn(Math, 'random').mockReturnValue(0.99); // the longest wait of a window that is no controller
+    await cutFor(1, 3600);
+    await seconds(2); // the try that gets no answer is made
+    FakeSocket.opensAfter = 0;
+
+    await seconds(30 + 5.1);
+
+    expect(link.contact).toBe(true);
   });
 
   it.each([

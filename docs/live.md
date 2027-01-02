@@ -246,10 +246,21 @@ noticed, the server still answers: the line is the usual one, and each press giv
 
 The way back is any window's, but for one thing: no more than 5 s pass between two tries while a controller's page shows,
 in a window that presents nothing (LIVE-R51). A socket is not closed for the lost contact, as the network may only be
-slow, and a try on its way is left to finish. The price is that a network gone silent, or a try that hangs, can take a
-minute or more to get out of: the ping every 20 s closes a socket silent for 30 s, and the browser may wait a while
-before it says that it closed. The line is true all that time. A shorter way was built and taken out again (2026-12-31):
-it needed a time for each case, and kept slow sockets from ever opening.
+slow, and a try on its way has 30 s to open. The price is that a network gone silent can take a minute or more to get
+out of: the ping every 20 s closes a socket that left the one before it unanswered and was silent for 30 s, and the
+browser may wait a while before it says that it closed (Chromium a minute, WebKit 5 s). The line is true all that time.
+A shorter way was built and taken out again (2026-12-31): it needed a time for each case, and kept slow sockets, 11 to
+15 s to open, from ever opening.
+
+Two faults in any window's socket were put right on 2027-01-02 (issue 169). Silence alone closed it, and a browser runs
+the timers of a tab out of sight once a minute: the ping came after 60 s, not 20, so a healthy socket was closed every
+three minutes, and so was one on a computer that had slept. Now only an unanswered ping closes it. A dead one is still
+found: within 40 s of waking, and within two minutes in a tab out of sight. And a try that got no answer was waited for
+as long as the browser did: Chromium 4 minutes, WebKit without end (7 minutes tried). Now it is given up after 30 s. The
+window lets go of it before it closes it, so that nothing that comes from it later counts, and there is never a second
+connection. The next try waits up to 15 s more than it would have, by chance, as a network that comes back does so for
+every window at once; a controller's page that shows keeps its 5 s. Tested in `apps/web/test/liveLink.test.ts` and
+`controllerWatch.test.ts`, and against the server's own hub in `apps/desktop/test/live-windows.test.ts`.
 
 A window's own session asks for none of this: its reports and its end (`own`, `endStopped`) are sent whenever the socket
 is open.
