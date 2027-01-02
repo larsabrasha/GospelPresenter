@@ -60,7 +60,8 @@ by e-mail, and all history.
    row names exactly its table's columns, an output's code and kind are 2.0's, Bible and slide deck items read; no
    value is longer than 2 million characters, `LEGACY_LIMITS.value`), and that every blob and Bible text the rows name
    was uploaded. Of the settings it writes only those an Admin's own change makes (`defaultThemeId`, a built-in theme
-   or one of the church's own; `ccliCollection`; `remoteControl`; `timeZone`; `songLanguage`; `translationLanguages`), each value checked as that change
+   or one of the church's own; `ccliCollection`; `remoteControl`; `timeZone`; `songLanguage`; `translationLanguages`;
+   `watchBibles`, where each Bible comes with it or is there, in its language), each value checked as that change
    checks it (`importableSetting`); any other, Uthyrning (`rentals`, a Superadmin's switch) among them, is left out
    without a word. Then it writes the new rows in one transaction,
    parents first (`ON CONFLICT (id) DO NOTHING`), so the change log has them and every device pulls them as usual.

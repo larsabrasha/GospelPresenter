@@ -29,6 +29,7 @@ import { guestMayFetch, guestPull } from './guest-routes.ts';
 import { legacyRoutes } from './legacy-routes.ts';
 import { viewerSocket, type ViewerAccept, type ViewerInfo } from './viewer-socket.ts';
 import { pptxRoutes, type PptxPages } from './pptx-routes.ts';
+import { ownWayTexts } from './live-bible.ts';
 import type { LiveHub } from './live-hub.ts';
 import { keepBlob, type MediaStorage } from './media.ts';
 import type { PlayTokens } from './play-tokens.ts';
@@ -178,6 +179,14 @@ export function syncRoutes(resolve: (c: Context) => Promise<{ caller: Caller; or
       }),
     );
     return c.body(null, 204);
+  });
+
+  // Which of the organisation's texts no guest can be shown in Följ med (BIBLE-R17), for the choice in its settings (LIVE-R84).
+  app.get('/api/bibles/own-way', async (c) => {
+    const r = await resolve(c);
+    if (r instanceof Response) return r;
+    if (!can(r.caller.ctx.role, 'ViewBibles')) return c.json({ error: 'forbidden' }, 403);
+    return c.json({ hashes: await r.org.queue.run(() => ownWayTexts(r.org.store)) });
   });
 
   // Not compressed here: Cloudflare compresses at its edge (a gzip body from

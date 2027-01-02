@@ -219,6 +219,16 @@ export function bibleId(abbreviation: string): string {
   return 'bible:' + abbreviation.normalize('NFC').trim().toLowerCase();
 }
 
+/** What an import is given as its abbreviation where its file has none: nothing to show anyone. */
+export const NO_ABBREVIATION = 'UNKNOWN';
+
+/**
+ * The id of a translation as it is imported. One whose file has no abbreviation is known by its text: two of them are
+ * two Bibles, and neither takes the other's place, its language and its readers.
+ */
+export const importedBibleId = ({ abbreviation, contentHash }: { abbreviation: string; contentHash: string }): string =>
+  bibleId(abbreviation === NO_ABBREVIATION ? contentHash : abbreviation);
+
 /**
  * The statements that store a text where it is kept (the server's
  * organisation database and every client's): one row per book, then the

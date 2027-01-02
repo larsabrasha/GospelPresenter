@@ -82,8 +82,19 @@ export const WORLD_ENGLISH: Psalms = {
   ],
 };
 
-/** The psalms as a Bible's file, a DBL zip, which says its language with three letters (`swe`). */
-export function bibleZip(name: string, abbreviation: string, iso: string, psalms: Psalms): Buffer {
+/** Matthew 5 in the Douay-Rheims, in the public domain too: it has the meek before those who mourn, by which it is known (BIBLE-R17). */
+export const DOUAY_RHEIMS_MATTHEW: Record<number, string[]> = {
+  5: [
+    'And seeing the multitudes, he went up into a mountain, and when he was set down, his disciples came unto him.',
+    'And opening his mouth, he taught them, saying:',
+    'Blessed are the poor in spirit: for theirs is the kingdom of heaven.',
+    'Blessed are the meek: for they shall possess the land.',
+    'Blessed are they that mourn: for they shall be comforted.',
+  ],
+};
+
+/** The psalms, or another book's chapters, as a Bible's file, a DBL zip, which says its language with three letters (`swe`). */
+export function bibleZip(name: string, abbreviation: string, iso: string, psalms: Psalms, book = 'PSA'): Buffer {
   const metadata = `<?xml version="1.0" encoding="utf-8"?>
 <DBLMetadata version="2.0"><identification><name>${name}</name><nameLocal>${name}</nameLocal>
 <abbreviation>${abbreviation}</abbreviation><abbreviationLocal>${abbreviation}</abbreviationLocal></identification>
@@ -91,11 +102,11 @@ export function bibleZip(name: string, abbreviation: string, iso: string, psalms
   const chapters = Object.entries(psalms).map(
     ([c, verses]) => `<chapter number="${c}" style="c"/>\n${verses.map((t, i) => `<para style="q1"><verse number="${i + 1}" style="v"/>${t}</para>`).join('\n')}`,
   );
-  const usx = `<?xml version="1.0" encoding="utf-8"?>\n<usx version="3.0">\n<book code="PSA" style="id">${name}</book>\n${chapters.join('\n')}\n</usx>\n`;
+  const usx = `<?xml version="1.0" encoding="utf-8"?>\n<usx version="3.0">\n<book code="${book}" style="id">${name}</book>\n${chapters.join('\n')}\n</usx>\n`;
   return Buffer.from(
     makeZip([
       { name: 'release/metadata.xml', data: utf8Encode(metadata) },
-      { name: 'release/USX_1/PSA.usx', data: utf8Encode(usx) },
+      { name: `release/USX_1/${book}.usx`, data: utf8Encode(usx) },
     ]),
   );
 }

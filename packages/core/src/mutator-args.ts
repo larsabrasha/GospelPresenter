@@ -20,7 +20,7 @@ export const MUTATOR_VERSIONS = {
   addSlides: 1, addHeaderToPresentation: 1, renameItem: 1, setItemNote: 1, setItemArrangement: 1, setItemOverlay: 1, reorderItems: 1,
   moveItem: 1, removeItem: 1, trashPresentation: 1, restorePresentation: 1, purgePresentation: 1,
   createTemplate: 1, updateTemplate: 1, saveAsTemplate: 1, createFromTemplate: 1, trashTemplate: 1, restoreTemplate: 1, purgeTemplate: 1,
-  purgeExpiredTrash: 1, emptyTrash: 1, importBible: 1, deleteBible: 1, renameBible: 1,
+  purgeExpiredTrash: 1, emptyTrash: 1, importBible: 1, deleteBible: 1, renameBible: 1, setBibleAbbreviation: 1, setBibleLanguage: 1, setWatchBible: 1,
   setDefaultTheme: 1, createTheme: 1, updateTheme: 1, deleteTheme: 1, setRemoteControl: 1, setGuestControl: 1, setTimeZone: 1,
   addImage: 1, editImage: 1, revertImage: 1, trashImage: 1, renameImage: 1, restoreImage: 1, purgeImage: 1,
   addAudio: 1, trashAudio: 1, renameAudio: 1, restoreAudio: 1, purgeAudio: 1,
@@ -131,6 +131,9 @@ interface AllMutatorArgs {
   importBible: { name: string; abbreviation: string; language: string | null; contentHash: string };
   deleteBible: { id: string };
   renameBible: { id: string; name: string };
+  setBibleAbbreviation: { id: string; abbreviation: string };
+  setBibleLanguage: { id: string; language: string | null };
+  setWatchBible: { lang: string; bibleId: string | null };
   setDefaultTheme: { themeId: string };
   createTheme: { id: string; name: string; definition: ThemeDefinition; at: number };
   updateTheme: { id: string; name?: string; definition?: ThemeDefinition; at: number };
