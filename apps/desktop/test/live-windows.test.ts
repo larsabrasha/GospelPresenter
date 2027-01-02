@@ -30,7 +30,8 @@ class Wire extends EventTarget {
   ) {
     super();
     const send = (data: string) => setTimeout(() => this.readyState === 1 && this.dispatchEvent(Object.assign(new Event('message'), { data })), 0);
-    this.end = { id: `socket-${sockets.push(this)}`, userId: 'anna', role: 'admin', owns: [], send };
+    const order = sockets.push(this);
+    this.end = { id: `socket-${order}`, userId: 'anna', role: 'admin', order, owns: [], send };
     setTimeout(() => {
       if (unanswered.has(protocols[0]!)) return;
       if (offline.has(protocols[0]!)) return this.lost();
@@ -246,6 +247,20 @@ describe('a presenting window whose connection is made again (issue 169)', () =>
 
     const pictures = sent.slice(before).filter((e) => e.type !== 'canvas' || e.canvas?.slide?.text !== 'A:s vers');
     expect([s1()?.ownerOnline, tv(), pictures]).toEqual([true, 'A:s vers', []]);
+  });
+
+  it('leaves the TV at the newer slide when a report the network held on the old connection comes after it (issue 181)', async () => {
+    const a = await open('A');
+    a.own(showing('Vers 1', 1));
+    await pass(10);
+    const old = lose('A', { noticed: false });
+    a.own(showing('Vers 5', 5));
+    await back('A');
+    const before = tv();
+
+    hub.message(old.end, JSON.stringify({ type: 'own', state: showing('Vers 3', 3) }));
+
+    expect([before, tv(), s1()?.pointer.rev]).toEqual(['Vers 5', 'Vers 5', 5]);
   });
 
   it('keeps one connection in a tab out of sight, and its TV until 4 hours after the last slide (LIVE-R43)', async () => {

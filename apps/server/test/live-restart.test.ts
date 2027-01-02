@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { ABANDONED_SESSION_MS, type LiveServerMessage, type WatchEvent } from '@gp/core';
 import { LiveHub } from '../src/live-hub.ts';
-import type { LiveSocket } from '../src/live-socket.ts';
+import { nextOrder, type LiveSocket } from '../src/live-socket.ts';
 import { SCREEN_GRACE_MS } from '../src/live-viewers.ts';
 import { ownState } from './live-window.ts';
 
@@ -31,6 +31,7 @@ class Owner implements LiveSocket {
   constructor(
     readonly id: string,
     readonly userId: string,
+    readonly order: number,
   ) {}
   send(m: string) {
     this.got.push(JSON.parse(m) as LiveServerMessage);
@@ -71,7 +72,7 @@ function server() {
     },
     /** A window connects, and reports `state` if it presents. */
     connect(userId: string, state?: ReturnType<typeof ownState>): Owner {
-      const s = new Owner(`${userId}-${++sockets}`, userId);
+      const s = new Owner(`${userId}-${++sockets}`, userId, nextOrder(listed));
       listed.push(s);
       hub.opened(s);
       if (state) this.report(s, state);
@@ -359,6 +360,23 @@ describe('live hub: a screen and its presenter both away, no restart (LIVE-R24)'
     const anna = s.connect('anna', showing('S1', 'Vers 2', []));
 
     expect([anna.bound(), tv.shown(), anna.got.filter((m) => m.type === 'rejoined')]).toEqual([['K1'], 'Vers 2', rejoined]);
+  });
+});
+
+describe('live hub: the count of changes a restarted server remembers (LIVE-R47, issue 181)', () => {
+  const at = (rev: number) => ({ pointer: { itemId: 'I1', partIndex: 0, black: false, overlayId: null, rev } });
+
+  it('does not stand in the way of a window that counts from fewer, with another tab of it back before', () => {
+    const s = server();
+    const tv = s.screen('K1');
+    s.connect('anna', showing('S1', 'Vers 9', ['K1'], at(9)));
+    s.restart();
+    s.connect('anna'); // a tab that presents nothing
+    const back = s.screen('K1');
+
+    s.connect('anna', showing('S1', 'Vers 2', ['K1'], at(2)));
+
+    expect([tv.shown(), back.all()]).toEqual(['Vers 9', ['Vers 9', 'Vers 2']]);
   });
 });
 

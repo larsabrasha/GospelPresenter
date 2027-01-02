@@ -723,6 +723,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   different from the last sent). Server rebuilds the slide from its own copy of the presentation; an
   unknown presentation is ignored (session not activated); an unknown item leaves the slide; overlay not
   found → cleared. `LiveSessionClient.cs:279-313`; `MirroredSessionProjector.cs:28-168`
+  New in the rewrite (issue 181, 2027-01-02): a report that the network held on the owner's old connection, with fewer
+  changes counted (`rev`) than the newest, is ignored while a connection opened later reports the same session.
 - **LIVE-R48** Controller writes on the server are forwarded to the owner as absolute commands only
   if they differ from the owner's last report (in presentation, item, part, black, overlay); not while
   a report is being applied; not while the owner is offline (dropped, not queued). Remote-toggle and

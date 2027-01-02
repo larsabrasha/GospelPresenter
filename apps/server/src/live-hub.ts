@@ -23,7 +23,7 @@ import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentati
 import { metaEvent, tellMeta } from './live-meta.ts';
 import { commandFor, relay } from './live-relay.ts';
 import { forgetAway, forgetStaleAway, rejoinScreen, screenAway } from './live-rejoin.ts';
-import type { LiveSocket } from './live-socket.ts';
+import { isLate, type LiveSocket } from './live-socket.ts';
 import { LiveOwnerLog } from './live-owner-log.ts';
 import { OutputViewers, SCREEN_GRACE_MS, type Viewer, type Watching } from './live-viewers.ts';
 import type { Log } from './server-log.ts';
@@ -175,6 +175,7 @@ export class LiveHub {
     const existing = this.row(state.sessionId);
     // A session id is the owner's; another user cannot take it over by naming it.
     if (existing && existing.owner_user_id !== s.userId) return reply(s, { type: 'error', error: 'not-owner' });
+    if (existing && isLate(s, state, existing.pointer, this.sockets())) return; // the newer one stands; no one waits for an answer
     // Kept before the session is saved, so a refused one leaves nothing; the ended ones make room.
     const owns = s.owns.includes(state.sessionId) ? null : [...s.owns.filter((id) => this.row(id)), state.sessionId];
     if (owns && owns.length > OWNED_MAX) return reply(s, { type: 'error', error: 'invalid-message' });
@@ -421,9 +422,7 @@ export class LiveHub {
     }
   }
 
-  private row(id: string): SessionRow | undefined {
-    return sessionRow(this.store, id);
-  }
+  private row = (id: string): SessionRow | undefined => sessionRow(this.store, id);
 
   /** The organisation's remote control policy changed: everyone sees at once which may be driven; commands read it each time. */
   remoteControlChanged() {
