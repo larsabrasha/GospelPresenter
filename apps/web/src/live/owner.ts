@@ -8,7 +8,8 @@ import { itemOverlays, liveSlide, liveTargets } from '../db/views.ts';
 import type { LiveChannel } from './live.ts';
 import type { Playback, PlaybackVideo } from './playback.ts';
 import type { VideoControl } from './video.ts';
-import { rememberOwned, remoteAllowed, type LiveLink } from './remote.ts';
+import { remoteAllowed, type LiveLink } from './remote.ts';
+import { rememberOwned } from './sessionIds.ts';
 import { SlideTranslations } from './slideTranslations.ts';
 
 /** Fired when "Tillåt fjärrstyrning" or the chosen outputs change in this window. */

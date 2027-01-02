@@ -5,60 +5,33 @@ import { useDbStatus } from '../db/react.tsx';
 import { t } from '../i18n.ts';
 import type { LiveChannel } from '../live/live.ts';
 import { AppButton } from '../ui/AppButton.tsx';
-import { FileButton } from '../ui/FileButton.tsx';
 import { withMaxChars } from '../ui/maxChars.ts';
 import { useAppCommand } from '../ui/appKeys.ts';
 import { Dialog, DialogButtons } from '../ui/Dialog.tsx';
-import { Group, SwitchRow } from '../ui/Group.tsx';
-import { PhotoIcon } from '../ui/icons.tsx';
+import { Group } from '../ui/Group.tsx';
+import { ReportShots } from './ReportShots.tsx';
 import { reportState, type ReportState } from './reportState.ts';
+import { captureShot, chosenSizes, type Shot } from './shots.ts';
 import { note } from './trail.ts';
 import { refreshUnread } from './unread.ts';
 
 // "Rapportera fel" (docs/bug-reports.md; Lars, 2026-11-05): what happened in the user's words, the window as it showed
-// (the desktop app takes it; elsewhere one may attach a screenshot), and the app's state and last steps, all shown
-// before it is sent. As hovstaspelet's: short, one field, the picture to leave out, and a clear thanks.
+// (the desktop app takes it; anywhere one may add screenshots), and the app's state and last steps, all shown before it
+// is sent. As hovstaspelet's: short, one field, the pictures to leave out, and a clear thanks.
 
-/** A picture file as a JPEG at most 1600 points wide, small enough for the server; null if it is no picture. */
-async function fitShot(file: File): Promise<string | null> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / bitmap.width);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    for (const q of [0.75, 0.55, 0.35]) {
-      const url = canvas.toDataURL('image/jpeg', q);
-      if (url.length <= BUG_REPORT_LIMITS.shot) return url;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-/** The window as it shows now, from the desktop app; null elsewhere, or if it cannot. */
-async function capture(): Promise<string | null> {
-  const take = window.gpDesktop?.capturePage;
-  if (!take) return null;
-  // Two frames, so the menu the report was chosen in has closed.
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const shot = await take().catch(() => null);
-  return shot && shot.length <= BUG_REPORT_LIMITS.shot ? shot : null;
-}
-
-function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: ReportState; shot: string | null; onClose: () => void }) {
+function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: ReportState; shot: Shot | null; onClose: () => void }) {
   const [text, setText] = useState('');
-  const [shot, setShot] = useState(taken);
-  const [withShot, setWithShot] = useState(true);
-  const [phase, setPhase] = useState<'write' | 'sending' | 'sent' | 'failed' | 'badPicture'>('write');
+  const [shots, setShots] = useState<Shot[]>(taken ? [taken] : []);
+  // What is shown and what is sent, one and the same.
+  const urls = chosenSizes(shots);
+  const [reading, setReading] = useState(false);
+  const [phase, setPhase] = useState<'write' | 'sending' | 'sent' | 'failed'>('write');
   const send = async () => {
     setPhase('sending');
     try {
-      // No time limit: a screenshot on a slow network may take longer than a call's 30 s to send.
-      const r = await api('POST', '/api/reports', { text: text.trim(), shot: withShot ? shot : null, state }, { timeoutMs: null });
+      const [shot = null, ...moreShots] = urls;
+      // No time limit: screenshots on a slow network may take longer than a call's 30 s to send.
+      const r = await api('POST', '/api/reports', { text: text.trim(), shot, moreShots, state }, { timeoutMs: null });
       setPhase(r.error ? 'failed' : 'sent');
     } catch {
       setPhase('failed');
@@ -75,7 +48,7 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
         </DialogButtons>
       </Dialog>
     );
-  // Everything sent, as the server gets it, apart from the picture shown above: who, then the state.
+  // Everything sent, as the server gets it, apart from the pictures, shown after it: who, then the state.
   const sent = { reporter: { name: me.name, email: me.email, organisation: me.orgName }, ...state };
   return (
     <Dialog title={t('report.title')} onClose={onClose} maxWidthClass="max-w-lg">
@@ -83,7 +56,7 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim() && phase !== 'sending') void send();
+          if (text.trim() && !reading && phase !== 'sending') void send();
         }}
       >
         <p className="text-sm text-stone-600 dark:text-stone-300">{t('report.lead')}</p>
@@ -98,46 +71,29 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
             onChange={withMaxChars(BUG_REPORT_LIMITS.text, (e) => setText(e.target.value))}
           />
         </Group>
-        {shot && (
-          <Group>
-            <img src={shot} alt={t('report.shotAlt')} className={`block w-full ${withShot ? '' : 'opacity-40'}`} data-testid="report-shot" />
-            <SwitchRow title={t('report.withShot')} checked={withShot} onChange={setWithShot} />
-          </Group>
-        )}
-        <FileButton
-          variant="secondary"
-          className="inline-flex items-center gap-1.5"
-          accept="image/*"
-          testId="report-file"
-          onFiles={([file]) =>
-            void fitShot(file!).then((url) => {
-              if (!url) return setPhase('badPicture');
-              setShot(url);
-              setWithShot(true);
-              setPhase('write');
-            })
-          }
-        >
-          <PhotoIcon className="size-4 shrink-0" />
-          {shot ? t('report.otherShot') : t('report.addShot')}
-        </FileButton>
+        <ReportShots shots={shots} urls={urls} onShots={setShots} busy={reading || phase === 'sending'} onBusy={setReading} />
         <details className="text-sm">
-          <summary className="cursor-pointer text-sky-600 dark:text-sky-400">{t('report.showSent')}</summary>
+          <summary className="cursor-pointer text-sky-700 dark:text-sky-400">{t('report.showSent')}</summary>
           <p className="mt-2 text-stone-500 dark:text-stone-400">{t('report.never')}</p>
-          <pre data-testid="report-sent" className="mt-2 max-h-64 overflow-auto rounded-lg bg-stone-100 dark:bg-raised/50 p-3 text-xs whitespace-pre-wrap break-all select-text">
+          {/* Focusable, so the keys scroll it. */}
+          <pre tabIndex={0} role="region" aria-label={t('report.showSent')} data-testid="report-sent" className="mt-2 max-h-64 overflow-auto rounded-lg bg-stone-100 dark:bg-raised/50 p-3 text-xs whitespace-pre-wrap break-all select-text">
             {JSON.stringify(sent, null, 2)}
           </pre>
+          {/* As large as they are read: what one of them shows is seen here before it is sent. */}
+          {shots.map((shot, i) => (
+            <img key={shot.id} src={urls[i]} alt={t('report.shot', { n: i + 1 })} className="mt-3 block w-full rounded-lg border border-separator" data-testid="report-sent-shot" />
+          ))}
         </details>
-        {(phase === 'failed' || phase === 'badPicture') && (
-          <p className="text-sm text-red-500 dark:text-red-400" role="alert">
-            {phase === 'failed' ? t('report.failed') : t('report.badPicture')}
+        {phase === 'failed' && (
+          <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            {t('report.failed')}
           </p>
         )}
         <DialogButtons>
           <AppButton variant="cancel" onClick={onClose}>
             {t('common.cancel')}
           </AppButton>
-          <AppButton type="submit" disabled={!text.trim()} loading={phase === 'sending'}>
+          <AppButton type="submit" disabled={!text.trim() || reading} loading={phase === 'sending'}>
             {t('report.send')}
           </AppButton>
         </DialogButtons>
@@ -152,11 +108,11 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
  */
 export function BugReportHost({ me, live }: { me: Me; live: LiveChannel }) {
   const status = useDbStatus();
-  const [open, setOpen] = useState<{ state: ReportState; shot: string | null } | null>(null);
+  const [open, setOpen] = useState<{ state: ReportState; shot: Shot | null } | null>(null);
   useAppCommand('report', () => {
     if (open) return;
     const state = reportState(me, status, live.pointer);
-    void capture().then((shot) => setOpen({ state, shot }));
+    void captureShot().then((shot) => setOpen({ state, shot }));
   });
   // Answers to the user's reports: asked for at the start and whenever the app comes back into view (unread.ts).
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 
 /**
@@ -11,6 +12,18 @@ export function solidPng(width: number, height: number, [r, g, b]: [number, numb
     const row = y * (width * 4 + 1);
     for (let x = 0; x < width; x++) raw.set([r, g, b, x < width / 2 ? 0 : 255], row + 1 + x * 4);
   }
+  return png(width, height, raw);
+}
+
+/** A PNG of noise, no two points alike: the picture that is the hardest to make small. */
+export function noisePng(width: number, height: number): Buffer {
+  const raw = randomBytes((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++) raw[y * (width * 4 + 1)] = 0; // the row's filter: none
+  return png(width, height, raw);
+}
+
+/** The file of `raw`: each row its filter's byte, then its points, four bytes each. */
+function png(width: number, height: number, raw: Buffer): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type), data]);
     const out = Buffer.alloc(body.length + 8);

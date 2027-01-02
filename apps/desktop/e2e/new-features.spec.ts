@@ -68,10 +68,11 @@ for (const width of [390, 1280]) {
       await sheet.getByRole('radio', { name: 'Vid en viss tid' }).click();
       await sheet.getByLabel('Datum').fill('2031-01-11');
       await sheet.getByLabel('Tid', { exact: true }).fill('09:00');
+      await checkAccessibility(page, 'when a new feature starts', 'dialog:not([data-page-dialog])');
       await sheet.getByRole('button', { name: 'Planera' }).click();
 
       await expect(choice(page, 'Anna')).toContainText(/Slås på 11\sjan\.\s2031\s09:00/);
-      await checkAccessibility(page, 'the new feature');
+      await checkAccessibility(page, 'a new feature’s users', 'section[aria-label="Användare"]');
     });
 
     await test.step('the start changed', async () => {

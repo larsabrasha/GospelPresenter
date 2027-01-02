@@ -5,6 +5,7 @@ import { errorText } from '../auth/errors.ts';
 import { t } from '../i18n.ts';
 import { loadingText } from '../ui/playful.ts';
 import { ReportThread } from '../report/ReportThread.tsx';
+import { shotsOf } from '../report/shots.ts';
 import { refreshUnread } from '../report/unread.ts';
 import { EmptySmall } from '../ui/Empty.tsx';
 import { BugIcon } from '../ui/icons.tsx';
@@ -67,12 +68,19 @@ export function MyBugReportPage({ id }: { id: string }) {
         <div className={`px-7 ${report ? 'text-red-500 dark:text-red-400' : 'loading-line text-stone-400'}`}>{report ?? loadingText()}</div>
       </PageContainer>
     );
+  const shots = shotsOf(report);
   return (
     <PageContainer>
       <DetailHeader backHref={href({ page: 'myReports' })} title={t('reports.one')} className="px-5" />
       <p className="px-5 text-xs text-stone-400 dark:text-stone-500">{reportedAt(report.createdAt)}</p>
       <p className="px-5 whitespace-pre-wrap break-words select-text">{report.text}</p>
-      {report.shot && <img src={report.shot} alt={t('reports.screenshot')} className="mx-5 block max-h-64 w-auto rounded-lg" />}
+      {!!shots.length && (
+        <div className="px-5 flex flex-wrap items-start gap-3">
+          {shots.map((shot, i) => (
+            <img key={i} src={shot} alt={t('report.shot', { n: i + 1 })} className="block max-h-64 w-auto max-w-full rounded-lg border border-separator" data-testid="my-report-shot" />
+          ))}
+        </div>
+      )}
       <ReportThread
         messages={report.messages}
         asAdmin={false}

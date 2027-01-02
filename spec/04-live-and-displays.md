@@ -756,7 +756,10 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   `GospelPresenter/GospelPresenter.IntegrationTests/Live/LiveSessionHubIntegrationTests.cs:121`
 - **LIVE-R51** Device reconnect policy: retry after 0, 2, 5, 10 s, then every 30 s, forever. A controller's page (§2)
   waits at most 5 s while it shows, unless its window presents a session of its own (new in the rewrite, issue 73,
-  2026-12-31). A try on its way is left to finish.
+  2026-12-31). A try on its way is given 30 s to open. One that gets no answer by then is given up for good, and the
+  next comes after the same waits and up to 15 s more, so that many devices do not come back in the same second. An
+  open connection is left only when it was asked for a sign of life and gave none, never for silence alone: a tab out of
+  sight, or a computer that slept, asks seldom (new in the rewrite, issue 169, 2027-01-02).
   `LiveSessionClient.cs:384-394`
 - **LIVE-R52** Host capabilities: web = remote control, public outputs, paired screens; desktop = remote
   control + public outputs (via mirroring), no paired screens; MAUI = none. Hidden, never disabled.

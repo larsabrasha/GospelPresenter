@@ -313,7 +313,7 @@ database does not open sends a `client-error` as it shows "Appen startar inte" (
 is how long it was without the server, by its own clock (`by` `client`): from when the browser closed its socket, or, when
 it had heard nothing for 30 seconds by then, from the last it heard, as one that slept notices only as it wakes. When the
 server knew it lost for longer than that, or an older app measures nothing, it is the server's time (`by` `server`). It is
-no exact measure: from the last it heard it may be up to 20 seconds too long (a device pings that often), and from a
+no exact measure: from the last it heard it may be up to 20 seconds too long (a device pings that often; in a tab out of sight, a minute), and from a
 socket the browser closed late as much as 30 too short. A device that begins to present while the server is away was never lost, and tells no time. A
 `live-owner-lost` with no `live-owner-back` after it did not come back, unless a `log-capped` of `live-owner` or
 `live-owner-back` in the same ten minutes says that lines were left out. `closeCode` 1001 is a page closed or loaded
