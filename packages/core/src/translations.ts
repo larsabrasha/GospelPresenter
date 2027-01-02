@@ -190,6 +190,9 @@ export function translationState(original: string, translation: { sourceText: st
   return linesOf(translation.sourceText).join('\n') === linesOf(original).join('\n') ? 'ready' : 'review';
 }
 
+/** Whether there is anything in `text` to translate: a time or a number alone is the same in every language. */
+export const hasLetters = (text: string): boolean => /\p{L}/u.test(text);
+
 /** The lines of the text a translation was made from that `original` no longer has: "Förut stod det". None where lines were only added or moved. */
 export function linesGone(sourceText: string, original: string): string[] {
   const now = new Set(linesOf(original));

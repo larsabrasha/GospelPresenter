@@ -3,10 +3,10 @@
 // audio to play, a song to count for CCLI, the outputs and the remote control policy, as the web's reads gave them.
 import { type CustomPage, parseCustomPage } from '../custom-slides.ts';
 import { CCLI_COLLECTION_SETTING, GUEST_CONTROL_SETTING, REMOTE_CONTROL_SETTING, remoteControlPolicy } from '../mutation.ts';
-import type { PublicTranslation } from '../live-protocol.ts';
-import { SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, translationState } from '../translations.ts';
-import type { RunSql } from './sql.ts';
-import { argsOf, asStr, idOf, optId } from './serde.ts';
+import { PUBLIC_SLIDE_LIMITS, type PublicTranslation } from '../live-protocol.ts';
+import { hasLetters, SONG_LANGUAGE_SETTING, songLanguages, TRANSLATION_LANGUAGES_SETTING, translationState, type TextOwner } from '../translations.ts';
+import { marks, type RunSql } from './sql.ts';
+import { argsOf, asStr, idOf, isObj, optId } from './serde.ts';
 import { type Args, columns, ITEM, itemKind, itemRow, jsString, langOf, select, SONG, sortRows } from './lists-rows.ts';
 import { AUDIO, VIDEO, videoRow } from './lists-media.ts';
 import { themeOf } from './lists-settings.ts';
@@ -72,14 +72,63 @@ export async function slideTranslationsView(args: unknown, sql: RunSql): Promise
   const a = argsOf(args);
   const partId = idOf(a, 'key').replace(/#\d+$/, '');
   const text = asStr(a.text) ?? '';
-  const { translated } = songLanguages(await sql('SELECT id, value FROM org_settings WHERE id IN (?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING]));
+  const translated = await translatedTo(sql);
   if (!translated.length || text.trim() === '') return [];
   const rows = await sql('SELECT lang, content, source_text FROM song_part_translations WHERE part_id = ?', [partId]);
   return translated.flatMap((lang) => {
-    const r = rows.find((x) => x[0] === lang);
-    const content = asStr(r?.[1]) ?? '';
-    return r && content.trim() !== '' && translationState(text, { sourceText: asStr(r[2]) ?? '' }) === 'ready' ? [{ lang, text: content }] : [];
+    const content = readyOf(text, rows.find((r) => r[0] === lang)?.slice(1));
+    return content === null ? [] : [{ lang, text: content }];
   });
+}
+
+/** The languages the organisation translates to, in their order. */
+const translatedTo = async (sql: RunSql) =>
+  songLanguages(await sql('SELECT id, value FROM org_settings WHERE id IN (?, ?)', [SONG_LANGUAGE_SETTING, TRANSLATION_LANGUAGES_SETTING])).translated;
+
+/** The translation in a row [content, source_text], where there is one that goes with `original` as it is now; else null. */
+function readyOf(original: string, row: readonly unknown[] | undefined): string | null {
+  const content = asStr(row?.[0]) ?? '';
+  return row && content.trim() !== '' && translationState(original, { sourceText: asStr(row[1]) ?? '' }) === 'ready' ? content : null;
+}
+
+/**
+ * `pageTranslationsView` {itemId or overlayId, texts: [{id, text}]}: a shown slideshow's page, the item's, or the shown
+ * overlay's, in the languages the organisation translates to (LIVE-R85), as slideTranslationsView gives a song's. `texts`
+ * are the page's as it is shown (customPageTexts), so what is read goes with them whatever has been saved since.
+ */
+export async function pageTranslationsView(args: unknown, sql: RunSql): Promise<PublicTranslation[]> {
+  const a = argsOf(args);
+  const overlayId = optId(a, 'overlayId');
+  const texts = (Array.isArray(a.texts) ? a.texts : []).filter(isObj).map((t) => ({ id: idOf(t, 'id'), text: asStr(t.text) ?? '' }));
+  const translated = await translatedTo(sql);
+  if (!translated.length || !texts.length) return [];
+  const ownerId = overlayId ?? asStr((await sql("SELECT source_id FROM presentation_items WHERE id = ? AND type = 'custom'", [optId(a, 'itemId')]))[0]?.[0]);
+  if (ownerId === null) return [];
+  const kind: TextOwner = overlayId === null ? 'slide' : 'overlay';
+  const rows = await sql(`SELECT element_id, lang, content, source_text FROM text_translations WHERE owner_id = ? AND owner_kind = ? AND element_id IN (${marks(texts.length)})`, [
+    ownerId,
+    kind,
+    ...texts.map((t) => t.id),
+  ]);
+  return translated.flatMap((lang) => pageIn(lang, texts.map(({ id, text }) => ({ text, ready: readyOf(text, rows.find((r) => r[0] === id && r[1] === lang)?.slice(2)) }))));
+}
+
+/**
+ * A page in `lang`: each text's translation that is `ready`, and the original of the others, whose lines are told. None
+ * where not one is translated and something is missing, as the page is then the original whole, nor where it is longer
+ * than a slide may be: a text is never cut.
+ */
+function pageIn(lang: string, texts: readonly { text: string; ready: string | null }[]): PublicTranslation[] {
+  const lines: string[] = [];
+  const originalLines: number[] = [];
+  for (const { text, ready } of texts) {
+    const own = (ready ?? text).trim().split(/\r\n|\r|\n/);
+    if (ready === null) originalLines.push(...own.map((_, i) => lines.length + i));
+    lines.push(...own);
+  }
+  const text = lines.join('\n');
+  const nothing = texts.every((t) => t.ready === null) && hasLetters(text);
+  return nothing || text.length > PUBLIC_SLIDE_LIMITS.text ? [] : [{ lang, text, ...(originalLines.length ? { originalLines } : {}) }];
 }
 
 /** `itemOverlaysView` {presentationId}: each item's overlay, [[itemId, overlayId]...] in the running order. */

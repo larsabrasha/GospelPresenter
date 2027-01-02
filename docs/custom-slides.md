@@ -79,7 +79,8 @@ known here is at most 50 000 characters as JSON (`CUSTOM_LIMITS.unknownElement`)
 ## Translations
 
 A text on a slideshow's or an overlay's page in another language, so a visitor can read the page in Följ med (issue 100,
-Lars 2027-01-02). Built so far: the rows and what keeps them. Nothing writes or shows them in the app yet.
+Lars 2027-01-02). Built so far: the rows, what keeps them, and what a visitor sees of them (spec 04 LIVE-R85,
+[live.md](live.md)). Nothing in the app writes them yet.
 
 - `text_translations` (synced, schema 41): one row a text and language, its id made of the two
   (`textTranslationId`), so two devices that write the same one meet in one row. `owner_kind` (`slide`, `overlay`) and

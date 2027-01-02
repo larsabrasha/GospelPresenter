@@ -4,7 +4,7 @@ import { language, texts, type Language, type TextKey } from '../i18n.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import type { TextSize } from '../watchTextSize.ts';
 import { LanguageButton, LanguageList, type LanguageChoice } from './WatchLanguage.tsx';
-import { WatchOriginal } from './WatchOriginal.tsx';
+import { WatchOriginal, type OriginalPlace } from './WatchOriginal.tsx';
 
 const LOW = '[@media(height<500px)]:pt-0 [@media(height<500px)]:pb-[8px]';
 
@@ -30,7 +30,7 @@ export function WatchFoot({ credits, style, children }: { credits: string | null
  * lowest, and long credits scroll as well. There the closed foot scrolls too, by itself, so that nothing in it is out of
  * reach and the song stays; its rows come the other way up, the language first, which is seen without scrolling.
  */
-export function LanguageFoot({ choice, dark, original, slide, credits, style, children }: { choice: LanguageChoice; dark: boolean; original: 'shown' | 'kept' | 'none'; slide: string; credits: ReactNode; style: Css | undefined; children: ReactNode }) {
+export function LanguageFoot({ choice, dark, original, slide, credits, style, children }: { choice: LanguageChoice; dark: boolean; original: OriginalPlace; slide: string; credits: ReactNode; style: Css | undefined; children: ReactNode }) {
   // Lying down the button is in the middle of the page, the sides as wide as each other until the right one needs more.
   const columns = original === 'none' ? 'foot-row:grid-cols-[minmax(0,1fr)_auto]' : 'foot-row:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]';
   const row = useRef<HTMLDivElement>(null);

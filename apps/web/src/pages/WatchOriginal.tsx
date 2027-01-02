@@ -5,18 +5,22 @@ import { InformationCircleIcon } from '../ui/icons.tsx';
 import { useDismiss } from '../ui/useDismiss.ts';
 import { footButton, surface, type LanguageChoice } from './WatchLanguage.tsx';
 
+/** What the button says: that the `original` is shown, or `partly`; `kept`, nothing, in its place; `none`, nothing at all. */
+export type OriginalPlace = 'original' | 'partly' | 'kept' | 'none';
+
 /**
- * "Visar originalet" (LIVE-R82): said of a text that is not there in the visitor's language, and a press says why. It is
- * `shown`, or with nothing to say `kept`, unseen, so that the foot is as high with a translation as without one; `none`
- * takes no place. `slide` says which slide is shown: another one closes the box. Of the box and the list of languages one
- * is open at a time. The button is not read aloud as it comes, the box is. Where the button had the focus as it went,
- * the language gets it.
+ * "Visar originalet" (LIVE-R82): said of a text that is not there in the visitor's language, and "Delvis översatt"
+ * (LIVE-R85) of one that is there in part; a press says why. With nothing to say it is `kept`, unseen, so that the foot is
+ * as high with a translation as without one; `none` takes no place. `slide` says which slide is shown: another one closes
+ * the box. Of the box and the list of languages one is open at a time. The button is not read aloud as it comes, the box
+ * is. Where the button had the focus as it went, the language gets it.
  */
-export function WatchOriginal({ place, slide, choice, dark }: { place: 'shown' | 'kept' | 'none'; slide: string; choice: LanguageChoice; dark: boolean }) {
+export function WatchOriginal({ place, slide, choice, dark }: { place: OriginalPlace; slide: string; choice: LanguageChoice; dark: boolean }) {
   const { words, target, giveWay } = choice;
   const [openOn, setOpenOn] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const shown = place === 'shown';
+  const partly = place === 'partly';
+  const shown = partly || place === 'original';
   const open = shown && openOn === slide && !choice.open;
   // Forgotten once another slide is there, or coming back to this one would open it again.
   if (openOn !== null && !open) setOpenOn(null);
@@ -41,11 +45,11 @@ export function WatchOriginal({ place, slide, choice, dark }: { place: 'shown' |
         className={`${footButton(dark)} ${shown ? '' : 'invisible'} ${open ? (dark ? 'bg-stone-100 text-stone-900 ring-transparent' : 'bg-stone-800 text-white ring-transparent') : surface(dark)}`}
         data-testid="watch-original"
       >
-        {texts[words]['watch.original']}
+        {texts[words][partly ? 'watch.partly' : 'watch.original']}
         <InformationCircleIcon className="size-5 shrink-0" />
       </AppButton>
       <div role="status" lang={words} dir="ltr">
-        {open && <Why text={texts[words]['watch.originalWhy']} dark={dark} button={button} onClose={() => setOpenOn(null)} />}
+        {open && <Why text={texts[words][partly ? 'watch.partlyWhy' : 'watch.originalWhy']} dark={dark} button={button} onClose={() => setOpenOn(null)} />}
       </div>
     </div>
   );

@@ -50,13 +50,20 @@ export function themeOfReport(r: { themeId: string; theme?: ThemeDefinition }): 
 export const PUBLIC_SLIDE_LIMITS = { text: 5000, segments: 100, credits: 500 } as const;
 
 /**
- * The most a slide's translations may take as JSON (LIVE-R81): what the largest report leaves of LIVE_MESSAGE_MAX, so
- * they never make one too long. `fitTranslations` keeps to it.
+ * The most a slide's translations, and its overlay's with them, may take as JSON (LIVE-R81, R85): what the largest report
+ * leaves of LIVE_MESSAGE_MAX, so they never make one too long. `fitTranslations` and `fitShownTranslations` keep to it.
  */
 export const PUBLIC_TRANSLATIONS_MAX = 12 * 1024;
 
-/** A slide's text in another language, as a public output gets it. */
-const publicTranslationSchema = z.object({ lang: z.string().min(1).max(20), text: z.string().min(1).max(PUBLIC_SLIDE_LIMITS.text) });
+/**
+ * A slide's text in another language, as a public output gets it. `originalLines`, a slideshow's or an overlay's
+ * (LIVE-R85): which of its lines, from 0, are in the language they were written in, as their text has no translation.
+ */
+const publicTranslationSchema = z.object({
+  lang: z.string().min(1).max(20),
+  text: z.string().min(1).max(PUBLIC_SLIDE_LIMITS.text),
+  originalLines: z.array(z.number().int().min(0)).optional(),
+});
 /**
  * `verses` and `credits` (the place and the Bible's abbreviation) are a Bible slide's (LIVE-R84): the server's own
  * words, read from the organisation's Bibles. They are not in the schema, so a report that has them loses them.
@@ -65,12 +72,34 @@ export type PublicTranslation = z.infer<typeof publicTranslationSchema> & { vers
 
 const translationsSize = (list: readonly PublicTranslation[]) => JSON.stringify(list).length;
 
-/** The translations a report has room for: whole ones only, the last in the list left out first. */
-export function fitTranslations(list: readonly PublicTranslation[]): PublicTranslation[] {
+/** The translations a report has `room` for: whole ones only, the last in the list left out first. */
+export function fitTranslations(list: readonly PublicTranslation[], room: number = PUBLIC_TRANSLATIONS_MAX): PublicTranslation[] {
   let kept = list.length;
-  while (kept > 0 && translationsSize(list.slice(0, kept)) > PUBLIC_TRANSLATIONS_MAX) kept--;
+  while (kept > 0 && translationsSize(list.slice(0, kept)) > room) kept--;
   return list.slice(0, kept);
 }
+
+/** The translations of what is shown: the slide's, and its overlay's. Undefined where nothing is known of them. */
+export type ShownTranslations = Pick<PublicSlide, 'translations' | 'overlayTranslations'>;
+
+/** The translations a report has room for, the overlay's in what the slide's leave. */
+export function fitShownTranslations({ translations, overlayTranslations }: ShownTranslations): ShownTranslations {
+  const slide = fitTranslations(translations ?? []);
+  return {
+    ...(slide.length ? { translations: slide } : {}),
+    ...(overlayTranslations ? { overlayTranslations: fitTranslations(overlayTranslations, PUBLIC_TRANSLATIONS_MAX - translationsSize(slide)) } : {}),
+  };
+}
+
+/**
+ * The translations in a report: anything wrong with them leaves them out, never refuses the report, or every phone and
+ * screen would stand still. Any code is taken, as the owner's app may know a language this server does not.
+ */
+const reportedTranslations = z
+  .array(publicTranslationSchema)
+  .refine((list) => translationsSize(list) <= PUBLIC_TRANSLATIONS_MAX)
+  .optional()
+  .catch(undefined);
 
 export const publicSlideSchema = z.object({
   kind: z.enum(['song', 'bible', 'media']),
@@ -88,16 +117,13 @@ export const publicSlideSchema = z.object({
   theme: themeDefinitionSchema.optional(),
   /** The overlay's texts, if one is shown (spec 04 §6). Its pictures and shapes are not sent: a public output shows text only. */
   overlay: z.string().max(OVERLAY_LIMITS.content).nullable().default(null),
+  /** The text in the organisation's other languages (LIVE-R81), only those that go with it as it is now. */
+  translations: reportedTranslations,
   /**
-   * The text in the organisation's other languages (LIVE-R81), only those that go with it as it is now. Anything wrong
-   * with them leaves them out, never refuses the report: every phone and screen would stand still. Any code is taken, as
-   * the owner's app may know a language this server does not.
+   * The overlay's (LIVE-R85). There, with a language missing or none at all, the overlay is known not to be translated to
+   * it, which the page says; not there, nothing is known, as from an older app, and the page says nothing.
    */
-  translations: z
-    .array(publicTranslationSchema)
-    .refine((list) => translationsSize(list) <= PUBLIC_TRANSLATIONS_MAX)
-    .optional()
-    .catch(undefined),
+  overlayTranslations: reportedTranslations,
 });
 /**
  * What the server knows of a Bible slide (LIVE-R84), never a report's: `lang`, the language of the Bible its text is from,

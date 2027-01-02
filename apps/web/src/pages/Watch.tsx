@@ -5,7 +5,7 @@ import { socketUrl } from '../server.ts';
 import { language, t, texts, type Language } from '../i18n.ts';
 import { creditsCss, isLight, mainCss, stageCss } from '../themes.ts';
 import { BibleText } from '../ui/SlideView.tsx';
-import { awaitsVerses, readingOf, useShown, type Reading } from '../watchReading.ts';
+import { awaitsVerses, inOriginal, overlayReadingOf, readingOf, useShown, type PageReading, type Reading } from '../watchReading.ts';
 import { getTextSize, nextTextSize, setTextSize } from '../watchTextSize.ts';
 import { LanguageFoot, TextSizeButton, WatchFoot } from './WatchFoot.tsx';
 import { useLanguageChoice } from './WatchLanguage.tsx';
@@ -32,12 +32,22 @@ function fluid(size: number, min: number, times = 1): string {
 }
 
 /** What the page says in the middle, read aloud when it changes: the slide's text as it is `read`, or why there is none. */
-function said(state: State, read: Pick<Reading, 'text' | 'verses'> | null, words: Language): ReactNode {
+function said(state: State, read: Pick<Reading, 'text' | 'verses' | 'lines'> | null, words: Language): ReactNode {
   if (state.kind === 'waiting') return texts[words]['watch.waiting'];
   if (state.kind === 'full') return t('watch.full');
   if (state.kind === 'not-found') return t('watch.notFound');
   if (state.slide.kind === 'media' || !read) return null;
-  return read.verses ? <BibleText verses={read.verses} /> : read.text;
+  return read.verses ? <BibleText verses={read.verses} /> : <PageText read={read} />;
+}
+
+/** A text; one in two languages (LIVE-R85) line by line, each saying its language and running its own way. */
+function PageText({ read: { text, lines } }: { read: Pick<PageReading, 'text' | 'lines'> }): ReactNode {
+  if (!lines) return text;
+  return lines.map((line, i) => (
+    <div key={i} lang={line.lang} dir={line.dir}>
+      {line.sign ? <bdi dir="ltr">{line.text}</bdi> : line.text || <br />}
+    </div>
+  ));
 }
 
 /** The overlay's text style, outside the theme: the default text style at 40 px (PublicSlideView.razor's OverlayStyle). */
@@ -46,12 +56,12 @@ const OVERLAY: Css = { fontFamily: FONT_STACKS.tahoma, fontWeight: 400, lineHeig
 /**
  * An overlay (spec 04 §6): its text centred near the top, 60 % white, sized like the credits. There without a text too,
  * as it is read aloud on its own (LIVE-R76): a screen reader tells of a change only in an element it already knows.
- * Over the page, or `above` the text in a place of its own.
+ * Over the page, or `above` the text in a place of its own. `read`: as it is read in the visitor's language (LIVE-R85).
  */
-function PublicOverlay({ text, above, dir }: { text: string | null; above: boolean; dir: 'auto' | undefined }) {
+function PublicOverlay({ text, read, above }: { text: string | null; read: PageReading | null; above: boolean }) {
   return (
-    <div dir={dir} aria-live="polite" aria-atomic="true" className={`${above ? 'shrink-0 pt-[4vh]' : 'absolute top-[4vh] left-0 right-0'} px-[5vw] pointer-events-none z-50 whitespace-pre-line`} data-testid="watch-overlay" style={{ ...OVERLAY, fontSize: fluid(40, 11) }}>
-      {text}
+    <div lang={read?.lang} dir={read?.dir} aria-live="polite" aria-atomic="true" className={`${above ? 'shrink-0 pt-[4vh]' : 'absolute top-[4vh] left-0 right-0'} px-[5vw] pointer-events-none z-50 whitespace-pre-line`} data-testid="watch-overlay" style={{ ...OVERLAY, fontSize: fluid(40, 11) }}>
+      {read ? <PageText read={read} /> : text}
     </div>
   );
 }
@@ -61,7 +71,7 @@ function PublicOverlay({ text, above, dir }: { text: string | null; above: boole
  * middle and scrolls when it is taller than the screen, the foot below it; a picture is under `imageBase`, the output's
  * own API path. One element says both the slides' texts and what is waited for, and only its text changes: that is what
  * a screen reader reads aloud, once (LIVE-R76), so the church's name, the foot and the button are outside it.
- * With `languages` a song and a Bible text are shown in the visitor's (LIVE-R80 to R82, R84), and each text says which
+ * With `languages` every text is shown in the visitor's where it is there (LIVE-R80 to R82, R84, R85), and each says which
  * language it is in and runs its own way; without them nothing here is different. `newest` is what came last: a Bible
  * slide whose verses are on their way is not shown at once, or the original would be seen for a moment.
  */
@@ -100,7 +110,7 @@ function WatchPage({ imageBase, newest, name, languages }: { imageBase: string; 
       dir={choice?.dir}
     >
       {/* A text made larger mostly fills the page: the overlay would cover its first line. */}
-      <PublicOverlay text={slide?.overlay ?? null} above={size > 1 && !!words && !!slide?.overlay} dir={auto} />
+      <PublicOverlay text={slide?.overlay ?? null} read={slide && choice && overlayReadingOf(slide, choice)} above={size > 1 && !!words && !!slide?.overlay} />
       {/* "safe" keeps the top of a text taller than the screen reachable; the tabstop lets the keyboard scroll it. The languages leave it 72 px. */}
       <div ref={area} tabIndex={words ? 0 : -1} className={`flex-1 min-w-0 ${choice ? 'min-h-[72px]' : 'min-h-0'} flex flex-col items-center justify-center-safe ${media ? 'overflow-hidden' : 'overflow-y-auto'} ${slide ? '' : 'gap-3 p-8'}`} data-testid="watch-text-area">
         {state.kind === 'waiting' && (
@@ -138,7 +148,7 @@ function WatchPage({ imageBase, newest, name, languages }: { imageBase: string; 
         <LanguageFoot
           choice={choice}
           dark={!main || isLight(String(main.color))}
-          original={!words || media ? 'none' : reading!.lang !== choice.lang ? 'shown' : choice.lang === choice.original ? 'none' : 'kept'}
+          original={(slide && inOriginal(slide, choice)) ?? (!words || media || choice.lang === choice.original ? 'none' : 'kept')}
           slide={`${state.kind === 'slide' ? state.rev : ''}|${words}`}
           credits={reading && <bdi lang={reading.creditsLang}>{reading.credits}</bdi>}
           style={main ? towardsStart(footCss(theme, kind)) : undefined}

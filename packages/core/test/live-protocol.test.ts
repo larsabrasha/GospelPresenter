@@ -6,6 +6,7 @@ import {
   CANVAS_PAGE_MAX,
   canvasOfPublicSlide,
   CUSTOM_LIMITS,
+  fitShownTranslations,
   fitTranslations,
   LIVE_MESSAGE_MAX,
   OVERLAY_LIMITS,
@@ -32,6 +33,7 @@ describe('live reports', () => {
     const id = 'x'.repeat(100);
     // The largest pages a canvas carries: as many of the longest texts as the cut leaves.
     const page = toCanvas(null, CLASSIC, pageOf(CUSTOM_LIMITS.elements, worst.repeat(CUSTOM_LIMITS.text))).overlay!;
+    const half = [{ lang: 'uk', text: worst.repeat(Math.floor((PUBLIC_TRANSLATIONS_MAX / 2 - 50) / 6)), originalLines: [0] }];
     const state: LiveOwnState = {
       sessionId: id,
       presentationId: id,
@@ -49,7 +51,7 @@ describe('live reports', () => {
         credits: worst.repeat(PUBLIC_SLIDE_LIMITS.credits),
         themeId: id,
         overlay: worst.repeat(OVERLAY_LIMITS.content),
-        translations: [{ lang: 'uk', text: worst.repeat(Math.floor((PUBLIC_TRANSLATIONS_MAX - 30) / 6)) }],
+        ...fitShownTranslations({ translations: half, overlayTranslations: half }),
       },
       canvas: {
         slide: {
@@ -70,7 +72,7 @@ describe('live reports', () => {
       digits: Array.from({ length: 8 }, () => '123456'),
     };
     const message = { type: 'own', state };
-    expect(liveClientMessageSchema.safeParse(message).data).toMatchObject({ state: { slide: { translations: [{ lang: 'uk' }] } } });
+    expect(liveClientMessageSchema.safeParse(message).data).toMatchObject({ state: { slide: { translations: [{ lang: 'uk' }], overlayTranslations: [{ lang: 'uk' }] } } });
     expect(JSON.stringify(message).length).toBeLessThanOrEqual(LIVE_MESSAGE_MAX);
   });
 
@@ -176,11 +178,43 @@ describe("a slide's translations (LIVE-R81)", () => {
     expect(fitTranslations(list)).toEqual(list);
   });
 
+  it("and the overlay's come through, with the lines that are in the original (LIVE-R85)", () => {
+    const sent = { ...slide, translations: [{ lang: 'uk', text: 'Ліхтарі\nHej', originalLines: [1] }], overlayTranslations: [] };
+
+    expect(publicSlideSchema.parse(sent)).toEqual(sent);
+  });
+
+  it.each([
+    ['lines that are no list', { originalLines: 1 }],
+    ['a line that is no number', { originalLines: ['1'] }],
+    ['a line before the first', { originalLines: [-1] }],
+    ['too long a text', { text: 'я'.repeat(PUBLIC_SLIDE_LIMITS.text + 1) }],
+    ['more lines than there is room for', { originalLines: Array.from({ length: 5000 }, (_, i) => i) }],
+  ])("leave out only the overlay's where those are wrong, %s (LIVE-R85)", (_what, over) => {
+    const translations = [{ lang: 'uk', text: 'Ліхтарі' }];
+
+    const read = publicSlideSchema.parse({ ...slide, translations, overlayTranslations: [{ lang: 'uk', text: 'Кава', ...over }] });
+
+    expect(read).toEqual({ ...slide, translations });
+  });
+
+  it("have room before the overlay's, which take what is left and are told of though none is (LIVE-R85)", () => {
+    const list = [long('uk', 5000), long('am', 5000)];
+
+    const fitted = fitShownTranslations({ translations: list, overlayTranslations: [long('uk', 3000), long('am', 10)] });
+
+    expect([fitted.translations, fitted.overlayTranslations]).toEqual([list, []]);
+  });
+
+  it("say nothing of an overlay's that are not known (LIVE-R85)", () => {
+    expect(fitShownTranslations({ translations: [] })).toEqual({});
+  });
+
   it('are in no canvas, which the projector and the screens draw', () => {
     const shown = { kind: 'song' as const, text: 'Lyktorna tänds', verses: null, image: null, credits: null };
 
     const canvas = toCanvas({ ...shown, translations: [{ lang: 'uk', text: 'Ліхтарі' }] } as typeof shown, CLASSIC, null);
-    const fromPublic = canvasOfPublicSlide({ ...slide, translations: [{ lang: 'uk', text: 'Ліхтарі' }] });
+    const fromPublic = canvasOfPublicSlide({ ...slide, translations: [{ lang: 'uk', text: 'Ліхтарі' }], overlayTranslations: [{ lang: 'uk', text: 'Кава' }] });
 
     expect([canvas, fromPublic]).toEqual([toCanvas(shown, CLASSIC, null), canvasOfPublicSlide(slide)]);
   });

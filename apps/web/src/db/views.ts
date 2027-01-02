@@ -7,6 +7,7 @@ import type {
   LibraryAudio,
   LibraryVideo,
   Overlay,
+  PageText,
   Presentation,
   PresentationItem,
   PublicTranslation,
@@ -76,6 +77,9 @@ export function liveSlide(db: ReadDb, p: { presentationId: string; itemId: strin
 
 /** A shown song slide's text in the organisation's other languages, those that go with it (slideTranslationsView). */
 export const slideTranslations = (db: ReadDb, slide: Pick<Slide, 'key' | 'text'>) => db.view<PublicTranslation[]>('slideTranslationsView', { key: slide.key, text: slide.text });
+
+/** The same of a shown slideshow's page, by its item, or of the overlay shown, whose texts are given as they are shown (pageTranslationsView). */
+export const pageTranslations = (db: ReadDb, of: { itemId?: string | null; overlayId?: string | null; texts: PageText[] }) => db.view<PublicTranslation[]>('pageTranslationsView', of);
 
 /** What the overlay `id` shows (overlayView), null for none or one deleted meanwhile. */
 export const shownOverlay = (db: ReadDb, id: string | null) => db.view<CustomPage | null>('overlayView', { id });
