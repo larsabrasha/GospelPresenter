@@ -311,8 +311,9 @@ old link with `?stage=true` opens the presentation as usual. A clicker's keys wo
   Bible text larger (LIVE-R31). Aa is there only with such a text: not on the waiting screen, nor with a picture, a video's still
   or an overlay on its own. It is drawn in the text's colour, shadow and outline, so it is seen in every theme.
 - Where the organisation translates its songs (spec 02 SONG-R59), the foot has the **language** too, furthest to the right
-  and on the waiting screen and under a picture as well (LIVE-R80), a song comes in it (LIVE-R81), a Bible text too (LIVE-R84), and
-  **Visar originalet** stands over the foot's row when it does not (LIVE-R82). Otherwise nothing on the page is different.
+  and on the waiting screen and under a picture as well (LIVE-R80), a song comes in it (LIVE-R81), a Bible text (LIVE-R84), a
+  slideshow's page and an overlay (LIVE-R85) too, and **Visar originalet** stands over the foot's row when it does not (LIVE-R82), or
+  **Delvis översatt** when only some of it does (LIVE-R85). Otherwise nothing on the page is different.
 - Over the cap: "För många enheter tittar just nu. Försök igen om en liten stund." and the stream stops.
 - Localised per request (Accept-Language); slide fragments are not localised.
 
@@ -680,6 +681,24 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
   just nu. Du ser texten på det språk den är skriven på." It is closed by the button, a press beside it, Escape, and always when
   the slide changes, to one with the same text too (`slide` has the pointer's `rev` for it). With a
   translation the button is not seen but keeps its place, so the foot stands still. It is never there for one who reads the original, has chosen it or not.
+- **LIVE-R85** A slideshow's page and an overlay in the guest's language (issue 100, Lars 2027-01-02), as a song (LIVE-R81), from the
+  translations of their texts ([custom-slides.md](../docs/custom-slides.md#translations)).
+  - A page with some of its texts translated has those, and the rest as they were written, in the order the page is read: from the top
+    down, then from the left. The same for an overlay. Each text stands for itself, so they may be mixed, as a Bible text never is (LIVE-R84). One to be
+    looked over counts as not translated. A page with no text translated is the original, with "Visar originalet" (LIVE-R82).
+  - The button says "Delvis översatt" where some of what is shown is in the guest's language and some is not, and its box "En del av texten är inte
+    översatt än. Den delen visas på det språk den är skriven på." The slide and the overlay count alike: an overlay that is not translated
+    gives the button over a song that is. Where nothing shown is translated it says "Visar originalet", over a picture too.
+  - A text without letters, "18:30", is the same in every language: never missing, and its figures stand as they were written in Arabic too.
+  - The slide carries `overlayTranslations: [{ lang, text }]` beside `translations`, and in either a text in part translated has
+    `originalLines`, the numbers from 0 of its lines that are in the original, so each line says its language and runs its own way. Without
+    `overlayTranslations` (an older app, or they could not be read in time) nothing is known of the overlay, and the page says nothing of it.
+  - Only what is shown now leaves the presenting device: no other page, no translation to be looked over, nothing of what is missing but the
+    original's own lines, no ids. Slide and overlay share LIVE-R81's 12,288 characters, the slide first. A page whose text in a language is longer than
+    5,000 characters, or has no room, is the original there: nothing is cut.
+  - Anything wrong with the overlay's leaves the slide and its own as they are. Text on a PDF's page is not shown here, in any language.
+  - Off in production until Lars has approved it ([new-features.md](../docs/new-features.md)): a guest is then told nothing of what is not
+    translated, and the translations that are made are shown all the same. A showing keeps what it began with.
 
 ### Remote control
 - **LIVE-R38** Remote control requires: same active organisation, session active, presenter's toggle

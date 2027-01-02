@@ -154,7 +154,7 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
       const latest = () => mine === current; // else a newer pointer is on its way
       if (!latest()) return;
       const { slide, canvas } = outputs ? shownOnOutputs(p, shown, video) : { slide: null, canvas: null };
-      await translations.report(slide && shown.slide, latest, (list) =>
+      await translations.report(slide && { itemId: p.itemId, slide: shown.slide, overlayId: p.overlayId, overlay: shown.overlay }, latest, (translated) =>
         link.own({
           sessionId,
           presentationId: p.presentationId,
@@ -165,7 +165,7 @@ export function useLiveOwner(live: LiveChannel, link: LiveLink, db: ReadDb, sess
           pointer: { itemId: p.itemId, partIndex: p.partIndex, black: p.black, overlayId: p.overlayId, rev: p.rev },
           outputs: chosen,
           takeOver,
-          slide: slide && list.length ? { ...slide, translations: list } : slide,
+          slide: slide && { ...slide, ...translated },
           canvas,
           audio: audio.state(),
           video: videoState(video),

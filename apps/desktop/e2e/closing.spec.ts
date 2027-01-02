@@ -298,7 +298,7 @@ test('with nothing to save the app closes at once', async () => {
  * would have the next wait for it too, together longer than the page waits before it asks.
  */
 async function slowSync(d: Desktop) {
-  await expect(d.page.getByTestId('status')).toHaveText(/^Synkad$/);
+  await expect(d.page.getByTestId('status')).toHaveText('Sparat på den här datorn'); // used without an account
   await d.app.context().route('**/api/sync/push', async (r) => {
     await new Promise((resolve) => setTimeout(resolve, 1_500)); // longer than a reload takes, shorter than the page waits
     await r.continue().catch(() => undefined);

@@ -183,14 +183,26 @@ export function parseCustomPage(json: string | null): CustomPage {
   return readCustomPage(json === null ? undefined : readStoredJson(json));
 }
 
-/** A page's texts as a public output shows them: top to bottom, then left to right, one to a line. */
-export function customPageText(page: CustomPage): string {
-  return page.elements
-    .filter((e) => e.kind === 'text' && e.text.trim())
-    .toSorted((a, b) => a.y - b.y || a.x - b.x)
-    .map((e) => (e.kind === 'text' ? e.text.trim() : ''))
-    .join('\n');
+/** A text on a page, by its element's id. */
+export interface PageText {
+  id: string;
+  text: string;
 }
+
+/** A page's texts in the order a public output shows them: top to bottom, then left to right, the blank ones left out. */
+export function customPageTexts(page: CustomPage): PageText[] {
+  return page.elements
+    .filter((e) => e.kind === 'text')
+    .filter((e) => e.text.trim())
+    .toSorted((a, b) => a.y - b.y || a.x - b.x)
+    .map((e) => ({ id: e.id, text: e.text }));
+}
+
+/** A page's texts as a public output shows them, each from a line of its own. */
+export const customPageText = (page: CustomPage): string =>
+  customPageTexts(page)
+    .map((t) => t.text.trim())
+    .join('\n');
 
 /** Every picture `pages` draw: their backgrounds' and their elements'. */
 const customPagePictures = (pages: CustomPage[]): Picture[] =>

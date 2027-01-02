@@ -1,7 +1,7 @@
 // What a public output's page shows of a slide to one who has chosen a language (watchReading.ts, LIVE-R81, R82, R84).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicSlide } from '@gp/core';
-import { awaitsVerses, readingOf, VersesWait } from '../src/watchReading.ts';
+import { awaitsVerses, inOriginal, overlayReadingOf, readingOf, VersesWait } from '../src/watchReading.ts';
 
 const slide = (over: Partial<PublicSlide>): PublicSlide => ({ kind: 'song', text: 'Ljuset vaknar', verses: null, image: null, credits: 'Text: Anna Exempel', themeId: 'classic', overlay: null, ...over });
 const SWEDISH = [{ n: 2, t: 'HERRE, huru många äro icke mina ovänner!' }];
@@ -86,6 +86,59 @@ describe('a slide to one who has chosen a language', () => {
     const shown = bible({ text: '1 LORD', verses: ENGLISH, credits: 'Johannes 3:16 · WEB', lang: 'en', translations: [inSwedish] });
 
     expect(readingOf(shown, reads('sv'))).toMatchObject({ verses: SWEDISH, lang: 'sv', creditsLang: 'sv' });
+  });
+});
+
+describe("a slideshow's page and an overlay to one who has chosen a language (LIVE-R85)", () => {
+  const MIXED = { lang: 'uk', text: 'Ласкаво просимо!\n18:30\nTa med en vän', originalLines: [1, 2] };
+  const page = (over: Partial<PublicSlide> = {}) => slide({ text: 'Välkommen!\n18:30\nTa med en vän', credits: null, ...over });
+
+  it('have a line with no translation in the language it was written in, running as it begins', () => {
+    const { lines } = readingOf(page({ translations: [MIXED] }), reads('uk'));
+
+    expect(lines?.map((l) => [l.text, l.lang, l.dir])).toEqual([
+      ['Ласкаво просимо!', 'uk', 'ltr'],
+      ['18:30', 'uk', 'ltr'],
+      ['Ta med en vän', 'sv', 'auto'],
+    ]);
+  });
+
+  it('have a time alone where the page’s language begins, its figures from the left', () => {
+    const { lines } = readingOf(page({ translations: [{ ...MIXED, lang: 'ar' }] }), reads('ar'));
+
+    expect(lines?.[1]).toEqual({ text: '18:30', lang: 'ar', dir: 'rtl', sign: true });
+  });
+
+  it('have the overlay in the language, and the original to one it is not translated for', () => {
+    const shown = page({ overlay: 'Kaffe efteråt', overlayTranslations: [{ lang: 'uk', text: 'Кава' }] });
+
+    expect([overlayReadingOf(shown, reads('uk')), overlayReadingOf(shown, reads('en'))]).toEqual([
+      { text: 'Кава', lang: 'uk', dir: 'ltr' },
+      { text: 'Kaffe efteråt', lang: 'sv', dir: 'auto' },
+    ]);
+  });
+
+  const WHOLE = { lang: 'uk', text: 'Ласкаво просимо!' };
+  const SIGNS = { lang: 'uk', text: '18:30', originalLines: [0] };
+  const over = (overlayTranslations?: PublicSlide['overlayTranslations']) => ({ overlay: 'Kaffe efteråt', overlayTranslations });
+  it.each([
+    ['nothing of a page all translated', { translations: [WHOLE] }, 'uk', null],
+    ['some of a page with a line in the original', { translations: [MIXED] }, 'uk', 'partly'],
+    ['nothing of a page with a time alone', { translations: [SIGNS] }, 'uk', null],
+    ['all of a page with no translation', {}, 'uk', 'original'],
+    ['some, where only the overlay has none', { translations: [WHOLE], ...over([]) }, 'uk', 'partly'],
+    ['some, where only the overlay has one', over([WHOLE]), 'uk', 'partly'],
+    ['some, where the overlay has one in part', { translations: [WHOLE], ...over([MIXED]) }, 'uk', 'partly'],
+    ['nothing, where both have one', { translations: [WHOLE], ...over([WHOLE]) }, 'uk', null],
+    ['all, where neither has one', over([]), 'uk', 'original'],
+    ['nothing it can say of an overlay from an app that does not tell', { translations: [WHOLE], ...over() }, 'uk', null],
+    ['all of an overlay on its own', { text: '', ...over([]) }, 'uk', 'original'],
+    ['all of what is over a picture', { kind: 'media', text: 'osedd', ...over([]) }, 'uk', 'original'],
+    ['nothing to one who reads the original', over([]), 'sv', null],
+    ['some, where a Bible text has the language and the overlay not', { kind: 'bible', lang: 'sv', verses: SWEDISH, translations: [{ ...IN_ENGLISH, lang: 'uk' }], ...over([]) }, 'uk', 'partly'],
+    ['all, where a Bible text not in the language has its verses and no text beside them', { kind: 'bible', text: '', verses: SWEDISH }, 'uk', 'original'],
+  ] as const)('say that the original is %s', (_what, shown, lang, expected) => {
+    expect(inOriginal(page(shown as unknown as Partial<PublicSlide>), reads(lang))).toBe(expected);
   });
 });
 

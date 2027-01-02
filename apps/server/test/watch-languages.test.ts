@@ -192,6 +192,39 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
     expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide(), rev: 1 });
   });
 
+  it("come with a slideshow's lines in the original and the overlay's translations, and nothing else of a page (LIVE-R85)", async () => {
+    const { id, code } = await output(admin);
+    const v = await follow(code);
+    const owner = await presents();
+    const shown = slide({ translations: [{ ...UK, text: 'Ліхтарі\nHej', originalLines: [1] }], overlay: 'Kaffe', overlayTranslations: [{ lang: 'uk', text: 'Кава' }] });
+    const more = { elementId: 'e1', state: 'review' };
+
+    owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: { ...shown, translations: shown.translations!.map((t) => ({ ...t, ...more })), ...more } as never }) });
+
+    expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: shown, rev: 1 });
+  });
+
+  it("do not hold the slide and its own translations back when the overlay's are wrong (LIVE-R85)", async () => {
+    const { id, code } = await output(admin);
+    const v = await follow(code);
+    const owner = await presents();
+
+    owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide({ translations: [UK], overlay: 'Kaffe', overlayTranslations: [{ lang: 'uk', text: '' }] }) }) });
+
+    expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide({ translations: [UK], overlay: 'Kaffe' }), rev: 1 });
+  });
+
+  it("come over a Bible text for the overlay alone: what is reported of the verses is left out (LIVE-R84, R85)", async () => {
+    const { id, code } = await output(admin);
+    const v = await follow(code);
+    const owner = await presents();
+    const over = { kind: 'bible', text: '1 Ljus', verses: [{ n: 1, t: 'Ljus' }], overlay: 'Kaffe', overlayTranslations: [{ lang: 'uk', text: 'Кава' }] };
+
+    owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide({ ...over, translations: [UK] }) }) });
+
+    expect(await v.next((e) => e.type === 'slide')).toEqual({ type: 'slide', slide: slide(over), rev: 1 });
+  });
+
   it('two slides with the same text are told apart, and one told again is the same (LIVE-R82)', async () => {
     const { id, code } = await output(admin);
     const v = await follow(code);
@@ -212,10 +245,10 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
     const owner = await presents();
     const canvas = { slide: { kind: 'song', text: 'Lyktorna lyser', verses: null, image: null, credits: null }, themeId: 'light', overlay: null };
 
-    owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide({ translations: [UK] }), canvas: canvas as never }) });
+    owner.send({ type: 'own', state: ownState('S1', { outputs: [id], slide: slide({ translations: [UK], overlay: 'Kaffe', overlayTranslations: [UK] }), canvas: canvas as never }) });
     await expect.poll(() => JSON.stringify(screen.events)).toContain('Lyktorna lyser');
 
-    expect(JSON.stringify(screen.events)).not.toMatch(/translations|Ліхтарі/);
+    expect(JSON.stringify(screen.events)).not.toMatch(/ranslations|Ліхтарі/);
   });
 
   it("are the organisation's own: another's page hears nothing of its languages or texts (LIVE-R80, R81)", async () => {
@@ -226,7 +259,7 @@ describe.each(adapters)('%s adapter: the languages of public outputs', (adapterN
     const owner = await presents();
 
     await push(admin, ['addTranslationLanguage', { lang: 'uk' }]);
-    owner.send({ type: 'own', state: ownState('S1', { outputs: [id, `D-${code}`], slide: slide({ translations: [UK] }) }) });
+    owner.send({ type: 'own', state: ownState('S1', { outputs: [id, `D-${code}`], slide: slide({ translations: [UK], overlay: 'Kaffe', overlayTranslations: [UK] }) }) });
     await owner.sessions((x) => x[0]?.outputs.length === 1);
     await push(other.admin, ['addTranslationLanguage', { lang: 'am' }]); // its own page is told in its turn: nothing came before
 

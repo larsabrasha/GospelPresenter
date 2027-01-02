@@ -266,6 +266,7 @@ on Node, stderr), each with `event` and, where there is one, `orgId`, the organi
 | `sync-stalled`, `sync-resumed` | a device's sync stood still too long, and works again (`packages/core/src/sync-stall.ts`) | as `client-error`; the cause in `message`, `minutes` and `pending` in `numbers` |
 | `migration-failed` | a database that would not open (`apps/server/src/migration-log.ts`): an organisation's (`scope` `org`) or the global one | `scope`, `from`, `to`, `error`, `code`, `at` |
 | `live-bible-failed` | a Bible slide's verses could not be read in a guest's language, and the slide went on without them (`apps/server/src/live-bible.ts`) | the error's kind, code and place |
+| `live-features-failed` | which new features a showing has could not be asked, so they are off until its next slide or guest (`apps/server/src/live-features.ts`) | the error's kind, code and place |
 | `live-owner-lost` | the window or kiosk that shows a presentation lost its socket (`apps/server/src/live-owner-log.ts`) | `sessionId`, `kiosk`, `closeCode` |
 | `live-owner-back` | it reports again | `sessionId`, `kiosk`, `awayMs`, `by` |
 | `socket-failed`, `alarm-failed`, `hourly-failed`, `background-failed` | a socket's event, the organisation's timer, the hourly run or work after an answer failed | `error`, `code`, `at` |

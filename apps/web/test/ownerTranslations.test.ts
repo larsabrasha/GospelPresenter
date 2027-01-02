@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveTheme, type LiveOwnState, type LivePointer, type PublicTranslation } from '@gp/core';
+import { blankPage, resolveTheme, type CustomPage, type LiveOwnState, type LivePointer, type PublicTranslation } from '@gp/core';
 
 // The owner's hook as it runs in the page, without one: its effects at once, its refs as they are.
 vi.mock('react', async (original) => ({
@@ -17,8 +17,33 @@ import { setOutput, useLiveOwner as startOwner } from '../src/live/owner.ts';
 const at = (partIndex: number, over: Partial<LivePointer> = {}) => ({ presentationId: 'PR', itemId: 'I1', partIndex, black: false, overlayId: null, rev: partIndex + 1, ...over }) as LivePointer;
 const ukrainian = (part: number): PublicTranslation[] => [{ lang: 'uk', text: `Куплет ${part}` }];
 
-/** An owner whose translations take `ms` to read, each slide its own; `languages`, those the organisation has chosen. */
-function owner({ ms = 0, read, languages = ['uk'], kind = 'song' }: { ms?: number; read?: () => Promise<PublicTranslation[]>; languages?: string[]; kind?: string } = {}) {
+/** A page with one text on it, `id` its element's. */
+const pageOf = (id: string, text: string): CustomPage => ({
+  ...blankPage(),
+  elements: [{ id, kind: 'text', x: 0, y: 0, w: 100, h: 100, text, size: 96, bold: false, italic: false, align: 'center', color: null }],
+});
+
+/**
+ * An owner whose translations take `ms` to read, each slide its own; `languages`, those the organisation has chosen;
+ * `custom`, the page shown, where it is a slideshow's, and `overlay` over it, read with `readPage`.
+ */
+function owner({
+  ms = 0,
+  read,
+  languages = ['uk'],
+  kind = 'song',
+  custom,
+  overlay = null,
+  readPage = async () => [],
+}: {
+  ms?: number;
+  read?: () => Promise<PublicTranslation[]>;
+  languages?: string[];
+  kind?: string;
+  custom?: CustomPage;
+  overlay?: CustomPage | null;
+  readPage?: (of: { itemId?: string; overlayId?: string }) => Promise<PublicTranslation[]>;
+} = {}) {
   const sent: (LiveOwnState | null)[] = [];
   const reads: string[] = [];
   let chosen = languages;
@@ -42,8 +67,9 @@ function owner({ ms = 0, read, languages = ['uk'], kind = 'song' }: { ms?: numbe
       reads.push(name);
       if (name === 'liveSlideView') {
         part = a.partIndex;
-        return { name: 'Söndag', slide: { key: `P${part}`, kind, text: `Vers ${part}`, verses: null, image: null, label: null, credits: null }, theme: resolveTheme('classic', null as never), overlay: null };
+        return { name: 'Söndag', slide: { key: `P${part}`, kind, text: `Vers ${part}`, verses: null, image: null, label: null, credits: null, custom }, theme: resolveTheme('classic', null as never), overlay };
       }
+      if (name === 'pageTranslationsView') return readPage(a as never);
       if (name !== 'slideTranslationsView') return [];
       const of = part;
       return read ? read() : new Promise((resolve) => setTimeout(() => resolve(ukrainian(of)), ms));
@@ -172,5 +198,72 @@ describe("a song's translations in the report (LIVE-R81)", () => {
     await pass(1000);
 
     expect(o.phones().at(-1)).toEqual(['Vers 0', 'Куплет 0']);
+  });
+});
+
+describe("a slideshow's page and an overlay in the report (LIVE-R85)", () => {
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const COFFEE = pageOf('o', 'Kaffe efteråt');
+  const inUkrainian = (text: string): PublicTranslation[] => [{ lang: 'uk', text }];
+  const never = () => new Promise<PublicTranslation[]>(() => undefined);
+  const fields = (s: LiveOwnState | null | undefined) => [s?.slide?.translations, s?.slide?.overlayTranslations];
+  beforeEach(() => {
+    vi.useFakeTimers();
+    setOutput('D1', true);
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('have their translations, each its own, and the canvas the screens draw has none', async () => {
+    const o = owner({ custom: pageOf('a', 'Välkommen!'), overlay: COFFEE, readPage: async (of) => inUkrainian(of.overlayId === undefined ? `Сторінка ${of.itemId}` : 'Кава') });
+    o.go(at(0, { overlayId: 'O1', rev: 2 }));
+
+    await pass(1000);
+
+    expect([fields(o.sent.at(-1)), JSON.stringify(o.sent.at(-1)?.canvas).includes('uk')]).toEqual([[inUkrainian('Сторінка I1'), inUkrainian('Кава')], false]);
+  });
+
+  it('tell that an overlay has no translation, where that is so', async () => {
+    const o = owner({ overlay: COFFEE });
+
+    await pass(1000);
+
+    expect(fields(o.sent.at(-1))).toEqual([ukrainian(0), []]);
+  });
+
+  it.each([
+    ['cannot be read', () => Promise.reject(new Error('no such table'))],
+    ['never come', never],
+  ])("tell nothing of an overlay whose translations %s, and the song has its own", async (_what, readPage) => {
+    const o = owner({ overlay: COFFEE, readPage });
+
+    await pass(1000);
+
+    expect(o.sent.map(fields)).toEqual([[ukrainian(0), undefined]]);
+  });
+
+  it("come late one by one: a song's, though the overlay's never do", async () => {
+    const o = owner({ ms: 400, overlay: COFFEE, readPage: never });
+
+    await pass(1000);
+
+    expect(o.sent.map(fields)).toEqual([[undefined, undefined], [ukrainian(0), undefined]]);
+  });
+
+  it("have room for the slide's first, and the overlay's in what it leaves", async () => {
+    const long = (lang: string, n: number) => ({ lang, text: 'я'.repeat(n) });
+    const o = owner({ custom: pageOf('a', 'Välkommen!'), overlay: COFFEE, readPage: async (of) => (of.overlayId === undefined ? [long('uk', 5000), long('ar', 5000)] : [long('uk', 2000), long('ar', 2000)]) });
+    o.go(at(0, { overlayId: 'O1', rev: 2 }));
+
+    await pass(1000);
+
+    expect(fields(o.sent.at(-1)).map((list) => list?.map((t) => t.lang))).toEqual([['uk', 'ar'], ['uk']]);
+  });
+
+  it("read nothing for a PDF's page, which is a picture there", async () => {
+    const o = owner({ kind: 'media', custom: pageOf('a', 'Välkommen!') });
+
+    await pass(1000);
+
+    expect([fields(o.sent.at(-1)), o.reads.includes('pageTranslationsView')]).toEqual([[undefined, undefined], false]);
   });
 });

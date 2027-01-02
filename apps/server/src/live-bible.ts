@@ -18,6 +18,7 @@ import {
 } from '@gp/core';
 import { BibleText, guestSlides, passageAt, passageIn, passageOf, placeOf, type Passage, type VerseRef } from '@gp/core/bible-match';
 import { bibleItemContent } from '@gp/core/core';
+import { featureOn, ShowingFeatures, withoutOriginals, type AskFeatures } from './live-features.ts';
 import { sessionRow, slideEvent, slideOf, type LiveStore, type SessionRow } from './live-tables.ts';
 import type { OutputViewers } from './live-viewers.ts';
 import type { Log } from './server-log.ts';
@@ -76,6 +77,9 @@ export class LiveBible {
   /** By a text's hash, so never out of date: whether it is a Bible that goes its own way, asked once. */
   private ownWays = new Map<string, boolean>();
 
+  /** The new features of each showing (live-features.ts). */
+  private features: ShowingFeatures;
+
   constructor(
     private store: LiveStore,
     private viewers: () => OutputViewers,
@@ -83,18 +87,33 @@ export class LiveBible {
     private later: (fn: () => void, ms: number) => unknown,
     private log: Log,
     private orgId: string | null,
-  ) {}
+    ask?: AskFeatures,
+  ) {
+    this.features = new ShowingFeatures(store, ask, later, (e) => this.failed(e, 'live-features-failed'));
+  }
 
   /** What a public output is sent of a session now: its slide, with the verses that go with it if they are looked up. */
   event(row: SessionRow | undefined): WatchEvent {
-    const event = slideEvent(row);
-    if (event.type !== 'slide' || event.slide.kind !== 'bible') return event;
+    const sent = slideEvent(row);
+    if (sent.type !== 'slide') return sent;
+    const event = featureOn(row, 'slideshowTranslations') ? sent : { ...sent, slide: withoutOriginals(sent.slide) };
+    if (event.slide.kind !== 'bible') return event;
     const more = this.quietly(() => this.goesWith(row!, event.slide));
     return more ? { ...event, slide: { ...event.slide, ...more } } : event;
   }
 
-  /** After the session's slide has gone out: looks its verses up, if it is a Bible's and a guest is there to read them. */
+  /** The showing's new features are kept, and its guests are sent the slide again where they change it. */
+  private settled(sessionId: string, save: () => void): void {
+    const now = () => this.event(sessionRow(this.store, sessionId));
+    const before = JSON.stringify(now());
+    save();
+    const event = now();
+    if (JSON.stringify(event) !== before) for (const w of this.guests(sessionId)) w.viewer.send(event);
+  }
+
+  /** After the session's slide has gone out: asks for its new features, and looks its verses up, if it is a Bible's and a guest is there to read them. */
   follow(sessionId: string): void {
+    this.features.settle(sessionId, (save) => this.settled(sessionId, save));
     this.quietly(() => {
       const due = this.due(sessionId);
       const now = this.waiting.get(sessionId);
@@ -131,9 +150,9 @@ export class LiveBible {
   }
 
   /** In the log by its kind and its place in the code alone (safe-error.ts): an error's own text may quote a verse. */
-  private failed(e: unknown): void {
+  private failed(e: unknown, event = 'live-bible-failed'): void {
     try {
-      this.log({ event: 'live-bible-failed', orgId: this.orgId, ...safeError(e) });
+      this.log({ event, orgId: this.orgId, ...safeError(e) });
     } catch {
       // No line then.
     }
