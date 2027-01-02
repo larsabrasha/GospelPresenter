@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { language, setLanguage, t, type Language, type TextKey } from '../i18n.ts';
+import { leaveWhenSaved } from '../leaving.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { GROUP_ROW, Group, OpeningRow, PopUp, SwitchRow } from '../ui/Group.tsx';
 import { useUnreadReplies } from '../report/unread.ts';
@@ -101,10 +102,11 @@ function ThemePicker() {
 
 /** Språk as a row with a pop-up menu, as macOS's: two languages need no more. A new language loads the page again. */
 function LanguageRow() {
+  const choose = (lang: Language) => lang !== language() && void leaveWhenSaved(() => setLanguage(lang));
   return (
     <label className={GROUP_ROW}>
       <span>{t('settings.language')}</span>
-      <PopUp value={language()} onChange={(e) => e.target.value !== language() && setLanguage(e.target.value as Language)}>
+      <PopUp value={language()} onChange={(e) => choose(e.target.value as Language)}>
         {LANGUAGES.map(({ value, label }) => (
           <option key={value} value={value}>
             {t(label)}

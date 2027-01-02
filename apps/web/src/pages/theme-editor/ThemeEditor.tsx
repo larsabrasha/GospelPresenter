@@ -5,7 +5,7 @@ import { useData, useDb } from '../../db/react.tsx';
 import { t, type TextKey } from '../../i18n.ts';
 import { loadingText } from '../../ui/playful.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
-import { useSavedIndicator, useTrySave } from '../../ui/AutoSave.tsx';
+import { useFlushOnLeaving, useSavedIndicator, useTrySave } from '../../ui/AutoSave.tsx';
 import { MENU_ITEM } from '../../ui/Dropdown.tsx';
 import { NameDialog } from '../../ui/NameDialog.tsx';
 import { usePhone } from '../../ui/usePhone.ts';
@@ -77,7 +77,10 @@ export function ThemeEditor({ id }: { id: string }) {
     dirty.current = false;
     const at = Math.max(Date.now(), known.current + 1);
     known.current = at;
-    if (await trySave(db.mutate('updateTheme', { id, definition: next, at }))) saved.show();
+    const ok = await trySave(db.mutate('updateTheme', { id, definition: next, at }));
+    if (ok) saved.show();
+    else dirty.current = true; // refused, it is only here: tried again at the next change, and told of when the page leaves
+    return ok;
   };
   useEffect(() => {
     if (!definition || !dirty.current) return;
@@ -85,18 +88,7 @@ export function ThemeEditor({ id }: { id: string }) {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- saved once the changes stop
   }, [definition]);
-  // Leaving the page saves what waits at once.
-  const pending = useRef(definition);
-  useEffect(() => {
-    pending.current = definition;
-  });
-  useEffect(
-    () => () => {
-      if (dirty.current && pending.current) void save(pending.current);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- on leaving only
-    [],
-  );
+  useFlushOnLeaving(() => (dirty.current && definition ? save(definition) : undefined));
 
   if (!row || !definition || !h)
     return <PageContainer>{row === null ? <p className="px-5 text-stone-500">{t('themeEditor.missing')}</p> : <div className="loading-line px-5 text-stone-400">{loadingText()}</div>}</PageContainer>;

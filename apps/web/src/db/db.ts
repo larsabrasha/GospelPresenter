@@ -6,14 +6,17 @@ import { locale } from '../i18n.ts';
 import { serverOrigin } from '../server.ts';
 import { note } from '../report/trail.ts';
 import { reportClientError } from '../clientErrors.ts';
+import { beforeLeaving } from '../leaving.ts';
 
-/** What saves a page's unsaved edits when it leaves (an editor's field, AutoSave.tsx), before the worker ends. */
-export const beforeLeaving = new Set<() => void>();
+/** The calls that change something: what a page that leaves waits for, and not for what it reads or downloads. */
+const WRITES: ReadonlySet<DbCall['op']> = new Set(['mutate', 'importBible', 'addImage', 'editImage', 'keepPicture', 'addAudio', 'addSongFile', 'addVideo', 'addSlides', 'setPinned']);
 
 /** The page's handle on its database worker, which owns the database and syncs it. */
 export class Db implements ReadDb {
   private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  private waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  private waiting = new Map<number, { op: DbCall['op']; resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  /** The worker's last status: what the page knows without asking, as it must when it is closed. */
+  private last: DbStatus | undefined;
   private next = 1;
   private changeListeners = new Set<(tables?: ReadonlySet<string>) => void>();
   private statusListeners = new Set<(s: DbStatus) => void>();
@@ -26,7 +29,10 @@ export class Db implements ReadDb {
       if (m.type === 'changed') {
         const tables = m.tables && new Set(m.tables);
         for (const fn of this.changeListeners) fn(tables);
-      } else if (m.type === 'status') for (const fn of this.statusListeners) fn(m.status);
+      } else if (m.type === 'status') {
+        this.last = m.status;
+        for (const fn of this.statusListeners) fn(m.status);
+      }
       // Reported once a page (clientErrors.ts), however often the work tries again.
       else if (m.type === 'error') reportClientError(new Error(`database worker: ${m.message}`));
       else {
@@ -53,7 +59,7 @@ export class Db implements ReadDb {
     if (this.dead) return Promise.reject(this.dead);
     const id = this.next++;
     return new Promise<T>((resolve, reject) => {
-      this.waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      this.waiting.set(id, { op: c.op, resolve: resolve as (v: unknown) => void, reject });
       this.worker.postMessage({ id, call: c });
     });
   }
@@ -77,7 +83,7 @@ export class Db implements ReadDb {
       });
       addEventListener('pagehide', (e) => {
         if (e.persisted) return away(true);
-        for (const flush of beforeLeaving) flush();
+        for (const flush of beforeLeaving) void flush();
         // After the saves the flushes start, which post in a microtask of their own.
         queueMicrotask(() => this.worker.postMessage({ close: true }));
       });
@@ -213,6 +219,35 @@ export class Db implements ReadDb {
         if (this.waiting.size === 0 && (s.storage === 'opfs' || s.pending === 0)) return true;
       }
       await new Promise((r) => setTimeout(r, 200));
+    }
+    return false;
+  }
+
+  private get writing(): boolean {
+    return [...this.waiting.values()].some((w) => WRITES.has(w.op));
+  }
+
+  /** Whether a change would go with the page now: the worker has not written it, or keeps it in memory and has not sent it. */
+  get unsaved(): boolean {
+    return this.writing || (!!this.last && this.last.storage !== 'opfs' && this.last.pending > 0);
+  }
+
+  /**
+   * Whether every change is stored where it outlives the page (leaving.ts): in this device's file, or, with the
+   * database only in memory, at the server. Unlike `settled` it waits for no read and no download, which may take long.
+   */
+  async saved(withinMs: number): Promise<boolean> {
+    const until = Date.now() + withinMs;
+    let asked = false;
+    while (Date.now() < until) {
+      if (!this.writing) {
+        const s = await this.status();
+        if (!this.writing && (s.storage === 'opfs' || s.pending === 0)) return true;
+        // A sync that failed waits some seconds for its next try: now instead.
+        if (!asked) void this.syncNow().catch(() => undefined);
+        asked = true;
+      }
+      await new Promise((r) => setTimeout(r, 20));
     }
     return false;
   }

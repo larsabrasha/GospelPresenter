@@ -9,6 +9,7 @@ import { reportClientError } from './clientErrors.ts';
 import { sendKeptOnContact } from './errorQueue.ts';
 import { watchSync } from './syncWatch.ts';
 import { keepApp } from './keepApp.ts';
+import { installLeaving, saveNow } from './leaving.ts';
 import { installNewBuild } from './newBuild.ts';
 import { installAppUpdate } from './appUpdate.ts';
 import { isHostWindow } from './hostWindow.ts';
@@ -159,7 +160,8 @@ else if (route.page === 'watch') {
     const link = new LiveLink(DEMO ? null : socketProtocols({ token: session.token, device: session.device }));
     // A newer build on the server is taken after the next move to another page, unless this machine presents. The
     // demo's reload takes it: it has no service worker keeping the old one.
-    if (!DEMO) installNewBuild(() => live.pointer.presentationId !== null, () => db.settled());
+    if (!DEMO) installNewBuild(() => live.pointer.presentationId !== null, async () => (await saveNow()) && db.settled());
+    installLeaving(db);
     // A newer desktop app the same: never offered while this window presents, nor on the host while any device does,
     // as the host's restart closes their connections (its main process asks every organisation again).
     installAppUpdate(
