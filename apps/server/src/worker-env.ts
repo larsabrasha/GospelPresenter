@@ -1,3 +1,4 @@
+import { newFeaturesOn } from '@gp/core';
 import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
 import { Accounts } from './global/index.ts';
 import type { OrgDurableObject } from './worker.ts';
@@ -48,6 +49,8 @@ export interface Env {
   BACKUP_BUDGET?: string;
   /** Workers Rate Limiting (wrangler.toml's [[ratelimits]]): one address fetching a valid public link again and again. Without it, no limit. */
   PUBLIC_LIMIT?: RateLimit;
+  /** `on` in the test environment's config only: the new features not approved yet are on (docs/new-features.md). Anything else, or none: off. */
+  NEW_FEATURES?: string;
 }
 
 export function passkeysOf(env: Env): Passkeys | null {
@@ -65,6 +68,9 @@ export function googleOf(env: Env): GoogleOidc | null {
     testIssuer: TEST_ISSUER_BUILD ? env.GOOGLE_TEST_ISSUER || undefined : undefined,
   });
 }
+
+/** The new features that are on (docs/new-features.md): the one place the Worker and its objects ask. */
+export const newFeaturesOf = (env: Env) => newFeaturesOn(env.NEW_FEATURES);
 
 /** The global tables' services against D1, as the Worker and every organisation's object make them. */
 export function accountsOf(env: Env): Accounts {

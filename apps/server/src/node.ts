@@ -7,7 +7,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import type { WebSocket } from 'ws';
-import type { Poke } from '@gp/core';
+import type { NewFeatureName, Poke } from '@gp/core';
 import { outputRoutes, syncRoutes, type Org } from './app.ts';
 import type { PptxPages } from './pptx-routes.ts';
 import { playRoutes } from './video-routes.ts';
@@ -88,6 +88,8 @@ export interface NodeServerOptions {
   google?: GoogleConfig;
   /** E-mail through Resend (`mailConfigFrom`): invites by mail and "Glömt hur du loggar in?". */
   mail?: MailConfig | null;
+  /** The new features that are on (docs/new-features.md): in development and the tests only; absent, none. */
+  newFeatures?: ReadonlySet<NewFeatureName>;
   /**
    * Passkeys: the RP ID and the origins ceremonies may come from. Without it
    * and without Google nobody can sign in or set up; paired devices and
@@ -214,6 +216,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
       passkeys,
       freshSignInMs: opts.freshSignInMs,
       mail: opts.mail ?? null,
+      newFeatures: opts.newFeatures,
       dropOrgData: dropOrg,
       liveSessionsChanged: sockets.recheckUser,
       pairing: opts.pairing,

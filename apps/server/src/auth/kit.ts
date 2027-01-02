@@ -3,7 +3,7 @@
 // dependencies (throttling, sessions, callers, and starting a sign-in).
 import type { Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
-import { ACCOUNT_LIMITS, can, safeError, type AuthError, type PasskeyOptions, type Permission, type SignInResponse } from '@gp/core';
+import { ACCOUNT_LIMITS, can, safeError, type AuthError, type NewFeatureName, type PasskeyOptions, type Permission, type SignInResponse } from '@gp/core';
 import { newSecret } from '../crypto.ts';
 import { LOGIN_FLOW, PASSKEY_FLOW, type Accounts, tooManyAttempts } from '../global/index.ts';
 import type { GoogleOidc } from '../google.ts';
@@ -29,6 +29,8 @@ export interface AuthDeps {
   freshSignInMs?: number;
   /** E-mail; null or absent when the server has no Resend key, sender or app address. */
   mail?: MailConfig | null;
+  /** The new features that are on (docs/new-features.md); absent: none. */
+  newFeatures?: ReadonlySet<NewFeatureName>;
   /** Deletes an organisation's data and files once its accounts are gone (`DELETE /api/orgs/{id}`). */
   dropOrgData?: (orgId: string) => Promise<void>;
   /**

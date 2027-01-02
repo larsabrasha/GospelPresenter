@@ -46,3 +46,4 @@ export { eventsFromSheet, type SheetEvents, type SheetMember } from './sheet-eve
 export { eventsFromIcs, type IcsImport } from './ics-events.ts';
 export { dueSubscriptions, readSubscription, storeSubscriptionFetch, subscriptionDay, type SubscriptionDue, type SubscriptionError, type SubscriptionRead } from './subscriptions.ts';
 export * from './kiosk-guest.ts';
+export * from './features.ts';

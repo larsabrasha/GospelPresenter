@@ -1,12 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 import { Miniflare } from 'miniflare';
 import { SyncClient, httpTransport, socketProtocols, type Patience,type SyncClientOptions, type Transport } from '@gp/sync/client';
 import { openWaSqlite } from '@gp/sync/wa-sqlite-node';
-import type { Dump, MutatorCtx, Role } from '@gp/core';
+import { newFeaturesOn, type Dump, type MutatorCtx, type NewFeatureList, type Role } from '@gp/core';
 import { memoryStorage } from '../src/media.ts';
 import type { PptxPages } from '../src/node.ts';
 import { openSqlite } from '../src/node-sqlite.ts';
@@ -65,7 +65,19 @@ export interface AdapterOptions {
   line?: (line: string) => void;
   /** Node only: a PowerPoint deck's renderer, as the desktop host gives one (apps/desktop/src/pptx.ts). */
   pptx?: PptxPages;
+  /** The server's setting for the new features (docs/new-features.md; none: it is missing) and the list, a made-up one. */
+  newFeatures?: { setting?: string; list: NewFeatureList };
 }
+
+/** Adds `list` to the features the bundled Worker knows, which it takes from the core itself. */
+const withFeatures = (list: NewFeatureList): Plugin => ({
+  name: 'made-up-features',
+  setup: (b) =>
+    b.onLoad({ filter: /packages\/core\/src\/features\.ts$/ }, ({ path }) => ({
+      contents: `${readFileSync(path, 'utf8')}\nObject.assign(NEW_FEATURES, ${JSON.stringify(list)});`,
+      loader: 'ts',
+    })),
+});
 
 export async function startAdapter(name: AdapterName, opts: AdapterOptions = {}): Promise<Harness> {
   if (name === 'remote') {
@@ -78,7 +90,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     // 'node-sqlite' is the driver the Electron build uses (see apps/desktop).
     const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), 'gp-sync-'));
     const driver = name === 'node' ? 'better-sqlite3' : 'node:sqlite';
-    const { google, deployBuild: _, dataDir: kept, ...rest } = opts;
+    const { google, deployBuild: _, dataDir: kept, newFeatures, ...rest } = opts;
     const media = memoryStorage();
     const start = (port?: number) =>
       startNodeServer({
@@ -90,6 +102,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
         media,
         pictureTestLoopback: true,
         ...rest,
+        newFeatures: newFeatures && (newFeaturesOn(newFeatures.setting, newFeatures.list) as ReadonlySet<never>),
         google: google && { clientId: google.clientId, clientSecret: google.clientSecret, testIssuer: google.url },
         log: rest.log ?? (() => undefined),
       });
@@ -135,6 +148,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     external: ['cloudflare:workers'],
     // The picture codecs' WebAssembly beside the bundle, which workerd compiles as wrangler's deploy does.
     loader: { '.wasm': 'copy' },
+    plugins: opts.newFeatures ? [withFeatures(opts.newFeatures.list)] : [],
     outfile: join(modulesRoot, 'worker.js'),
     write: false,
     logLevel: 'silent',
@@ -150,6 +164,7 @@ export async function startAdapter(name: AdapterName, opts: AdapterOptions = {})
     POKE_WINDOW_MS: String(POKE_WINDOW_MS),
     // MCP's pictures are served from this machine in the tests (picture-fetch.ts).
     PICTURE_TEST_LOOPBACK: '1',
+    ...(opts.newFeatures?.setting !== undefined ? { NEW_FEATURES: opts.newFeatures.setting } : {}),
     ...(opts.mediaGraceMs !== undefined ? { MEDIA_GRACE_MS: String(opts.mediaGraceMs) } : {}),
     ...(opts.setupToken ? { SETUP_TOKEN: opts.setupToken } : {}),
     ...(opts.sessionIdleMs ? { SESSION_IDLE_MS: String(opts.sessionIdleMs) } : {}),

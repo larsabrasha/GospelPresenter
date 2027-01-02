@@ -27,7 +27,8 @@ Passkeys and Google (since 2026-11-24); the setup token, `GOOGLE_CLIENT_ID` and 
 Worker's secrets, and `GOOGLE_REDIRECT_BASE_URL` its var. The Google client is 1.x's (Google Cloud project
 514257590171), with a second secret for 2.0 so 1.x keeps its own; its redirect URIs keep 1.x's `/signin-google` and add
 `https://apptest.gospelpresenter.com/api/auth/google/callback` and production's. `pnpm deploy:apptest` deploys it;
-no workflow does.
+no workflow does. Its var `NEW_FEATURES`, which no other environment has, turns on the new features not approved yet
+(docs/new-features.md).
 
 **staging.gospelpresenter.com (2026-11-24).** A rehearsal of the cutover (Lars, 2026-11-24: an environment that looks
 as production does, with 1.x's real data copied there): Worker `gp-staging`, D1 `gp-staging-global` (WEUR) and R2
