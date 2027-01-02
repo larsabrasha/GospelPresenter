@@ -181,8 +181,8 @@ export async function setTemplatePresentation(tx: Tx, a: z.output<typeof setTemp
 
 export const updateEventArgs = z.object({ id, ...details, date: isoDate.optional(), at: z.number().int() });
 /**
- * Sets the fields it names; the end moves with a start moved, so the length stays (`keepLength`); the linked
- * presentation follows the date, time and place. A template has no date.
+ * Sets the fields it names; the end moves with a start moved, so the length stays, and an end after midnight gets the
+ * day after as its end date (`keepLength`); the linked presentation follows the date, time and place. A template has no date.
  */
 export async function updateEvent(tx: Tx, a: z.output<typeof updateEventArgs>, ctx: MutatorCtx) {
   const row = await changeable(tx, a.id, ctx);

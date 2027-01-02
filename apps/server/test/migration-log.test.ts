@@ -3,12 +3,12 @@
 // workerd it is the organisation's own object that fails, in its constructor.
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SCHEMA_VERSION } from '@gp/core';
 import { GLOBAL_SCHEMA_VERSION } from '../src/global/index.ts';
-import { api, setRole, startAdapter, waitFor, type AdapterName, type Harness } from './harness.ts';
+import { api, fileOf, setRole, startAdapter, waitFor, type AdapterName, type Harness } from './harness.ts';
 
 const adapters = (process.env.SYNC_ADAPTERS ?? 'node,node-sqlite,workers').split(',') as AdapterName[];
 
@@ -21,14 +21,6 @@ const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
   for (const c of cleanups.splice(0).toReversed()) await c();
 });
-
-/** Every database under `dir` that is ours: an organisation's or the global one, not Miniflare's own. */
-function fileOf(dir: string, which: 'org' | 'global'): string {
-  const ours = which === 'org' ? /^org-|OrgDurableObject/ : /^global\.|D1DatabaseObject/;
-  const file = readdirSync(dir, { recursive: true }).map(String).find((f) => ours.test(f) && f.endsWith('.sqlite') && basename(f) !== 'metadata.sqlite');
-  if (!file) throw new Error(`no ${which} database in ${dir}`);
-  return join(dir, file);
-}
 
 /** A server that has run with one organisation, then stopped, and `change` made to one of its files. */
 async function changed(name: AdapterName, which: 'org' | 'global', change: (file: string) => void) {

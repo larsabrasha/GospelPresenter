@@ -144,20 +144,30 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   new event an hour; imported rows without a time are all day.
 - **Its length** (Lars, 2026-11-28): an event from a template takes the template's start and end time, so its length.
   A start moved moves the end as far, as Apple's and Google's calendars do: the end time with the start time (unless
-  the change names the end too, or the end would pass midnight, when it stays), the end date with the date. No end is
-  made up where there is none: the sheet has start times only.
+  the change names the end too), past midnight for an event of 12 hours at most (a longer one's stays where it would
+  pass it), the end date with the date. No end is made up where there is none: the sheet has start times only.
+- **Ending after midnight** (issue 172): an end time before the start, with no end date chosen, is the day after when
+  that makes the event 12 hours at most: 23:30 to 00:30, 20:00 to 08:00. The end date is stored as any other, and the
+  form says it under Slutar: "Slutar nästa dag, måndag 4 januari 00:30." It goes away again when the end is moved to
+  before midnight. Longer than 12 hours (11:00 to 10:00) is most likely a slip and is an end before the start (below):
+  9 typed for 21 always makes an event 12 hours too long, so that slip never passes. Such a night, a camp's, is made
+  by choosing its end date. The rule is the core's (`endDateFrom` and `keepLength` in `packages/core/src/calendar.ts`),
+  the same for the two forms, a change through MCP, the import from Excel and a date given through the presentation.
+  The event's page, Lista, Tabell, the printouts and Vecka's card write "23:30 – mån 00:30"; Vecka draws it on both
+  days, and the feed, the rooms' clashes and the kiosk go by its end date. An event stored before this stays as it is
+  until its times are changed.
 - **Ending before it starts** (issue 83): Ny händelse and the event's Tid do not take it. The error stands under
   Slutar and nothing is saved until the times are right (`endsBeforeStart` in `packages/core/src/calendar.ts`). In Tid
   what is typed is saved as in other fields, half a second after the last key and when the field is left, and a moved
-  start moves the end from the times the field got focus with: 20:00 is typed by way of 02:00. Where a pause saved that
-  02:00 and what is typed then is wrong (23:00 on an event that ends at 22:00), the half-typed time is taken back when
-  the error shows for half a second, and at once when the sheet closes or the page goes out of sight: the event has the
+  start moves the end from the times the field got focus with: 20:00 is typed by way of 02:00. Where a pause saved a
+  first digit (an end at 01:00) and what is typed then is wrong (17:00 on an event that starts at 18:00), the half-typed
+  time is taken back when the error shows for half a second, and at once when the sheet closes or the page goes out of sight: the event has the
   times from before the typing, but for what someone else has changed meanwhile (issue 136). A start emptied makes
   the event all day once it is left so, as a 12-hour field is empty for a moment while typed in. An event stored as 22 to 01 on one day, an import's or an old
-  one, says nothing until it is changed, and may move to another day as it is. An event
-  past midnight ends the next day: on the same day the error says so, and a template from 22 to 01 gives its event
-  the next day as its end date. A template has no date, so its times are not checked. Nor are an import's or an
-  MCP client's.
+  one, says nothing until it is changed, and may move to another day as it is. A template from 22 to 01 gives its event
+  the next day as its end date, however long the night: it has no date, so its times are not checked, but its form says
+  "Slutar nästa dag, 01:00." too. An import from Excel leaves a row out that ends before it starts, and names it among
+  the rows left out; an MCP client is refused (`invalid-args`) and told to name the end date.
 - **The description**: free text about the event, written for whoever comes ("Vi firar nattvard. Kyrkkaffe efteråt").
 - **Fields** (the tasks: "Medverkande", as a church's programme says it, the word everywhere a field is spoken of (Lars, 2026-11-29; "Vem gör vad" and "uppgift" before): an event's own list, each a name and what is in it, in an order. Any member
   adds a field to an event, renames it, moves it or removes it; nothing is shared between events but the names offered
@@ -305,11 +315,11 @@ An event is in one of the church's calendars, such as Gudstjänster or Barn och 
   date and time, the second the title, every other column a field, which an event gets where its cell is not empty. A
   cell is text, split on nothing; a cell that is exactly a member's full name is that person. Dates without a year
   ("Sö 4/1 kl 11") take the year that makes the weekday right, near the rows around them; a date without a weekday
-  ("12-13/9") takes its neighbours' year. Read: "kl 11", "kl 11.00", "kl 15-18" (an end time),
+  ("12-13/9") takes its neighbours' year. Read: "kl 11", "kl 11.00", "kl 15-18" (an end time; "kl 22-01" the day after),
   "Lö 3/1-Sö4/1 kl 11-11" and "12-13/9" (an end date). Anything else in the first column ("och 16", "pingst",
   "Sommarfest?") is kept in the description. A row with a date and nothing else is an event without a title. Imported
   events are Dölj publikt. Before anything is saved, the import shows how many events it read and the rows whose date it
-  could not read, which it leaves out.
+  could not read or that end before they start ("kl 11-10"), which it leaves out.
 - **Import from a calendar** (Lars, 2026-12-08, for a church's Google calendars): Importera från kalender in ⋯, beside
   Importera från Excel. An address or a file: an `.ics` address (`webcal://` read as `https://`), a Google Calendar link
   (each calendar it names, `src` or `cid`, read at its public address), or an `.ics` file chosen. An address is fetched

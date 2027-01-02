@@ -1,6 +1,6 @@
 import { blankPage, type CustomPage } from '@gp/core';
 import { describe, expect, it } from 'vitest';
-import { addElement, addPage, duplicateElement, moveElement, movePage, newElement, nextBeneath, removePage, reorderElement } from '../src/pages/custom-slides/slideModel.ts';
+import { addElement, addPage, copyPage, duplicateElement, moveElement, movePage, newElement, nextBeneath, removePage, reorderElement } from '../src/pages/custom-slides/slideModel.ts';
 
 const page = (...ids: string[]): CustomPage => ids.reduce((p, id) => addElement(p, newElement('rect', id)), blankPage());
 
@@ -53,11 +53,16 @@ describe('a custom slide in the editor', () => {
     ]);
   });
 
-  it('copies a page after it with new element ids', () => {
-    let n = 0;
-    const pages = addPage([page('a')], 0, true, () => `new${++n}`);
+  it('copies a page after it, each element with the id its copy is given', () => {
+    const copy = copyPage(page('a', 'b'), (id) => `${id}2`);
 
-    expect(pages.map((p) => p.elements.map((e) => e.id))).toEqual([['a'], ['new1']]);
+    const pages = addPage([page('a', 'b')], 0, copy);
+
+    expect(pages.map((p) => p.elements.map((e) => e.id))).toEqual([['a', 'b'], ['a2', 'b2']]);
+  });
+
+  it('adds a blank page', () => {
+    expect(addPage([page('a')], 0).map((p) => p.elements.length)).toEqual([1, 0]);
   });
 
   it('keeps the last page when it is removed', () => {

@@ -612,7 +612,7 @@ describe.each(adapters)('%s adapter: PDFs as slideshows (PRES-R11, D29, docs/cus
     expect(alice.client.rejected).toEqual([]);
     const s = await serverDump(h, org, 'alice');
     expect(s.tables.presentation_items).toMatchObject([{ id: 'I1', type: 'custom', title: 'Predikan.pdf', source_id: 'D1', content: null }]);
-    expect(s.tables.custom_slides).toEqual([{ id: 'D1', name: 'Predikan.pdf', pages: JSON.stringify(pdfPages(deck)), created_at: 5, updated_at: 5, deleted_at: null, name_at: 5, pages_at: 5 }]);
+    expect(s.tables.custom_slides).toEqual([{ id: 'D1', name: 'Predikan.pdf', pages: JSON.stringify(pdfPages(deck)), created_at: 5, updated_at: 5, deleted_at: null, name_at: 5, pages_at: 5, page_seconds: null, page_seconds_at: null }]);
   });
 
   it('shows a new PDF of a slideshow in every presentation that names it', async () => {

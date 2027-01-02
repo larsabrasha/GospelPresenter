@@ -1,7 +1,8 @@
 // Custom slides (docs/custom-slides.md) on each server adapter: made, changed, synced, put in a presentation as a
 // reference, and trashed, restored and purged as a song is.
 import { describe, expect, it } from 'vitest';
-import { blankPage, type CustomPage } from '@gp/core';
+import { blankPage, PROTOCOL_VERSION, SCHEMA_VERSION, type CustomPage } from '@gp/core';
+import { api, serverDump, setRole, type Device } from './harness.ts';
 import { adapters, syncFixture } from './sync-fixture.ts';
 
 const withText = (text: string): CustomPage => ({
@@ -74,6 +75,108 @@ describe.each(adapters)('%s adapter: custom slides', (adapterName) => {
 
     await expect(fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pages: [], at: 2 } as never)).rejects.toThrow();
     expect((await fx.alice.client.dump()).custom_slides[0]?.updated_at).toBe(1);
+  });
+
+  describe('its seconds for each page', () => {
+    const secondsOn = async (d: Device) => (await d.client.dump()).custom_slides.map((r) => [r.page_seconds, r.page_seconds_at]);
+    const made = () => fx.alice.client.mutate('createCustomSlide', { id: 'CS', name: 'Välkommen', pages: [blankPage()], at: 1 });
+
+    it('are off in a new slideshow, and set on one device are so on the others', async () => {
+      await made();
+      const before = await secondsOn(fx.alice);
+
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: 8, at: 2 });
+      await fx.syncAll(fx.alice, fx.bob);
+
+      expect([before, await secondsOn(fx.bob)]).toEqual([[[null, null]], [[8, 2]]]);
+      await fx.expectConverged(fx.alice, fx.bob);
+    });
+
+    it('are turned off again with null', async () => {
+      await made();
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: 8, at: 2 });
+
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: null, at: 3 });
+      await fx.syncAll(fx.alice, fx.bob);
+
+      expect([await secondsOn(fx.bob), fx.alice.client.rejected]).toEqual([[[null, 3]], []]);
+    });
+
+    it('SYNC-R23: set offline before they were online are refused when they arrive, turned off or not', async () => {
+      await made();
+      await fx.syncAll(fx.alice, fx.bob);
+      fx.bob.net.online = false;
+      await fx.bob.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: 30, at: 10 });
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: null, at: 20 });
+      await fx.alice.client.sync();
+
+      fx.bob.net.online = true;
+      await fx.syncAll(fx.bob, fx.alice);
+
+      expect([await secondsOn(fx.bob), fx.bob.client.rejected.map((r) => r.error)]).toEqual([[[null, 20]], ['newer-change']]);
+      await fx.expectConverged(fx.alice, fx.bob);
+    });
+
+    it('SYNC-R23: set offline, and new pages made online later, both land', async () => {
+      await made();
+      await fx.syncAll(fx.alice, fx.bob);
+      fx.bob.net.online = false;
+      await fx.bob.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: 8, at: 10 });
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pages: [withText('Från webben')], at: 20 });
+      await fx.alice.client.sync();
+
+      fx.bob.net.online = true;
+      await fx.syncAll(fx.bob, fx.alice);
+
+      expect([await secondsOn(fx.alice), fx.bob.client.rejected]).toEqual([[[8, 10]], []]);
+      await fx.expectConverged(fx.alice, fx.bob);
+    });
+
+    it('stay through new pages, as Ångra and a new PDF write them, a new name, and the trash', async () => {
+      await made();
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: 8, at: 2 });
+
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pages: [withText('Ny')], at: 3 });
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', name: 'Nytt namn', at: 4 });
+      await fx.alice.client.mutate('trashCustomSlide', { id: 'CS', at: 5 });
+      await fx.alice.client.mutate('restoreCustomSlide', { id: 'CS' });
+      await fx.syncAll(fx.alice);
+
+      expect((await fx.server()).tables.custom_slides.map((r) => [r.page_seconds, r.page_seconds_at, r.deleted_at])).toEqual([[8, 2, null]]);
+    });
+
+    it.each([3, 600])('may be %i', async (pageSeconds) => {
+      await made();
+
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds, at: 2 });
+      await fx.syncAll(fx.alice);
+
+      expect((await fx.server()).tables.custom_slides[0]?.page_seconds).toBe(pageSeconds);
+    });
+
+    it('are checked by the server, whatever the app let through: whole, and from 3 to 600', async () => {
+      await made();
+      await fx.syncAll(fx.alice);
+      const mutations = [2, 601, 0, -8, 7.5, '8'].map((pageSeconds, i) => ({ id: i + 1, name: 'updateCustomSlide', v: 1, args: { id: 'CS', pageSeconds, at: 2 } }));
+      const body = { protocol: PROTOCOL_VERSION, schemaVersion: SCHEMA_VERSION, clientId: crypto.randomUUID(), mutations };
+
+      const r = await api<{ results: { error: string }[] }>(fx.h, 'POST', '/api/sync/push', { user: 'bob', org: fx.org, body });
+
+      expect([r.body.results.map((x) => x.error), (await fx.server()).tables.custom_slides[0]?.page_seconds]).toEqual([mutations.map(() => 'invalid-args'), null]);
+    });
+
+    it('are as they were in the organisation an export is imported into', async () => {
+      await made();
+      await fx.alice.client.mutate('updateCustomSlide', { id: 'CS', pageSeconds: 8, at: 2 });
+      await fx.syncAll(fx.alice);
+      const { tables } = await fx.server();
+      const other = `org-${crypto.randomUUID()}`;
+      await setRole(fx.h, 'alice', other, 'admin');
+
+      const r = await api(fx.h, 'POST', '/api/import/legacy', { user: 'alice', org: other, body: tables });
+
+      expect([r.status, (await serverDump(fx.h, other, 'alice')).tables.custom_slides]).toEqual([200, tables.custom_slides]);
+    });
   });
 
   it('puts a slide in a presentation as a reference, titled by its name', async () => {

@@ -34,25 +34,55 @@ const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.
 
 const daysAfter = (date: string, days: number): string => new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
 
+const DAY = 24 * 60;
+
 /**
- * The end a moved start takes, as Apple's and Google's calendars move it (Lars, 2026-11-28): a start time moved moves
- * the end time as far, unless the change names the end itself or the end would pass midnight (then it stays); a date
- * moved moves the end date as far. Nothing for an event without an end.
+ * The longest an event goes on past midnight by its times alone, in minutes (issue 172): half a day. 9 typed for 21 makes
+ * an event 12 hours too long, so that slip is always past it, as 11:00 to 10:00 is; a longer night names its end date.
  */
-export function keepLength(was: EventWhen, change: Partial<EventWhen>): { endTime?: string; endDate?: string } {
-  const out: { endTime?: string; endDate?: string } = {};
+const LONGEST_NIGHT = 12 * 60;
+
+/**
+ * The end date an event on `date` has by its times alone: the day after for an end time before the start (23:30 to 00:30),
+ * LONGEST_NIGHT at most, else none. `anyLength` for a template's times, which have no date to say it with.
+ */
+export function endDateFrom(date: string, time: string | null, endTime: string | null, anyLength = false): string | null {
+  if (!time || !endTime || endTime >= time) return null;
+  return anyLength || minutes(endTime) + DAY - minutes(time) <= LONGEST_NIGHT ? daysAfter(date, 1) : null;
+}
+
+/**
+ * The end a change gives an event, but for what it names itself. A start time moved moves the end time as far, as Apple's
+ * and Google's calendars do (Lars, 2026-11-28), past midnight too for an event of LONGEST_NIGHT at most (issue 172); a
+ * longer one's stays where it would pass midnight, as one before the start does, which has no length to keep. A date moved
+ * moves the end date as far. Times changed give the end date they say (`endDateFrom`), unless the event is over more days.
+ */
+export function keepLength(was: EventWhen, change: Partial<EventWhen>): { endTime?: string; endDate?: string | null } {
+  const out: { endTime?: string; endDate?: string | null } = {};
+  const days = was.date && was.endDate ? dayNumber(was.endDate) - dayNumber(was.date) : 0;
   if (change.time && change.endTime === undefined && was.time && was.endTime) {
+    const overnight = was.date ? days : Number(was.endTime < was.time);
+    const length = overnight * DAY + minutes(was.endTime) - minutes(was.time);
     const end = minutes(was.endTime) + minutes(change.time) - minutes(was.time);
-    if (end >= 0 && end < 24 * 60) out.endTime = hhmm(end);
+    if (length >= 0 && end >= 0 && end < DAY) out.endTime = hhmm(end);
+    else if (length >= 0 && length <= LONGEST_NIGHT && change.endDate === undefined) out.endTime = hhmm((end + DAY) % DAY);
   }
-  if (change.date && change.endDate === undefined && was.date && was.endDate) out.endDate = daysAfter(was.endDate, dayNumber(change.date) - dayNumber(was.date));
+  const date = change.date ?? was.date;
+  if (!date || change.endDate !== undefined) return out;
+  const time = change.time === undefined ? was.time : change.time;
+  const endTime = out.endTime ?? (change.endTime === undefined ? was.endTime : change.endTime);
+  const byTimes = days === 0 || (!!was.date && was.endDate === endDateFrom(was.date, was.time, was.endTime));
+  const retimed = time !== was.time || endTime !== was.endTime;
+  let endDate = was.endDate && daysAfter(date, days);
+  if (byTimes && retimed) endDate = endDateFrom(date, time, endTime) ?? (days === 0 ? endDate : null);
+  if (endDate !== was.endDate) out.endDate = endDate;
   return out;
 }
 
 /**
  * Whether an event ends before it starts, which its forms say and do not save: an end date before the first day,
- * or on one day an end time before the start. One that ends after midnight ends the day after, so its end date says so.
- * A template has no date: 22:00 to 01:00 there is an end the day after.
+ * or on one day an end time before the start. One that ends after midnight ends the day after, so its end date says so
+ * (`endDateFrom` gives it). A template has no date: 22:00 to 01:00 there is an end the day after.
  */
 export function endsBeforeStart(when: EventWhen): boolean {
   if (!when.date) return false;

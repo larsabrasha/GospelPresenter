@@ -4,7 +4,7 @@ import { MutationError } from './mutation.ts';
 // migrations that bring an older database up to date.
 
 /** Bumped whenever a synced table changes shape; part of the pull cookie's scope. */
-export const SCHEMA_VERSION = 39;
+export const SCHEMA_VERSION = 41;
 
 /**
  * The first version `orgDdl` makes. The migrations from milestone 1 on were
@@ -39,6 +39,16 @@ const songPartTranslationsDdl = [
   'CREATE INDEX IF NOT EXISTS song_part_translations_by_song ON song_part_translations (song_id)',
   'CREATE INDEX IF NOT EXISTS song_part_translations_by_part ON song_part_translations (part_id)',
 ];
+
+/** The texts of slideshows and overlays in other languages (docs/custom-slides.md "Translations", schema 41). */
+const textTranslationsDdl = [
+  `CREATE TABLE IF NOT EXISTS text_translations (id TEXT PRIMARY KEY NOT NULL, owner_kind TEXT NOT NULL, owner_id TEXT NOT NULL,
+     element_id TEXT NOT NULL, lang TEXT NOT NULL, content TEXT NOT NULL, source_text TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS text_translations_by_owner ON text_translations (owner_id)',
+];
+
+/** A slideshow's seconds for each page and when they were set (docs/custom-slides.md, schema 41); `customSlidesDdl` stays as schema 18 made it. */
+const pageSecondsDdl = ['page_seconds', 'page_seconds_at'].map((c) => `ALTER TABLE custom_slides ADD COLUMN ${c} INTEGER`);
 
 const songMaterialsDdl = [
   `CREATE TABLE IF NOT EXISTS song_materials (id TEXT PRIMARY KEY NOT NULL, song_id TEXT NOT NULL REFERENCES songs(id),
@@ -180,6 +190,7 @@ export const orgDdl: string[] = [
   `CREATE TABLE IF NOT EXISTS kept_bibles (id TEXT PRIMARY KEY NOT NULL, kept_at INTEGER NOT NULL)`,
   videoFilesDdl,
   customSlidesDdl,
+  ...textTranslationsDdl,
   themesDdl,
   ...eventsDdl,
   eventNoteDdl,
@@ -333,6 +344,12 @@ export const orgMigrations: Record<number, string[]> = {
   38: [],
   // Songs' translations (Lars, 2026-12-31).
   39: songPartTranslationsDdl,
+  // Nothing: the number was set aside for that same branch, which takes the next free one instead. A database at 41
+  // never runs a step put here later.
+  40: [],
+  // The slideshows' and overlays' translations, and a slideshow's seconds for each page (Lars, 2027-01-02). Not named
+  // `advance`, which a database that branch marked 38 has already: a column cannot be added twice.
+  41: [...pageSecondsDdl, ...textTranslationsDdl],
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */
@@ -345,8 +362,8 @@ export const schemaMetaDdl = `CREATE TABLE IF NOT EXISTS _schema (one INTEGER PR
  */
 export function orgSchemaPlan(version: number | null, hasTables: boolean): string[] {
   const versionRow = `INSERT OR REPLACE INTO _schema (one, version) VALUES (1, ${SCHEMA_VERSION})`;
-  // The field times are added after the tables, as a migrated database has them, column for column.
-  if (version === null && !hasTables) return [...orgDdl, ...FIELD_TIMES.flatMap(([t, f]) => fieldTimeColumns(t, f)), versionRow];
+  // The field times, and what came after them, are added after the tables, as a migrated database has them, column for column.
+  if (version === null && !hasTables) return [...orgDdl, ...FIELD_TIMES.flatMap(([t, f]) => fieldTimeColumns(t, f)), ...pageSecondsDdl, versionRow];
   if (version === null || version < SCHEMA_BASELINE) throw new MutationError('schema-too-old');
   if (version > SCHEMA_VERSION) throw new MutationError('schema-too-new');
   if (version === SCHEMA_VERSION) return [];

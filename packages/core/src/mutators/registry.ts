@@ -53,6 +53,7 @@ import {
   setPartTranslationArgs,
   setSongLanguage,
 } from './translations.ts';
+import { confirmTextTranslation, confirmTextTranslationArgs, setTextTranslation, setTextTranslationArgs } from './text-translations.ts';
 import {
   addSongFileArgs,
   addSongFile,
@@ -384,6 +385,8 @@ export const mutators = {
   createOverlay: m(createOverlayArgs, createOverlay),
   updateOverlay: m(updateOverlayArgs, updateOverlay),
   deleteOverlay: m(deleteOverlayArgs, deleteOverlay),
+  setTextTranslation: m(setTextTranslationArgs, setTextTranslation),
+  confirmTextTranslation: m(confirmTextTranslationArgs, confirmTextTranslation),
   createDisplay: m(createDisplayArgs, createDisplay),
   newDisplayCode: m(newDisplayCodeArgs, newDisplayCode),
   renameDisplay: m(renameDisplayArgs, renameDisplay),

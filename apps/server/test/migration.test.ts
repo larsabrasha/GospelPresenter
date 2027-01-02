@@ -23,8 +23,12 @@ const [orgTables, orgIndexes] = (() => {
 })();
 const orgDdl = [...orgTables, ...orgIndexes];
 
+/** Today's tables as a file before version 41 had them: no slideshows' translations, and no seconds for each page. */
+const before41 = orgDdl.filter((s) => !/\btext_translations\b/.test(s)).map((s) => s.replace(/, page_seconds(_at)? INTEGER/g, ''));
+const back41 = ['DROP TABLE text_translations', 'ALTER TABLE custom_slides DROP COLUMN page_seconds', 'ALTER TABLE custom_slides DROP COLUMN page_seconds_at'];
+
 /** Today's tables as a file before version 39 had them: no songs' translations. */
-const before39 = orgDdl.filter((s) => !/\bsong_part_translations\b/.test(s));
+const before39 = before41.filter((s) => !/\bsong_part_translations\b/.test(s));
 
 /** Today's tables as a file before version 31 had them: no rooms, nor an event's history (36). */
 const before31 = before39.filter((s) => !/ (rooms|event_rooms|event_versions|presentation_versions)\b/.test(s));
@@ -266,7 +270,7 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
       schemaMetaDdl,
       'INSERT INTO _schema (one, version) VALUES (1, 28)',
       ...serverSyncDdl,
-      ...serverChangeTriggers().filter((s) => !/ON (song_part_translations|events|event_fields|rooms|event_rooms|event_versions|presentation_versions)\b|sync_(song_part_translations|events|event_fields|rooms|event_rooms|event_versions|presentation_versions)_/.test(s)),
+      ...serverChangeTriggers().filter((s) => !/ON (text_translations|song_part_translations|events|event_fields|rooms|event_rooms|event_versions|presentation_versions)\b|sync_(text_translations|song_part_translations|events|event_fields|rooms|event_rooms|event_versions|presentation_versions)_/.test(s)),
       `INSERT INTO presentations (id, name, event_date, updated_at) VALUES ('P', 'Gudstjänst', '2026-11-29', 1)`,
     ]);
 
@@ -290,16 +294,17 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
     f.close();
   });
 
-  // 38 is a branch's, for something else (org-schema.ts): a database it marked has its columns, not this table.
+  // 38 is a branch's, for something else (org-schema.ts): a database it marked has its columns, not these tables.
   it.each([
-    [37, []],
-    [38, ['ALTER TABLE custom_slides ADD COLUMN kind TEXT', 'ALTER TABLE events ADD COLUMN loop INTEGER']],
-  ])("a version %i file gets the songs' translations (39), its rows as they were and none sent again", (version, others) => {
-    // A database the server has had open, with its labels and its change log, taken back to before the table.
+    [37, ['DROP TABLE song_part_translations']],
+    [38, ['DROP TABLE song_part_translations', 'ALTER TABLE custom_slides ADD COLUMN kind TEXT', 'ALTER TABLE events ADD COLUMN loop INTEGER']],
+    [39, []],
+  ])("a version %i file gets the songs' (39) and the slideshows' translations (41), its rows as they were and none sent again", (version, others) => {
+    // A database the server has had open, with its labels and its change log, taken back to before the tables.
     const file = fileWith(driver, []);
     const old = openSqlite(file, driver);
     nodeOrgStore(old);
-    for (const s of [...church, 'DROP TABLE song_part_translations', ...others, `UPDATE _schema SET version = ${version}`]) old.exec(s);
+    for (const s of [...church, ...back41, ...others, `UPDATE _schema SET version = ${version}`]) old.exec(s);
     const tables = old.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_schema'").map((r) => String(r.name));
     const rowsOf = (f: typeof old) => Object.fromEntries(tables.map((t) => [t, f.query(`SELECT * FROM ${t} ORDER BY 1`)]));
     const before = rowsOf(old);
@@ -310,8 +315,9 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
 
     expect([before.songs, before.song_parts, before.song_versions].map((r) => r!.length)).toEqual([1, 2, 1]);
     expect(rowsOf(f)).toEqual(before);
-    expect([f.query('SELECT version FROM _schema'), f.query('SELECT * FROM song_part_translations'), indexesOf(f.query)]).toEqual([
+    expect([f.query('SELECT version FROM _schema'), f.query('SELECT * FROM song_part_translations'), f.query('SELECT * FROM text_translations'), indexesOf(f.query)]).toEqual([
       [{ version: SCHEMA_VERSION }],
+      [],
       [],
       indexesOf(freshOf(driver).query),
     ]);

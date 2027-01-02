@@ -152,6 +152,26 @@ test('a free hour tapped in Vecka books it: the event takes that hour and the ro
   }
 });
 
+test("the day's last hour tapped in Vecka books it to midnight, and the event is not on the day after", async () => {
+  // Arrange
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await weekWithFika(page);
+
+  // Act: 23:00 on the week's first day.
+  await page.getByRole('button', { name: /kl 23:00$/ }).first().click();
+  await page.getByRole('dialog', { name: 'Ny händelse' }).getByRole('button', { name: /^Gudstjänst/ }).click();
+  const when = page.getByRole('dialog', { name: 'Gudstjänst' });
+  await expect(when.getByLabel('Sluttid', { exact: true })).toHaveValue('00:00');
+  await when.getByRole('button', { name: 'Skapa', exact: true }).click();
+
+  // Assert
+  await expect(page.getByRole('button', { name: /^Tid: / })).toContainText('23:00 – tis 00:00');
+  await openCalendar(page);
+  await expect(page.getByRole('link', { name: /^Gudstjänst/ })).toHaveCount(1);
+});
+
 test("a day of Vecka's all-day row clicked books an event without a time that day", async () => {
   // Arrange
   host = await launch();

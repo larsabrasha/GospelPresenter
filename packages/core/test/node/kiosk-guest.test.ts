@@ -88,6 +88,7 @@ describe('what is planned here now (LIVE-R64)', () => {
 
 const ctx: MutatorCtx = { userId: 'u', role: 'admin', now: 1_800_000_000_000 };
 const hash = (c: string) => c.repeat(64);
+const textPage = (text: string) => ({ ...blankPage(), elements: [{ id: 't', kind: 'text', x: 0, y: 0, w: 800, h: 160, text, size: 96, bold: false, italic: false, align: 'center', color: null }] });
 
 /** A church in memory with presentation P of every kind of item, and Q with a song of its own. */
 async function church() {
@@ -115,8 +116,10 @@ async function church() {
     ['addImage', { id: 'IMX', fileName: 'x.jpg', contentType: 'image/jpeg', fullHash: hash('e'), thumbHash: hash('f'), width: 10, height: 10, createdAt: now }],
     ['addAudio', { id: 'AU', fileName: 'a.mp3', contentType: 'audio/mpeg', hash: hash('1'), size: 10, createdAt: now }],
     ['addVideo', { id: 'V', fileName: 'v.mp4', contentType: 'video/mp4', codec: 'h264', hash: hash('2'), size: 10, duration: 5, width: 16, height: 9, stillHash: hash('3'), thumbHash: hash('4'), createdAt: now }],
-    ['createCustomSlide', { id: 'CS', name: 'Välkommen', pages: [blankPage()], at: now }],
-    ['createOverlay', { id: 'O', title: 'Namnskylt', at: now }],
+    ['createCustomSlide', { id: 'CS', name: 'Välkommen', pages: [textPage('Välkommen')], at: now }],
+    ['createOverlay', { id: 'O', title: 'Namnskylt', page: textPage('Anna'), at: now }],
+    ['setTextTranslation', { kind: 'slide', ownerId: 'CS', elementId: 't', lang: 'uk', content: 'Переклад', sourceText: 'Välkommen' }],
+    ['setTextTranslation', { kind: 'overlay', ownerId: 'O', elementId: 't', lang: 'uk', content: 'Переклад', sourceText: 'Anna' }],
     ['createPresentation', { id: 'P', name: 'Söndag' }],
     ['addSongToPresentation', { itemId: 'I1', presentationId: 'P', songId: 'S', arrangementId: 'A' }],
     ['addBibleToPresentation', { itemId: 'I2', presentationId: 'P', bibleId: 'B', translation: 'SFB', verses: [{ b: 'JHN', c: 3, v: 16, t: 'Så älskade Gud världen' }] }],
@@ -195,12 +198,12 @@ describe("a guest's rows (PERM-R12)", () => {
     expect(rows.find(([t]) => t === 'org_settings')![1].map((r) => r.id)).toEqual(['remoteControl']);
   });
 
-  it("leave out the songs' translations and the languages, which the kiosk sends itself", async () => {
+  it('leave out every translation and the languages, which the kiosk sends itself', async () => {
     const { db } = await church();
 
     const { rows } = guestRows(objects(db), 'P');
 
-    expect([rows.map(([t]) => t).includes('song_part_translations'), JSON.stringify(rows).includes('Переклад'), JSON.stringify(rows).includes('translationLanguages')]).toEqual([false, false, false]);
+    expect([rows.some(([t]) => t === 'song_part_translations' || t === 'text_translations'), JSON.stringify(rows).includes('Переклад'), JSON.stringify(rows).includes('translationLanguages')]).toEqual([false, false, false]);
   });
 
   it('name the blobs the presentation shows, which the guest may fetch', async () => {

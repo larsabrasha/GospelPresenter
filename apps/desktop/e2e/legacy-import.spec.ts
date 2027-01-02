@@ -3,7 +3,7 @@
 // beside what was there.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { bibleTextHash, LEGACY_ENTRIES, LEGACY_TABLES, makeZip, serializeBibleText, utf8Encode } from '@gp/core';
+import { bibleTextHash, blankPage, LEGACY_ENTRIES, LEGACY_FORMAT, LEGACY_TABLES, makeZip, serializeBibleText, utf8Encode } from '@gp/core';
 import { launch, type Desktop } from './apps.ts';
 import { ANNA, closeAdmin, createSong, exported, openAdmin, openPresentations, openStartSearch, setUpHost } from './flows.ts';
 
@@ -66,6 +66,32 @@ test('an export from version 1 is imported into an empty organisation', async ()
   await openStartSearch(page);
   await page.getByRole('searchbox', { name: 'Sök' }).fill('oktober');
   await expect(page.getByRole('table').getByRole('link', { name: 'Gudstjänst i oktober', exact: true })).toBeVisible();
+});
+
+test('an import says how many translations of a slideshow there was no room for, and the rest is there', async () => {
+  const long = { content: 'አ'.repeat(4000), source_text: 'አ'.repeat(2000) };
+  const rows: Record<string, unknown[]> = {
+    custom_slides: [{ id: 'cs-1', name: 'Kollekt', pages: JSON.stringify([blankPage()]), created_at: 1, updated_at: 1, deleted_at: null, name_at: 1, pages_at: 1, page_seconds: null, page_seconds_at: null }],
+    text_translations: Array.from({ length: 60 }, (_, i) => ({ id: `cs-1:t${i}:am`, owner_kind: 'slide', owner_id: 'cs-1', element_id: `t${i}`, lang: 'am', ...long })),
+  };
+  const json = (v: unknown) => utf8Encode(JSON.stringify(v));
+  const zip = makeZip([
+    { name: LEGACY_ENTRIES.manifest, data: json({ format: LEGACY_FORMAT, orgName: 'Gamla kyrkan', exportedAt: 1, counts: {} }) },
+    { name: LEGACY_ENTRIES.users, data: json([]) },
+    ...LEGACY_TABLES.map((t) => ({ name: LEGACY_ENTRIES.rows(t), data: json(rows[t] ?? []) })),
+  ]);
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await openAdmin(page, 'Organisationen');
+
+  await page.getByTestId('legacy-zip').setInputFiles({ name: 'mycket.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) });
+  await page.getByRole('button', { name: 'Importera', exact: true }).click();
+
+  await expect(page.getByText('Klart. Gamla kyrkan är importerad.')).toBeVisible();
+  await expect(page.getByText('Översättningar i bildspel och överlägg som inte fick plats: 60 (högst 1 MB per bildspel eller överlägg).')).toBeVisible();
+  await openAdmin(page, 'Bildspel');
+  await expect(page.getByRole('link', { name: 'Kollekt' }).first()).toBeVisible();
 });
 
 test('an export is imported into an organisation that has songs, keeping them', async () => {
