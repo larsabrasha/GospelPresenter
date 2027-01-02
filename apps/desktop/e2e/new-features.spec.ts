@@ -129,6 +129,27 @@ test('a start says before it is saved whom it turns the feature off for, and tha
   expect(passed).toEqual([expect.stringMatching(/^Tiden har passerat, så funktionen slås på direkt\.\s+Funktionen är på för alla nu\. Den slås av direkt för alla andra\.$/), 1]);
 });
 
+test('a start whose time passes while the sheet is open turns the feature on at once, and says so', async () => {
+  // Arrange: two minutes ahead, by the page's own clock, which is the test's.
+  const page = await atNewFeatures(1280);
+  await list(page).getByRole('link', { name: /Sjungande fisk/ }).click();
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Slå på för alla' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Alla', exact: true });
+  await sheet.getByRole('radio', { name: 'Vid en viss tid' }).click();
+  const [day, time] = await page.evaluate(() => new Date(Date.now() + 120_000).toLocaleString('sv-SE').split(' '));
+  await sheet.getByLabel('Datum').fill(day!);
+  await sheet.getByLabel('Tid', { exact: true }).fill(time!.slice(0, 5));
+  await expect(sheet.getByRole('button', { name: 'Planera' })).toBeVisible();
+
+  // Act
+  await page.clock.fastForward(125_000);
+
+  // Assert
+  await expect(sheet.getByRole('button', { name: 'Slå på' })).toBeVisible();
+  await expect(sheet.getByText('Tiden har passerat, så funktionen slås på direkt.')).toBeVisible();
+});
+
 test('an app that presents gets a new feature once the presentation has ended', async () => {
   // Arrange
   const page = await atNewFeatures(1280);
