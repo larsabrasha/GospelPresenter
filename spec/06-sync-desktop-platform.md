@@ -486,6 +486,21 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   (`GospelPresenter/GospelPresenter.Desktop/Services/DesktopConnectivityMonitor.cs:9-20`).
 - **SYNC-R53** Starting a live session from the desktop first runs a full sync + media upload so the
   server (which renders mirrored/public output) has everything (`GospelPresenter/GospelPresenter.Desktop/Program.cs:227-234`).
+- **SYNC-R54** A request that the server never answers is given up, as one sync runs at a time (SYNC-R48) and would
+  otherwise hold every later one back until the page is loaded again (new in the rewrite, issue 152, 2027-01-01). What
+  counts is how long nothing has come through, never how long the request takes: **30 s** of quiet, counted anew with
+  each part of the answer, so a large sync on a slow network goes on for as long as it moves. It holds for a push, a
+  pull, and the files and Bible texts sent or fetched. What is sent and cannot be seen to arrive gets its time first, as
+  at 4 kB/s: all of a push, and at most 1 MB of a file, whose sending the browser tells of; a file that has stopped is so
+  given up within **5 minutes**, and a small one after little more than 30 s. The request then failed as
+  with no network: Offline once it has lasted (SYNC-R49), and the sync is tried again by itself (SYNC-R48). A change the
+  server had taken is sent again with its number, and the server skips it. "Sync now" and a new doorbell connection
+  give up what has been quiet for **5 s**, counted after the time for sending above, as the 30 s are; so a large push or
+  file is waited for longer than that. They do so once: neither the same sync again nor the one begun in its place,
+  so a server slower than 5 s to answer still gets one done. A change or an announcement does not, as they come often.
+  A doorbell that has not opened after 30 s counts as refused, and is tried again. One that opened and then dies without
+  a word is not noticed: what changed elsewhere then comes with the 5-minute poll (SYNC-R43), or with the next change
+  made here.
 
 ### Desktop app
 
@@ -759,6 +774,8 @@ Device scenarios assume the new local-first client (desktop/PWA) with a "simulat
 - **SYNC-A26** Given the server answers every sync with 503 while the doorbell is connected, When a change is made, Then
   the status goes from "1 ändring väntar" to "Kan inte synka just nu · 1 ändring är sparad på enheten" after 15 s, the
   outputs go on, and it becomes Synkad by itself once the server works.
+- **SYNC-A27** Given the server takes a sync request and never answers it, When another device makes a change, Then it
+  arrives within 40 s with nothing done on the device; and a change whose push was taken but not answered is saved once.
 - **DESK-A1** Given the Prod build with an update downloaded and no active presentation, Then "Starta om
   för att uppdatera" is visible; When a presentation starts, Then it disappears; When it ends, it returns.
 - **DESK-A2** Given the button is visible, When the operator starts presenting and then clicks it (race),

@@ -1,3 +1,5 @@
+import { Patience } from './patience.ts';
+
 export interface TransportResponse<T> {
   status: number;
   body: T;
@@ -5,6 +7,8 @@ export interface TransportResponse<T> {
 
 export interface Transport {
   post<T>(path: string, body: unknown): Promise<TransportResponse<T>>;
+  /** The request under way is wanted done with soon: one the server is quiet about is given up, for a new one (SYNC-R54). */
+  hurry?(): void;
 }
 
 /** What a request carries: the session's bearer token, and on a desktop host's LAN the paired-device token. */
@@ -27,14 +31,16 @@ export function socketProtocols(c: Credentials): string[] {
 }
 
 /**
- * HTTP to the sync server. A network failure throws; any HTTP answer resolves, an error's with a null body when it is not
- * JSON (a proxy's own page for a server that is down). A 200 that is not JSON throws: it is not the server's, but a
- * network's that asks to be signed in to.
+ * HTTP to the sync server. A network failure throws, and so does a server that goes quiet (`patience`); any HTTP answer
+ * resolves, an error's with a null body when it is not JSON (a proxy's own page for a server that is down). A 200 that is
+ * not JSON throws: it is not the server's, but a network's that asks to be signed in to.
  */
-export function httpTransport(opts: { baseUrl: string } & Credentials): Transport {
+export function httpTransport(opts: { baseUrl: string; patience?: Patience } & Credentials): Transport {
+  const patience = opts.patience ?? new Patience();
   return {
+    hurry: () => patience.hurry(),
     async post<T>(path: string, body: unknown) {
-      const res = await fetch(opts.baseUrl + path, {
+      const res = await patience.fetch(opts.baseUrl + path, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...authHeaders(opts) },
         body: JSON.stringify(body),
