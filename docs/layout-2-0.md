@@ -110,7 +110,10 @@ tapped shows nothing, and ▶ starts it.
   another item moves the selection of the window that stepped, and the others keep theirs, a remote control's step
   too.
 - **One presentation presented at a time** (Lars, 2026-11-18): while one is, another's ▶ is not offered, in any window
-  of the device; the core refuses a start (`liveChangeView`).
+  of the device; the core refuses a start (`liveChangeView`). In its place the page says which one is shown, and leads
+  to it (issue 170, spec 04 LIVE-R85; `pages/live/OtherShown.tsx`; a new feature, `otherShown`): a flat grey pill in a
+  computer's bar, and on a phone, whose bar has room for an icon only, a line of its own under the bar. Grey and not
+  orange, as nothing is wrong.
 - **While presenting**, ↵ shows the next slide, unless one is made ready, outlined in blue: the arrows make one ready
   and move it through the slides as they stand (← → a slide, ↑ ↓ a row), ⌘↑ ⌘↓ the item before or after, a number
   that slide; it is said over the live picture with its item's name, ↵ shows it and the outline goes, Esc lets it
