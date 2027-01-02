@@ -47,6 +47,9 @@ function withPlace(jpeg: Buffer): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), head, exif, jpeg.subarray(2)]);
 }
 
+/** How long large pictures may take to be drawn smaller: about a second for five on a Mac, several each on GitHub's machines. */
+const DRAWN_MS = 30_000;
+
 /** A white BMP, 24 bits a point. */
 function bmp(width: number, height: number): Buffer {
   const row = Math.ceil((width * 3) / 4) * 4;
@@ -191,7 +194,7 @@ test('a phone’s screenshot full of text keeps its size alone and beside anothe
   expect(await sources(page), 'beside another').toEqual([alone, alone]);
 
   await page.getByTestId('report-file').setInputFiles([full('Tre.jpg'), full('Fyra.jpg'), full('Fem.jpg')]);
-  await expect(shots(page)).toHaveCount(5);
+  await expect(shots(page)).toHaveCount(5, { timeout: DRAWN_MS });
   const five = await sources(page);
   expect(five.join('').length).toBeLessThanOrEqual(BUG_REPORT_LIMITS.shot);
   expect(Math.min(...(await widths())), 'no smaller than it must').toBeGreaterThan(1170 / 2);
@@ -216,7 +219,7 @@ test('five pictures of noise, the hardest to make small, fit together, the windo
   await expect(shots(page)).toHaveCount(1);
 
   await page.getByTestId('report-file').setInputFiles([1, 2, 3, 4].map((n) => file(`Brus ${n}.png`, large)));
-  await expect(shots(page)).toHaveCount(5);
+  await expect(shots(page)).toHaveCount(5, { timeout: DRAWN_MS });
   await report(page).getByLabel('Vad hände?').fill('Brus');
 
   const sent = await send(page);
