@@ -55,9 +55,13 @@ export interface NewFeatureTargets {
   users: { id: string; name: string; orgs: string[] }[];
 }
 
-const startsAt = z.number().int().min(0).max(Date.UTC(2200, 0, 1)).nullable();
+/**
+ * At once is said in words, and never by an empty time: a date field that came to nothing is NaN, which JSON writes as
+ * null. A time is in ms; one in seconds reads as 1970, and is refused with every other year that cannot be meant.
+ */
+const startsAt = z.union([z.literal('now'), z.number().int().min(Date.UTC(2020, 0, 1)).max(Date.UTC(2100, 0, 1))]);
 
-/** `PUT /api/new-feature-choices/{feature}`: one choice, made or changed; `startsAt` null, or a time that has been, is at once. */
+/** `PUT /api/new-feature-choices/{feature}`: one choice, made or changed; a time that has been is at once too. */
 export const newFeatureChoiceRequest = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('everyone'), startsAt }),
   z.object({ kind: z.enum(['org', 'user']), id: z.string().min(1).max(200), startsAt }),

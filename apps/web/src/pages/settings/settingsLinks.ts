@@ -72,6 +72,7 @@ const ROUTES: Record<string, Pick<SettingsLink, 'route' | 'pages'>> = {
   devices: { route: { page: 'devices' }, pages: ['devices'] },
   orgSettings: { route: { page: 'orgSettings' }, pages: ['orgSettings'] },
   orgs: { route: { page: 'orgs' }, pages: ['orgs', 'org'] },
+  newFeatures: { route: { page: 'newFeatures' }, pages: ['newFeatures', 'newFeature'] },
   reports: { route: { page: 'reports' }, pages: ['reports', 'report'] },
   trash: { route: { page: 'trash', kind: null }, pages: ['trash'] },
   about: { route: { page: 'about' }, pages: ['about'] },
@@ -134,6 +135,7 @@ const GROUPS: { title: TextKey | null; rows: Row[] }[] = [
       row('rooms', 'rooms.title', BuildingIcon, 'bg-amber-600', 'search.rooms', 'intro.rooms'),
       row('calendars', 'calendars.title', CalendarIcon, 'bg-red-500', 'search.calendars', 'intro.calendars'),
       row('orgs', 'nav.orgs', ViewGridIcon, 'bg-indigo-600', 'search.orgs'),
+      row('newFeatures', 'newFeatures.title', AdjustmentsIcon, 'bg-violet-500', 'search.newFeatures', 'newFeatures.intro'),
       row('reports', 'nav.reports', BugIcon, 'bg-red-500', 'search.reports'),
     ],
   },
@@ -155,7 +157,8 @@ const MY_ROWS: Row[] = [
 const NEEDS: Record<string, Permission> = {
   bibles: 'ManageBibles', images: 'ViewImages', audios: 'ViewAudios', videos: 'ViewVideos', customSlides: 'ManagePresentations', overlays: 'ManageOverlays',
   labels: 'ManageSongs', displays: 'ManageRemoteDisplays', ccliReport: 'ViewCcliReport', users: 'ViewUsers', devices: 'ManageUsers',
-  orgSettings: 'ManageOrganizationSettings', rooms: 'ManageOrganizationSettings', calendars: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', reports: 'ManageOrganizations',
+  orgSettings: 'ManageOrganizationSettings', rooms: 'ManageOrganizationSettings', calendars: 'ManageOrganizationSettings', orgs: 'ManageOrganizations', newFeatures: 'ManageOrganizations',
+  reports: 'ManageOrganizations',
 };
 
 /** Whether `role` (on a desktop host or not) may open the row: as the pages refuse the others, the list leaves them out. */

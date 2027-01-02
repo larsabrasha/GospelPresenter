@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@gp/core';
-import { saveSession, storedSession, updateMe } from '../src/auth/session.ts';
+import { keepNewFeatures, saveSession, storedSession, updateMe } from '../src/auth/session.ts';
 
 const stored = new Map<string, string>();
 vi.stubGlobal('localStorage', {
@@ -9,7 +9,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void stored.delete(k),
 });
 
-const anna: Me = { userId: 'anna', name: 'Anna', role: 'admin', orgId: 'org-1', orgName: 'Lilla Kyrkan' } as Me;
+const anna: Me = { userId: 'anna', name: 'Anna', role: 'admin', orgId: 'org-1', orgName: 'Lilla Kyrkan', sessionId: 's1' } as Me;
 
 describe('the stored identity', () => {
   beforeEach(() => {
@@ -33,5 +33,19 @@ describe('the stored identity', () => {
     updateMe({ ...anna, orgId: '' });
 
     expect(storedSession()?.me).toEqual(anna);
+  });
+
+  it('is not another session’s, whose answer came late', () => {
+    updateMe({ ...anna, userId: 'bo', name: 'Bo', sessionId: 's2' });
+
+    expect(storedSession()?.me).toEqual(anna);
+  });
+
+  it('keeps its new features when the identity is read again, as they are taken on their own', () => {
+    keepNewFeatures('s1', ['singingFish']);
+
+    updateMe({ ...anna, newFeatures: [] });
+
+    expect(storedSession()?.me.newFeatures).toEqual(['singingFish']);
   });
 });

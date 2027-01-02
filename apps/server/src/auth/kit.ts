@@ -76,7 +76,7 @@ export function authKit(deps: AuthDeps) {
     const role = await accounts.members.roleIn(userId, orgId);
     if (!role) return null;
     const { token, sessionId } = await accounts.members.createSession(userId, orgId, deviceName, pairedDeviceId);
-    const me = await accounts.members.me({ sessionId, userId, orgId, role });
+    const me = await accounts.me({ sessionId, userId, orgId, role });
     return me && { token, me };
   }
 

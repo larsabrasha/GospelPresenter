@@ -16,7 +16,8 @@ const WORDS = new Set(
   bibles own-way calendar-import calendar-subscriptions refresh calendar client-errors debug counts dump membership session display guest import legacy invitations kiosk
   kiosks restart room check claim live screens save cancel token socket mcp media play upload my-reports messages unread oauth authorize client register org
   public-calendar pair code dev devices status people reports screen slides pptx sync poke pull push watch
-  open digits events exists image images video canvas now internal drop live-recheck backup subscriptions mcp-blob`.split(/\s+/),
+  open digits events exists image images video canvas now internal drop live-recheck backup subscriptions mcp-blob
+  new-features new-feature-choices new-feature-targets everyone`.split(/\s+/),
 );
 
 /** `path` with the secret it holds, and every id, as `*` (the security review, 2026-12-05): a log is read by more than the database. */

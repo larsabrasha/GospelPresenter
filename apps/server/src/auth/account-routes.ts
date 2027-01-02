@@ -85,13 +85,13 @@ export function accountRoutes(app: Hono, kit: AuthKit) {
     if (a.on) {
       if (!fresh({ paired: s.paired, signedInAt: s.createdAt })) return fail(c, 403, 'reauth-required');
       await accounts.members.setSuperMode(s.sessionId, accounts.now() + ACCOUNT_LIMITS.superModeMs);
-      const me = await accounts.members.me({ sessionId: s.sessionId, userId, orgId: s.orgId, role: 'superAdmin' });
+      const me = await accounts.me({ sessionId: s.sessionId, userId, orgId: s.orgId, role: 'superAdmin' });
       return me ? c.json({ me } satisfies SuperModeResponse) : fail(c, 404, 'not-found');
     }
     await accounts.members.setSuperMode(s.sessionId, null);
     const role = await accounts.members.roleIn(userId, s.orgId);
     if (role) {
-      const me = await accounts.members.me({ sessionId: s.sessionId, userId, orgId: s.orgId, role });
+      const me = await accounts.me({ sessionId: s.sessionId, userId, orgId: s.orgId, role });
       return me ? c.json({ me } satisfies SuperModeResponse) : fail(c, 404, 'not-found');
     }
     const home = await accounts.signIn.signedInAs(userId);
@@ -99,7 +99,7 @@ export function accountRoutes(app: Hono, kit: AuthKit) {
     const moved = await accounts.members.switchOrg(s.sessionId, userId, home.orgId);
     if (moved === 'not-a-member') return fail(c, 403, 'not-a-member');
     await accounts.members.revokeSession(s.sessionId);
-    const me = await accounts.members.me({ sessionId: moved.sessionId, userId, orgId: home.orgId, role: (await accounts.members.roleIn(userId, home.orgId))! });
+    const me = await accounts.me({ sessionId: moved.sessionId, userId, orgId: home.orgId, role: (await accounts.members.roleIn(userId, home.orgId))! });
     return me ? c.json({ token: moved.token, me } satisfies SuperModeResponse) : fail(c, 404, 'not-found');
   });
 }

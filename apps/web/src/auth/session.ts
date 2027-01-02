@@ -58,11 +58,21 @@ export function forgetSession({ keepReports = false } = {}) {
   if (!keepReports) write(ERROR_QUEUE_KEY, null);
 }
 
+/**
+ * Keeps who the server says is signed in, when that is the session this device has now: an answer that comes after a
+ * sign-out, or another tab's sign-in, is somebody else's. The new features stay as they were: `keepNewFeatures`.
+ */
 export function updateMe(me: Me | null) {
   const s = storedSession();
   // Never a `me` that reads back as signed out: an answer whose body did not arrive (a reload cutting
   // `/api/auth/me` short, which `api` gives as a success with no body) once signed the device out at its next start.
-  if (s && me?.userId && me.orgId) write(SESSION_KEY, { ...s, me });
+  if (s && me?.userId && me.orgId && me.sessionId === s.me.sessionId) write(SESSION_KEY, { ...s, me: { ...me, newFeatures: s.me.newFeatures } });
+}
+
+/** Keeps the new features that are on in the session `sessionId` (newFeatures.ts), when it is still the one this device has. */
+export function keepNewFeatures(sessionId: string, newFeatures: string[]) {
+  const s = storedSession();
+  if (s?.me.sessionId === sessionId) write(SESSION_KEY, { ...s, me: { ...s.me, newFeatures } });
 }
 
 export function deviceToken(): string | null {

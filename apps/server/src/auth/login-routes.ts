@@ -49,7 +49,7 @@ export function loginRoutes(app: Hono, kit: AuthKit) {
   app.get(
     '/api/auth/me',
     withCaller(null, async (c, caller) => {
-      const me: Me | null = await accounts.members.me({ sessionId: caller.sessionId, userId: caller.ctx.userId, orgId: caller.orgId, role: caller.ctx.role });
+      const me: Me | null = await accounts.me({ sessionId: caller.sessionId, userId: caller.ctx.userId, orgId: caller.orgId, role: caller.ctx.role });
       return me ? c.json(me) : fail(c, 401, 'unauthenticated');
     }),
   );

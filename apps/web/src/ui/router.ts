@@ -75,6 +75,8 @@ export type Route =
   /** The Superadmin's organisations (`/admin/organizations`, Organizations.razor), and one of them. */
   | { page: 'orgs' }
   | { page: 'org'; id: string }
+  | { page: 'newFeatures' }
+  | { page: 'newFeature'; id: string }
   /** The Superadmin's bug reports (`/admin/reports`, docs/bug-reports.md), and one of them. */
   | { page: 'reports' }
   | { page: 'report'; id: string }
@@ -177,6 +179,7 @@ export function parseRoute(path: string, search = '', hash = ''): Route {
     if (second === 'calendars') return { page: 'calendars' };
     if (second === 'ccli-report') return { page: 'ccliReport' };
     if (second === 'organizations') return third ? { page: 'org', id: third } : { page: 'orgs' };
+    if (second === 'new-features') return third ? { page: 'newFeature', id: third } : { page: 'newFeatures' };
     if (second === 'reports') return third ? { page: 'report', id: third } : { page: 'reports' };
     if (second === 'themes') return third ? { page: 'theme', id: third } : { page: 'themes' };
     if (second === 'displays') return { page: 'displays' };
@@ -235,14 +238,14 @@ const ADMIN_PAGES = new Set<Route['page']>(['songs', 'users', 'devices', 'bibles
 export const SONG_PAGES = ['songHistory', 'songArrangements', 'songArrangement', 'songMaterials', 'songTranslation'] as const satisfies Route['page'][];
 
 /** Inställningar's pages: those under `/admin/` and Mina inställningar, which open over the page the user was on. */
-const ADMIN_DIALOG_PAGES = new Set<Route['page']>([...ADMIN_PAGES, 'admin', 'orgs', 'org', 'reports', 'report', 'song', ...SONG_PAGES, 'user', 'overlay', 'customSlide', 'theme', 'bible', 'orgSettings', 'settings', 'account', 'calendarLinks', 'aiKeys', 'logins', 'storage', 'myReports', 'myReport', 'trash']);
+const ADMIN_DIALOG_PAGES = new Set<Route['page']>([...ADMIN_PAGES, 'admin', 'orgs', 'org', 'newFeatures', 'newFeature','reports', 'report', 'song', ...SONG_PAGES, 'user', 'overlay', 'customSlide', 'theme', 'bible', 'orgSettings', 'settings', 'account', 'calendarLinks', 'aiKeys', 'logins', 'storage', 'myReports', 'myReport', 'trash']);
 
 export function isAdminPage(r: Route): boolean {
   return ADMIN_DIALOG_PAGES.has(r.page);
 }
 
 /** Inställningar's detail pages, which a page outside it may open straight (a song from a presentation's item). */
-const DETAIL_PAGES = new Set<Route['page']>(['song', ...SONG_PAGES, 'user', 'overlay', 'org', 'report', 'myReport', 'customSlide', 'theme', 'bible']);
+const DETAIL_PAGES = new Set<Route['page']>(['song', ...SONG_PAGES, 'user', 'overlay', 'org', 'newFeature','report', 'myReport', 'customSlide', 'theme', 'bible']);
 
 /**
  * Whether `r` was opened straight from a page outside Inställningar (`adminBack` 1, see EntryState): then it stands
@@ -350,6 +353,10 @@ function routePath(r: Route): string {
       return '/admin/organizations';
     case 'org':
       return `/admin/organizations/${encodeURIComponent(r.id)}`;
+    case 'newFeatures':
+      return '/admin/new-features';
+    case 'newFeature':
+      return `/admin/new-features/${encodeURIComponent(r.id)}`;
     case 'reports':
       return '/admin/reports';
     case 'report':

@@ -8,6 +8,7 @@ import { LiveChannel } from '../../live/live.ts';
 import { Playback } from '../../live/playback.ts';
 import { Player } from '../../live/player.ts';
 import { LiveLink, windowSessionId } from '../../live/remote.ts';
+import { holdNewFeatures, holdWhilePresenting } from '../../newFeatures.ts';
 import { errorMessage, Stopped } from '../../Stopped.tsx';
 import { Kiosk } from './Kiosk.tsx';
 import { KioskAdd } from './KioskAdd.tsx';
@@ -24,6 +25,8 @@ export async function startKiosk(root: Root, stored: StoredSession | null) {
   if (stored && stored.me.role !== 'kiosk') forgetSession();
   if (!stored || stored.me.role !== 'kiosk') return root.render(<KioskAdd />);
   const session = workerSession(stored);
+  // Until the live channel says whether it was presenting when the page was loaded again.
+  const opened = holdNewFeatures();
   const db = new Db();
   try {
     await db.open(session);
@@ -33,6 +36,8 @@ export async function startKiosk(root: Root, stored: StoredSession | null) {
     return;
   }
   const live = new LiveChannel(session.orgId, 'operator');
+  holdWhilePresenting(live);
+  opened();
   const player = new Player(db);
   const playback = new Playback(live, player);
   const link = new LiveLink(socketProtocols({ token: session.token, device: session.device }));
