@@ -573,7 +573,7 @@ Deployed to GitHub Pages on push to `main` touching `docs/**` (`docs/src/downloa
   a dialog that says what an account gives, that what is on the computer stays there and is not moved, and, to an admin,
   how to bring it along by hand (Spara en kopia, the same zip as Exportera; then Importera once signed in, which also
   invites the users in the copy, without mail). Logga in goes to our cloud's sign-in once it answers, and the dialog
-  stays, its Avbryt and Spara en kopia not to be pressed, until then; that page has "Använd utan konto" in the desktop app, back to what is on
+  stays, its Avbryt and Spara en kopia not to be pressed and the menu bar's choices and ⌘K doing nothing, until then; that page has "Använd utan konto" in the desktop app, back to what is on
   the computer. Changing server closes the outputs, and never unasked: while an output is open here, or any device
   presents through this computer, the app says so first, and the person chooses to end the presentation and go on, or
   Avbryt, which changes nothing. A server that does not answer is told of before that question, and is asked again

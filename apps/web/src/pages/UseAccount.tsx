@@ -107,7 +107,7 @@ function UseAccountDialog({ me, live, onClose }: { me: Me; live: LiveChannel; on
           {t('common.cancel')}
         </AppButton>
         {/* Not while the copy is made: leaving the page would end it. */}
-        <AppButton ref={signInButton} loading={busy} disabled={copy.at === 'running'} onClick={() => void signIn()} data-default>
+        <AppButton ref={signInButton} data-locked={busy || undefined} loading={busy} disabled={copy.at === 'running'} onClick={() => void signIn()} data-default>
           {t('desktop.signInCloud')}
         </AppButton>
       </DialogButtons>

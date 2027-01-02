@@ -38,6 +38,12 @@ function topDialog(): Element | null {
   return all[all.length - 1] ?? null;
 }
 
+/**
+ * Whether a dialog waits for what takes the window elsewhere (`data-locked`, UseAccount.tsx): the menu bar and ⌘K then
+ * open nothing, as what is written there would go with the page.
+ */
+export const dialogLocked = () => document.querySelector('[data-locked]') !== null;
+
 /** The topmost layer's visible elements that match `selector`: the dialog on top, else the page. */
 function visibleIn(selector: string): HTMLElement[] {
   const root = topDialog() ?? document;
@@ -123,7 +129,7 @@ export function useAppKeys(): void {
   useEffect(() => {
     // In the capture phase: Inställningar's dialog keeps its keys from the page's listeners.
     addEventListener('keydown', onKey, true);
-    const offMenu = window.gpDesktop?.onMenu?.((command) => runCommand(command as AppCommand));
+    const offMenu = window.gpDesktop?.onMenu?.((command) => !dialogLocked() && runCommand(command as AppCommand));
     return () => {
       removeEventListener('keydown', onKey, true);
       offMenu?.();

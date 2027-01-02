@@ -6,7 +6,7 @@ import { t } from '../i18n.ts';
 import { dateLabel, localToday } from '../pages/dashboard.ts';
 import { searchSettings } from '../pages/settings/settingsLinks.ts';
 import { AppButton } from './AppButton.tsx';
-import { runCommand, SECTIONS, type AppCommand } from './appKeys.ts';
+import { dialogLocked, runCommand, SECTIONS, type AppCommand } from './appKeys.ts';
 import { Dialog } from './Dialog.tsx';
 import { CAPTION } from './Group.tsx';
 import { CalendarIcon, ChevronRightIcon, CogIcon, MusicalNoteIcon, PlusIcon } from './icons.tsx';
@@ -339,12 +339,12 @@ export function CommandPalette({ me, host }: { me: Me; host: boolean }) {
     if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.repeat) return;
     e.preventDefault();
     e.stopPropagation();
-    setOpen((o) => !o);
+    setOpen((o) => !o && !dialogLocked());
   });
   useEffect(() => {
     // In the capture phase, from a field too, as every app's ⌘K; the desktop app's menu bar sends `searchAll`.
     addEventListener('keydown', onKey, true);
-    const off = window.gpDesktop?.onMenu?.((c) => c === 'searchAll' && setOpen(true));
+    const off = window.gpDesktop?.onMenu?.((c) => c === 'searchAll' && !dialogLocked() && setOpen(true));
     return () => {
       removeEventListener('keydown', onKey, true);
       off?.();

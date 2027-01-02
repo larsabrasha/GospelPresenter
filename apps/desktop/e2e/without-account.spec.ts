@@ -5,7 +5,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { launch, passkeyBrowser, type Desktop } from './apps.ts';
-import { addSongs, createPresentation, createSong, createUser, exported, openPresentations, pair, setUpHost, startPage, startRow } from './flows.ts';
+import { addSongs, adminDialog, createPresentation, createSong, createUser, exported, openPresentations, pair, setUpHost, startPage, startRow } from './flows.ts';
 import { serve, setUpAdmin } from './served.ts';
 
 let apps: Desktop[] = [];
@@ -172,6 +172,27 @@ test('while the app waits for the server the dialog stays, so nobody is taken fr
   await expect(accountDialog(page).getByRole('alert')).toHaveText(OFFLINE);
   await page.keyboard.press('Escape');
   await expect(accountDialog(page)).toHaveCount(0);
+});
+
+test("while the app waits for the server the menu bar's choices open nothing to write in, and do again after", async () => {
+  const late = await slowCloud();
+  const d = await computer({ cloud: late.url });
+  const { page } = d;
+  const choose = (menu: string, choice: string) =>
+    d.app.evaluate(({ Menu }, [m, c]) => Menu.getApplicationMenu()!.items.find((i) => i.label === m)!.submenu!.items.find((i) => i.label === c)!.click(), [menu, choice] as const);
+  await askToSignIn(page);
+  await expect.poll(late.asked).toBe(1);
+
+  await choose('Gå', 'Sånger');
+  await choose('Gå', 'Sök i allt');
+  await page.keyboard.press('ControlOrMeta+k');
+
+  // The answer comes the same way as the choices, after them: they have been heard by now.
+  late.refuse();
+  await expect(accountDialog(page).getByRole('alert')).toHaveText(OFFLINE);
+  await expect(page.locator('dialog')).toHaveCount(1);
+  await choose('Gå', 'Sånger');
+  await expect(adminDialog(page)).toBeVisible();
 });
 
 test('a server gone while the question stands ends nothing: the presentation and its output go on', async () => {
