@@ -71,7 +71,7 @@ test('an export from version 1 is imported into an empty organisation', async ()
 test('an import says how many translations of a slideshow there was no room for, and the rest is there', async () => {
   const long = { content: 'አ'.repeat(4000), source_text: 'አ'.repeat(2000) };
   const rows: Record<string, unknown[]> = {
-    custom_slides: [{ id: 'cs-1', name: 'Kollekt', pages: JSON.stringify([blankPage()]), created_at: 1, updated_at: 1, deleted_at: null, name_at: 1, pages_at: 1 }],
+    custom_slides: [{ id: 'cs-1', name: 'Kollekt', pages: JSON.stringify([blankPage()]), created_at: 1, updated_at: 1, deleted_at: null, name_at: 1, pages_at: 1, page_seconds: null, page_seconds_at: null }],
     text_translations: Array.from({ length: 60 }, (_, i) => ({ id: `cs-1:t${i}:am`, owner_kind: 'slide', owner_id: 'cs-1', element_id: `t${i}`, lang: 'am', ...long })),
   };
   const json = (v: unknown) => utf8Encode(JSON.stringify(v));

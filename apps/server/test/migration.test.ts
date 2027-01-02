@@ -23,8 +23,9 @@ const [orgTables, orgIndexes] = (() => {
 })();
 const orgDdl = [...orgTables, ...orgIndexes];
 
-/** Today's tables as a file before version 41 had them: no slideshows' translations. */
-const before41 = orgDdl.filter((s) => !/\btext_translations\b/.test(s));
+/** Today's tables as a file before version 41 had them: no slideshows' translations, and no seconds for each page. */
+const before41 = orgDdl.filter((s) => !/\btext_translations\b/.test(s)).map((s) => s.replace(/, page_seconds(_at)? INTEGER/g, ''));
+const back41 = ['DROP TABLE text_translations', 'ALTER TABLE custom_slides DROP COLUMN page_seconds', 'ALTER TABLE custom_slides DROP COLUMN page_seconds_at'];
 
 /** Today's tables as a file before version 39 had them: no songs' translations. */
 const before39 = before41.filter((s) => !/\bsong_part_translations\b/.test(s));
@@ -303,7 +304,7 @@ describe.each<NodeDriver>(['better-sqlite3', 'node:sqlite'])('server, %s', (driv
     const file = fileWith(driver, []);
     const old = openSqlite(file, driver);
     nodeOrgStore(old);
-    for (const s of [...church, 'DROP TABLE text_translations', ...others, `UPDATE _schema SET version = ${version}`]) old.exec(s);
+    for (const s of [...church, ...back41, ...others, `UPDATE _schema SET version = ${version}`]) old.exec(s);
     const tables = old.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_schema'").map((r) => String(r.name));
     const rowsOf = (f: typeof old) => Object.fromEntries(tables.map((t) => [t, f.query(`SELECT * FROM ${t} ORDER BY 1`)]));
     const before = rowsOf(old);

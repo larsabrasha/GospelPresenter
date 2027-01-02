@@ -47,6 +47,9 @@ const textTranslationsDdl = [
   'CREATE INDEX IF NOT EXISTS text_translations_by_owner ON text_translations (owner_id)',
 ];
 
+/** A slideshow's seconds for each page and when they were set (docs/custom-slides.md, schema 41); `customSlidesDdl` stays as schema 18 made it. */
+const pageSecondsDdl = ['page_seconds', 'page_seconds_at'].map((c) => `ALTER TABLE custom_slides ADD COLUMN ${c} INTEGER`);
+
 const songMaterialsDdl = [
   `CREATE TABLE IF NOT EXISTS song_materials (id TEXT PRIMARY KEY NOT NULL, song_id TEXT NOT NULL REFERENCES songs(id),
      kind TEXT NOT NULL, title TEXT NOT NULL, url TEXT, hash TEXT, content_type TEXT, size INTEGER, sort INTEGER NOT NULL,
@@ -344,8 +347,9 @@ export const orgMigrations: Record<number, string[]> = {
   // Nothing: the number was set aside for that same branch, which takes the next free one instead. A database at 41
   // never runs a step put here later.
   40: [],
-  // The slideshows' and overlays' translations (Lars, 2027-01-02).
-  41: textTranslationsDdl,
+  // The slideshows' and overlays' translations, and a slideshow's seconds for each page (Lars, 2027-01-02). Not named
+  // `advance`, which a database that branch marked 38 has already: a column cannot be added twice.
+  41: [...pageSecondsDdl, ...textTranslationsDdl],
 };
 
 /** Where a database records its schema version. One made before versions were recorded has no row. */
@@ -358,8 +362,8 @@ export const schemaMetaDdl = `CREATE TABLE IF NOT EXISTS _schema (one INTEGER PR
  */
 export function orgSchemaPlan(version: number | null, hasTables: boolean): string[] {
   const versionRow = `INSERT OR REPLACE INTO _schema (one, version) VALUES (1, ${SCHEMA_VERSION})`;
-  // The field times are added after the tables, as a migrated database has them, column for column.
-  if (version === null && !hasTables) return [...orgDdl, ...FIELD_TIMES.flatMap(([t, f]) => fieldTimeColumns(t, f)), versionRow];
+  // The field times, and what came after them, are added after the tables, as a migrated database has them, column for column.
+  if (version === null && !hasTables) return [...orgDdl, ...FIELD_TIMES.flatMap(([t, f]) => fieldTimeColumns(t, f)), ...pageSecondsDdl, versionRow];
   if (version === null || version < SCHEMA_BASELINE) throw new MutationError('schema-too-old');
   if (version > SCHEMA_VERSION) throw new MutationError('schema-too-new');
   if (version === SCHEMA_VERSION) return [];

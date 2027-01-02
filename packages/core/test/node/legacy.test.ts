@@ -36,8 +36,8 @@ describe('a 1.x export of format 5', () => {
 });
 
 const page = { full: 'a'.repeat(64), thumb: 'b'.repeat(64) };
-// With schema 27's field times, from the row's last change (SYNC-R23).
-const slideshow = { id: 'I1', name: 'Predikan.pdf', pages: JSON.stringify(pdfPages([page])), created_at: 0, updated_at: 0, deleted_at: null, name_at: 0, pages_at: 0 };
+// With schema 27's field times, from the row's last change (SYNC-R23), and no seconds for each page (schema 41).
+const slideshow = { id: 'I1', name: 'Predikan.pdf', pages: JSON.stringify(pdfPages([page])), created_at: 0, updated_at: 0, deleted_at: null, name_at: 0, pages_at: 0, page_seconds: null, page_seconds_at: null };
 const deckItem = (content: string | null) => ({ id: 'I1', presentation_id: 'P', type: 'slides', title: 'Predikan.pdf', source_id: 'I1', sort: 0, arrangement_id: null, content, overlay_id: null });
 /** The rows of a zip before format 4, with these items and decks. */
 const older = (items: LegacyRows['presentation_items'], decks?: LegacyRows['custom_slides']) => {
@@ -137,6 +137,14 @@ describe('an export of format 12', () => {
 
     expect([upgraded.text_translations, upgraded.song_part_translations, legacyRowsProblem(upgraded)]).toEqual([[], [song], null]);
   });
+
+  it('gives its slideshows no seconds for each page, so they fit the table', () => {
+    const { page_seconds, page_seconds_at, ...twelve } = slideshow;
+
+    const upgraded = upgradeLegacyRows(12, { ...rowsWith([]), custom_slides: [twelve] });
+
+    expect([upgraded.custom_slides, legacyRowsProblem(upgraded)]).toEqual([[{ ...twelve, page_seconds, page_seconds_at }], null]);
+  });
 });
 
 describe('the tables an export holds', () => {
@@ -198,6 +206,20 @@ describe("the check of an export's rows", () => {
     ["whose id is not its text's and language's", { element_id: 'b' }, unread],
   ])("reads a slideshow's translation %s", (_what, over, expected) => {
     const problem = legacyRowsProblem({ ...rowsWith([]), text_translations: [{ ...textTranslation, ...over }] });
+
+    expect(problem).toBe(expected);
+  });
+
+  it.each([
+    [null, null],
+    [3, null],
+    [600, null],
+    [2, 'custom_slides I1: seconds for each page that are not 3 to 600'],
+    [601, 'custom_slides I1: seconds for each page that are not 3 to 600'],
+    [7.5, 'custom_slides I1: seconds for each page that are not 3 to 600'],
+    ['8', 'custom_slides I1: seconds for each page that are not 3 to 600'],
+  ])("reads a slideshow's seconds for each page, %j, as its mutator does", (page_seconds, expected) => {
+    const problem = legacyRowsProblem({ ...rowsWith([]), custom_slides: [{ ...slideshow, page_seconds }] });
 
     expect(problem).toBe(expected);
   });

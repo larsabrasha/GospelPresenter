@@ -141,7 +141,7 @@ test('a triangle and an arrow are drawn on a slide, and the arrow is turned by i
 function slideshowZip(name: string, pages: unknown[], translations: unknown[] = []): Buffer {
   const rows: Record<string, unknown[]> = Object.fromEntries(LEGACY_TABLES.map((t) => [t, []]));
   rows.text_translations = translations;
-  rows.custom_slides = [{ id: 'cs-1', name, pages: JSON.stringify(pages), created_at: 1, updated_at: 1, deleted_at: null, name_at: 1, pages_at: 1 }];
+  rows.custom_slides = [{ id: 'cs-1', name, pages: JSON.stringify(pages), created_at: 1, updated_at: 1, deleted_at: null, name_at: 1, pages_at: 1, page_seconds: null, page_seconds_at: null }];
   const manifest = { format: LEGACY_FORMAT, orgName: 'Kyrkan', exportedAt: 1, counts: { songs: 0, presentations: 0, users: 0, blobs: 0 } };
   const json = (v: unknown) => utf8Encode(JSON.stringify(v));
   return Buffer.from(

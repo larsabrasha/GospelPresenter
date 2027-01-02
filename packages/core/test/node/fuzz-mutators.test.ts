@@ -58,6 +58,9 @@ const withText = { ...blankPage(), elements: [{ id: 'TX', kind: 'text', x: 0, y:
 const LEFT_BEHIND = `SELECT id FROM text_translations t WHERE NOT EXISTS (SELECT 1 FROM custom_slides c WHERE c.id = t.owner_id AND t.owner_kind = 'slide')
   AND NOT EXISTS (SELECT 1 FROM overlays o WHERE o.id = t.owner_id AND t.owner_kind = 'overlay')`;
 
+/** The slideshows with seconds for each page that no change may give them. */
+const NO_SECONDS = "SELECT id FROM custom_slides WHERE page_seconds IS NOT NULL AND (typeof(page_seconds) <> 'integer' OR page_seconds NOT BETWEEN 3 AND 600 OR page_seconds_at IS NULL)";
+
 /** A church in memory, migrated by the core, with foreign keys on as on a device and on the server: a row of each kind, and a song, a presentation and an event in the trash with what hangs on them. */
 async function church(role: Role) {
   const db = new DatabaseSync(':memory:');
@@ -84,6 +87,7 @@ async function church(role: Role) {
     ['createRoom', { id: 'R', name: 'Kyrksalen', at }],
     ['createCalendar', { id: 'C', name: 'Barn', color: 2, at }],
     ['createCustomSlide', { id: 'CS', name: 'Välkommen', pages: [withText], at }],
+    ['updateCustomSlide', { id: 'CS', pageSeconds: 8, at }],
     ['createOverlay', { id: 'O', title: 'Namnskylt', page: withText, at }],
     ['setTextTranslation', { kind: 'slide', ownerId: 'CS', elementId: 'TX', lang: 'uk', content: 'Переклад', sourceText: 'Välkommen' }],
     ['setTextTranslation', { kind: 'overlay', ownerId: 'O', elementId: 'TX', lang: 'uk', content: 'Переклад', sourceText: 'Välkommen' }],
@@ -112,7 +116,7 @@ describe('mutators, fuzzed', () => {
             if (!(e instanceof MutationError)) throw e;
           });
         }
-        expect([db.prepare('PRAGMA foreign_key_check').all(), db.prepare(LEFT_BEHIND).all()]).toEqual([[], []]);
+        expect([db.prepare('PRAGMA foreign_key_check').all(), db.prepare(LEFT_BEHIND).all(), db.prepare(NO_SECONDS).all()]).toEqual([[], [], []]);
       }),
       { numRuns: RUNS, ...REPLAY },
     );

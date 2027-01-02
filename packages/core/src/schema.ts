@@ -210,6 +210,9 @@ export const customSlides = sqliteTable('custom_slides', {
   /** When `name` and `pages` were last changed, each by its device's clock: the newest change of each wins (schema 27, SYNC-R23). */
   nameAt: integer('name_at'),
   pagesAt: integer('pages_at'),
+  /** Seconds each page shows before the next comes by itself (issue 180, schema 41); null, off. `pageSecondsAt` as `nameAt`, null until set. */
+  pageSeconds: integer('page_seconds'),
+  pageSecondsAt: integer('page_seconds_at'),
 });
 
 /**

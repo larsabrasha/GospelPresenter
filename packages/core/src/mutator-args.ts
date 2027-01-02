@@ -165,7 +165,7 @@ interface AllMutatorArgs {
   restoreVideo: { id: string };
   purgeVideo: { id: string };
   createCustomSlide: { id: string; name: string; pages: CustomPage[]; at: number };
-  updateCustomSlide: { id: string; name?: string; pages?: CustomPage[]; copies?: ElementCopy[]; at: number };
+  updateCustomSlide: { id: string; name?: string; pages?: CustomPage[]; copies?: ElementCopy[]; pageSeconds?: number | null; at: number };
   trashCustomSlide: { id: string; at: number };
   restoreCustomSlide: { id: string };
   purgeCustomSlide: { id: string };

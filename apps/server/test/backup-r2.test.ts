@@ -126,6 +126,8 @@ describe('the nightly backup on Cloudflare', () => {
       const text = { id: 'a', kind: 'text', x: 0, y: 0, w: 800, h: 160, text: 'Kollekt', size: 96, bold: false, italic: false, align: 'center', color: null };
       await change('createOverlay', { id: 'O', title: 'Kollekt', page: { ...blankPage(), elements: [text] }, at: 1 });
       await change('setTextTranslation', { kind: 'overlay', ownerId: 'O', elementId: 'a', lang: 'uk', content: 'Збір', sourceText: 'Kollekt' });
+      await change('createCustomSlide', { id: 'CS', name: 'Välkommen', pages: [blankPage()], at: 1 });
+      await change('updateCustomSlide', { id: 'CS', pageSeconds: 8, at: 2 });
 
       const { rows } = await orgContent(store);
 
@@ -133,6 +135,7 @@ describe('the nightly backup on Cloudflare', () => {
       expect(rows.labels.length).toBeGreaterThan(0);
       expect(rows.song_part_translations).toEqual([{ id: 'P:uk', song_id: 'S', part_id: 'P', lang: 'uk', content: 'Перший', source_text: 'Första' }]);
       expect(rows.text_translations).toEqual([{ id: 'O:a:uk', owner_kind: 'overlay', owner_id: 'O', element_id: 'a', lang: 'uk', content: 'Збір', source_text: 'Kollekt' }]);
+      expect(rows.custom_slides).toMatchObject([{ id: 'CS', page_seconds: 8, page_seconds_at: 2 }]);
       expect(rows.org_settings).toEqual([{ id: 'translationLanguages', value: '["uk"]' }]);
       expect(legacyRowsProblem(rows)).toBeNull();
     } finally {

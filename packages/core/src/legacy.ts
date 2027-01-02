@@ -19,7 +19,7 @@ import { bibleLanguage, isTranslationLanguages, isWatchBibles, languageSchema, S
  * blobs, not pictures of Bilder by id. 6: an item has a comment (`note`, spec 03 2f). 7: a picture may be edited, its
  * original kept (MEDIA-R19). 8: 2.0's own export, with videos, own themes and song materials (2026-11-08). 9: a song may be a
  * draft (`draft`, 2026-11-25). 10: the planning too, every synced table (Lars, 2026-12-20: the backups lacked it). 12:
- * the songs' translations (2026-12-31); 14: the slideshows' and overlays' (2027-01-02). 11 and 13 are left out: a branch
+ * the songs' translations (2026-12-31); 14: the slideshows' and overlays', and a slideshow's seconds for each page (2027-01-02). 11 and 13 are left out: a branch
  * not merged yet has 11 for something else, and 13 was set aside for it. An import reads the older ones too (the core's
  * upgrade).
  */

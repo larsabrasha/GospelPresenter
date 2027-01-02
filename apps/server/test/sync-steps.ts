@@ -60,6 +60,7 @@ const edit: fc.Arbitrary<Edit> = fc.oneof(
     .map((args) => ({ name: 'pasteTranslation' as const, args })),
   fc.record({ id: pick(slides), name: text, pages: slidePages, at }).map((args) => ({ name: 'createCustomSlide' as const, args })),
   fc.record({ id: pick(slides), pages: slidePages, copies: fc.array(fc.record({ from: pick(elements), to: pick(elements) }), { maxLength: 2 }), at }).map((args) => ({ name: 'updateCustomSlide' as const, args })),
+  fc.record({ id: pick(slides), pageSeconds: fc.constantFrom(3, 8, 600, null), at }).map((args) => ({ name: 'updateCustomSlide' as const, args })),
   fc.record({ id: pick(slides), at }).map((args) => ({ name: 'trashCustomSlide' as const, args })),
   fc.record({ id: pick(slides) }).map((args) => ({ name: 'purgeCustomSlide' as const, args })),
   slideText.chain((t) => fc.option(text, { nil: undefined }).map((replaces) => ({ name: 'setTextTranslation' as const, args: { ...t, replaces } }))),

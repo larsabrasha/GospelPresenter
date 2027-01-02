@@ -94,7 +94,8 @@ and their two settings; an older zip has none. A translation whose part was remo
 out, as the part is, and one the app could not have written refuses the zip and is named. Format 14 (2027-01-02) adds the
 slideshows' and overlays' (`text_translations`), by the same rules: those of a slideshow or an overlay that is not here
 after the import are left out, and so are all the zip has for one where they would take more than the 1 MB it may have,
-which the page then says, with how many (`textTranslationsLeftOut`).
+which the page then says, with how many (`textTranslationsLeftOut`). It also has a slideshow's seconds for each page
+(`page_seconds`), off in an older zip; one the app could not have set refuses the zip and is named.
 Formats 11 and 13 are not read: branches not merged yet have, or may have, the numbers for something else. The import uploads a video's file in parts, as Videor does (`uploadVideo`), and
 the rest whole. Not moved: sign-ins, sessions, devices, invitations and the trash's own clock beyond `deleted_at`.
 Tested in `apps/desktop/e2e/legacy-import.spec.ts` (a song and a video exported on one host and imported on another)

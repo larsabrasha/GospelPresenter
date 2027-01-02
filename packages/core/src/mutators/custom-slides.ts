@@ -1,6 +1,6 @@
 import { count, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { CUSTOM_LIMITS, customPageBlobs, customPagesSchema, pdfPages, type CustomPage } from '../custom-slides.ts';
+import { CUSTOM_LIMITS, customPageBlobs, customPagesSchema, pageSecondsSchema, pdfPages, type CustomPage } from '../custom-slides.ts';
 import { MEDIA_LIMITS } from '../media.ts';
 import { customSlides } from '../schema.ts';
 import { slideDeckPagesSchema } from '../slides.ts';
@@ -36,15 +36,19 @@ export async function createCustomSlide(tx: Tx, a: z.output<typeof createCustomS
   await insertSlide(tx, a);
 }
 
-export const updateCustomSlideArgs = z.object({ id, name: name.optional(), pages: customPagesSchema.optional(), copies: copiesArgs, at: z.number().int() });
+export const updateCustomSlideArgs = z.object({ id, name: name.optional(), pages: customPagesSchema.optional(), copies: copiesArgs, pageSeconds: pageSecondsSchema.optional(), at: z.number().int() });
 /**
- * Its name, its pages (a new PDF's too), or both; the pages are written whole, so the last of two devices' saves wins
- * them. `copies` are the elements among them that are copies of others, which take their translations.
+ * Its name, its pages (a new PDF's too), its seconds for each page (null, off), or several of them; the pages are written
+ * whole, so the last of two devices' saves wins them. `copies` are the elements among them that are copies of others, which take their translations.
  */
 export async function updateCustomSlide(tx: Tx, a: z.output<typeof updateCustomSlideArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManagePresentations');
   if (a.pages) await requirePictures(tx, a.pages);
-  const fields = { ...(a.name !== undefined ? { name: a.name } : {}), ...(a.pages !== undefined ? { pages: storedPages(a.pages) } : {}) };
+  const fields = {
+    ...(a.name !== undefined ? { name: a.name } : {}),
+    ...(a.pages !== undefined ? { pages: storedPages(a.pages) } : {}),
+    ...(a.pageSeconds !== undefined ? { page_seconds: a.pageSeconds } : {}),
+  };
   await updateFields(tx, customSlides, a.id, fields, a.at);
   if (a.pages) await copyTextTranslations(tx, 'slide', a.id, a.pages, a.copies);
   if (a.name !== undefined) await renameItems(tx, customSlides, 'custom', a.id, a.name);

@@ -216,7 +216,7 @@ describe('presentations', () => {
       'custom',
       'i1',
       null,
-      [{ id: 'i1', name: 'Predikan.pdf', pages: JSON.stringify(pdfPages([{ full: 'f1', thumb: 't1' }, { full: 'f0', thumb: 't0' }])), created_at: 1000, updated_at: 1000, deleted_at: null }],
+      [{ id: 'i1', name: 'Predikan.pdf', pages: JSON.stringify(pdfPages([{ full: 'f1', thumb: 't1' }, { full: 'f0', thumb: 't0' }])), created_at: 1000, updated_at: 1000, deleted_at: null, page_seconds: null, page_seconds_at: null }],
     ]);
   });
 });

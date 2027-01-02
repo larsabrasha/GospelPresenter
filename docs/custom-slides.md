@@ -61,7 +61,12 @@ known here is at most 50 000 characters as JSON (`CUSTOM_LIMITS.unknownElement`)
 - `custom_slides` (synced): `id`, `name`, `pages` (JSON, the pages), `created_at`, `updated_at`, `deleted_at`, and
   `name_at` and `pages_at` (schema 27). In the trash as a song is. A save writes all its pages; of two devices' saves
   of the pages the newer by its device's clock wins, and a rename and new pages from two devices both land (SYNC-R23,
-  [assumptions.md](assumptions.md)).
+  [assumptions.md](assumptions.md)). A PDF's and a PowerPoint deck's slideshow is a row here as any other.
+- `page_seconds` and `page_seconds_at` on it (schema 41, issue 180, Lars 2027-01-02): how many seconds each page shows
+  before the next comes by itself, whole ones from 3 to 600 (`pageSecondsSchema`); null, as in a new slideshow, is off.
+  `updateCustomSlide` sets it (`pageSeconds`), and it keeps a time of its own as the name and the pages do, so new pages
+  (Ångra's, a new PDF's) leave it alone. It is in the export, the import and the nightly backup. Nothing in the app sets
+  or reads it yet: issue 180 builds that, with a choice on a presentation's item that goes before the slideshow's.
 - A presentation item of type `custom` names the slide by `source_id`; its slides are drawn from the slide as it is
   now, one per page (`apps/web/src/live/live.ts`). Its title is the slide's name: a renamed slide's items, in
   presentations and templates, take the new name, as a renamed song's do (Lars, 2026-11-17; and a picture's, a

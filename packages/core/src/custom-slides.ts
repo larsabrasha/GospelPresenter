@@ -18,6 +18,9 @@ import { CANVAS } from './themes.ts';
  */
 export const CUSTOM_LIMITS = { elements: 100, pages: 100, text: 2000, slides: 1000, bytes: 2_000_000, unknownElement: 50_000 } as const;
 
+/** A slideshow's seconds for each page (issue 180): whole ones; null, its pages do not change by themselves. */
+export const pageSecondsSchema = z.number().int().min(3).max(600).nullable();
+
 const color = z
   .string()
   .regex(/^#[0-9a-f]{6}$/i)
