@@ -3,8 +3,9 @@ import { ListSearch, matches, NoMatch } from '../ui/ListSearch.tsx';
 import { ACCOUNT_LIMITS, type Me, type OrgRow, type UserRow } from '@gp/core';
 import { api } from '../auth/api.ts';
 import { errorText } from '../auth/errors.ts';
-import { enterWith, sessionIn, switchOrg } from '../auth/orgs.ts';
+import { enterWith, sessionIn } from '../auth/orgs.ts';
 import { t } from '../i18n.ts';
+import { okToLeave } from '../leaving.ts';
 import { loadingText } from '../ui/playful.ts';
 import { AddButton } from '../ui/AddButton.tsx';
 import { AppButton } from '../ui/AppButton.tsx';
@@ -58,9 +59,13 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
           setSaving(true);
           setError(null);
           try {
-            const r = await api<{ id: string }>('POST', '/api/orgs', { name });
-            const failed = r.error ? errorText(r) : await switchOrg(r.body.id, href({ page: 'users' }));
-            if (failed) setError(failed);
+            // Asked before it is made, as making it goes on into it.
+            if (await okToLeave()) {
+              const r = await api<{ id: string }>('POST', '/api/orgs', { name });
+              const made = r.error ? errorText(r) : await sessionIn(r.body.id);
+              if (typeof made === 'string') setError(made);
+              else enterWith(made, href({ page: 'users' }));
+            }
           } catch {
             setError(t('auth.offline'));
           }
@@ -145,6 +150,7 @@ function DeleteOrgDialog({ org, me, onClose }: { org: OrgRow; me: Me; onClose: (
     setDeleting(true);
     setError(null);
     try {
+      if (org.id === me.orgId && !(await okToLeave())) return setDeleting(false);
       let moved = null;
       if (org.id === me.orgId) {
         const others = await load<{ id: string }[]>('/api/auth/orgs');
