@@ -27,7 +27,7 @@ export const SECTIONS = [
 const sectionOf = (letter: string) => SECTIONS.find((s) => s.letter === letter);
 
 /** What a key or a choice in the menu bar does. */
-export type AppCommand = `go:${string}` | 'settings' | 'search' | 'new' | 'newSong' | 'back' | 'start' | 'end' | 'black' | 'help' | 'report';
+export type AppCommand = `go:${string}` | 'settings' | 'search' | 'new' | 'newSong' | 'back' | 'start' | 'end' | 'black' | 'help' | 'report' | 'account';
 
 /** How long `g` waits for its letter. */
 const SEQUENCE_MS = 1500;
@@ -44,7 +44,10 @@ function visibleIn(selector: string): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0);
 }
 
-/** Runs a command. `start`, `end` and `black` are the presentation page's own, `help` ShortcutHelp's (`useAppCommand`). */
+/**
+ * Runs a command. `start`, `end` and `black` are the presentation page's own, `help` ShortcutHelp's, `account` the
+ * dialog's of a computer used without one (UseAccount.tsx) (`useAppCommand`).
+ */
 export function runCommand(command: AppCommand): void {
   note('command', command);
   if (command.startsWith('go:')) {

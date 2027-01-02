@@ -270,9 +270,9 @@ export function PageDialog({
   );
 }
 
-/** The buttons at the foot of a dialog, to the right (Cancel, then the action). */
+/** The buttons at the foot of a dialog, to the right (Cancel, then the action); under each other where long words leave no room. */
 export function DialogButtons({ children }: { children: ReactNode }) {
-  return <div className="flex justify-end gap-3">{children}</div>;
+  return <div className="flex flex-wrap justify-end gap-3">{children}</div>;
 }
 
 export interface AskOptions {

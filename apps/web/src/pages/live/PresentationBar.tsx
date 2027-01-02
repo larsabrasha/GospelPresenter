@@ -1,7 +1,7 @@
 import type { Presentation } from '@gp/core';
 import { useEffect, useRef } from 'react';
 import { t } from '../../i18n.ts';
-import { outputWindow } from '../../live/outputWindow.ts';
+import { endPresentation } from '../../live/endPresentation.ts';
 import type { LiveControl } from '../../live/remote.ts';
 import { AppButton } from '../../ui/AppButton.tsx';
 import { ctrlLabel, isMac } from '../../ui/shortcuts.ts';
@@ -86,9 +86,7 @@ export function PresentationBar({
     const shown = live.pointer.presentationId;
     if (shown && shown !== presentation.id) return;
     byKey.current = pressedByKey;
-    live.set({ presentationId: null, itemId: null, partIndex: 0, black: false });
-    // The output window closes with the presentation (Live.razor, Lars 2026-10-29); the page stays, editing.
-    outputWindow().turn(false);
+    endPresentation(live);
   };
   // ⌘. and ⌘K's Avsluta presentation, while this window presents it.
   useAppCommand('end', () => presenting && (owner || onKioskEnd) && void end());

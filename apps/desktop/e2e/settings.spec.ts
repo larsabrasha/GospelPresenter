@@ -24,7 +24,7 @@ test('the start page bar holds the cog and the picture, whose menu tells the syn
   await bar.getByRole('link', { name: 'Inställningar' }).click();
   await expect(page.getByRole('navigation', { name: 'Administration' })).toBeVisible();
   await closeAdmin(page);
-  await expect(page.getByTestId('status')).toHaveText(/^Synkad$/, { timeout: 5_000 });
+  await expect(page.getByTestId('status')).toHaveText('Sparat på den här datorn', { timeout: 5_000 });
   await expect(page.getByRole('button', { name: /Synka nu/ })).toHaveCount(0); // the cloud shows only when something is wrong
 
   await page.getByTestId('me').click();
