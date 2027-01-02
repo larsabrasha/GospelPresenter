@@ -24,7 +24,7 @@ function church(before: (db: DatabaseSync) => void = () => undefined) {
   db.exec("INSERT INTO displays (id, name, code, kind) VALUES ('D1', 'Kyrkkaffet', 'abcdefg', 'public'), ('K1', 'Kyrksal', 'hijklmn', 'screen')");
   before(db);
   const store = { query: (sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as never[])) as Record<string, unknown>[] };
-  const owner: LiveSocket = { id: 'a', userId: 'anna', role: 'admin', owns: [], send: () => undefined };
+  const owner: LiveSocket = { id: 'a', order: 1, userId: 'anna', role: 'admin', owns: [], send: () => undefined };
   const c = { features: OFF as ReadonlySet<NewFeatureName> | Error, asked: 0, clock: 1_000_000, guest: [] as WatchEvent[], screen: [] as WatchEvent[] };
   let timers: (() => void)[] = [];
   let hub: LiveHub;
