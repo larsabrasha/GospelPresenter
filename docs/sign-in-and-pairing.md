@@ -107,7 +107,8 @@ a server with neither Google nor mail to confirm an address with) the mark setup
 Their powers wait behind superadminläge, a switch under Mina inställningar (`POST /api/auth/superadmin`): it needs a
 sign-in of their own from the last 10 minutes, lasts an hour (`sessions.super_until`), and shows a violet line at the
 top with Avsluta. Turned off in an organisation they are no member of, the page opens their own. What a Superadmin does
-to someone else's account is logged (`audit_log`; nothing shows it yet).
+to someone else's account is logged (`audit_log`; nothing shows it yet but for the new features' changes,
+[new-features.md](new-features.md)).
 
 Användare lists the members and, under them, the invitations not yet accepted; each member's row opens their page
 (`/admin/users/{id}`, as UserDetail.razor). There an Admin changes the role and removes the member. An organisation

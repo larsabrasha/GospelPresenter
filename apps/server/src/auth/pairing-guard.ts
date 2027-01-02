@@ -28,8 +28,11 @@ export async function deviceOf(req: Request, accounts: Accounts, pairing: Pairin
  * public one `/cal/{name}-{secret}.ics`), whose secret is its credential: a calendar app is no device that pairs.
  */
 const ANONYMOUS_PREFIXES = ['/api/watch/', '/api/display/', '/api/screen/', '/api/play/', '/api/calendar/', '/cal/'];
-/** Paths an unpaired device may reach: the pairing itself. Everything outside the API is the static app. */
-const OPEN_PATHS = new Set(['/api/pair/status', '/api/pair/claim', '/api/pair/dev']);
+/**
+ * Paths an unpaired device may reach: the pairing itself, and which new features an output's page shows, as the page is
+ * for anyone on the LAN. Everything outside the API is the static app.
+ */
+const OPEN_PATHS = new Set(['/api/pair/status', '/api/pair/claim', '/api/pair/dev', '/api/new-features']);
 /**
  * An assistant's MCP requests (docs/mcp.md): the bearer key is their credential, checked by the route; no device sends
  * them. And its OAuth, which the 401 of `/api/mcp` names (auth/oauth-routes.ts): registering, and trading a code or a

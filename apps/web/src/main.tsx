@@ -11,7 +11,7 @@ import { watchSync } from './syncWatch.ts';
 import { keepApp } from './keepApp.ts';
 import { installLeaving, saveNow } from './leaving.ts';
 import { installNewBuild } from './newBuild.ts';
-import { installNewFeatures } from './newFeatures.ts';
+import { holdNewFeatures, holdWhilePresenting, installNewFeatures, newFeaturesOf } from './newFeatures.ts';
 import { installAppUpdate } from './appUpdate.ts';
 import { isHostWindow } from './hostWindow.ts';
 import { Db } from './db/db.ts';
@@ -72,8 +72,6 @@ document.body.append(probe);
 document.documentElement.style.setProperty('--scrollbar', `${probe.offsetWidth - probe.clientWidth}px`);
 probe.remove();
 const root = createRoot(document.getElementById('root')!);
-// Which new features this server has on, for every page; off until it has answered (newFeatures.ts).
-installNewFeatures();
 installLinkHandler();
 // The demo (docs/demo.md) opens the app's pages only, signed in as its own visitor, in the language they chose there or
 // their browser's.
@@ -82,6 +80,8 @@ const route = DEMO ? demoRoute() : currentRoute();
 // A public output's viewer and a screen choose nothing: they follow their browser's language.
 if (!DEMO) installLanguage(route.page === 'watch' || route.page === 'display' ? browserLanguage() : undefined);
 const stored = DEMO ? demoStored() : storedSession();
+// Which new features are on here, before anything is drawn (newFeatures.ts). The demo has no server to ask.
+if (!DEMO) installNewFeatures(newFeaturesOf(route, stored, route.page === 'kiosk' && guestHere(route.id)));
 // A server's "Annan server…" asks for the address on this computer's start, also when its own window never signed out.
 const otherServer = isHostWindow() && location.hash === OTHER_SERVER;
 // A public output's viewer is anyone's phone, and a screen is a TV: neither gets a copy of the app. Nor does the demo,
@@ -124,6 +124,7 @@ else if (route.page === 'watch') {
   if (stored) {
     const session = workerSession(stored);
     const live = new LiveChannel(session.orgId, 'output');
+    holdWhilePresenting(live);
     const reader = new SharedReader(shareChannelName(session));
     playVideosOf(session);
     // Made before anything renders, so the presenting window's answer to the hello finds it listening.
@@ -145,6 +146,8 @@ else if (route.page === 'watch') {
   // database for long, says so with a way out rather than staying blank: a reload can wait some seconds for the
   // page before to let go of the database file.
   const session = workerSession(stored);
+  // Until the live channel says whether this window was presenting when it was loaded again.
+  const opened = holdNewFeatures();
   // The steps a bug report carries (docs/bug-reports.md), from the start.
   installTrail(NAVIGATED);
   const db = new Db();
@@ -163,6 +166,8 @@ else if (route.page === 'watch') {
     }
     // One live channel per window, for the window's lifetime.
     const live = new LiveChannel(session.orgId, 'operator');
+    holdWhilePresenting(live);
+    opened();
     // The session's audio and video, wherever they play, for the window's lifetime (playback.ts).
     const playback = new Playback(live, new Player(db), live.restoredVideo && playedFromVideo(live.restoredVideo));
     // The organisation's live sessions, and this window's own (spec 04 §2); the demo's own only.

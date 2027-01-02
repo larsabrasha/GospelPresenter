@@ -61,4 +61,6 @@ export interface KioskMe {
   name: string;
   orgId: string;
   orgName: string;
+  /** The new features that are on in its organisation now (features.ts). An older server sends none. */
+  newFeatures?: readonly string[];
 }

@@ -195,7 +195,7 @@ test('with the new features off the page has neither Starta nor the line, as bef
   const { waiting } = await twoTabs({ env: { GP_NEW_FEATURES: 'off' } });
   await waiting.reload();
   await expect(waiting.getByRole('heading', { name: 'Torsdag', exact: true })).toBeVisible();
-  const answered = waiting.waitForResponse('**/api/auth/state');
+  const answered = waiting.waitForResponse('**/api/auth/me');
   await waiting.evaluate(() => dispatchEvent(new Event('online'))); // asks the server for the new features again
   await answered;
 

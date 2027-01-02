@@ -3,6 +3,7 @@ import { themeOfReport, type Canvas } from '@gp/core';
 import { canPlayVideo } from '../media/video.ts';
 import { FollowingVideo } from '../ui/FollowingVideo.tsx';
 import { followStream } from '../live/watchStream.ts';
+import { showNewFeaturesOf } from '../newFeatures.ts';
 import { socketUrl } from '../server.ts';
 import { CodePairs } from '../ui/CodeBoxes.tsx';
 import { t } from '../i18n.ts';
@@ -172,6 +173,7 @@ function SavedScreen({ code, name, onGone }: { code: string; name: string | null
   const [shown, setShown] = useState<Shown>({ kind: 'idle' });
   const [title, setTitle] = useState(name);
   const [gone, setGone] = useState(false);
+  useEffect(() => showNewFeaturesOf({ output: `display=${encodeURIComponent(code)}` }), [code]);
   useEffect(() => {
     let stopped = false;
     let unfollow = () => {};
@@ -246,6 +248,7 @@ function TemporaryScreen({ token, name, onSaved, onLetGo }: { token: string | nu
   }, [token, name, round, onSaved]);
 
   const pairedId = state.kind === 'paired' ? state.id : null;
+  useEffect(() => showNewFeaturesOf(pairedId ? { output: `screen=${pairedId}` } : 'everyone'), [pairedId]);
   useEffect(() => {
     if (!pairedId) return;
     return follow(`/api/screen/${pairedId}`, {

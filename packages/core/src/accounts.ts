@@ -280,6 +280,8 @@ export interface Me {
   orgId: string;
   orgName: string;
   sessionId: string;
+  /** The new features that are on for them in this organisation now (features.ts). An older server sends none. */
+  newFeatures?: readonly string[];
 }
 
 export interface SignInResponse {

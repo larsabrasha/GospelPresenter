@@ -136,6 +136,6 @@ export function kioskRoutes(app: Hono, kit: AuthKit) {
     const caller = await authenticate(c.req.raw, accounts, { kiosk: true });
     if (caller instanceof Response) return caller;
     if (!caller.kiosk) return fail(c, 403, 'forbidden');
-    return c.json(await accounts.kiosks.me(caller.kiosk));
+    return c.json(await accounts.kioskMe(caller.kiosk));
   });
 }

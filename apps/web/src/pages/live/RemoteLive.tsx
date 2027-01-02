@@ -12,6 +12,7 @@ import { useToast } from '../../ui/Toast.tsx';
 import { PresentationEditor } from '../presentation-editor/PresentationEditor.tsx';
 import { RemoteBanner } from './RemoteBanner.tsx';
 import { holdNewBuild } from '../../newBuild.ts';
+import { holdNewFeatures } from '../../newFeatures.ts';
 import { navigate } from '../../ui/router.ts';
 import { CloudOffIcon } from '../../ui/icons.tsx';
 
@@ -111,5 +112,6 @@ function ControlledLive({ id, role, link, sessionId, kioskEnd, noContact, warn }
   const video = useMemo(() => new RemoteVideo(link, sessionId, warn.notSent), [link, sessionId, warn]);
   useEffect(() => () => control.dispose(), [control]);
   useEffect(holdNewBuild, []); // a reload would drop the session this window drives
+  useEffect(holdNewFeatures, []); // nor does a button come or go under the one who drives it
   return <PresentationEditor id={id} role={role} live={control} presenting={{ audio, video, owner: null, link, kioskEnd, noContact }} />;
 }

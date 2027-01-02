@@ -43,6 +43,8 @@ import { OrgSettings } from './pages/OrgSettings.tsx';
 import { Settings } from './pages/Settings.tsx';
 import { CcliReport } from './pages/CcliReport.tsx';
 import { OrgDetail, Orgs } from './pages/Orgs.tsx';
+import { NewFeatureDetail } from './pages/NewFeatureDetail.tsx';
+import { NewFeatures } from './pages/NewFeatures.tsx';
 import { SongEditor } from './pages/SongEditor.tsx';
 import { SongArrangement } from './pages/SongArrangement.tsx';
 import { SongArrangements } from './pages/SongArrangements.tsx';
@@ -175,6 +177,8 @@ export function App({ me: initial, live, link, sessionId, playback }: { me: Me; 
       {route.page === 'overlay' && (can(me.role, 'ManageOverlays') ? <SlideEditor key={route.id} id={route.id} edits="overlay" /> : <Refused text={t('overlays.forbidden')} />)}
       {route.page === 'orgs' && (can(me.role, 'ManageOrganizations') ? <Orgs /> : <Refused text={t('orgs.forbidden')} />)}
       {route.page === 'org' && (can(me.role, 'ManageOrganizations') ? <OrgDetail key={route.id} id={route.id} me={me} /> : <Refused text={t('orgs.forbidden')} />)}
+      {route.page === 'newFeatures' && (can(me.role, 'ManageOrganizations') ? <NewFeatures /> : <Refused text={t('newFeatures.forbidden')} />)}
+      {route.page === 'newFeature' && (can(me.role, 'ManageOrganizations') ? <NewFeatureDetail key={route.id} id={route.id} /> : <Refused text={t('newFeatures.forbidden')} />)}
       {route.page === 'reports' && (can(me.role, 'ManageOrganizations') ? <BugReports /> : <Refused text={t('reports.forbidden')} />)}
       {route.page === 'report' && (can(me.role, 'ManageOrganizations') ? <BugReportDetail key={route.id} id={route.id} /> : <Refused text={t('reports.forbidden')} />)}
       {route.page === 'ccliReport' && (can(me.role, 'ViewCcliReport') ? <CcliReport role={me.role} /> : <Refused text={t('ccli.forbidden')} />)}
@@ -346,6 +350,8 @@ function settingsTitle(route: Route, detail = false): string {
       return t('nav.bibles');
     case 'org':
       return t('orgs.one');
+    case 'newFeature':
+      return t('newFeatures.title');
     case 'report':
     case 'myReport':
       return t('reports.one');
@@ -373,7 +379,7 @@ function settingsPageTitle(route: Route, me: Me, host: boolean): string {
   return link ? t(link.label) : t('nav.admin');
 }
 
-const DETAIL_TITLES = new Set<Route['page']>(['song', ...SONG_PAGES, 'user', 'overlay', 'org', 'report', 'myReport', 'customSlide', 'theme', 'bible']);
+const DETAIL_TITLES = new Set<Route['page']>(['song', ...SONG_PAGES, 'user', 'overlay', 'org', 'newFeature', 'report', 'myReport', 'customSlide', 'theme', 'bible']);
 
 /**
  * The dialog bar's round ‹ on a phone: one step up, a detail page to its list and a row's page to Inställningar's
@@ -391,6 +397,7 @@ function settingsBack(route: Route): { href: string; label: string } | undefined
     : route.page === 'theme' ? { page: 'themes' }
     : route.page === 'bible' ? { page: 'bibles' }
     : route.page === 'org' ? { page: 'orgs' }
+    : route.page === 'newFeature' ? { page: 'newFeatures' }
     : route.page === 'report' ? { page: 'reports' }
     : route.page === 'myReport' ? { page: 'myReports' }
     : route.page === 'logins' ? { page: 'account' }

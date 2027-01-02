@@ -23,7 +23,7 @@ export function orgRoutes(app: Hono, kit: AuthKit) {
       if (s === 'not-a-member') return fail(c, 403, 'not-a-member');
       const role = (await accounts.members.session(s.token))?.role;
       if (!role) return fail(c, 403, 'not-a-member');
-      const me = await accounts.members.me({ sessionId: s.sessionId, userId: caller.ctx.userId, orgId: a.orgId, role });
+      const me = await accounts.me({ sessionId: s.sessionId, userId: caller.ctx.userId, orgId: a.orgId, role });
       return me ? c.json({ token: s.token, me } satisfies SignInResponse) : fail(c, 404, 'not-found');
     }),
   );

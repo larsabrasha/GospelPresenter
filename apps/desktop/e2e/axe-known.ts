@@ -27,6 +27,9 @@ const KNOWN: Record<string, Record<string, number>> = {
   'pasting a translation': { 'color-contrast': 1 },
   // Every settings group's own colours: its caption, its blue action and the line under it.
   'the languages of the songs': { 'color-contrast': 3 },
+  'a new feature’s users': { 'color-contrast': 3 },
+  // The caption and the line under it, the blue button, and superadminläge's own in the line at the top.
+  'when a new feature starts': { 'color-contrast': 4 },
   'the guests’ Bibles': { 'color-contrast': 1 },
   // The credits, in the theme's own colour.
   'Följ med, a song': { 'color-contrast': 1 },

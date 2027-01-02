@@ -1,18 +1,19 @@
 // `Accounts`: the global tables' services, built in dependency order.
-import { ACCOUNT_LIMITS, NEW_FEATURES, type NewFeatureList, type NewFeatureName } from '@gp/core';
+import { ACCOUNT_LIMITS, NEW_FEATURES, type KioskMe, type Me, type NewFeatureList, type NewFeatureName } from '@gp/core';
 import type { Log } from '../server-log.ts';
 import { BugReportService } from './bug-reports.ts';
 import { CalendarFeedService } from './calendar-feeds.ts';
 import { DebugService } from './debug.ts';
 import { EmailService } from './emails.ts';
 import { InvitationService } from './invitations.ts';
-import { KioskService } from './kiosks.ts';
+import { KioskService, type KioskCaller } from './kiosks.ts';
 import { LegacyUserService } from './legacy-users.ts';
 import { LoginService } from './logins.ts';
 import { McpKeyService } from './mcp-keys.ts';
 import { OAuthService } from './oauth.ts';
 import { DesktopOwnerService } from './desktop-owner.ts';
 import { MemberService } from './members.ts';
+import { NewFeatureChoiceService } from './new-feature-choices.ts';
 import { NewFeatureService } from './new-features.ts';
 import { PairingService } from './pairing.ts';
 import { PasskeyService } from './passkeys.ts';
@@ -72,6 +73,8 @@ export class Accounts {
   readonly desktopOwner: DesktopOwnerService;
   /** Debug servers and tests only. */
   readonly debug: DebugService;
+  /** A Superadmin's choices of whom each new feature is on for (docs/new-features.md, "Choices"). */
+  readonly newFeatureChoices: NewFeatureChoiceService;
   private readonly newFeatures: NewFeatureService;
 
   constructor(
@@ -97,7 +100,22 @@ export class Accounts {
     this.kiosks = new KioskService(sql, now);
     this.desktopOwner = new DesktopOwnerService(sql, this.members);
     this.debug = new DebugService(sql, now, this.members);
-    this.newFeatures = new NewFeatureService(sql, now, opts.newFeatureList ?? NEW_FEATURES, opts.newFeatures ?? new Set(), opts.log ?? (() => undefined));
+    const list = opts.newFeatureList ?? NEW_FEATURES;
+    const bySetting = opts.newFeatures ?? new Set();
+    this.newFeatures = new NewFeatureService(sql, now, list, bySetting, opts.log ?? (() => undefined));
+    this.newFeatureChoices = new NewFeatureChoiceService(sql, now, list, bySetting);
+  }
+
+  /** `members.me` with the new features that are on for them there: what the app is told of who is signed in. */
+  async me(s: Parameters<MemberService['me']>[0]): Promise<Me | null> {
+    const [me, on] = await Promise.all([this.members.me(s), this.newFeaturesFor(s)]);
+    return me && { ...me, newFeatures: [...on] };
+  }
+
+  /** `kiosks.me` with those that are on in its organisation. */
+  async kioskMe(kiosk: KioskCaller): Promise<KioskMe> {
+    const [me, on] = await Promise.all([this.kiosks.me(kiosk), this.newFeaturesFor({ orgId: kiosk.orgId })]);
+    return { ...me, newFeatures: [...on] };
   }
 
   /**

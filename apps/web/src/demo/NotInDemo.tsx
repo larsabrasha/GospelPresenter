@@ -19,6 +19,8 @@ const SERVER_PAGES = new Set<Route['page']>([
   'devices',
   'orgs',
   'org',
+  'newFeatures',
+  'newFeature',
   'reports',
   'report',
   'displays',

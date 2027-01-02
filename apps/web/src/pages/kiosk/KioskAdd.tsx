@@ -27,7 +27,7 @@ function kioskAddUrl(qr: string): string {
 function kioskSession(token: string, k: KioskMe): { token: string; me: Me } {
   return {
     token,
-    me: { userId: k.id, name: k.name, email: null, emailConfirmed: false, role: 'kiosk', superAdmin: false, superUntil: null, mcp: false, orgId: k.orgId, orgName: k.orgName, sessionId: k.id },
+    me: { userId: k.id, name: k.name, email: null, emailConfirmed: false, role: 'kiosk', superAdmin: false, superUntil: null, mcp: false, orgId: k.orgId, orgName: k.orgName, sessionId: k.id, newFeatures: k.newFeatures },
   };
 }
 

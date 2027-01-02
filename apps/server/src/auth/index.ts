@@ -15,6 +15,7 @@ import { kioskRoutes } from './kiosk-routes.ts';
 import { authKit, type AuthDeps } from './kit.ts';
 import { loginRoutes } from './login-routes.ts';
 import { mcpKeyRoutes } from './mcp-key-routes.ts';
+import { newFeatureRoutes } from './new-feature-routes.ts';
 import { oauthRoutes } from './oauth-routes.ts';
 import { orgRoutes } from './org-routes.ts';
 import { pairingRoutes } from './pairing-routes.ts';
@@ -46,6 +47,7 @@ export function authRoutes(deps: AuthDeps) {
   oauthRoutes(app, kit);
   invitationRoutes(app, kit);
   orgRoutes(app, kit);
+  newFeatureRoutes(app, kit);
   pairingRoutes(app, kit);
   clientErrorRoutes(app, kit);
   reportRoutes(app, kit);
