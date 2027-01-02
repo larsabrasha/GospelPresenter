@@ -2,25 +2,18 @@ import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
 import { BUG_REPORT_LIMITS } from '@gp/core';
 import { t } from '../i18n.ts';
-import { newId } from '../ids.ts';
-import { IMAGE_ACCEPT, imageFailure } from '../media/imports.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { FileButton } from '../ui/FileButton.tsx';
 import { CloseIcon, PhotoIcon } from '../ui/icons.tsx';
-import { readShot } from './shots.ts';
-
-/** A screenshot in the report being written: its data URL, and an id of its own, as two may be the same picture. */
-export interface Shot {
-  id: string;
-  url: string;
-}
+import { readShot, type Shot } from './shots.ts';
 
 /**
  * The screenshots of the report being written (docs/bug-reports.md, issue 158): small, each with a ✕, and a button that
- * takes several files at once, up to five in all. A file it cannot take is named with why, and the others stay. `busy`
- * while files are read (`onBusy`) or the report is being sent: nothing is added or removed then.
+ * takes several files at once, up to five in all. A file it cannot take is named, and the others stay. `urls` are the
+ * pictures as they are sent. `busy` while files are read (`onBusy`) or the report is being sent: nothing is added or
+ * removed then.
  */
-export function ReportShots({ shots, onShots, busy, onBusy }: { shots: Shot[]; onShots: Dispatch<SetStateAction<Shot[]>>; busy: boolean; onBusy: (on: boolean) => void }) {
+export function ReportShots({ shots, urls, onShots, busy, onBusy }: { shots: Shot[]; urls: string[]; onShots: Dispatch<SetStateAction<Shot[]>>; busy: boolean; onBusy: (on: boolean) => void }) {
   const max = BUG_REPORT_LIMITS.shots;
   const box = useRef<HTMLDivElement>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -37,11 +30,11 @@ export function ReportShots({ shots, onShots, busy, onBusy }: { shots: Shot[]; o
         continue;
       }
       try {
-        const shot = { id: newId(), url: await readShot(file) };
+        const shot = await readShot(file);
         onShots((all) => [...all, shot]);
         room--;
-      } catch (e) {
-        failed.push(imageFailure(file, e));
+      } catch {
+        failed.push(t('report.shotUnreadable', { name: file.name }));
       }
     }
     if (leftOut.length) failed.push(t('report.shotsLeftOut', { max, names: leftOut.join(', ') }));
@@ -64,7 +57,7 @@ export function ReportShots({ shots, onShots, busy, onBusy }: { shots: Shot[]; o
           {shots.map((shot, i) => (
             <li key={shot.id} className="relative">
               <img
-                src={shot.url}
+                src={urls[i]}
                 alt={t('report.shot', { n: i + 1 })}
                 className="block w-full aspect-4/3 object-contain rounded-lg bg-stone-100 dark:bg-raised/50 border-[0.5px] border-separator"
                 data-testid="report-shot"
@@ -84,7 +77,7 @@ export function ReportShots({ shots, onShots, busy, onBusy }: { shots: Shot[]; o
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <FileButton variant="secondary" accept={IMAGE_ACCEPT} multiple busy={busy || full} testId="report-file" onFiles={(files) => void add(files)}>
+        <FileButton variant="secondary" accept="image/*" multiple busy={busy || full} testId="report-file" onFiles={(files) => void add(files)}>
           <PhotoIcon className="size-4 shrink-0" />
           {t('report.addShots')}
         </FileButton>

@@ -4,15 +4,14 @@ import { api } from '../auth/api.ts';
 import { useDbStatus } from '../db/react.tsx';
 import { t } from '../i18n.ts';
 import type { LiveChannel } from '../live/live.ts';
-import { newId } from '../ids.ts';
 import { AppButton } from '../ui/AppButton.tsx';
 import { withMaxChars } from '../ui/maxChars.ts';
 import { useAppCommand } from '../ui/appKeys.ts';
 import { Dialog, DialogButtons } from '../ui/Dialog.tsx';
 import { Group } from '../ui/Group.tsx';
-import { ReportShots, type Shot } from './ReportShots.tsx';
+import { ReportShots } from './ReportShots.tsx';
 import { reportState, type ReportState } from './reportState.ts';
-import { captureShot } from './shots.ts';
+import { captureShot, chosenSizes, type Shot } from './shots.ts';
 import { note } from './trail.ts';
 import { refreshUnread } from './unread.ts';
 
@@ -20,15 +19,17 @@ import { refreshUnread } from './unread.ts';
 // (the desktop app takes it; anywhere one may add screenshots), and the app's state and last steps, all shown before it
 // is sent. As hovstaspelet's: short, one field, the pictures to leave out, and a clear thanks.
 
-function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: ReportState; shot: string | null; onClose: () => void }) {
+function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: ReportState; shot: Shot | null; onClose: () => void }) {
   const [text, setText] = useState('');
-  const [shots, setShots] = useState<Shot[]>(() => (taken ? [{ id: newId(), url: taken }] : []));
+  const [shots, setShots] = useState<Shot[]>(taken ? [taken] : []);
+  // What is shown and what is sent, one and the same.
+  const urls = chosenSizes(shots);
   const [reading, setReading] = useState(false);
   const [phase, setPhase] = useState<'write' | 'sending' | 'sent' | 'failed'>('write');
   const send = async () => {
     setPhase('sending');
     try {
-      const [shot = null, ...moreShots] = shots.map((s) => s.url);
+      const [shot = null, ...moreShots] = urls;
       // No time limit: screenshots on a slow network may take longer than a call's 30 s to send.
       const r = await api('POST', '/api/reports', { text: text.trim(), shot, moreShots, state }, { timeoutMs: null });
       setPhase(r.error ? 'failed' : 'sent');
@@ -70,7 +71,7 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
             onChange={withMaxChars(BUG_REPORT_LIMITS.text, (e) => setText(e.target.value))}
           />
         </Group>
-        <ReportShots shots={shots} onShots={setShots} busy={reading || phase === 'sending'} onBusy={setReading} />
+        <ReportShots shots={shots} urls={urls} onShots={setShots} busy={reading || phase === 'sending'} onBusy={setReading} />
         <details className="text-sm">
           <summary className="cursor-pointer text-sky-700 dark:text-sky-400">{t('report.showSent')}</summary>
           <p className="mt-2 text-stone-500 dark:text-stone-400">{t('report.never')}</p>
@@ -80,7 +81,7 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
           </pre>
           {/* As large as they are read: what one of them shows is seen here before it is sent. */}
           {shots.map((shot, i) => (
-            <img key={shot.id} src={shot.url} alt={t('report.shot', { n: i + 1 })} className="mt-2 block w-full rounded-lg" data-testid="report-sent-shot" />
+            <img key={shot.id} src={urls[i]} alt={t('report.shot', { n: i + 1 })} className="mt-3 block w-full rounded-lg border border-separator" data-testid="report-sent-shot" />
           ))}
         </details>
         {phase === 'failed' && (
@@ -107,7 +108,7 @@ function BugReportDialog({ me, state, shot: taken, onClose }: { me: Me; state: R
  */
 export function BugReportHost({ me, live }: { me: Me; live: LiveChannel }) {
   const status = useDbStatus();
-  const [open, setOpen] = useState<{ state: ReportState; shot: string | null } | null>(null);
+  const [open, setOpen] = useState<{ state: ReportState; shot: Shot | null } | null>(null);
   useAppCommand('report', () => {
     if (open) return;
     const state = reportState(me, status, live.pointer);

@@ -15,6 +15,54 @@ test.afterEach(async () => {
 const file = (name: string, buffer = solidPng(320, 180, [200, 30, 30]), mimeType = 'image/png') => ({ name, mimeType, buffer });
 const files = (n: number) => Array.from({ length: n }, (_, i) => file(`Bild ${i + 1}.png`, solidPng(320, 180, [40 * i, 90, 200])));
 
+/** A JPEG as a phone's screenshot of a page full of text, drawn in the page: lines of made-up words, the same each time. */
+async function phoneText(page: Page, width: number, height: number): Promise<Buffer> {
+  const url = await page.evaluate(
+    ([w, h]) => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [w!, h!];
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w!, h!);
+      ctx.fillStyle = '#111';
+      ctx.font = '40px sans-serif';
+      let seed = 1;
+      const next = () => (seed = (seed * 48271) % 2147483647);
+      for (let y = 60; y < h!; y += 66) ctx.fillText(Array.from({ length: 60 },() => 'abdeghkmnoprstuvåäö   '[next() % 22]).join(''), 12, y);
+      return c.toDataURL('image/jpeg', 0.95);
+    },
+    [width, height],
+  );
+  return Buffer.from(url.split(',')[1]!, 'base64');
+}
+
+/** What the photo says beside its picture: made up, and written out, so it is found in any file it is left in. */
+const PLACE = 'GPS 12.345678 N 98.765432 E';
+
+/** The JPEG with an Exif block as a phone's camera writes it, holding `PLACE`. */
+function withPlace(jpeg: Buffer): Buffer {
+  const exif = Buffer.concat([Buffer.from('Exif\0\0'), Buffer.from([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1]), /* ImageDescription, text */ Buffer.from([0x01, 0x0e, 0, 2, 0, 0, 0, PLACE.length + 1, 0, 0, 0, 26]), Buffer.alloc(4), Buffer.from(`${PLACE}\0`)]);
+  const head = Buffer.from([0xff, 0xe1, 0, 0]);
+  head.writeUInt16BE(exif.length + 2, 2);
+  return Buffer.concat([jpeg.subarray(0, 2), head, exif, jpeg.subarray(2)]);
+}
+
+/** A white BMP, 24 bits a point. */
+function bmp(width: number, height: number): Buffer {
+  const row = Math.ceil((width * 3) / 4) * 4;
+  const out = Buffer.alloc(54 + row * height, 0xff);
+  out.fill(0, 0, 54);
+  out.write('BM');
+  out.writeUInt32LE(out.length, 2);
+  out.writeUInt32LE(54, 10);
+  out.writeUInt32LE(40, 14);
+  out.writeInt32LE(width, 18);
+  out.writeInt32LE(height, 22);
+  out.writeUInt16LE(1, 26);
+  out.writeUInt16LE(24, 28);
+  return out;
+}
+
 const report = (page: Page) => page.getByRole('dialog', { name: 'Rapportera fel' });
 const shots = (page: Page) => report(page).getByTestId('report-shot');
 const sources = (page: Page) => shots(page).evaluateAll((all) => all.map((i) => (i as HTMLImageElement).src));
@@ -95,12 +143,63 @@ test('a file that is no picture or too large is named with why, and the other pi
   ]);
 
   await expect(report(page).getByRole('alert').getByRole('paragraph')).toHaveText([
-    'Anteckning.txt: bara JPG, PNG, WebP och GIF kan importeras.',
-    'Trasig.png: filen är ingen giltig bild.',
-    'Stor.png: bilden är tom eller större än 10 MB.',
+    'Anteckning.txt går inte att läsa som en bild, eller är för stor.',
+    'Trasig.png går inte att läsa som en bild, eller är för stor.',
+    'Stor.png går inte att läsa som en bild, eller är för stor.',
   ]);
   await expect(shots(page)).toHaveCount(2);
   await expect(report(page).getByLabel('Vad hände?')).toHaveValue('Texten ligger kvar');
+});
+
+test('a picture of a kind the library does not take is sent when the browser can read it, as an iPhone’s in Safari', async () => {
+  const page = await reporting();
+
+  await page.getByTestId('report-file').setInputFiles([file('Bild.bmp', bmp(320, 180), 'image/bmp')]);
+
+  await expect(shots(page)).toHaveCount(2);
+  expect((await sources(page))[1]).toMatch(/^data:image\/jpeg;/);
+});
+
+test('what a photo says of where it was taken is not sent with it', async () => {
+  const page = await reporting();
+  await report(page).getByLabel('Vad hände?').fill('Ett foto');
+  const photo = withPlace(await phoneText(page, 320, 180));
+  expect(photo.includes('Exif')).toBe(true);
+
+  await page.getByTestId('report-file').setInputFiles([file('Foto.jpg', photo, 'image/jpeg')]);
+  await expect(shots(page)).toHaveCount(2);
+
+  const sent = (await send(page)).map((url) => Buffer.from(url.split(',')[1]!, 'base64'));
+  expect(sent).toHaveLength(2);
+  for (const jpeg of sent) expect([jpeg.includes('Exif'), jpeg.includes(PLACE)]).toEqual([false, false]);
+});
+
+test('a phone’s screenshot full of text keeps its size alone and beside another, and only what does not fit is made smaller', async () => {
+  const page = await reporting();
+  const text = await phoneText(page, 1170, 2532);
+  const full = (name: string) => file(name, text, 'image/jpeg');
+  const widths = () => shots(page).evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth));
+  await report(page).getByRole('button', { name: 'Ta bort skärmbild 1' }).click();
+
+  await page.getByTestId('report-file').setInputFiles([full('Ett.jpg')]);
+  await expect(shots(page)).toHaveCount(1);
+  expect(await widths(), 'alone').toEqual([1170]);
+  const [alone] = await sources(page);
+  expect(alone!.length, 'more than its share of five').toBeGreaterThan(BUG_REPORT_LIMITS.shot / BUG_REPORT_LIMITS.shots);
+  await page.getByTestId('report-file').setInputFiles([full('Två.jpg')]);
+  await expect(shots(page)).toHaveCount(2);
+  expect(await sources(page), 'beside another').toEqual([alone, alone]);
+
+  await page.getByTestId('report-file').setInputFiles([full('Tre.jpg'), full('Fyra.jpg'), full('Fem.jpg')]);
+  await expect(shots(page)).toHaveCount(5);
+  const five = await sources(page);
+  expect(five.join('').length).toBeLessThanOrEqual(BUG_REPORT_LIMITS.shot);
+  expect(Math.min(...(await widths())), 'no smaller than it must').toBeGreaterThan(1170 / 2);
+
+  await report(page).getByText('Visa allt som skickas').click();
+  expect(await report(page).getByTestId('report-sent-shot').evaluateAll((all) => all.map((i) => (i as HTMLImageElement).src))).toEqual(five);
+  await report(page).getByLabel('Vad hände?').fill('Fem med text');
+  expect(await send(page)).toEqual(five);
 });
 
 test('five pictures of noise, the hardest to make small, fit together, the window taken too', async () => {

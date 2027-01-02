@@ -13,11 +13,16 @@ report says so and stays in the open dialog, text and pictures, to send again; i
 **The screenshots** (`ReportShots.tsx` and `shots.ts` in `apps/web/src/report/`). The desktop app takes the window as it
 showed when the report was chosen (`capture-page` in `apps/desktop/src/main.ts`), which is the first of the five; there
 and elsewhere the user adds pictures, several at once or one at a time. Each shows small, with a ✕ that takes it out of
-the report, and is then never sent. At five the line beside the button says so, and the button opens nothing. A file that
-is no picture, is of another kind than the picture library takes or is over 10 MB is named with why (the library's own
-checks and words, `media/process.ts`), and the rest stays. Each is made a JPEG on the device, at most 1600 points wide and
-a fifth of `BUG_REPORT_LIMITS.shot`: a lower quality first, then half the size, until it fits. So five always fit, and
-none changes as another is added. Drawn anew, a picture also loses what its file says beside it, such as a photo's place.
+the report, and is then never sent. At five the line beside the button says so, and the button opens nothing. Any picture
+the browser can read is taken, so an iPhone's HEIC in Safari; a file it cannot read is named, and the rest stays.
+
+A picked picture is always drawn anew as a JPEG on the device, at most 1600 points wide, so it loses what its file says
+beside it, such as where a photo was taken. Each, the window too, is there in two sizes: one as large as all of a report's pictures may be together
+(`BUG_REPORT_LIMITS.shot`), which one picture alone is always sent in, and one within a fifth of that. All are large
+while they fit together; else the largest is changed for its small one, one by one, until they do (`chosenSizes`), and
+back again when another is removed. So five always fit. The small one is made with a lower quality first, as text is read
+better so than in a smaller picture, and then only as much smaller as it has to be. What the dialog shows is always the
+picture that is sent, the same data URL.
 
 **The state** (`apps/web/src/report/reportState.ts`), taken when the dialog opens, not when it is sent: the page's path,
 the app (desktop host or client, phone app, browser), the version, the server, the user's and organisation's ids and
@@ -44,6 +49,9 @@ the schema did not change. The server refuses more than `BUG_REPORT_LIMITS.shots
 characters in all (1.5 million: a row in Cloudflare's D1 holds at most 2,000,000 bytes), and any that is not a JPEG, PNG
 or WebP as its data URL says. In the API the first screenshot is `shot` and the rest `moreShots`, both ways: an app of
 before sends only `shot`, and sees only the first; a server of before takes only the first and says nothing of the rest.
+Should the server be taken back to one of before issue 158, a report with several screenshots shows a broken picture
+there, as that server takes the whole column for one; those with one screenshot show as they did, nothing is lost, and
+the pictures are back with the newer server.
 The newest 500 are kept, with their threads. `POST /api/reports` takes one from anyone signed in; `GET /api/reports`, `GET`, `PATCH {done}` and
 `DELETE /api/reports/{id}` are a Superadmin's in superadminläge (ManageOrganizations).
 

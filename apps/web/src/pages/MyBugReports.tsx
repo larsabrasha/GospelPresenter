@@ -77,7 +77,7 @@ export function MyBugReportPage({ id }: { id: string }) {
       {!!shots.length && (
         <div className="px-5 flex flex-wrap items-start gap-3">
           {shots.map((shot, i) => (
-            <img key={i} src={shot} alt={t('report.shot', { n: i + 1 })} className="block max-h-64 w-auto max-w-full rounded-lg" data-testid="my-report-shot" />
+            <img key={i} src={shot} alt={t('report.shot', { n: i + 1 })} className="block max-h-64 w-auto max-w-full rounded-lg border border-separator" data-testid="my-report-shot" />
           ))}
         </div>
       )}

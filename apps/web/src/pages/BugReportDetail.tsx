@@ -109,9 +109,12 @@ export function BugReportDetail({ id }: { id: string }) {
       />
       {!!shots.length && (
         <Group title={t('reports.screenshots')}>
-          {shots.map((shot, i) => (
-            <img key={i} src={shot} alt={t('report.shot', { n: i + 1 })} className="block w-full" data-testid="report-detail-shot" />
-          ))}
+          {/* Apart and each with an edge, so two light ones do not look like one. */}
+          <div className="flex flex-col gap-4 p-4">
+            {shots.map((shot, i) => (
+              <img key={i} src={shot} alt={t('report.shot', { n: i + 1 })} className="block w-full rounded-lg border border-separator" data-testid="report-detail-shot" />
+            ))}
+          </div>
         </Group>
       )}
       {!!steps.length && (

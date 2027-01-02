@@ -531,4 +531,4 @@ Milestone 3 (sign-in, membership, pairing):
   synced; a desktop host keeps its own and sends nothing on (Lars: only those signed in may send); no video yet (Lars's
   choice); a screenshot is taken only in the desktop app, elsewhere attached; and the steps are names and paths,
   never what is typed. Up to five screenshots (issue 158): the window the desktop app takes is one of the five, a ✕ takes
-  one out instead of a switch, and a picture follows the picture library's limits (JPG, PNG, WebP or GIF, 10 MB).
+  one out instead of a switch, and any picture the browser can read is taken, not only the library's kinds.

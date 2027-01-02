@@ -86,22 +86,12 @@ export async function render(bitmap: CanvasImageSource, size: { width: number; h
  * unasked; asked, so it does not hang on that (Lars, 2026-11-05). A browser that does not know the option is asked
  * without it.
  */
-async function decodeUpright(file: Blob): Promise<ImageBitmap> {
+export async function decodeUpright(file: Blob): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch (e) {
     if (e instanceof TypeError) return createImageBitmap(file);
     throw e;
-  }
-}
-
-/** A picked file checked and decoded, upright, for the caller to close; throws `ImageRefused`, which says what was wrong. */
-export async function readPicked(file: File): Promise<{ picked: PickableImageType; bitmap: ImageBitmap }> {
-  const picked = checkPicked(file);
-  try {
-    return { picked, bitmap: await decodeUpright(file) };
-  } catch {
-    throw new ImageRefused('invalid'); // not a picture, whatever its name says (MEDIA-A6)
   }
 }
 
@@ -111,7 +101,13 @@ export async function readPicked(file: File): Promise<{ picked: PickableImageTyp
  * JPEG on white instead, the whole of it, so its two blobs have one type.
  */
 export async function processImage(file: File, id: string): Promise<ImageImport> {
-  const { picked, bitmap } = await readPicked(file);
+  const picked = checkPicked(file);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await decodeUpright(file);
+  } catch {
+    throw new ImageRefused('invalid'); // not a picture, whatever its name says (MEDIA-A6)
+  }
   try {
     const full = fitWithin(bitmap.width, bitmap.height, IMAGE_VARIANTS.full.width, IMAGE_VARIANTS.full.height);
     const thumb = fitWithin(bitmap.width, bitmap.height, IMAGE_VARIANTS.thumb.width, IMAGE_VARIANTS.thumb.height);
