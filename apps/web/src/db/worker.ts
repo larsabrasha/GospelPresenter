@@ -197,8 +197,8 @@ async function clearCache(): Promise<void> {
 /** The bytes of the blobs' cache after the last clean-up: the videos' cache gets what is left of the budget. */
 let blobCache = 0;
 
-/** The tables of songs' words and their labels: none names a Bible text or a file (song_materials does, so is not one). */
-const TEXT_TABLES = new Set(['songs', 'song_parts', 'song_part_translations', 'song_arrangements', 'song_versions', 'labels', 'ccli_entries']);
+/** The tables of songs' words and their labels, and of translations: none names a Bible text or a file (song_materials does, so is not one). */
+const TEXT_TABLES = new Set(['songs', 'song_parts', 'song_part_translations', 'song_arrangements', 'song_versions', 'labels', 'ccli_entries', 'text_translations']);
 /** Whether a change wrote only those; one that does not say what it wrote may have written anything. */
 const onlyText = (tables: ReadonlySet<string> | undefined) => !!tables && tables.size > 0 && [...tables].every((t) => TEXT_TABLES.has(t));
 

@@ -38,7 +38,7 @@ Where the spec and ADR 0007 leave a choice open, the conservative one, written d
   the list as it is where they run, so quick edits in a row and edits from two devices compose. A
   whole-list `updateArrangement` (no UI uses it) is last writer wins.
 - **A custom slide, an overlay or an own theme keeps the newest change of each field** (SYNC-R23; Lars,
-  2026-11-17): the slide's name and pages, the overlay's title and page, the theme's name and look each keep the time
+  2026-11-17): the slide's name, pages and seconds for each page (schema 41), the overlay's title and page, the theme's name and look each keep the time
   of their last change (`{field}_at`, schema 27), by the clock of the device that made it. A change is refused
   (`newer-change`, `update_fields` in the core's mutators) when a field it changes was changed later, not the last to
   reach the server kept: an edit made offline yesterday does not undo one made online this morning, and the device

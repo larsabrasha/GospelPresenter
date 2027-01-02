@@ -1,11 +1,12 @@
 import { count, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { CUSTOM_LIMITS, customPageBlobs, customPagesSchema, pdfPages, type CustomPage } from '../custom-slides.ts';
+import { CUSTOM_LIMITS, customPageBlobs, customPagesSchema, pageSecondsSchema, pdfPages, type CustomPage } from '../custom-slides.ts';
 import { MEDIA_LIMITS } from '../media.ts';
 import { customSlides } from '../schema.ts';
 import { slideDeckPagesSchema } from '../slides.ts';
 import { id, limit, MutationError, name, requireBlobs, requirePermission, storedPages, type MutatorCtx, type Tx, renameItems, updateFields } from './base.ts';
 import { changePresentation, insertItem } from './presentations.ts';
+import { copiesArgs, copyTextTranslations, deleteTextTranslations } from './text-translations.ts';
 
 // ------------------------------------------------------------------ slideshows (Bildspel, docs/custom-slides.md)
 
@@ -35,13 +36,21 @@ export async function createCustomSlide(tx: Tx, a: z.output<typeof createCustomS
   await insertSlide(tx, a);
 }
 
-export const updateCustomSlideArgs = z.object({ id, name: name.optional(), pages: customPagesSchema.optional(), at: z.number().int() });
-/** Its name, its pages (a new PDF's too), or both; the pages are written whole, so the last of two devices' saves wins them. */
+export const updateCustomSlideArgs = z.object({ id, name: name.optional(), pages: customPagesSchema.optional(), copies: copiesArgs, pageSeconds: pageSecondsSchema.optional(), at: z.number().int() });
+/**
+ * Its name, its pages (a new PDF's too), its seconds for each page (null, off), or several of them; the pages are written
+ * whole, so the last of two devices' saves wins them. `copies` are the elements among them that are copies of others, which take their translations.
+ */
 export async function updateCustomSlide(tx: Tx, a: z.output<typeof updateCustomSlideArgs>, ctx: MutatorCtx) {
   requirePermission(ctx, 'ManagePresentations');
   if (a.pages) await requirePictures(tx, a.pages);
-  const fields = { ...(a.name !== undefined ? { name: a.name } : {}), ...(a.pages !== undefined ? { pages: storedPages(a.pages) } : {}) };
+  const fields = {
+    ...(a.name !== undefined ? { name: a.name } : {}),
+    ...(a.pages !== undefined ? { pages: storedPages(a.pages) } : {}),
+    ...(a.pageSeconds !== undefined ? { page_seconds: a.pageSeconds } : {}),
+  };
   await updateFields(tx, customSlides, a.id, fields, a.at);
+  if (a.pages) await copyTextTranslations(tx, 'slide', a.id, a.pages, a.copies);
   if (a.name !== undefined) await renameItems(tx, customSlides, 'custom', a.id, a.name);
 }
 
@@ -65,6 +74,7 @@ export async function purgeCustomSlide(tx: Tx, a: z.output<typeof purgeCustomSli
   const [s] = await tx.select({ deletedAt: customSlides.deletedAt }).from(customSlides).where(eq(customSlides.id, a.id));
   if (!s) return;
   if (s.deletedAt === null) throw new MutationError('not-in-trash', 'custom slide is not in the trash');
+  await deleteTextTranslations(tx, 'slide', a.id);
   await tx.delete(customSlides).where(eq(customSlides.id, a.id));
 }
 

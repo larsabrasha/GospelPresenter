@@ -75,10 +75,12 @@ export function reorderElement(page: CustomPage, id: string, to: 'up' | 'down' |
   return { ...page, elements };
 }
 
-/** A new page after `at`: blank, or a copy of page `at` with new element ids. */
-export function addPage(pages: CustomPage[], at: number, copy: boolean, newId: () => string): CustomPage[] {
+/** A copy of the page, where `copyOf` gives each element's copy its id. */
+export const copyPage = (page: CustomPage, copyOf: (elementId: string) => string): CustomPage => ({ ...page, elements: page.elements.map((e) => ({ ...e, id: copyOf(e.id) })) });
+
+/** A new page after `at`: `page`, or a blank one. */
+export function addPage(pages: CustomPage[], at: number, page = blankPage()): CustomPage[] {
   if (pages.length >= CUSTOM_LIMITS.pages) return pages;
-  const page = copy ? { ...pages[at]!, elements: pages[at]!.elements.map((e) => ({ ...e, id: newId() })) } : blankPage();
   return [...pages.slice(0, at + 1), page, ...pages.slice(at + 1)];
 }
 

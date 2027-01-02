@@ -87,9 +87,9 @@ export const storedPages = (pages: unknown): string => storedJson(pages, 'pages'
  * Refused as `newer-change` when a field it changes was changed after `at`, so an edit made offline yesterday does not
  * undo one made online this morning; fields it does not change are another's to change. Else each field is written
  * with `at` as its time (`clampChangeTime`), and `updated_at` only moves forward. A row gone changes nothing. `fields`
- * are the columns' SQL names (`name`, `pages`, `title`, `content`, `definition`).
+ * are the columns' SQL names (`name`, `pages`, `page_seconds`, `title`, `content`, `definition`).
  */
-export async function updateFields(tx: Tx, table: FieldTimed, rowId: string, fields: Record<string, string>, at: number) {
+export async function updateFields(tx: Tx, table: FieldTimed, rowId: string, fields: Record<string, string | number | null>, at: number) {
   const names = Object.keys(fields);
   // One table at a time: Drizzle types a call per table, not per union of them.
   const t = table as typeof customSlides;

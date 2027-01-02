@@ -61,7 +61,12 @@ known here is at most 50 000 characters as JSON (`CUSTOM_LIMITS.unknownElement`)
 - `custom_slides` (synced): `id`, `name`, `pages` (JSON, the pages), `created_at`, `updated_at`, `deleted_at`, and
   `name_at` and `pages_at` (schema 27). In the trash as a song is. A save writes all its pages; of two devices' saves
   of the pages the newer by its device's clock wins, and a rename and new pages from two devices both land (SYNC-R23,
-  [assumptions.md](assumptions.md)).
+  [assumptions.md](assumptions.md)). A PDF's and a PowerPoint deck's slideshow is a row here as any other.
+- `page_seconds` and `page_seconds_at` on it (schema 41, issue 180, Lars 2027-01-02): how many seconds each page shows
+  before the next comes by itself, whole ones from 3 to 600 (`pageSecondsSchema`); null, as in a new slideshow, is off.
+  `updateCustomSlide` sets it (`pageSeconds`), and it keeps a time of its own as the name and the pages do, so new pages
+  (Ångra's, a new PDF's) leave it alone. It is in the export, the import and the nightly backup. Nothing in the app sets
+  or reads it yet: issue 180 builds that, with a choice on a presentation's item that goes before the slideshow's.
 - A presentation item of type `custom` names the slide by `source_id`; its slides are drawn from the slide as it is
   now, one per page (`apps/web/src/live/live.ts`). Its title is the slide's name: a renamed slide's items, in
   presentations and templates, take the new name, as a renamed song's do (Lars, 2026-11-17; and a picture's, a
@@ -70,6 +75,34 @@ known here is at most 50 000 characters as JSON (`CUSTOM_LIMITS.unknownElement`)
   `content` holds the page (JSON), and `image_id` is no longer used.
 - Until schema 22 a page's pictures were pictures of Bilder by id (`imageId`, `backgroundImageId`); the migration
   made each the page's own blobs, those of the picture then, and left out one whose picture was gone.
+
+## Translations
+
+A text on a slideshow's or an overlay's page in another language, so a visitor can read the page in Följ med (issue 100,
+Lars 2027-01-02). Built so far: the rows and what keeps them. Nothing writes or shows them in the app yet.
+
+- `text_translations` (synced, schema 41): one row a text and language, its id made of the two
+  (`textTranslationId`), so two devices that write the same one meet in one row. `owner_kind` (`slide`, `overlay`) and
+  `owner_id` say what it belongs to, `element_id` which text; `content` is the translation (at most 4 000 characters) and
+  `source_text` the original its writer saw. The languages are the songs' (SONG-R59), and so is what makes one missing,
+  to be looked over or ready (`translationState`, SONG-R62). They are not in the pages' JSON: a save writes all the pages,
+  so a translation there would be lost to whoever moved a box at the same time.
+- `setTextTranslation` and `confirmTextTranslation` (`packages/core/src/mutators/text-translations.ts`) are for whoever may
+  edit the slideshow or the overlay. A blank text removes the translation. One for a text that is gone is refused
+  (`not-found`). `replaces` says which text the writer had before them: where another is there, it is refused
+  (`newer-change`), as a slideshow has no history to keep the other one in, as a song has (SONG-R67). Without `replaces`
+  it is written over.
+- **A copy** of a text, or of a page, gets an id of its own, so the editor says what it is a copy of with the save
+  (`copies` on `updateCustomSlide` and `updateOverlay`, in the order they were made), and the copies get the
+  translations there are where the save runs, one another device has just written too. A text cut and pasted keeps its
+  own the same way.
+- **A text taken away** keeps its translations, unseen, so Ångra brings back both. They go when the slideshow is deleted
+  for good, when the overlay is deleted, and first of all when there is no room.
+- **Room**: a slideshow's or an overlay's translations, with their originals, take at most 1 MB
+  (`TRANSLATIONS_MAX_BYTES`). Past it a translation is refused (`limit`); a save of the pages never is: copies there is no
+  room for are without translations.
+- The export, the import and the nightly backup have them ([import-from-1x.md](import-from-1x.md)). A guest at a kiosk
+  does not get them (PERM-R12).
 
 ## PDFs
 

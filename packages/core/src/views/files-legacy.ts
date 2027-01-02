@@ -2,8 +2,8 @@
 // legacy.ts at 238d481b): an older format's rows brought to this one, the blobs the rows name, the first row the server
 // would refuse, and 1.x's overlay as a page. A column that holds JSON is written by files-json.ts's `stringify`. Rows
 // that are not objects, or a table the upgrade reads that is not a list of them, are refused (`invalid-rows`).
-import { CUSTOM_LIMITS, type CustomPage, type Picture, customPageBlobs, customPagesSchema, pdfPages, readCustomPage, readCustomPages } from '../custom-slides.ts';
-import { LEGACY_TABLES, TABLES_SINCE_10, TABLES_SINCE_12, type LegacyRows } from '../legacy.ts';
+import { CUSTOM_LIMITS, type CustomPage, type Picture, customPageBlobs, customPagesSchema, pageSecondsSchema, pdfPages, readCustomPage, readCustomPages } from '../custom-slides.ts';
+import { LEGACY_TABLES, TABLES_SINCE_10, TABLES_SINCE_12, TABLES_SINCE_14, type LegacyRows } from '../legacy.ts';
 import { MutationError } from '../mutation.ts';
 import { slideDeckPagesSchema } from '../slides.ts';
 import { checkedThemeBlobs } from '../themes.ts';
@@ -12,7 +12,7 @@ import type { RunSql } from './sql.ts';
 import { type Json, jsonArgs, isObject, parseLegacyJson, sortedKeys, stringify, orderedString, unique } from './files-json.ts';
 import { readBibleItemContent } from './slides-items.ts';
 import { cutChars } from '../chars.ts';
-import { translationId, translationSchema } from '../translations.ts';
+import { textTranslationId, textTranslationSchema, translationId, translationSchema } from '../translations.ts';
 
 const refused = (): never => {
   throw new MutationError('invalid-rows');
@@ -119,10 +119,15 @@ function slideshowRow(id: unknown, name: unknown, pages: unknown): Json | null {
  * A zip's rows as this format has them (`upgradeLegacyRows`): before 4 a deck's pages become a slideshow of PDF pages
  * that its item names; before 5 a page's pictures of Bilder become its own; before 6 an item has no comment; before 7
  * no picture is edited; before 9 no song is a draft; before 10 there is no planning and no history of an event or a
- * presentation; before 12 no song is translated; in every format a song part that is only an RTF leftover goes; and the fields that keep a
- * time each take the row's last change.
+ * presentation; before 12 no song is translated, and before 14 no slideshow or overlay, and no slideshow has seconds for
+ * each page; in every format a song part that is only an RTF leftover goes; and the fields that keep a time each take the
+ * row's last change.
  */
-const upgrade = (format: number, rows: Json): Json => withFieldTimes(withoutRtfLeftovers(upgradeFormat(format, rows)));
+function upgrade(format: number, rows: Json): Json {
+  const out = withFieldTimes(withoutRtfLeftovers(upgradeFormat(format, rows)));
+  if (format < 14) out.custom_slides = list(out, 'custom_slides').map((s) => ({ ...s, page_seconds: null, page_seconds_at: null }));
+  return out;
+}
 
 function upgradeFormat(format: number, rows: Json): Json {
   const rest: Json = { ...rows };
@@ -136,6 +141,7 @@ function upgradeFormat(format: number, rows: Json): Json {
   Object.assign(rest, { themes, videos, song_materials: materials });
   if (format < 10) for (const t of TABLES_SINCE_10) rest[t] = [];
   if (format < 12) for (const t of TABLES_SINCE_12) rest[t] = [];
+  if (format < 14) for (const t of TABLES_SINCE_14) rest[t] = [];
   if (format < 6) rest.presentation_items = list(rest, 'presentation_items').map((i) => withKey(i, 'note', null));
   if (format < 9) rest.songs = list(rest, 'songs').map((s) => withKey(s, 'draft', null));
   if (format < 7) {
@@ -244,7 +250,7 @@ function blobs(rows: Json): { named: [string, string][]; videos: string[] } {
 
 /**
  * The first row the server would refuse, named by its table and id (`legacyRowsProblem`): its columns must be exactly
- * the table's, with an id; a translation as its mutators write one (a language there is, a text, not too long); an output's kind public or screen; a slideshow's pages that read; no slide deck item and
+ * the table's, with an id; a translation as its mutators write one (a language there is, a text, not too long); an output's kind public or screen; a slideshow's pages that read, and its seconds for each page as its mutator takes them; no slide deck item and
  * no Bible passage that does not read.
  */
 function problem(rows: Json): string | null {
@@ -261,9 +267,14 @@ function problem(rows: Json): string | null {
     const reads = translationSchema.safeParse({ lang: t.lang, content: t.content, sourceText: t.source_text }).success;
     if (!reads || t.id !== translationId(orderedString(t.part_id), orderedString(t.lang))) return `song_part_translations ${id(t)}: a translation that does not read`;
   }
+  for (const t of list(rows, 'text_translations')) {
+    const reads = textTranslationSchema.safeParse({ kind: t.owner_kind, lang: t.lang, content: t.content, sourceText: t.source_text }).success;
+    if (!reads || t.id !== textTranslationId(orderedString(t.owner_id), orderedString(t.element_id), orderedString(t.lang))) return `text_translations ${id(t)}: a translation that does not read`;
+  }
   for (const d of list(rows, 'displays')) if (d.kind !== 'public' && d.kind !== 'screen') return `displays ${id(d)}: no kind "${orderedString(Object.hasOwn(d, 'kind') ? d.kind : undefined)}"`;
   for (const c of list(rows, 'custom_slides')) {
     if (!customPagesSchema.safeParse(read(text(c.pages))).success) return `custom_slides ${id(c)}: pages that do not read`;
+    if (!pageSecondsSchema.safeParse(c.page_seconds).success) return `custom_slides ${id(c)}: seconds for each page that are not 3 to 600`;
   }
   for (const item of list(rows, 'presentation_items')) {
     if (item.type === 'slides') return `presentation_items ${id(item)}: a slide deck item, not a slideshow`;

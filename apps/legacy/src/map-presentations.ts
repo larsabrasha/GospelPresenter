@@ -80,7 +80,7 @@ export function mapItems(data: OldData, media: Media, now: number): { rows: Lega
       const deck = slideDeck(item, oldDecks.get(item.SourceId ?? '')?.FileName, partsOf.get(item.Id) ?? [], media);
       if (typeof deck === 'string') skip(deck);
       else {
-        decks.push({ id: item.Id, name: deck.fileName, pages: JSON.stringify(pdfPages(deck.pages)), created_at: now, updated_at: now, deleted_at: null });
+        decks.push({ id: item.Id, name: deck.fileName, pages: JSON.stringify(pdfPages(deck.pages)), created_at: now, updated_at: now, deleted_at: null, page_seconds: null, page_seconds_at: null });
         row(item.Id, null, null, 'custom');
       }
     }

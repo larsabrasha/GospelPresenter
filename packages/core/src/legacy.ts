@@ -19,10 +19,11 @@ import { bibleLanguage, isTranslationLanguages, isWatchBibles, languageSchema, S
  * blobs, not pictures of Bilder by id. 6: an item has a comment (`note`, spec 03 2f). 7: a picture may be edited, its
  * original kept (MEDIA-R19). 8: 2.0's own export, with videos, own themes and song materials (2026-11-08). 9: a song may be a
  * draft (`draft`, 2026-11-25). 10: the planning too, every synced table (Lars, 2026-12-20: the backups lacked it). 12:
- * the songs' translations (2026-12-31); 11 is left out, as a branch not merged yet has it for something else. An import
- * reads the older ones too (the core's upgrade).
+ * the songs' translations (2026-12-31); 14: the slideshows' and overlays', and a slideshow's seconds for each page (2027-01-02). 11 and 13 are left out: a branch
+ * not merged yet has 11 for something else, and 13 was set aside for it. An import reads the older ones too (the core's
+ * upgrade).
  */
-export const LEGACY_FORMAT = 12;
+export const LEGACY_FORMAT = 14;
 
 /** The zip's entries: the manifest, the users, one file of rows per table, the Bible texts and the blobs. */
 export const LEGACY_ENTRIES = {
@@ -52,6 +53,7 @@ export const LEGACY_TABLES = [
   'song_materials',
   'presentations',
   'custom_slides',
+  'text_translations',
   'presentation_items',
   'ccli_entries',
   'presentation_versions',
@@ -82,6 +84,9 @@ export const TABLES_SINCE_10 = [
 
 /** The table only format 12 has, the songs' translations: a zip of an older one holds none. */
 export const TABLES_SINCE_12 = ['song_part_translations'] as const satisfies readonly LegacyTable[];
+
+/** The table only format 14 has, the slideshows' and overlays' translations: a zip of an older one holds none. */
+export const TABLES_SINCE_14 = ['text_translations'] as const satisfies readonly LegacyTable[];
 
 /** At most this many rows of one table: far above a church's, so a damaged file is refused rather than read. */
 const MAX_ROWS = 200_000;
@@ -150,7 +155,7 @@ export const legacyUsersSchema = z.array(legacyUserSchema).max(1000);
  * The formats an import reads: this one, 4 (pictures of Bilder by id on a page), 3 (decks of their own), 2 (decks on
  * their items), 1 (overlays of a text and a picture too).
  */
-export const LEGACY_FORMATS_READ: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, LEGACY_FORMAT];
+export const LEGACY_FORMATS_READ: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, LEGACY_FORMAT];
 
 /** What the server answers when it refuses an import, with a `detail` naming the row. */
 export type LegacyImportRefusal = 'invalid-rows' | 'missing-media' | 'missing-bible' | 'write-failed';

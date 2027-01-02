@@ -409,8 +409,8 @@ describe.each(adapters)('%s adapter: sync', (adapterName) => {
     expect(raw).toEqual({ status: 426, body: { error: 'update-required', minimumProtocol: 1, detail: 'protocol 0' } });
   });
 
-  // 37 was released before translations; 38 is a branch's (org-schema.ts). Neither knows a part has them.
-  it.each([37, 38])('a client of schema %i is refused before it changes or reads anything', async (schemaVersion) => {
+  // 37 was released before the songs' translations, 39 before the slideshows'; 38 is a branch's (org-schema.ts).
+  it.each([37, 38, 39])('a client of schema %i is refused before it changes or reads anything', async (schemaVersion) => {
     await fx.seed();
     await fx.alice.client.mutate('addSongPart', { id: 'PA', songId: 'S1', labelText: null, content: 'Första' });
     await fx.alice.client.mutate('setPartTranslation', { partId: 'PA', lang: 'uk', content: 'Перший', sourceText: 'Första' });

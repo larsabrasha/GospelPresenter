@@ -25,8 +25,8 @@ const odd = fc.oneof(fc.constantFrom(...IDS), fc.string({ maxLength: 8 }), fc.co
  * runs of any mutator with any id, nor with areas until the seed had a song in the trash).
  */
 const AREAS: { mutators: RegExp; ids: string[] }[] = [
-  { mutators: /Song|Arrangement|Label|Ccli|Translation/, ids: ['S', 'SP', 'A', 'ST', 'X'] },
-  { mutators: /Presentation|Item|Template|Slide|Overlay|Header/, ids: ['P', 'I', 'T', 'CS', 'O', 'PT', 'S', 'X'] },
+  { mutators: /Song|Arrangement|Label|Ccli|Part|pasteTranslation|TranslationLanguage/, ids: ['S', 'SP', 'A', 'ST', 'X'] },
+  { mutators: /Presentation|Item|Template|Slide|Overlay|Header|TextTranslation/, ids: ['P', 'I', 'T', 'CS', 'TX', 'O', 'PT', 'S', 'X'] },
   { mutators: /Event|Room|Calendar|Rental/, ids: ['E', 'F', 'R', 'C', 'ET', 'P', 'T', 'X'] },
   { mutators: /./, ids: IDS },
 ];
@@ -51,6 +51,15 @@ const calls = fc.oneof(
   ...AREAS.map((area) => fc.array(fc.oneof(...NAMES.filter((n) => areaOf(n) === area).map(callOf)), { minLength: 1, maxLength: 8 })),
   fc.array(fc.oneof(...NAMES.map(callOf)), { minLength: 1, maxLength: 8 }),
 );
+
+/** A page with one text, `TX`. */
+const withText = { ...blankPage(), elements: [{ id: 'TX', kind: 'text', x: 0, y: 0, w: 800, h: 160, text: 'Välkommen', size: 96, bold: false, italic: false, align: 'center', color: null }] };
+/** The translations whose slideshow or overlay is gone: they have no foreign key, as it is one of two tables. */
+const LEFT_BEHIND = `SELECT id FROM text_translations t WHERE NOT EXISTS (SELECT 1 FROM custom_slides c WHERE c.id = t.owner_id AND t.owner_kind = 'slide')
+  AND NOT EXISTS (SELECT 1 FROM overlays o WHERE o.id = t.owner_id AND t.owner_kind = 'overlay')`;
+
+/** The slideshows with seconds for each page that no change may give them. */
+const NO_SECONDS = "SELECT id FROM custom_slides WHERE page_seconds IS NOT NULL AND (typeof(page_seconds) <> 'integer' OR page_seconds NOT BETWEEN 3 AND 600 OR page_seconds_at IS NULL)";
 
 /** A church in memory, migrated by the core, with foreign keys on as on a device and on the server: a row of each kind, and a song, a presentation and an event in the trash with what hangs on them. */
 async function church(role: Role) {
@@ -77,8 +86,11 @@ async function church(role: Role) {
     ['createTemplate', { id: 'T', name: 'Söndag' }],
     ['createRoom', { id: 'R', name: 'Kyrksalen', at }],
     ['createCalendar', { id: 'C', name: 'Barn', color: 2, at }],
-    ['createCustomSlide', { id: 'CS', name: 'Välkommen', pages: [blankPage()], at }],
-    ['createOverlay', { id: 'O', title: 'Namnskylt', at }],
+    ['createCustomSlide', { id: 'CS', name: 'Välkommen', pages: [withText], at }],
+    ['updateCustomSlide', { id: 'CS', pageSeconds: 8, at }],
+    ['createOverlay', { id: 'O', title: 'Namnskylt', page: withText, at }],
+    ['setTextTranslation', { kind: 'slide', ownerId: 'CS', elementId: 'TX', lang: 'uk', content: 'Переклад', sourceText: 'Välkommen' }],
+    ['setTextTranslation', { kind: 'overlay', ownerId: 'O', elementId: 'TX', lang: 'uk', content: 'Переклад', sourceText: 'Välkommen' }],
     ['createSong', { id: 'ST', name: 'Gammal' }],
     ['addSongPart', { id: 'STP', songId: 'ST', labelText: null, content: 'Borttagen' }],
     ['setPartTranslation', { partId: 'STP', lang: 'uk', content: 'Переклад', sourceText: 'Borttagen' }],
@@ -104,7 +116,7 @@ describe('mutators, fuzzed', () => {
             if (!(e instanceof MutationError)) throw e;
           });
         }
-        expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+        expect([db.prepare('PRAGMA foreign_key_check').all(), db.prepare(LEFT_BEHIND).all(), db.prepare(NO_SECONDS).all()]).toEqual([[], [], []]);
       }),
       { numRuns: RUNS, ...REPLAY },
     );

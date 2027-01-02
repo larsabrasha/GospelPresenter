@@ -7,6 +7,7 @@ import {
   TABLES_SINCE_8,
   TABLES_SINCE_10,
   TABLES_SINCE_12,
+  TABLES_SINCE_14,
   legacyUsersSchema,
   utf8Decode,
   type LegacyManifest,
@@ -102,6 +103,8 @@ export interface LegacyImportResult {
   manifest: LegacyManifest;
   /** What became of the users (`/api/import/users`). */
   users: { created: number; member: number; kept: number; invited: number; limit: number };
+  /** The translations of slideshows and overlays there was no room for (`/api/import/legacy`). */
+  textTranslationsLeftOut: number;
 }
 
 const json = async (e: Entry | undefined) => {
@@ -136,8 +139,9 @@ export async function importLegacy(file: Blob, progress: (p: LegacyProgress) => 
   const entries = await readZipFile(file);
   const manifest = await manifestOf(entries);
   // A zip of an older format has the tables of its own: `slide_decks` in 3, no `custom_slides` before 4, none of
-  // format 8's before 8, none of 10's before 10, none of 12's before 12. The upgrade makes this format's of them.
-  const later = new Set<string>([...(manifest.format >= 8 ? [] : TABLES_SINCE_8), ...(manifest.format >= 10 ? [] : TABLES_SINCE_10), ...(manifest.format >= 12 ? [] : TABLES_SINCE_12)]);
+  // format 8's before 8, and so with 10's, 12's and 14's. The upgrade makes this format's of them.
+  const since = [[8, TABLES_SINCE_8], [10, TABLES_SINCE_10], [12, TABLES_SINCE_12], [14, TABLES_SINCE_14]] as const;
+  const later = new Set<string>(since.flatMap(([format, tables]) => (manifest.format >= format ? [] : [...tables])));
   const own = LEGACY_TABLES.filter((t) => !later.has(t));
   const tables = manifest.format >= 5 ? own : [...own.filter((t) => t !== 'custom_slides'), ...(manifest.format === 3 ? ['slide_decks'] : [])];
   const read = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await json(entries.get(LEGACY_ENTRIES.rows(t)))])));
@@ -166,7 +170,7 @@ export async function importLegacy(file: Blob, progress: (p: LegacyProgress) => 
   );
 
   progress({ step: 'rows', done: 0, total: 1 });
-  const imported = await api('POST', '/api/import/legacy', rows, { timeoutMs: null });
+  const imported = await api<Pick<LegacyImportResult, 'textTranslationsLeftOut'>>('POST', '/api/import/legacy', rows, { timeoutMs: null });
   if (imported.error) throw new LegacyImportError('refused', said(imported));
-  return { manifest, users: added.body };
+  return { manifest, users: added.body, textTranslationsLeftOut: imported.body.textTranslationsLeftOut };
 }

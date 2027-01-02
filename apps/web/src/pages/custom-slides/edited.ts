@@ -1,4 +1,4 @@
-import { parseCustomPage, type CustomPage } from '@gp/core';
+import { parseCustomPage, type CustomPage, type ElementCopy } from '@gp/core';
 import { getCustomSlide } from '../../db/customSlides.ts';
 import type { Db } from '../../db/db.ts';
 import { getOverlay } from '../../db/queries.ts';
@@ -24,9 +24,9 @@ export async function readEdited(db: ReadDb, kind: EditedKind, id: string): Prom
   return o && { name: o.title, pages: [parseCustomPage(o.content)], updatedAt: o.updatedAt ?? 0 };
 }
 
-/** Saves the pages whole; an overlay's is its first. */
-export const savePages = (db: Db, kind: EditedKind, id: string, pages: CustomPage[], at: number) =>
-  kind === 'slide' ? db.mutate('updateCustomSlide', { id, pages, at }) : db.mutate('updateOverlay', { id, page: pages[0]!, at });
+/** Saves the pages whole; an overlay's is its first. `copies` are the elements made as copies since the last save, which take their translations. */
+export const savePages = (db: Db, kind: EditedKind, id: string, pages: CustomPage[], copies: ElementCopy[], at: number) =>
+  kind === 'slide' ? db.mutate('updateCustomSlide', { id, pages, copies, at }) : db.mutate('updateOverlay', { id, page: pages[0]!, copies, at });
 
 export const renameEdited = (db: Db, kind: EditedKind, id: string, name: string) =>
   kind === 'slide' ? db.mutate('updateCustomSlide', { id, name, at: Date.now() }) : db.mutate('updateOverlay', { id, title: name, at: Date.now() });
