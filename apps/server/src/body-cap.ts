@@ -20,7 +20,7 @@ const CAPS: [RegExp, number][] = [
   [/^\/api\/bibles\/[^/]+$/, BIBLE_LIMITS.textBytes],
   // A PowerPoint deck to draw (pptx-routes.ts), as large as a PDF may be.
   [/^\/api\/slides\/pptx$/, MAX_SLIDES_SOURCE_BYTES],
-  // A bug report with its picture and state.
+  // A bug report with its pictures, `BUG_REPORT_LIMITS.shot` together, and state.
   [/^\/api\/reports(\/|$)/, 4 * MB],
 ];
 const DEFAULT_CAP = MB;

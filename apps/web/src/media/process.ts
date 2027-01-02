@@ -95,19 +95,23 @@ async function decodeUpright(file: Blob): Promise<ImageBitmap> {
   }
 }
 
+/** A picked file checked and decoded, upright, for the caller to close; throws `ImageRefused`, which says what was wrong. */
+export async function readPicked(file: File): Promise<{ picked: PickableImageType; bitmap: ImageBitmap }> {
+  const picked = checkPicked(file);
+  try {
+    return { picked, bitmap: await decodeUpright(file) };
+  } catch {
+    throw new ImageRefused('invalid'); // not a picture, whatever its name says (MEDIA-A6)
+  }
+}
+
 /**
  * Validates, decodes and re-encodes a picked file as the two stored sizes. Where
  * WebP cannot be encoded at all (not by the canvas, not by wasm), the picture is
  * JPEG on white instead, the whole of it, so its two blobs have one type.
  */
 export async function processImage(file: File, id: string): Promise<ImageImport> {
-  const picked = checkPicked(file);
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await decodeUpright(file);
-  } catch {
-    throw new ImageRefused('invalid'); // not a picture, whatever its name says (MEDIA-A6)
-  }
+  const { picked, bitmap } = await readPicked(file);
   try {
     const full = fitWithin(bitmap.width, bitmap.height, IMAGE_VARIANTS.full.width, IMAGE_VARIANTS.full.height);
     const thumb = fitWithin(bitmap.width, bitmap.height, IMAGE_VARIANTS.thumb.width, IMAGE_VARIANTS.thumb.height);

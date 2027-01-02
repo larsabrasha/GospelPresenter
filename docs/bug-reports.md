@@ -6,10 +6,18 @@ No video for now (Lars chose "Ingen film nu").
 
 **Sending.** The picture's menu in the bar has Rapportera fel, for everyone; the desktop app also has it under Hjälp
 (`report` command, `apps/desktop/src/menu.ts`). The dialog (`apps/web/src/report/BugReportDialog.tsx`) takes what
-the user writes, and a screenshot: the desktop app takes the window as it showed when the report was chosen
-(`capture-page` in `apps/desktop/src/main.ts`, a JPEG at most 1600 points wide); elsewhere, and to replace it, the user
-attaches a picture, made a JPEG small enough on the device. The picture can be left out. "Visa allt som skickas"
-shows everything else that is sent, as JSON, before it is sent: who (name, e-mail, organisation) and the state.
+the user writes, and up to five screenshots (issue 158). "Visa allt som skickas" shows everything that is sent before it
+is sent: who (name, e-mail, organisation) and the state, as JSON, and each screenshot large. Sent without the network, a
+report says so and stays in the open dialog, text and pictures, to send again; it is not kept to be sent later.
+
+**The screenshots** (`ReportShots.tsx` and `shots.ts` in `apps/web/src/report/`). The desktop app takes the window as it
+showed when the report was chosen (`capture-page` in `apps/desktop/src/main.ts`), which is the first of the five; there
+and elsewhere the user adds pictures, several at once or one at a time. Each shows small, with a ✕ that takes it out of
+the report, and is then never sent. At five the line beside the button says so, and the button opens nothing. A file that
+is no picture, is of another kind than the picture library takes or is over 10 MB is named with why (the library's own
+checks and words, `media/process.ts`), and the rest stays. Each is made a JPEG on the device, at most 1600 points wide and
+a fifth of `BUG_REPORT_LIMITS.shot`: a lower quality first, then half the size, until it fits. So five always fit, and
+none changes as another is added. Drawn anew, a picture also loses what its file says beside it, such as a photo's place.
 
 **The state** (`apps/web/src/report/reportState.ts`), taken when the dialog opens, not when it is sent: the page's path,
 the app (desktop host or client, phone app, browser), the version, the server, the user's and organisation's ids and
@@ -26,17 +34,21 @@ its code and place (docs/cloudflare.md, "Logs").
 
 **What is never sent**: what is typed in a field (only presses count, and `data-private` hides a part of a page from
 them), a search, the session or device token, an invite's token (the fragment is never read), a setup or pairing
-code, a song's words or any other content of the organisation (only ids). The screenshot shows what the screen
-showed; the user sees it first and may leave it out.
+code, a song's words or any other content of the organisation (only ids). A screenshot shows what the screen
+showed; the user sees each first and may take it out.
 
 **Storing** (`apps/server/src/global/bug-reports.ts`): the global table `bug_reports` (schema version 9), with who and
-where copied in (so a report outlives a deleted user or organisation), the screenshot as its data URL (at most
-`BUG_REPORT_LIMITS.shot`), and the state as JSON. The newest 500 are kept, with their threads. `POST /api/reports`
-takes one from anyone signed in; `GET /api/reports`, `GET`, `PATCH {done}` and
+where copied in (so a report outlives a deleted user or organisation), the screenshots as data URLs, one a line in the
+column `shot`, and the state as JSON. So a report with one screenshot is stored as it was before there could be more, and
+the schema did not change. The server refuses more than `BUG_REPORT_LIMITS.shots`, more than `BUG_REPORT_LIMITS.shot`
+characters in all (1.5 million: a row in Cloudflare's D1 holds at most 2,000,000 bytes), and any that is not a JPEG, PNG
+or WebP as its data URL says. In the API the first screenshot is `shot` and the rest `moreShots`, both ways: an app of
+before sends only `shot`, and sees only the first; a server of before takes only the first and says nothing of the rest.
+The newest 500 are kept, with their threads. `POST /api/reports` takes one from anyone signed in; `GET /api/reports`, `GET`, `PATCH {done}` and
 `DELETE /api/reports/{id}` are a Superadmin's in superadminläge (ManageOrganizations).
 
 **Felrapporter** (`/admin/reports`, `apps/web/src/pages/BugReports.tsx` and `BugReportDetail.tsx`), in Inställningar
-for the Superadmin: newest first, a dot on those not done; one opened shows the text, who and where, the screenshot,
+for the Superadmin: newest first, a dot on those not done; one opened shows the text, who and where, the screenshots,
 the steps before it with their seconds, and the whole state, with Markera som klar and Ta bort.
 
 **The thread** (Lars, 2026-11-05: answer the one who reported, as a chat). Each report has a thread between the

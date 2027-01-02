@@ -1,6 +1,6 @@
 // "Rapportera fel" (docs/bug-reports.md): the reports, newest first, for the Superadmin; each one's thread between the
 // Superadmin and the one who reported; and a user's own reports, for Mina felrapporter.
-import { BUG_REPORT_LIMITS, type BugReport, type BugReporter, type BugReportInput, type BugReportMessage, type BugReportRow, type MyBugReport, type MyBugReportRow } from '@gp/core';
+import { BUG_REPORT_LIMITS, type BugReport, type BugReporter, type BugReportInput, type BugReportMessage, type BugReportRow, type BugReportShots, type MyBugReport, type MyBugReportRow } from '@gp/core';
 import type { GlobalSql, Row } from './sql.ts';
 
 /** A report as stored: what was sent, and who sent it. */
@@ -39,6 +39,17 @@ function message(r: Row): BugReportMessage {
   return { id: String(r.id), createdAt: Number(r.created_at), fromAdmin: Boolean(Number(r.from_admin)), userName: String(r.user_name), text: String(r.text) };
 }
 
+/**
+ * The screenshots in the one column they have, a data URL a line: a report with one, and one from before there could be
+ * more, is that data URL alone.
+ */
+const shotsColumn = (r: BugReportInput): string | null => [r.shot, ...r.moreShots].filter((s) => s !== null).join('\n') || null;
+
+function shots(r: Row): Required<BugReportShots> {
+  const [shot = null, ...moreShots] = r.shot === null ? [] : String(r.shot).split('\n');
+  return { shot, moreShots };
+}
+
 /** Who reported, for the mail a reply sends them. */
 export interface Reporter {
   userName: string;
@@ -61,7 +72,7 @@ export class BugReportService {
       [
         `INSERT INTO bug_reports (id, created_at, text, shot, state, user_id, user_name, user_email, role, org_id, org_name)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [r.id, r.createdAt, r.text, r.shot, JSON.stringify(r.state), p.userId, p.userName, p.userEmail, p.role, p.orgId, p.orgName],
+        [r.id, r.createdAt, r.text, shotsColumn(r), JSON.stringify(r.state), p.userId, p.userName, p.userEmail, p.role, p.orgId, p.orgName],
       ],
       [`DELETE FROM bug_report_messages WHERE report_id NOT IN (${kept})`, []],
       [`DELETE FROM bug_reports WHERE id NOT IN (${kept})`, []],
@@ -87,7 +98,7 @@ export class BugReportService {
       userEmail: r.user_email === null ? null : String(r.user_email),
       role: String(r.role),
       orgId: String(r.org_id),
-      shot: r.shot === null ? null : String(r.shot),
+      ...shots(r),
       state: JSON.parse(String(r.state)) as Record<string, unknown>,
       messages: await this.messages(id),
     };
@@ -109,7 +120,7 @@ export class BugReportService {
     const [r] = await this.sql.all(`SELECT shot, ${MINE_COLUMNS} FROM bug_reports WHERE id = ? AND user_id = ?`, [id, userId]);
     if (!r) return null;
     await this.sql.run('UPDATE bug_reports SET reporter_read_at = ? WHERE id = ?', [this.now(), id]);
-    return { ...mine(r), shot: r.shot === null ? null : String(r.shot), messages: await this.messages(id) };
+    return { ...mine(r), ...shots(r), messages: await this.messages(id) };
   }
 
   /**

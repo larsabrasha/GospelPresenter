@@ -40,6 +40,8 @@ const imageFailed: Record<ImageProblem | 'other', TextKey> = {
   invalid: 'images.failedInvalid',
   other: 'images.failedOther',
 };
+/** Why the picture `file` was not taken, in the user's words; `e` is what reading it threw. */
+export const imageFailure = (file: File, e: unknown) => t(imageFailed[e instanceof ImageRefused ? e.problem : 'other'], { name: file.name });
 const audioFailed: Record<AudioProblem | 'other', TextKey> = { type: 'audios.failedType', size: 'audios.failedSize', name: 'audios.failedName', other: 'audios.failedOther' };
 
 /**
@@ -72,7 +74,7 @@ export function useMediaImport(kind: 'image' | 'audio') {
         }
         added.push(id);
       } catch (e) {
-        if (kind === 'image') failed.push(t(imageFailed[e instanceof ImageRefused ? e.problem : 'other'], { name: file.name }));
+        if (kind === 'image') failed.push(imageFailure(file, e));
         else failed.push(t(audioFailed.other, { name: file.name }));
       }
     }
