@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useFetchedUrl, usePictureUrl } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
 import { AudioEngine } from '../../live/audio.ts';
-import { canPlayVideo, codecName, playUrl } from '../../media/video.ts';
+import { canPlayVideo, codecName } from '../../media/video.ts';
+import { useVideoSrc } from '../../ui/FollowingVideo.tsx';
 import { WarningIcon } from '../../ui/icons.tsx';
 import { AudioOverlay, SHADE } from './MediaControls.tsx';
 import { PlayerControls } from './PlayerControls.tsx';
@@ -59,16 +60,8 @@ function VideoPreview({ video }: { video: LibraryVideo }) {
   const poster = usePictureUrl(video.stillHash, video.thumbHash);
   const playable = canPlayVideo(video.contentType, video.codec);
   const element = useRef<HTMLVideoElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
+  const src = useVideoSrc({ hash: video.hash, type: video.contentType, codec: video.codec });
   const [state, setState] = useState({ playing: false, position: 0, duration: 0 });
-  useEffect(() => {
-    if (!playable) return;
-    let live = true;
-    void playUrl(video.hash).then((url) => live && setSrc(url));
-    return () => {
-      live = false;
-    };
-  }, [video.hash, playable]);
   const read = () => {
     const v = element.current;
     if (v) setState({ playing: !v.paused && !v.ended, position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : 0 });

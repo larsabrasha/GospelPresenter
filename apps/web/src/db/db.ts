@@ -2,6 +2,7 @@ import { MutationError, type MutatorArgs, type MutatorName, type Picture } from 
 import type { StorageReport } from '@gp/sync/client';
 import type { AudioImport, VideoImport, BibleImportResult, DbCall, DbMessage, DbStatus, ImageEditImport, ImageImport, Session, SlidesImport, SongFileImport } from './protocol.ts';
 import type { MediaBytes, ReadDb } from './share.ts';
+import { playVideosOf } from './videoFolders.ts';
 import { locale } from '../i18n.ts';
 import { serverOrigin } from '../server.ts';
 import { note } from '../report/trail.ts';
@@ -66,6 +67,7 @@ export class Db implements ReadDb {
 
   /** Opens the session's database and starts syncing it. */
   open(session: Session): Promise<string> {
+    playVideosOf(session);
     // A page that leaves (a reload, as a change of language or organisation makes) lets go of its database file at
     // once: iOS's web view kept the old page's worker, and the file's lock with it, past a reload, and the new page waited
     // for it with a blank screen (the phone app, 2026-11-03). Only where there is a file: a host window's database is in
