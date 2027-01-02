@@ -7,7 +7,7 @@ import { authenticate, credentials, deviceOf, SOCKET_PATHS, WS_PROTOCOL, type Pa
 import type { Accounts } from './global/index.ts';
 import { guestSocketHolds } from './guest-routes.ts';
 import type { LiveHub } from './live-hub.ts';
-import type { LiveSocket } from './live-socket.ts';
+import { nextOrder, type LiveSocket } from './live-socket.ts';
 import { endIfGone, liveTokenHash, recheckDue, sweepMs } from './live-session.ts';
 import { nodeViewers, type FetchApp } from './node-viewers.ts';
 import { VIEWER_SOCKET } from './viewer-socket.ts';
@@ -90,7 +90,8 @@ export function nodeSockets(deps: { accounts: Accounts; pairing?: Pairing; openO
       // Live sessions (spec 04): every call runs in the organisation's queue, never inside a mutation.
       const tokenHash = await liveTokenHash(credentials(request).token);
       return void accept(req, socket, head, (ws) => {
-        const s: LiveSocket = { id: crypto.randomUUID(), userId: caller.ctx.userId, role: caller.ctx.role, tokenHash, owns: [], send: (m) => ws.send(m) };
+        const order = nextOrder([...org.liveSockets.values()]);
+        const s: LiveSocket = { id: crypto.randomUUID(), userId: caller.ctx.userId, role: caller.ctx.role, tokenHash, order, owns: [], send: (m) => ws.send(m) };
         // A failure here is a closing server: the socket is going with it.
         const run = (fn: () => void) => void org.queue.run(fn).catch(() => undefined);
         const gone = (code: number) => run(() => org.live.closed(s, code));

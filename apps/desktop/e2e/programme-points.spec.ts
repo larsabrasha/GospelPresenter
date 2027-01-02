@@ -63,6 +63,30 @@ test("a programme point from + and one from an item's Lägg till efter stand in 
   await expect(output.getByTestId('slide-text')).toHaveText('B ett');
 });
 
+test('on a phone a new programme point is typed at once, its field in view over the keyboard', async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await createPresentation(page, 'Söndag');
+  await page.setViewportSize({ width: 375, height: 667 });
+  const live = page.getByTestId('phone-live');
+
+  await live.getByRole('button', { name: 'Lägg till', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Lägg till' }).getByRole('button', { name: 'Programpunkt', exact: true }).click();
+
+  const named = page.getByRole('dialog', { name: 'Ny programpunkt' });
+  const field = named.getByLabel('Till exempel Kollekt eller Bön');
+  await expect(field).toBeFocused();
+  // The keyboard makes the phone app's page lower (docs/phone-app.md).
+  await page.setViewportSize({ width: 375, height: 407 });
+  await page.keyboard.type('Kollekt');
+  await expect(field).toHaveValue('Kollekt');
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await expect(named.getByRole('button', { name: 'Lägg till' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
+  await expect(live.getByTestId('live-order').getByRole('region', { name: 'Kollekt' })).toBeVisible();
+});
+
 test("an item's comment shows under its name and not on the output (PRES-A39)", async () => {
   host = await launch();
   const page = host.page;
