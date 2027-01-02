@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDataReading, useDb } from '../db/react.tsx';
 import { songHistory, SONG_HISTORY_READS, songPage, SONG_PAGE_READS, songTranslations } from '../db/views.ts';
 import { t } from '../i18n.ts';
@@ -14,7 +14,7 @@ import { href, navigate } from '../ui/router.ts';
 import { tileClass } from '../ui/SlideTile.tsx';
 import { SlideView } from '../ui/SlideView.tsx';
 import { useGoneSong } from './songPage.ts';
-import { currentSlides, restoreQuestion, versionClock, versionDay, versionSlides, versionTime } from './songHistory.ts';
+import { currentSlides, hasGoneText, restoreQuestion, versionClock, versionDay, versionSlides, versionTime } from './songHistory.ts';
 
 /**
  * Historik (spec 02 `/admin/songs/{id}/history`; SongHistory.razor): the song's versions, newest first, and
@@ -44,6 +44,9 @@ export function SongHistory({ id }: { id: string }) {
     addEventListener('keydown', back);
     return () => removeEventListener('keydown', back);
   }, [viewing]);
+
+  /** The versions marked as a text to a removed part (SONG-R24, issue 151); each is read through once, not at every choice. */
+  const goneTexts = useMemo(() => new Set(data?.versions.filter(hasGoneText).map((v) => v.id)), [data?.versions]);
 
   const missing = useGoneSong(!!data, data?.song);
 
@@ -139,6 +142,9 @@ export function SongHistory({ id }: { id: string }) {
                           <span className="min-w-0">
                             <span className="block truncate dark:text-stone-100">{v.name}</span>
                             <span className="block text-xs text-stone-400">{versionClock(v.createdAt)}</span>
+                            {goneTexts.has(v.id) && (
+                              <span className={`${CHIP} bg-amber-500/15 text-amber-800 dark:text-amber-200`}>{t('history.goneText')}</span>
+                            )}
                           </span>
                           {/* The one shown, ticked where it is shown beside the list; a chevron where it opens. */}
                           {v.id === version?.id && <CheckIcon className="size-4 shrink-0 text-sky-500 @max-xl:hidden" />}
@@ -182,10 +188,13 @@ export function SongHistory({ id }: { id: string }) {
   );
 }
 
+/** What a version is, in a pill under its name; the colour is the caller's. */
+const CHIP = 'mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px]/4 font-medium';
+
 /** "Nuvarande version", green: the song as it is now, among the versions kept before its changes. */
 function CurrentChip() {
   return (
-    <span className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px]/4 font-medium bg-green-500/15 text-green-700 dark:text-green-400">
+    <span className={`${CHIP} bg-green-500/15 text-green-700 dark:text-green-400`}>
       <CheckIcon className="size-3" />
       {t('history.current')}
     </span>

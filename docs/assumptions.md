@@ -202,7 +202,9 @@ Song history (spec 02 `/admin/songs/{id}/history`, SONG-R20–R24, D9; built 202
 - **No version of a song without parts** (a new song being written), and **none that equals the newest**.
   An import that replaces a song keeps one first (D9), as a restore does, whatever the window.
 - **At most 50 per song**; purging a song deletes its history with it. The list shows the name and "Idag 14:05",
-  "Igår 09:30" or "3 okt. 2026 14:05" in the device's time zone; not who made the change.
+  "Igår 09:30" or "3 okt. 2026 14:05" in the device's time zone; not who made the change. A version with a text to a
+  removed part has an amber pill there too, "Text till borttagen del" (issue 151), read from `gone` in the version, so
+  those kept before the pill came have it as well.
 
 Several organisations (spec 01 `/admin/organizations` and the switcher, ORG-R1–R7; built 2026-10-31):
 
