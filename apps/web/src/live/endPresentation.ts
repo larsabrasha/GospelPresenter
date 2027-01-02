@@ -1,5 +1,6 @@
 import { outputWindow } from './outputWindow.ts';
-import { forgetOwned, type LiveControl } from './remote.ts';
+import type { LiveControl } from './remote.ts';
+import { forgetOwned } from './sessionIds.ts';
 
 /**
  * Ends what this window presents. The output window closes with the presentation (Live.razor, Lars 2026-10-29); the

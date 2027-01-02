@@ -184,6 +184,7 @@ The rest is in `docs/`, one file per topic; read the one your task touches.
 | [self-hosting.md](docs/self-hosting.md) | Running it on a church's own machine with Docker Compose: the image, Caddy, the settings, updates and backups |
 | [restore.md](docs/restore.md) | A plan, set aside: restoring an organisation from a backup with its own id and people, what the backups lacked (the planning, since added) and what they still lack |
 | [cloudflare.md](docs/cloudflare.md) | The Worker serving the web app, and the trial on a real Cloudflare account with its measurements |
+| [new-features.md](docs/new-features.md) | New features not approved yet: on in the test environment, off in production; when that is used and when not, adding one and taking it away |
 | [performance.md](docs/performance.md) | How fast the most used flows are, measured before and after, and what made them so |
 | [robustness-testing.md](docs/robustness-testing.md) | The plan for tests beyond the suite, most value first: sync as properties with faults (built), fuzzing (built), a random walk through the UI, chaos on a Sunday, dependencies, axe, a long Sunday, the Worker's load, mutation testing |
 | [synthetic-sunday.md](docs/synthetic-sunday.md) | The first step built (`pnpm synthetic`, all five people on the demo), the desktop host's hand-over planned: agents playing a church's people, on the demo (does a visitor understand?) and on the desktop host (does a Sunday's hand-over work?), each with a goal in its own words, and a report of where they stumble |

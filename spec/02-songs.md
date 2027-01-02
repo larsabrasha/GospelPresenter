@@ -357,8 +357,9 @@ History
   then goes on top, so that restoring it takes back nothing the writer's queue brought (a queue of over 500 changes comes
   in several pushes, and what others change after it is in none). A version has no more parts than a song may (SONG-R8)
   and always fits in one value (SONG-R66): a text past that is not kept, and the line then says only that it was not
-  saved. The part's label is shortened to what a label may be (SONG-R10). Restoring the version brings the part back. The
-  writer's other changes go through. The writer's device says so in the yellow strip under the bar, one line a song,
+  saved. The part's label is shortened to what a label may be (SONG-R10). Restoring the version brings the part back. In
+  the history's list the version is marked **Text till borttagen del** under its time (issue 151); no other version is.
+  The writer's other changes go through. The writer's device says so in the yellow strip under the bar, one line a song,
   until it is closed or the app is started again: "Texten du skrev i Chorus (del 2) i ”{song}” sparades inte, för delen
   är borttagen. Texten finns i sångens historik." with **Visa historiken** and **Stäng**. Where the song is in the trash
   as well, it adds "Sången ligger i papperskorgen. Återställ den först." and has **Visa papperskorgen** in place of the

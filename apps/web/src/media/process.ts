@@ -86,7 +86,7 @@ export async function render(bitmap: CanvasImageSource, size: { width: number; h
  * unasked; asked, so it does not hang on that (Lars, 2026-11-05). A browser that does not know the option is asked
  * without it.
  */
-async function decodeUpright(file: Blob): Promise<ImageBitmap> {
+export async function decodeUpright(file: Blob): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch (e) {
