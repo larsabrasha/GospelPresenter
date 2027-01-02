@@ -129,6 +129,18 @@ test('the smallest phone lying down keeps its two columns, the + floating over t
   expect(add.y + add.height).toBeLessThanOrEqual(list.y + list.height);
 });
 
+test('in a low, wide window the live picture leaves room for Släck and the outputs, their words whole', async () => {
+  const page = await presentedZoomedIn();
+
+  // A phone's browser lying down, its bars taking the height; 640 px is where the buttons get their icons (issue 139).
+  for (const [width, height] of [[568, 232], [640, 300], [800, 300], [1000, 300]] as const) {
+    await page.setViewportSize({ width, height });
+    await drawn(page);
+    for (const l of [page.getByTestId('phone-live-picture'), clear(page), outputs(page)]) await expect(l, `${width} × ${height}`).toBeInViewport({ ratio: 1 });
+    expect(await whole(outputs(page).getByText('Välj utgång')), `${width} × ${height}`).toBe(true);
+  }
+});
+
 test('zoomed to 400 % a start from far down in the list shows the picture, Släck and the outputs', async () => {
   const page = await openedZoomedIn({ verses: 12 });
   await order(page).getByRole('button', { name: 'Sång A', exact: true }).click();

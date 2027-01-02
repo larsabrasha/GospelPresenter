@@ -87,7 +87,8 @@ tapped shows nothing, and ▶ starts it.
   the left, half the width, with Släck at its right and Visning's button under Släck, as wide, to keep room to scroll the
   parts (Lars, 2026-11-08: the picture over Släck took too much).
   A phone lying down has two columns: the running order at the left, the picture and Släck at the right, the +
-  at the foot of the order (Lars, 2026-11-02).
+  at the foot of the order (Lars, 2026-11-02). In a low window, as a phone's browser with its bars, the picture is smaller
+  than its column, so Släck and the outputs under it are always whole (issue 139).
   A computer's window zoomed to 400 % is wider than it is tall too, 320 × 256, and had the two columns with no room for an
   item's name (issue 80, LIVE-R79): two columns are from 560 px (`lying` in app.css; the smallest phone lying down is
   568), and under 560 px wide and 345 px high (`low`) the whole page scrolls, the round buttons at its foot. Up

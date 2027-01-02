@@ -158,9 +158,9 @@ export function PhoneLive({
       <div className="flex-1 min-h-0 flex flex-col lying:flex-row-reverse low:flex-row low:flex-wrap low:content-start low:overflow-y-auto">
       {/* Above the running order, so the buttons' shadows fall over it rather than being cut by its sticky headings. */}
       {presenting && (
-      <div ref={pictureArea} className="relative z-[2] px-4 pt-3 shrink-0 lying:w-[45%] low:w-full">
+      <div ref={pictureArea} className="relative z-[2] px-4 pt-3 shrink-0 lying:w-[45%] lying:pb-safe-3 lying:[container-type:size] low:w-full">
         {/* Upright, small at the left with its buttons at the right, so the running order keeps room to scroll (Lars,
-            2026-11-08); lying down, as wide as its column. */}
+            2026-11-08); lying down, as wide as its column, or as its height lets it be with the buttons under it. */}
         <LivePicture
           beside
           slide={current}

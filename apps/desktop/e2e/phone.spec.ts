@@ -3,7 +3,7 @@
 // the picture and Släck.
 import { expect, test, type Locator } from '@playwright/test';
 import { launch, type Desktop } from './apps.ts';
-import { addSongs, ANNA, closeInfo, createPresentation, createSong, dragTo, editInfo, newEventFrom, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
+import { addSongs, ANNA, closeInfo, createPresentation, createSong, dragTo, editInfo, newEventFrom, newPresentation, openInfo, openPresentations, setUpHost, startPage } from './flows.ts';
 
 let host: Desktop | undefined;
 test.afterEach(async () => {
@@ -233,6 +233,24 @@ test('on a phone the presentation is one column before and while presenting; Lä
   // The same view stays, without the picture, ▶ back in the bar.
   await expect(picture).toHaveCount(0);
   await expect(start).toBeVisible();
+});
+
+test("on the narrowest phone Skapa presentation's title ends before its button", async () => {
+  host = await launch();
+  const page = host.page;
+  await setUpHost(host);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openPresentations(page);
+
+  await newPresentation(page);
+
+  const sheet = page.getByRole('dialog', { name: 'Skapa presentation' });
+  const title = sheet.getByRole('heading', { name: 'Skapa presentation' });
+  await settled(sheet.locator('[data-dialog-box]'));
+  const words = (await title.boundingBox())!;
+  const button = (await sheet.getByRole('button', { name: 'Skapa', exact: true }).boundingBox())!;
+  expect(words.x + words.width).toBeLessThanOrEqual(button.x);
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test("in a phone-wide Mac window the church's name is cut short beside Beta, never under it", async () => {

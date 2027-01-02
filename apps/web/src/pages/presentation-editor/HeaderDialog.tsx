@@ -15,9 +15,10 @@ type HeaderPlace = { afterItemId: string | null };
  * One text of an item asked for in a small dialog, as iOS asks for a new list's name: an item's texts are not edited
  * in the list (that confused, Lars 2026-11-02). The title says what it is, so the field has its name only as its
  * placeholder (Lars, 2026-11-05: a label over one field adds nothing), or none at all, the title naming it (`label` left out). Saved by `save`, which says whether it went through; blank is allowed
- * only where it removes the text: the field's `rule`, the core's (`FIELD_RULES`), with its length.
+ * only where it removes the text: the field's `rule`, the core's (`FIELD_RULES`), with its length. With `typeAtOnce` a
+ * phone has the field in focus too, its keyboard up (ui/Dialog.tsx; issue 139).
  */
-function TextDialog({ title, label, initial, rule, submit, save, onClose }: { title: string; label?: string; initial: string; rule: { required: boolean; max: number }; submit: string; save: (text: string) => Promise<boolean>; onClose: () => void }) {
+function TextDialog({ title, label, initial, rule, submit, typeAtOnce, save, onClose }: { title: string; label?: string; initial: string; rule: { required: boolean; max: number }; submit: string; typeAtOnce?: boolean; save: (text: string) => Promise<boolean>; onClose: () => void }) {
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
   const blocked = (rule.required && !text.trim()) || saving;
@@ -34,7 +35,7 @@ function TextDialog({ title, label, initial, rule, submit, save, onClose }: { ti
           if (saved) onClose();
         }}
       >
-        <FloatingInput label={label ?? title} placeholder={label ? undefined : ''} hideLabel autoFocus maxChars={rule.max} value={text} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setText(e.target.value)} />
+        <FloatingInput label={label ?? title} placeholder={label ? undefined : ''} hideLabel autoFocus data-default={typeAtOnce || undefined} maxChars={rule.max} value={text} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setText(e.target.value)} />
         <DialogButtons>
           <AppButton variant="cancel" onClick={onClose}>
             {t('common.cancel')}
@@ -59,6 +60,7 @@ function HeaderDialog({ presentationId, place, item, onAdded, onClose }: { prese
       initial={item?.title ?? ''}
       rule={FIELD_RULES.name}
       submit={t(item ? 'common.save' : 'presentation.addTitle')}
+      typeAtOnce={!item}
       save={async (title) => {
         if (item) return trySave(db.mutate('renameItem', { itemId: item.id, title }));
         const itemId = newId();
