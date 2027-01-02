@@ -1,6 +1,6 @@
 // A church's planning sheet as events (docs/planning.md, "Import"): a header row, the first column the date and time as
 // people write them ("Sö 4/1 kl 11", "Lö 3/1-Sö4/1 kl 11-11", "12-13/9"), the second the title, every other a field.
-import { EVENT_LIMITS, type FieldEntry } from './calendar.ts';
+import { endDateFrom, endsBeforeStart, EVENT_LIMITS, type FieldEntry } from './calendar.ts';
 import type { ImportedEventArgs } from './mutator-args.ts';
 
 /** A member as the import matches a cell against: their user id and full name. */
@@ -9,7 +9,7 @@ export interface SheetMember {
   name: string;
 }
 
-/** What a sheet gave: its events, and the rows (1-based, as the sheet numbers them) whose date did not read. */
+/** What a sheet gave: its events, and the rows (1-based, as the sheet numbers them) whose date did not read or that end before they start. */
 export interface SheetEvents {
   events: ImportedEventArgs[];
   skipped: { row: number; text: string }[];
@@ -105,7 +105,7 @@ function entriesOf(cell: string, members: Map<string, SheetMember>): FieldEntry[
 
 /**
  * The sheet's events: the first row with anything in it is the header; a row after it with a date is an event, one with
- * something but no date that reads is skipped. `today` (`YYYY-MM-DD`) is where the years start from; `newId` names each.
+ * something but no date that reads, or with an end before its start, is skipped. `today` (`YYYY-MM-DD`) is where the years start from; `newId` names each.
  */
 export function eventsFromSheet(rows: string[][], opts: { today: string; members: SheetMember[]; newId: () => string }): SheetEvents {
   const members = new Map(opts.members.map((m) => [m.name.trim().toLowerCase(), m]));
@@ -127,6 +127,9 @@ export function eventsFromSheet(rows: string[][], opts: { today: string; members
       const end = iso(endYear, w.endMonth, w.endDay);
       endDate = valid(endYear, w.endMonth, w.endDay) && end > date ? end : null;
     }
+    // "kl 22-01" ends the day after; "kl 11-10" is a slip, so the row is told of rather than saved (calendar.ts).
+    endDate ??= endDateFrom(date, w.time, w.endTime);
+    if (endsBeforeStart({ date, endDate, time: w.time, endTime: w.endTime })) return void out.skipped.push({ row: i + 1, text: row.filter((c) => c.trim()).join(' · ') });
     const fields = header.flatMap((name, c) => (c < 2 || !name ? [] : [{ name, entries: entriesOf(row[c] ?? '', members) }])).filter((f) => f.entries.length);
     out.events.push({
       id: opts.newId(),

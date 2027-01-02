@@ -1,4 +1,4 @@
-import { endsBeforeStart, EVENT_LIMITS, nextWeekday, type EventWhen as When } from '@gp/core';
+import { endDateFrom, endsBeforeStart, EVENT_LIMITS, keepLength, nextWeekday, type EventWhen as When } from '@gp/core';
 import { useState, type ReactNode } from 'react';
 import { useData, useDb } from '../../db/react.tsx';
 import { t } from '../../i18n.ts';
@@ -19,7 +19,6 @@ import { DEFAULT_FIELDS, eventTemplates, rooms as roomsView, whenLine, whenText,
 import { useRentals } from './Rentals.tsx';
 import { TemplatesCaption } from '../TemplatePicker.tsx';
 import { WhenRows } from './EventWhen.tsx';
-import { addDays } from './week.ts';
 import { typedWhen } from './when.ts';
 import type { SlotAt } from './WeekView.tsx';
 
@@ -36,13 +35,8 @@ export const NEW_HOUR = { time: '11:00', endTime: '12:00' };
 /** When a change is made, as the mutators take it. */
 const stamp = () => Date.now();
 
-const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-/** `time` moved by `by` minutes, `HH:MM`, at most a minute before midnight. */
-function later(time: string, by: number): string {
-  const m = Math.min(minutes(time) + by, 23 * 60 + 59);
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-}
+/** The end of an hour from `time`, past midnight too: NEW_HOUR moved there. */
+const anHourFrom = (time: string) => keepLength({ ...NEW_HOUR, date: null, endDate: null }, { time }).endTime!;
 
 /** What the second step starts from: the event's title, its template or fields, and its times and rooms. */
 interface Chosen {
@@ -75,7 +69,7 @@ export function NewEventDialog({ today, at, manage, onClose, onPresentation }: {
     setChosen({
       ...c,
       time: at ? (at.time ?? '') : (c.time ?? ''),
-      endTime: at ? (at.time ? later(at.time, 60) : '') : (c.endTime ?? ''),
+      endTime: at ? (at.time ? anHourFrom(at.time) : '') : (c.endTime ?? ''),
       roomIds: at?.roomIds.length ? at.roomIds : c.roomIds,
     });
 
@@ -91,7 +85,7 @@ export function NewEventDialog({ today, at, manage, onClose, onPresentation }: {
         // Its calendar's colour before its name, while the church has two or more (docs/calendars.md).
         dot: calendarsShown(list) ? calendarOf(list, tp.calendarId)?.color : undefined,
       }))
-    : [{ key: 'default', title: t('calendar.defaultTemplate'), detail: at ? undefined : whenText({ ...NEW_HOUR, endDate: null }), run: () => choose({ title: t('calendar.defaultTemplate'), heading: t('calendar.defaultTemplate'), template: null, fields: DEFAULT_FIELDS, presentation: false, ...NEW_HOUR, roomIds: [], weekday: null }) }];
+    : [{ key: 'default', title: t('calendar.defaultTemplate'), detail: at ? undefined : whenText({ ...NEW_HOUR, date: null, endDate: null }), run: () => choose({ title: t('calendar.defaultTemplate'), heading: t('calendar.defaultTemplate'), template: null, fields: DEFAULT_FIELDS, presentation: false, ...NEW_HOUR, roomIds: [], weekday: null }) }];
 
   // Vecka's free hour its day; else a template's weekday its next one, today while its start is still to come.
   const dateOf = (c: Chosen) => at?.date ?? (c.weekday !== null ? nextWeekday(c.weekday, c.time || null, localClock()) : today);
@@ -146,19 +140,13 @@ function NewEventWhen({ chosen, date: start, onBack }: { chosen: Chosen; date: s
   const allRooms = useData(roomsView, []);
   const [title, setTitle] = useState(chosen.title);
   // A template that ends before it starts ends after midnight: the day after.
-  const overnight = !!chosen.time && !!chosen.endTime && chosen.endTime < chosen.time;
-  const [when, setWhen] = useState<When>({ date: start, endDate: overnight ? addDays(start, 1) : null, time: chosen.time || null, endTime: (chosen.time && chosen.endTime) || null });
+  const [when, setWhen] = useState<When>({ date: start, endDate: endDateFrom(start, chosen.time, chosen.endTime, true), time: chosen.time || null, endTime: (chosen.time && chosen.endTime) || null });
   const [roomIds, setRoomIds] = useState(chosen.roomIds);
   const list = useCalendars();
   const [calendarId, setCalendarId] = useState(chosen.calendarId);
   const [busy, setBusy] = useState(false);
-  // A new start keeps the length the event had when its field got focus, as iOS's Calendar does, at most to midnight; a
-  // new date keeps the days.
-  const change = (patch: Partial<When>, from: When) => {
-    const { time, endTime } = from;
-    const end = patch.time && patch.endTime === undefined ? { endTime: time && endTime && endTime > time ? later(patch.time, minutes(endTime) - minutes(time)) : endTime } : {};
-    setWhen((w) => ({ ...w, ...typedWhen(from, patch), ...end }));
-  };
+  // A new start keeps the length the event had when its field got focus, as iOS's Calendar does; a new date the days.
+  const change = (patch: Partial<When>, from: When) => setWhen((w) => ({ ...w, ...typedWhen(from, patch) }));
 
   const make = async () => {
     if (busy || !when.date) return;

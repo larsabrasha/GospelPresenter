@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { api } from '../../auth/api.ts';
 import type { ReadDb } from '../../db/share.ts';
 import { t } from '../../i18n.ts';
-import { fullDate } from '../dashboard.ts';
+import { fullDate, tileOf } from '../dashboard.ts';
 import { weekdayName } from '../templates.ts';
 import { addDays, shownRooms } from './week.ts';
+import { endsNextDay } from './when.ts';
 
 /** The tables the calendar's views read: a page reads again when one of them changes. */
 export const CALENDAR_READS = ['events', 'event_fields', 'presentations', 'presentation_items', 'rooms', 'event_rooms', 'calendars', 'calendar_subscriptions', 'subscribed_events'];
@@ -128,8 +129,9 @@ export const orgTimeZone = (db: ReadDb) => db.view<string>('timeZoneView', {});
 export type RoomClash = { room: string; eventId: string; title: string } & Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'>;
 export const roomClashes = (db: ReadDb, eventId: string) => db.view<RoomClash[]>('roomClashesView', { eventId });
 
-/** "kl 11–12", "kl 11", or two days' start and end. */
-export function whenText(e: Pick<EventRow, 'time' | 'endDate' | 'endTime'>): string {
+/** "11:00–12:00", "11:00", "23:30 – mån 00:30" past midnight, short enough for a phone's chip (issue 172), or more days' start and end. */
+export function whenText(e: Pick<EventRow, 'date' | 'time' | 'endDate' | 'endTime'>): string {
+  if (e.endDate && endsNextDay(e)) return `${e.time} – ${tileOf(e.endDate).weekday} ${e.endTime}`;
   // No time is all day, as iOS's Calendar has it (docs/planning.md).
   const time = e.time ? `${e.time}${e.endTime && !e.endDate ? `–${e.endTime}` : ''}` : t('event.allDay');
   if (e.endDate) return `${time} – ${fullDate(e.endDate, false)}${e.time && e.endTime ? ` ${e.endTime}` : ''}`;

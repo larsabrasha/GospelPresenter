@@ -13,6 +13,7 @@ type Event = {
   title: string;
   date: string;
   time: string | null;
+  endDate: string | null;
   endTime: string | null;
   place: string | null;
   where: string | null;
@@ -150,6 +151,40 @@ for (const adapter of adapters) {
       expect([made.value.event.time, made.value.event.endTime]).toEqual(['18:00', '19:00']);
     });
 
+    it('create_event gives an end after midnight the day after, as Ny händelse does', async () => {
+      const key = await keyOf('user');
+
+      const made = await call<{ event: Event }>(key, 'create_event', { title: 'Nattvaka', date: '2099-12-20', time: '23:30', endTime: '00:30' });
+
+      expect([made.value.event.endDate, made.value.event.endTime]).toEqual(['2099-12-21', '00:30']);
+    });
+
+    it("an event made from a template with a late start of its own keeps the template's length past midnight", async () => {
+      const key = await keyOf('user');
+      await seed();
+
+      const made = await call<{ event: Event }>(key, 'create_event', { title: 'Nattgudstjänst', date: '2099-12-20', templateId: 'T', time: '23:30' });
+
+      expect([made.value.event.endDate, made.value.event.endTime]).toEqual(['2099-12-21', '00:30']);
+    });
+
+    it("an event made from a template of a long night ends the day after", async () => {
+      const key = await keyOf('user');
+      await seed(['updateEvent', { id: 'T', time: '18:00', endTime: '09:00', at: 2 }]);
+
+      const made = await call<{ event: Event }>(key, 'create_event', { title: 'Övernattning', date: '2099-12-20', templateId: 'T' });
+
+      expect([made.value.event.time, made.value.event.endDate, made.value.event.endTime]).toEqual(['18:00', '2099-12-21', '09:00']);
+    });
+
+    it('create_event refuses an end almost a day after the start without its date', async () => {
+      const key = await keyOf('user');
+
+      const r = await call<{ error: string }>(key, 'create_event', { title: 'Möte', date: '2099-12-20', time: '11:00', endTime: '10:00' });
+
+      expect([r.isError, r.value.error]).toEqual([true, 'invalid-args']);
+    });
+
     it("an event made from a template with a weekday and no date takes the weekday's next date", async () => {
       const key = await keyOf('user');
       await seed(['updateEvent', { id: 'T', weekday: 3, at: 2 }]);
@@ -225,6 +260,25 @@ for (const adapter of adapters) {
       const r = await call<{ event: Event }>(key, 'update_event', { eventId: 'E', time: '15:00' });
 
       expect([r.value.event.time, r.value.event.endTime]).toEqual(['15:00', '16:00']);
+    });
+
+    it('update_event moves the end past midnight to the day after', async () => {
+      const key = await keyOf('user');
+      await seed();
+
+      const r = await call<{ event: Event }>(key, 'update_event', { eventId: 'E', time: '23:30' });
+
+      expect([r.value.event.endDate, r.value.event.endTime]).toEqual(['2099-12-07', '00:30']);
+    });
+
+    it('update_event refuses an end before the start, and the event keeps its times', async () => {
+      const key = await keyOf('user');
+      await seed();
+
+      const r = await call<{ error: string }>(key, 'update_event', { eventId: 'E', endTime: '10:00' });
+      const e = await call<Event>(key, 'get_event', { eventId: 'E' });
+
+      expect([r.isError, r.value.error, e.value.endTime]).toEqual([true, 'invalid-args', '12:00']);
     });
 
     it('update_event clears a field given as null and keeps the others', async () => {

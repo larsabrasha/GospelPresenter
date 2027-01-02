@@ -64,15 +64,6 @@ describe('events', () => {
     expect(await o.view('eventView', { id: 'e1' })).toMatchObject({ time: '18:00', endTime: '20:00' });
   });
 
-  it('leaves the end time where it is when moving it would pass midnight', async () => {
-    const o = org();
-    await runMutation(o, 'createEvent', { ...sunday, time: '20:00', endTime: '23:00' }, user);
-
-    await runMutation(o, 'updateEvent', { id: 'e1', time: '22:00', at: 2 }, user);
-
-    expect(await o.view('eventView', { id: 'e1' })).toMatchObject({ time: '22:00', endTime: '23:00' });
-  });
-
   it('moves the end date with the date of an event over several days', async () => {
     const o = org();
     await runMutation(o, 'createEvent', { ...sunday, date: '2027-01-30', endDate: '2027-01-31' }, user);
