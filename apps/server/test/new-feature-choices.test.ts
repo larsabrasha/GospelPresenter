@@ -14,10 +14,10 @@ const list: NewFeatureList = {
 };
 
 const NOW = Date.UTC(2027, 0, 11, 8);
-const everyone = (feature: string, on: boolean, from: number | null = null): [string, unknown[]] => ['INSERT INTO new_features VALUES (?, ?, ?)', [feature, on ? 1 : 0, from]];
-const target = (feature: string, kind: 'org' | 'user', id: string, from: number | null = null): [string, unknown[]] => [
+const everyone = (feature: string, on: boolean, from: unknown = 0): [string, unknown[]] => ['INSERT INTO new_features VALUES (?, ?, ?)', [feature, on ? 1 : 0, from]];
+const target = (feature: string, kind: 'org' | 'user', id: string, from: unknown = 0): [string, unknown[]] => [
   'INSERT INTO new_feature_targets VALUES (?, ?, ?, ?)',
-  [feature, kind, id, from],
+  [kind, id, feature, from],
 ];
 
 describe.each(adapters)('%s adapter: a new feature', (adapter) => {
@@ -92,6 +92,56 @@ describe.each(adapters)('%s adapter: a new feature', (adapter) => {
     await db.sql.batch([everyone('singingFish', false), target('singingFish', 'org', 'same')]);
 
     expect(await on({ orgId: 'a', userId: 'same' })).toEqual([]);
+  });
+
+  it('does not take an organisation for a user with the same id', async () => {
+    await db.sql.batch([everyone('singingFish', false), target('singingFish', 'user', 'same')]);
+
+    expect(await on({ orgId: 'same', userId: 'anna' })).toEqual([]);
+  });
+
+  // SQLite keeps NaN as NULL: a start time that came to nothing must not read as "at once".
+  it.each([
+    ['empty', null],
+    ['not a number', Number.NaN],
+    ['without an end', Number.POSITIVE_INFINITY],
+    ['a part of a millisecond', 1.5],
+    ['before 1970', -1],
+    ['a text', 'soon'],
+  ])('is not saved with a start time that is %s', async (_what, from) => {
+    const saves = [everyone('singingFish', true, from), everyone('singingFish', false, from), target('singingFish', 'org', 'a', from), target('singingFish', 'user', 'anna', from)];
+
+    const answers = await Promise.allSettled(saves.map(([sql, params]) => db.sql.run(sql, params)));
+
+    expect(answers.map((a) => a.status)).toEqual(saves.map(() => 'rejected'));
+    expect(await on({ orgId: 'a', userId: 'anna' })).toEqual([]);
+  });
+
+  it('is not saved as off for everyone with a start time', async () => {
+    const [sql, params] = everyone('singingFish', false, NOW);
+
+    await expect(db.sql.run(sql, params)).rejects.toThrow();
+  });
+
+  it('asks the database nothing while the list is empty', async () => {
+    const asked: string[] = [];
+    const counted: GlobalSql = { ...db.sql, all: (sql, params) => (asked.push(sql), db.sql.all(sql, params)) };
+    const accounts = new Accounts(counted, { newFeatureList: {} });
+
+    const answers = [await accounts.newFeaturesForAll(), await accounts.newFeaturesFor({ orgId: 'a', userId: 'anna' })];
+
+    expect([answers.map((a) => a.size), asked]).toEqual([[0, 0], []]);
+  });
+
+  it('is off, and the fault logged, when the choices cannot be read', async () => {
+    const logged: Record<string, unknown>[] = [];
+    const broken: GlobalSql = { ...db.sql, all: (_sql, params) => db.sql.all('SELECT * FROM no_such_table', params?.slice(0, 0)) };
+    const accounts = new Accounts(broken, { newFeatures: newFeaturesOn('on', list) as ReadonlySet<never>, newFeatureList: list, log: (e) => void logged.push(e) });
+
+    const answer = await accounts.newFeaturesFor({ orgId: 'a', userId: 'anna' });
+
+    expect([...answer]).toEqual([]);
+    expect(logged).toMatchObject([{ event: 'new-features-failed' }]);
   });
 
   it('is on when one choice counts, though another is planned', async () => {
@@ -219,12 +269,20 @@ describe.each(adapters)('%s adapter: the answer without signing in', (adapter) =
   afterAll(() => h?.close());
 
   it('names what is on for everyone now, and nothing planned or chosen for some', async () => {
-    await h.globalSql!("INSERT INTO new_features VALUES ('singingFish', 1, NULL), ('paperMoon', 1, 32503680000000)");
-    await h.globalSql!("INSERT INTO new_feature_targets VALUES ('paperMoon', 'org', 'secret-org', NULL), ('paperMoon', 'user', 'secret-user', NULL)");
+    await h.globalSql!("INSERT INTO new_features VALUES ('singingFish', 1, 0), ('paperMoon', 1, 32503680000000)");
+    await h.globalSql!("INSERT INTO new_feature_targets VALUES ('org', 'secret-org', 'paperMoon', 0), ('user', 'secret-user', 'paperMoon', 0)");
 
     const r = await api<AuthState>(h, 'GET', '/api/auth/state');
 
     expect(r.body.newFeatures).toEqual(['singingFish']);
     expect(JSON.stringify(r.body)).not.toMatch(/paperMoon|secret/);
+  });
+
+  it('comes all the same when the choices cannot be read, so the sign-in page opens', async () => {
+    await h.globalSql!('ALTER TABLE new_features RENAME TO new_features_gone');
+
+    const r = await api<AuthState>(h, 'GET', '/api/auth/state');
+
+    expect([r.status, r.body.newFeatures, r.body.setupRequired]).toEqual([200, [], true]);
   });
 });

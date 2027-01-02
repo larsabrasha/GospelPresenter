@@ -1,5 +1,6 @@
 // `Accounts`: the global tables' services, built in dependency order.
 import { ACCOUNT_LIMITS, NEW_FEATURES, type NewFeatureList, type NewFeatureName } from '@gp/core';
+import type { Log } from '../server-log.ts';
 import { BugReportService } from './bug-reports.ts';
 import { CalendarFeedService } from './calendar-feeds.ts';
 import { DebugService } from './debug.ts';
@@ -33,6 +34,8 @@ export interface AccountOptions {
   newFeatures?: ReadonlySet<NewFeatureName>;
   /** The tests' own list of new features, for the app's. */
   newFeatureList?: NewFeatureList;
+  /** Where the server's events go; nowhere when absent. */
+  log?: Log;
 }
 
 /**
@@ -94,7 +97,7 @@ export class Accounts {
     this.kiosks = new KioskService(sql, now);
     this.desktopOwner = new DesktopOwnerService(sql, this.members);
     this.debug = new DebugService(sql, now, this.members);
-    this.newFeatures = new NewFeatureService(sql, now, opts.newFeatureList ?? NEW_FEATURES, opts.newFeatures ?? new Set());
+    this.newFeatures = new NewFeatureService(sql, now, opts.newFeatureList ?? NEW_FEATURES, opts.newFeatures ?? new Set(), opts.log ?? (() => undefined));
   }
 
   /**

@@ -269,6 +269,7 @@ on Node, stderr), each with `event` and, where there is one, `orgId`, the organi
 | `live-owner-lost` | the window or kiosk that shows a presentation lost its socket (`apps/server/src/live-owner-log.ts`) | `sessionId`, `kiosk`, `closeCode` |
 | `live-owner-back` | it reports again | `sessionId`, `kiosk`, `awayMs`, `by` |
 | `socket-failed`, `alarm-failed`, `hourly-failed`, `background-failed` | a socket's event, the organisation's timer, the hourly run or work after an answer failed | `error`, `code`, `at` |
+| `new-features-failed` | the choices of new features could not be read, and all of them were off for whoever asked (docs/new-features.md) | `error`, `code`, `at` |
 | `passkey-refused`, `google-refused` | a sign-in refused | `reason`, a code |
 | `mail-failed` | an e-mail that could not be sent | `error`, `code` (`mail-422`: Resend's status), `at` |
 | `bug-report` | someone sent a report (docs/bug-reports.md) | its id |

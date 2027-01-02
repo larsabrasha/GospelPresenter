@@ -91,7 +91,7 @@ describe.each(adapters)('%s adapter: the global database from version 20', (adap
   it('keeps the choices when its steps are run a second time', async () => {
     await migrateGlobal(db.sql);
     await db.sql.run("INSERT INTO new_features VALUES ('singingFish', 1, 5)");
-    await db.sql.run("INSERT INTO new_feature_targets VALUES ('singingFish', 'org', 'church', NULL)");
+    await db.sql.run("INSERT INTO new_feature_targets VALUES ('org', 'church', 'singingFish', 0)");
     const before = await rows(db.sql);
 
     await db.sql.batch(globalSchemaPlan(20, true).map((s) => [s, []]));
