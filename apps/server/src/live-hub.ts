@@ -17,6 +17,7 @@ import {
 import { mayShowImage, mayShowVideo } from './live-output-gate.ts';
 import { boundRow, canvasOf, prepareLiveTables, saveSession, sessionInfoOf, sessionRow, type LiveStore, type SessionRow } from './live-tables.ts';
 import { LiveBible } from './live-bible.ts';
+import type { AskFeatures } from './live-features.ts';
 import { bindOutputs, boundScreens, firstScreenActive, idleScreenBindings } from './live-bind.ts';
 import { GuestDesk } from './live-guest.ts';
 import { idleKiosks, kioskIdleDue, kioskReplaced, otherKioskSessions, presentationOpenable, restartSockets } from './live-kiosk.ts';
@@ -66,12 +67,12 @@ export class LiveHub {
     private later: (fn: () => void, ms: number) => unknown = (fn, ms) => setTimeout(fn, ms),
     /** Given, called when `idleDue` moved sooner, and the runtime calls `checkIdle` by then: a timer keeps a Durable Object awake. */
     private wake?: () => void,
-    /** Where a lost owner is told, and whose organisation it is; nowhere by default. */
-    { log, orgId }: { log: Log; orgId: string | null } = { log: () => undefined, orgId: null },
+    /** Where a lost owner is told, and whose organisation it is, nowhere by default; and its new features, asked for each showing, none by default. */
+    { log, orgId, features }: { log: Log; orgId: string | null; features?: AskFeatures } = { log: () => undefined, orgId: null },
   ) {
     prepareLiveTables(store);
     this.owners = new LiveOwnerLog(store, now, log, orgId);
-    this.bibles = new LiveBible(store, () => this.viewers, later, log, orgId);
+    this.bibles = new LiveBible(store, () => this.viewers, later, log, orgId, features);
     this.guests = new GuestDesk(store, () => this.sockets(), () => this.broadcast(), now);
     this.viewers = new OutputViewers(
       () => this.broadcast(),
@@ -495,6 +496,4 @@ export class LiveHub {
 function reply(s: LiveSocket, m: LiveServerMessage) {
   s.send(JSON.stringify(m));
 }
-
-
 

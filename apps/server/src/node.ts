@@ -164,7 +164,7 @@ export async function startNodeServer(opts: NodeServerOptions): Promise<RunningS
         (ids) => void screens.release(ids).catch(() => undefined),
         (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
         undefined,
-        { log, orgId },
+        { log, orgId, features: () => accounts.newFeaturesFor({ orgId }) },
       );
       org = { file, store, queue, poke, sockets, live, liveSockets };
       orgs.set(orgId, org);

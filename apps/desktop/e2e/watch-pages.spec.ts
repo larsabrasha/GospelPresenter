@@ -42,13 +42,14 @@ const WHOLE = [{ lang: 'uk', text: 'Ласкаво просимо!\n18:30\nБе�
 const COFFEE: Partial<PublicSlide> = { overlay: 'Kaffe i trädgården efteråt', overlayTranslations: [{ lang: 'uk', text: 'Після служби — кава в саду' }] };
 const page = (over: Partial<PublicSlide>) => song(PAGE, { credits: null, ...over });
 
+const pageOf = (...texts: [id: string, text: string][]): CustomPage => ({
+  ...blankPage(),
+  elements: texts.map(([id, t], i) => ({ id, kind: 'text', x: 160, y: 100 + i * 220, w: 1600, h: 160, text: t, size: 96, bold: false, italic: false, align: 'center', color: null })),
+});
+const translate = (kind: string, ownerId: string, elementId: string, content: string, sourceText: string) => ({ name: 'setTextTranslation', args: { kind, ownerId, elementId, lang: 'uk', content, sourceText } });
+
 test("a slideshow and an overlay reach a phone in its language, and as the original where a text has none; the TV's picture has the originals", async () => {
   const at = Date.now();
-  const pageOf = (...texts: [id: string, text: string][]): CustomPage => ({
-    ...blankPage(),
-    elements: texts.map(([id, t], i) => ({ id, kind: 'text', x: 160, y: 100 + i * 220, w: 1600, h: 160, text: t, size: 96, bold: false, italic: false, align: 'center', color: null })),
-  });
-  const translate = (kind: string, ownerId: string, elementId: string, content: string, sourceText: string) => ({ name: 'setTextTranslation', args: { kind, ownerId, elementId, lang: 'uk', content, sourceText } });
   const computer = host.page;
   await setUpHost(host);
   await push(
@@ -102,6 +103,47 @@ test("a slideshow and an overlay reach a phone in its language, and as the origi
   await expect(overlay(phone)).toHaveText('Te efteråt', { timeout: 10_000 });
   await expect(button(phone)).toHaveText('Partly translated');
   expect(frames.join('\n')).not.toMatch(/Hemlig sida|element|owner|source/i);
+});
+
+test('with the feature off a phone is told nothing of an overlay that is not translated, and still has the translations that are made', async () => {
+  const off = await launch({ env: { GP_NEW_FEATURES: 'off' } });
+  try {
+    const at = Date.now();
+    const computer = off.page;
+    await setUpHost(off);
+    await push(
+      computer,
+      [
+        { name: 'createDisplay', args: { id: 'D1', name: 'Kyrkkaffet', code: 'abcdefg', kind: 'public' } },
+        { name: 'addTranslationLanguage', args: { lang: 'uk' } },
+        { name: 'createCustomSlide', args: { id: 'C1', name: 'Kvällsfika', pages: [pageOf(['a', 'Välkommen!'])], at } },
+        translate('slide', 'C1', 'a', 'Ласкаво просимо!', 'Välkommen!'),
+        { name: 'createOverlay', args: { id: 'O1', title: 'Fika', page: pageOf(['a', 'Kaffe efteråt']), at } },
+        { name: 'createPresentation', args: { id: 'PR1', name: 'Söndag' } },
+        { name: 'addCustomSlideToPresentation', args: { itemId: 'I1', presentationId: 'PR1', slideId: 'C1' } },
+      ],
+      'e2e-off',
+    );
+    const phone = await browser.newPage({ locale: 'uk-UA' });
+    const frames: string[] = [];
+    phone.on('websocket', (ws) => ws.on('framereceived', (f) => frames.push(String(f.payload))));
+    await phone.goto(`${off.base}/watch/abcdefg`);
+    await openPresentations(computer);
+    await (await startRow(computer, 'Söndag')).click();
+    await computer.getByRole('button', { name: 'Starta presentation' }).click();
+    await computer.getByRole('list', { name: 'Utgångar' }).getByLabel('Kyrkkaffet').check();
+
+    await computer.getByRole('button', { name: 'Kvällsfika', exact: true }).click();
+    await computer.getByRole('button', { name: 'Kvällsfika 1' }).click();
+    await computer.getByRole('list', { name: 'Överlägg' }).getByLabel('Fika').check();
+
+    await expect(overlay(phone)).toHaveText('Kaffe efteråt', { timeout: 10_000 });
+    await expect(text(phone)).toHaveText('Ласкаво просимо!');
+    await expect(button(phone)).toBeHidden();
+    expect(frames.join('\n')).not.toContain('overlayTranslations');
+  } finally {
+    await off.app.close();
+  }
 });
 
 test('each text says which language it is in, and a press on the button says why', async () => {

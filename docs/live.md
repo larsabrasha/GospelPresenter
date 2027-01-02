@@ -407,8 +407,10 @@ texts as they are shown, so a translation always goes with what the phones see, 
 language, the original where a text has none, and names those lines (`originalLines`). The slide's and the overlay's are read side by side: one that fails or is
 slow holds back neither the slide nor the other. `overlayTranslations: []` says that the overlay has no translation, which gives the button "Delvis
 översatt"; the field left out says nothing. On the page `watchReading.ts` has each line's language and direction (`readingOf`, `overlayReadingOf`) and what the
-button says (`inOriginal`). Tested in the core's `page-translations.test.ts`, the web's `watchReading.test.ts` and `ownerTranslations.test.ts`, the server's
-`watch-languages.test.ts`, and `apps/desktop/e2e/watch-pages.spec.ts`, the whole way from the translations to a phone and a TV among them. Not tried by hand
+button says (`inOriginal`). It is a new feature, `slideshowTranslations` ([new-features.md](new-features.md)): where it is off the server leaves out of what
+it sends the guests what only says that something is not translated (`withoutOriginals`, in `LiveBible.event`), and the translations that are made go on. A showing keeps
+the answer it began with. Tested in the core's `page-translations.test.ts`, the web's `watchReading.test.ts` and `ownerTranslations.test.ts`, the server's
+`watch-languages.test.ts`, `watch-features.test.ts` and `live-features.test.ts`, and `apps/desktop/e2e/watch-pages.spec.ts`, the whole way from the translations to a phone and a TV among them. Not tried by hand
 either, nor two languages on one slide with a screen reader.
 
 A Bible slide's text in the visitor's language (issue 99, LIVE-R84) is the server's to find, as it has every Bible's text and a

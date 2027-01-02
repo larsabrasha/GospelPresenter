@@ -697,6 +697,8 @@ Stage keys are ignored while focus is in INPUT/TEXTAREA/contenteditable; default
     original's own lines, no ids. Slide and overlay share LIVE-R81's 12,288 characters, the slide first. A page whose text in a language is longer than
     5,000 characters, or has no room, is the original there: nothing is cut.
   - Anything wrong with the overlay's leaves the slide and its own as they are. Text on a PDF's page is not shown here, in any language.
+  - Off in production until Lars has approved it ([new-features.md](../docs/new-features.md)): a guest is then told nothing of what is not
+    translated, and the translations that are made are shown all the same. A showing keeps what it began with.
 
 ### Remote control
 - **LIVE-R38** Remote control requires: same active organisation, session active, presenter's toggle

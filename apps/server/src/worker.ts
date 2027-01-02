@@ -75,7 +75,7 @@ export class OrgDurableObject extends DurableObject<Env> {
       (fn, ms) => setTimeout(() => void queue.run(async () => fn()).catch(() => undefined), ms),
       // The idle check (LIVE-R43) on the alarm, so a bound screen lets the object hibernate between slides.
       () => void this.arm().catch(() => undefined),
-      { log, orgId: this.orgId },
+      { log, orgId: this.orgId, features: async () => (this.orgId === null ? new Set() : this.accounts.newFeaturesFor({ orgId: this.orgId })) },
     );
     this.org = { store, queue, poke, live: this.live };
     this.viewers = new WorkerViewers(ctx, this.live, queue, () => this.arm()); // before any request: the list as it was

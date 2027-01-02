@@ -16,6 +16,7 @@ export type NewFeatureList = Readonly<Record<string, NewFeature>>;
 
 /** One line per feature. Taking a line away turns the feature on for everyone, production too: that is Lars's to say. */
 export const NEW_FEATURES = {
+  slideshowTranslations: { title: { sv: 'Bildspel och överlägg på gästens språk', en: "Slideshows and overlays in the guest's language" }, issue: 100, added: '2027-01-02' },
 } as const satisfies NewFeatureList;
 
 /** A name in the list; with the list empty there is none, and no condition can be written. */

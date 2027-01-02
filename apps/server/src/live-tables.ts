@@ -11,14 +11,15 @@ const DDL = [
   // a free kiosk's codes still good, hashed (LIVE-R54). The guest mode's (LIVE-R63 to R68, live-guest.ts), never sent
   // on: `opened_at`, when the kiosk last began showing what it shows (or stood free); `digits`, a free kiosk's six digits;
   // `guest_hash`, `guest_presentation` and `guest_at`, the guest's token and what it may control; `take_digits` and
-  // `take_at`, the digits shown for a take-over and when they were made.
+  // `take_at`, the digits shown for a take-over and when they were made. `features`, the new features that were on as it
+  // began to show its presentation, a JSON list; null until the answer has come (live-features.ts).
   `CREATE TABLE IF NOT EXISTS live_sessions (
      id TEXT PRIMARY KEY NOT NULL, owner_user_id TEXT NOT NULL, presentation_id TEXT,
      presentation_name TEXT NOT NULL, device_name TEXT NOT NULL, remote INTEGER NOT NULL,
      pointer TEXT NOT NULL, owner_seen_at INTEGER NOT NULL, slide TEXT, audio TEXT, canvas TEXT, video TEXT,
      kiosk INTEGER NOT NULL DEFAULT 0, changed_at INTEGER NOT NULL DEFAULT 0, codes TEXT,
      opened_at INTEGER NOT NULL DEFAULT 0, digits TEXT, guest_hash TEXT, guest_presentation TEXT, guest_at INTEGER,
-     take_digits TEXT, take_at INTEGER)`,
+     take_digits TEXT, take_at INTEGER, features TEXT)`,
   // Which session an output sends from: at most one (LIVE-R23); `active_at`, its session's last slide change since it was bound (LIVE-R43).
   `CREATE TABLE IF NOT EXISTS live_bindings (display_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, active_at INTEGER NOT NULL)`,
   // Temporary screens paired with the organisation (spec 04 §5), each for the session that paired it.
@@ -41,6 +42,8 @@ export function prepareLiveTables(store: LiveStore): void {
     store.query('DROP TABLE live_sessions');
     store.query(DDL[0]!);
   }
+  // Added, not made again: a showing under way as the server is updated goes on.
+  if (!store.query(`SELECT 1 FROM pragma_table_info('live_sessions') WHERE name = 'features'`).length) store.query('ALTER TABLE live_sessions ADD COLUMN features TEXT');
   if (!store.query(`SELECT 1 FROM pragma_table_info('live_bindings') WHERE name = 'active_at'`).length) {
     store.query('DROP TABLE live_bindings');
     store.query(DDL[1]!);
@@ -71,6 +74,7 @@ export interface SessionRow {
   guest_at: number | null;
   take_digits: string | null;
   take_at: number | null;
+  features: string | null;
 }
 
 /** A session by its id; undefined where it has ended. */
@@ -115,7 +119,8 @@ export function canvasOf(row: SessionRow | undefined): Canvas | null {
 /**
  * Writes the owner's report as the session's row; `slide` is the report's slide as JSON, as the caller compares it.
  * `changed`: the report changed what shows, so `changed_at` moves (LIVE-R58); `kiosk`, the owner is a kiosk. Another
- * presentation, or none, moves `opened_at` and ends a guest's token unless it is the one the guest opened (AUTH-R23).
+ * presentation, or none, moves `opened_at`, drops the new features, to be asked for anew (live-features.ts), and ends a
+ * guest's token unless it is the one the guest opened (AUTH-R23).
  */
 export function saveSession(store: LiveStore, ownerUserId: string, state: LiveOwnState, slide: string | null, now: number, o: { kiosk: boolean; changed: boolean }): void {
   store.query(
@@ -129,7 +134,8 @@ export function saveSession(store: LiveStore, ownerUserId: string, state: LiveOw
        opened_at = CASE WHEN live_sessions.presentation_id IS excluded.presentation_id THEN live_sessions.opened_at ELSE excluded.opened_at END,
        guest_hash = CASE WHEN live_sessions.presentation_id IS excluded.presentation_id OR live_sessions.guest_presentation IS excluded.presentation_id
          THEN live_sessions.guest_hash END,
-       take_digits = CASE WHEN live_sessions.presentation_id IS excluded.presentation_id THEN live_sessions.take_digits END`,
+       take_digits = CASE WHEN live_sessions.presentation_id IS excluded.presentation_id THEN live_sessions.take_digits END,
+       features = CASE WHEN live_sessions.presentation_id IS excluded.presentation_id THEN live_sessions.features END`,
     [
       state.sessionId,
       ownerUserId,

@@ -14,6 +14,16 @@ The name hides the way in (buttons, pages, making something new), never what has
 played on a Sunday, for everyone. Two people in one organisation may come to have a feature on and off (issue 176), and
 they share its data.
 
+## In the middle of a showing
+
+What those who follow a showing get never changes because a feature is turned on or off, or its start time comes. A
+showing is one session that shows one presentation. As it begins, the live hub asks `newFeaturesFor({ orgId })` once and
+keeps the answer on the session's row (`live_sessions.features`, `apps/server/src/live-features.ts`), so it holds also
+when the server starts again or the organisation's object has slept. The next presentation, or the next session, asks
+anew. Nothing waits for the answer: until it has come every feature is off, and then the slide is sent again to the
+public outputs, if it changes anything there. A question that fails is asked again at the next slide or guest, and is
+`live-features-failed` in the log. A condition in what the hub sends asks `featureOn(row, 'singingFish')`.
+
 ## Who has them on
 
 The server decides, from one setting, and only the exact value `on` counts: a missing, empty or unknown one is off.
