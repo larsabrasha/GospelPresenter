@@ -93,6 +93,15 @@ describe('a network gone silent under a controller’s page', () => {
 
     expect([socket().readyState, link.contact]).toEqual([2, false]);
   });
+
+  it('has its dead socket opened again within 41 s, though the page asks anew every 5 s', async () => {
+    controller();
+    socket().answers = false;
+
+    await seconds(41); // the second of the window's own pings finds the first question unanswered
+
+    expect(FakeSocket.made.length).toBe(2);
+  });
 });
 
 it('a slow network, whose answers take 3.9 s, keeps its contact', async () => {
