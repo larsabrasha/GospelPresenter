@@ -1,3 +1,4 @@
+import { newFeaturesOn, type NEW_FEATURES } from '@gp/core';
 import { GoogleOidc, TEST_ISSUER_BUILD } from './google.ts';
 import { Accounts } from './global/index.ts';
 import type { OrgDurableObject } from './worker.ts';
@@ -48,6 +49,8 @@ export interface Env {
   BACKUP_BUDGET?: string;
   /** Workers Rate Limiting (wrangler.toml's [[ratelimits]]): one address fetching a valid public link again and again. Without it, no limit. */
   PUBLIC_LIMIT?: RateLimit;
+  /** `on` in the test environment's config only: the new features not approved yet are on (docs/new-features.md). Anything else, or none: off. */
+  NEW_FEATURES?: string;
 }
 
 export function passkeysOf(env: Env): Passkeys | null {
@@ -68,7 +71,11 @@ export function googleOf(env: Env): GoogleOidc | null {
 
 /** The global tables' services against D1, as the Worker and every organisation's object make them. */
 export function accountsOf(env: Env): Accounts {
-  return new Accounts(d1Sql(env.DB), { sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined, superAdmins: superAdminsOf(env) });
+  return new Accounts(d1Sql(env.DB), {
+    sessionIdleMs: env.SESSION_IDLE_MS ? Number(env.SESSION_IDLE_MS) : undefined,
+    superAdmins: superAdminsOf(env),
+    newFeatures: newFeaturesOn<typeof NEW_FEATURES>(env.NEW_FEATURES),
+  });
 }
 
 /** `SUPER_ADMINS` as a list, or null without it. */

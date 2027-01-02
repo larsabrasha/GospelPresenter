@@ -27,7 +27,8 @@ Passkeys and Google (since 2026-11-24); the setup token, `GOOGLE_CLIENT_ID` and 
 Worker's secrets, and `GOOGLE_REDIRECT_BASE_URL` its var. The Google client is 1.x's (Google Cloud project
 514257590171), with a second secret for 2.0 so 1.x keeps its own; its redirect URIs keep 1.x's `/signin-google` and add
 `https://apptest.gospelpresenter.com/api/auth/google/callback` and production's. `pnpm deploy:apptest` deploys it;
-no workflow does.
+no workflow does. Its var `NEW_FEATURES`, which no other environment has, turns on the new features not approved yet
+(docs/new-features.md).
 
 **staging.gospelpresenter.com (2026-11-24).** A rehearsal of the cutover (Lars, 2026-11-24: an environment that looks
 as production does, with 1.x's real data copied there): Worker `gp-staging`, D1 `gp-staging-global` (WEUR) and R2
@@ -311,7 +312,7 @@ database does not open sends a `client-error` as it shows "Appen startar inte" (
 is how long it was without the server, by its own clock (`by` `client`): from when the browser closed its socket, or, when
 it had heard nothing for 30 seconds by then, from the last it heard, as one that slept notices only as it wakes. When the
 server knew it lost for longer than that, or an older app measures nothing, it is the server's time (`by` `server`). It is
-no exact measure: from the last it heard it may be up to 20 seconds too long (a device pings that often), and from a
+no exact measure: from the last it heard it may be up to 20 seconds too long (a device pings that often; in a tab out of sight, a minute), and from a
 socket the browser closed late as much as 30 too short. A device that begins to present while the server is away was never lost, and tells no time. A
 `live-owner-lost` with no `live-owner-back` after it did not come back, unless a `log-capped` of `live-owner` or
 `live-owner-back` in the same ten minutes says that lines were left out. `closeCode` 1001 is a page closed or loaded

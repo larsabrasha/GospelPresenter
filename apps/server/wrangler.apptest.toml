@@ -18,6 +18,7 @@ GP_TEST_ISSUER = "false"
 PASSKEY_RP_ID = "apptest.gospelpresenter.com"
 PASSKEY_ORIGINS = "https://apptest.gospelpresenter.com"
 GOOGLE_REDIRECT_BASE_URL = "https://apptest.gospelpresenter.com"
+NEW_FEATURES = "on" # here only, never in production's config (docs/new-features.md)
 
 # Workers Logs: what the Worker writes (its JSON events, client errors among them) is kept and searchable in the
 # dashboard, under the Worker's Observability (docs/cloudflare.md, "Logs").

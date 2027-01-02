@@ -11,6 +11,7 @@ import { watchSync } from './syncWatch.ts';
 import { keepApp } from './keepApp.ts';
 import { installLeaving, saveNow } from './leaving.ts';
 import { installNewBuild } from './newBuild.ts';
+import { installNewFeatures } from './newFeatures.ts';
 import { installAppUpdate } from './appUpdate.ts';
 import { isHostWindow } from './hostWindow.ts';
 import { Db } from './db/db.ts';
@@ -21,7 +22,8 @@ import { socketProtocols } from '@gp/sync/client';
 import { LiveChannel } from './live/live.ts';
 import { OutputPlayback, Playback, playedFromVideo } from './live/playback.ts';
 import { Player } from './live/player.ts';
-import { LiveLink, windowSessionId } from './live/remote.ts';
+import { LiveLink } from './live/remote.ts';
+import { windowSessionId } from './live/sessionIds.ts';
 import { Display } from './pages/Display.tsx';
 import { startKiosk } from './pages/kiosk/KioskBoot.tsx';
 import { startGuest } from './pages/kiosk/GuestBoot.tsx';
@@ -69,6 +71,8 @@ document.body.append(probe);
 document.documentElement.style.setProperty('--scrollbar', `${probe.offsetWidth - probe.clientWidth}px`);
 probe.remove();
 const root = createRoot(document.getElementById('root')!);
+// Which new features this server has on, for every page; off until it has answered (newFeatures.ts).
+installNewFeatures();
 installLinkHandler();
 // The demo (docs/demo.md) opens the app's pages only, signed in as its own visitor, in the language they chose there or
 // their browser's.

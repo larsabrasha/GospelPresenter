@@ -12,8 +12,8 @@ import {
   type LiveServerMessage,
   type LiveSessionInfo,
 } from '@gp/core';
-import { newId } from '../ids.ts';
 import { socketUrl } from '../server.ts';
+import { presentedHere } from './sessionIds.ts';
 
 // Remote control on the client (spec 04 §2, ADR 0004). One socket per
 // operator window to `/api/live/socket`: the window reports the session it
@@ -28,77 +28,6 @@ export interface LiveControl {
   subscribe(fn: (p: LivePointer) => void): () => void;
 }
 
-/** This window's session id: kept for the tab's life, so a reload resumes the same session (spec 04). */
-export function windowSessionId(): string {
-  const key = 'gp.liveSession';
-  try {
-    const known = sessionStorage.getItem(key);
-    if (known) return known;
-    const made = newId();
-    sessionStorage.setItem(key, made);
-    return made;
-  } catch {
-    return newId();
-  }
-}
-
-/** Makes `id` this window's session id, for the reload that resumes it (LIVE-R50, ResumeOffer). */
-export function adoptWindowSession(id: string) {
-  try {
-    sessionStorage.setItem('gp.liveSession', id);
-  } catch {
-    // no storage: the reload starts a session of its own
-  }
-}
-
-/**
- * The session this device presented last, kept past the window (LIVE-R50): the one a restarted app may go on with. And
- * every session its windows presented, as each tab has its own: those Avsluta ends with it (`LiveLink.own`).
- */
-export function rememberOwned(id: string) {
-  try {
-    if (localStorage.getItem(OWNED) !== id) localStorage.setItem(OWNED, id);
-    // A key for each, as two tabs that add to one list at the same moment lose one of them.
-    if (presentedHere(id)) return;
-    const old = (key: string) => key.startsWith(DEVICE_SESSION) && Date.now() - Number(localStorage.getItem(key)) > DEVICE_SESSION_MS;
-    for (const key of Object.keys(localStorage).filter(old)) localStorage.removeItem(key);
-    localStorage.setItem(DEVICE_SESSION + id, String(Date.now()));
-  } catch {
-    // no storage: a restart offers nothing, and a closed tab's session stays until someone ends it
-  }
-}
-
-/** Whether a window of this device presented the session. */
-function presentedHere(id: string): boolean {
-  try {
-    return localStorage.getItem(DEVICE_SESSION + id) !== null;
-  } catch {
-    return false;
-  }
-}
-
-export function lastOwned(): string | null {
-  try {
-    return localStorage.getItem(OWNED);
-  } catch {
-    return null;
-  }
-}
-
-export function forgetOwned() {
-  try {
-    localStorage.removeItem(OWNED);
-  } catch {
-    // no storage: nothing kept
-  }
-}
-
-const OWNED = 'gp.ownedSession';
-/** Before a session's id: when this device first presented it. */
-const DEVICE_SESSION = 'gp.deviceSession:';
-/** How long that is kept: far past the two hours the server keeps a session whose window is gone. A window still open adds its own again. */
-const DEVICE_SESSION_MS = 7 * 24 * 60 * 60_000;
-
 /** "Tillåt fjärrstyrning", per window: it stays on from one presentation to the next (LIVE-R39). */
 export function remoteAllowed(): boolean {
   try {
@@ -109,12 +38,15 @@ export function remoteAllowed(): boolean {
 }
 
 /**
- * How often an open live socket pings the server. One that heard nothing (no answer, no message) for longer than a ping
- * and its answer's time (`LIVE_PONG_MS`) is taken for dead and opened again: one behind a router that lost its state
- * never closes, and would show "connected" while nothing arrives (the review, 2026-11-09).
+ * How often an open live socket pings the server. One whose ping got no answer in `LIVE_PONG_MS`, and that heard nothing
+ * else, is taken for dead and opened again: one behind a router that lost its state never closes, and would show
+ * "connected" while nothing arrives (the review, 2026-11-09). Silence alone is no sign: a tab out of sight pings once a
+ * minute, and a computer that slept not at all (issue 169).
  */
 export const LIVE_PING_MS = 20_000;
 const LIVE_PONG_MS = 10_000;
+/** How long a try may take to open, far past a slow network's 15 s: some browsers never give up one that gets no answer (LIVE-R51). */
+const LIVE_TRY_MS = 30_000;
 /** How often a controller's page that shows asks the server for a sign of life, or tries it again (issue 73, LIVE-R51). */
 const WATCH_MS = 5_000;
 /** How long the server may be silent after a controller asked before the contact counts as lost: a slow network answers within it. */
@@ -135,13 +67,13 @@ export class LiveLink {
   private pinging: ReturnType<typeof setInterval> | null = null;
   /** When the socket last heard anything. */
   private heard = 0;
-  /** A ping is out: the next message answers it. */
-  private pinged = false;
+  /** When the first ping that nothing was heard after was sent: the next message answers it. */
+  private pinged: number | null = null;
   /** Nothing heard since a controller asked, on a socket that has not closed (`ask`). */
   private quiet = false;
   /** Runs from a controller's first question that nothing was heard after. */
   private unheard: ReturnType<typeof setTimeout> | null = null;
-  /** The next try to reach the server. */
+  /** The next try to reach the server, or the end of the one on its way. */
   private trying: ReturnType<typeof setTimeout> | undefined;
   private owned: LiveOwnState | null = null;
   /**
@@ -176,8 +108,16 @@ export class LiveLink {
     const ws = new WebSocket(socketUrl('/api/live/socket'), this.protocols);
     this.ws = ws;
     let opened = false;
+    this.trying = setTimeout(() => {
+      this.ws = null; // first, so that nothing it says later counts: a browser may be long in telling that it closed
+      ws.close();
+      this.tryAgain(Math.random() * (LIVE_TRY_MS / 2)); // the windows a network lost at once do not all come back in one second
+    }, LIVE_TRY_MS);
     ws.addEventListener('open', () => {
+      if (this.ws !== ws) return ws.close();
+      clearTimeout(this.trying);
       opened = true;
+      this.pinged = null;
       this.attempt = 0;
       this.connected = true;
       this.stopPinging();
@@ -185,7 +125,7 @@ export class LiveLink {
       this.heard = Date.now();
       this.pinging = setInterval(() => {
         if (this.ws !== ws) return;
-        if (this.silent()) return ws.close();
+        if (this.pinged !== null && Date.now() - this.pinged > LIVE_PONG_MS && this.silent()) return ws.close();
         this.ping();
       }, LIVE_PING_MS);
       // The whole state again on every reconnect (LIVE-R47).
@@ -194,8 +134,9 @@ export class LiveLink {
       this.notify();
     });
     ws.addEventListener('message', (e) => {
-      const answered = this.pinged;
-      this.pinged = false;
+      if (this.ws !== ws) return;
+      const answered = this.pinged !== null;
+      this.pinged = null;
       this.heard = Date.now();
       if (this.hear()) this.notify();
       let m: LiveServerMessage;
@@ -243,8 +184,14 @@ export class LiveLink {
       // A computer that slept learns of it as it wakes, so one that had heard nothing for long was lost since then.
       if (opened && this.owned?.presentationId) this.away = { sessionId: this.owned.sessionId, at: this.silent() ? this.heard : Date.now() };
       this.notify();
-      this.trying = setTimeout(() => this.connect(), liveReconnectDelay(this.attempt++)); // LIVE-R51
+      this.tryAgain();
     });
+  }
+
+  /** The next try, after the wait of LIVE-R51 and `more`. */
+  private tryAgain(more = 0) {
+    clearTimeout(this.trying);
+    this.trying = setTimeout(() => this.connect(), liveReconnectDelay(this.attempt++) + more);
   }
 
   /** Nothing heard for longer than a ping and its answer take. */
@@ -261,7 +208,7 @@ export class LiveLink {
   private ping(): boolean {
     if (this.ws?.readyState !== WebSocket.OPEN) return false;
     this.ws.send(LIVE_PING);
-    this.pinged = true;
+    this.pinged ??= Date.now();
     return true;
   }
 
@@ -288,7 +235,7 @@ export class LiveLink {
   watch(): () => void {
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      if (this.ws?.readyState === WebSocket.CLOSED && !this.owned) this.connect();
+      if ((this.ws?.readyState ?? WebSocket.CLOSED) === WebSocket.CLOSED && !this.owned) this.connect();
       else this.ask();
     }, WATCH_MS);
     return () => clearInterval(timer);
@@ -472,6 +419,7 @@ export class LiveLink {
 
   close() {
     this.closed = true;
+    clearTimeout(this.trying);
     this.stopPinging();
     this.hear();
     this.ws?.close();

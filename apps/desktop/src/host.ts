@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { newFeaturesOn } from '@gp/core';
 import type { GoogleConfig, PasskeyConfig } from '@gp/server';
 import { startNodeServer, type MailConfig } from '@gp/server/node';
 import { besideBundle, pptxPages, pptxProgram } from './pptx.ts';
@@ -76,6 +77,12 @@ function selfSigned(dir: string): { key: string; cert: string } {
  */
 export const devPairing = (packaged: boolean, env: NodeJS.ProcessEnv = process.env) => !packaged && env.GP_DEV_PAIR === '1';
 
+/**
+ * The new features that are on (docs/new-features.md): in development and the e2e tests, which set `GP_NEW_FEATURES=on`;
+ * a packaged app ignores it, so there they are off.
+ */
+export const hostNewFeatures = (packaged: boolean, env: NodeJS.ProcessEnv = process.env) => newFeaturesOn(packaged ? undefined : env.GP_NEW_FEATURES);
+
 /** This machine's IPv4 LAN addresses. */
 function lanAddresses(): string[] {
   return Object.values(networkInterfaces())
@@ -130,6 +137,7 @@ export async function startHost(opts: {
     passkeys: opts.passkeys,
     superAdmins: opts.superAdmins,
     mail: opts.mail,
+    newFeatures: hostNewFeatures(!!opts.packaged),
     // PowerPoint decks drawn here (docs/powerpoint-deckcraft.md), where the program is beside the bundle.
     pptx: pptx ? pptxPages(pptx) : undefined,
     // e2e only: a calendar subscribed to, or MCP's picture, may be fetched from this machine, where the test serves it.

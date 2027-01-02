@@ -1,7 +1,7 @@
 // "Rapportera fel" (docs/bug-reports.md): anyone signed in reports, and only they; a Superadmin in superadminläge reads,
 // marks and deletes.
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT_LIMITS, type BugReport, type BugReportRow, type MyBugReport, type MyBugReportRow } from '@gp/core';
+import { ACCOUNT_LIMITS, BUG_REPORT_LIMITS, type BugReport, type BugReportRow, type MyBugReport, type MyBugReportRow } from '@gp/core';
 import type { Mail } from '../src/mail.ts';
 import { sha256 } from '../src/crypto.ts';
 import { Accounts, migrateGlobal } from '../src/global/index.ts';
@@ -9,6 +9,10 @@ import { authRoutes } from '../src/auth/index.ts';
 import { nodeGlobalSql, openSqlite } from '../src/node.ts';
 
 const SHOT = 'data:image/jpeg;base64,/9j/4AAQ';
+/** A screenshot whose data URL is `length` characters. */
+const shotOf = (length: number) => SHOT.padEnd(length, 'A');
+/** Four more screenshots, each its own. */
+const MORE = [1, 2, 3, 4].map((n) => `data:image/png;base64,iVBORw0KGgo${n}`);
 const REPORT = { text: 'Bilden blev svart', shot: SHOT, state: { page: '/presentations/P1', steps: [{ secondsBefore: 3, kind: 'press', what: 'Starta presentation' }] } };
 
 async function server(now?: () => number) {
@@ -33,7 +37,7 @@ async function server(now?: () => number) {
     if (typeof r === 'string') throw new Error(r);
     return (await accounts.members.createSession(r.userId, setup.orgId, 'test')).token;
   };
-  return { call, user, anna, mails };
+  return { call, user, anna, mails, sql };
 }
 
 async function linkGoogle(accounts: Accounts, inviteToken: string, name: string) {
@@ -92,6 +96,74 @@ describe('a bug report', () => {
     const s = await server();
 
     expect((await s.call(s.anna, 'POST', '/api/reports', { ...REPORT, shot: 'data:text/html;base64,PGI+' })).status).toBe(400);
+  });
+
+  it('is kept with five screenshots in their order, for the Superadmin and the one who reported', async () => {
+    const s = await server();
+    const bo = await s.user('Bo');
+
+    const { body } = await s.call<{ id: string }>(bo, 'POST', '/api/reports', { ...REPORT, moreShots: MORE });
+
+    const admins = (await s.call<BugReport>(s.anna, 'GET', `/api/reports/${body.id}`)).body;
+    const own = (await s.call<MyBugReport>(bo, 'GET', `/api/my-reports/${body.id}`)).body;
+    expect([admins.shot, admins.moreShots, own.shot, own.moreShots]).toEqual([SHOT, MORE, SHOT, MORE]);
+  });
+
+  it('from an app of before, which sends one screenshot, has no more than that one', async () => {
+    const s = await server();
+
+    const { body } = await s.call<{ id: string }>(s.anna, 'POST', '/api/reports', REPORT);
+
+    const r = (await s.call<BugReport>(s.anna, 'GET', `/api/reports/${body.id}`)).body;
+    expect([r.shot, r.moreShots]).toEqual([SHOT, []]);
+  });
+
+  it('kept by the server of before, with one screenshot, is read as it was', async () => {
+    const s = await server();
+    await s.sql.run(
+      `INSERT INTO bug_reports (id, created_at, text, shot, state, user_id, user_name, user_email, role, org_id, org_name)
+       VALUES ('old', 1, 'Förra året', ?, '{}', 'u', 'Bo', NULL, 'user', 'o', 'Lilla Kyrkan')`,
+      [SHOT],
+    );
+
+    const r = (await s.call<BugReport>(s.anna, 'GET', '/api/reports/old')).body;
+
+    expect([r.text, r.shot, r.moreShots]).toEqual(['Förra året', SHOT, []]);
+  });
+
+  it('is refused with a sixth screenshot', async () => {
+    const s = await server();
+
+    expect((await s.call(s.anna, 'POST', '/api/reports', { ...REPORT, moreShots: [...MORE, SHOT] })).status).toBe(400);
+  });
+
+  it('is refused when one of its screenshots is something other than a picture', async () => {
+    const s = await server();
+
+    expect((await s.call(s.anna, 'POST', '/api/reports', { ...REPORT, moreShots: [SHOT, 'data:image/svg+xml;base64,PGI+'] })).status).toBe(400);
+  });
+
+  it('is refused when its screenshots together are larger than one may be', async () => {
+    const s = await server();
+    const half = shotOf(BUG_REPORT_LIMITS.shot / 2);
+
+    const fits = (await s.call(s.anna, 'POST', '/api/reports', { ...REPORT, shot: half, moreShots: [half] })).status;
+    const over = (await s.call(s.anna, 'POST', '/api/reports', { ...REPORT, shot: half, moreShots: [half, SHOT] })).status;
+
+    expect([fits, over]).toEqual([200, 400]);
+  });
+
+  it('at every limit at once still fits in a row of Cloudflare\'s D1, two million bytes', async () => {
+    const s = await server();
+    const shot = shotOf(BUG_REPORT_LIMITS.shot / BUG_REPORT_LIMITS.shots);
+    const state = { page: '…'.repeat(BUG_REPORT_LIMITS.state - 100) }; // three bytes a character
+    const report = { text: '…'.repeat(BUG_REPORT_LIMITS.text), shot, moreShots: Array<string>(BUG_REPORT_LIMITS.shots - 1).fill(shot), state };
+
+    const { status } = await s.call(s.anna, 'POST', '/api/reports', report);
+
+    const [row] = await s.sql.all('SELECT length(CAST(shot AS BLOB)) + length(CAST(state AS BLOB)) + length(CAST(text AS BLOB)) AS bytes FROM bug_reports');
+    expect(status).toBe(200);
+    expect(Number(row!.bytes)).toBeLessThan(1_900_000); // the rest is names and ids
   });
 
   it('is hidden from an admin who is no Superadmin', async () => {
