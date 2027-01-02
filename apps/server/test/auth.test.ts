@@ -47,9 +47,9 @@ async function webSignIn(h: Harness, who: FakeAccount | null, opts: { invite?: s
 }
 
 /** A desktop app's sign-in (spec 01): `/api/app-login` in the system browser, ending at the handover page. */
-async function appSignIn(h: Harness, who: FakeAccount | null, query: string) {
+async function appSignIn(h: Harness, who: FakeAccount | null, query: string, headers?: Record<string, string>) {
   fake.next(who);
-  const end = await new TestBrowser().open(`${h.url}/api/app-login?${query}`);
+  const end = await new TestBrowser().open(`${h.url}/api/app-login?${query}`, headers);
   return { ...end, link: appCallbackLink(end.html) };
 }
 
@@ -244,9 +244,27 @@ describe.each(adapters)('%s adapter', (adapterName) => {
     expect((await api<Me>(h, 'GET', '/api/auth/me', { token: params.get('token')! })).body.userId).toBe(fa.id);
     // No scheme: the default one (ADR 0005 (6)).
     expect(new URL((await appSignIn(h, fa.google, 'device=Mac')).link!).protocol).toBe('gospelpresenter:');
-    // An account that is not linked gets the error page, and no link.
-    const refused = await appSignIn(h, account('Stranger'), 'callback_scheme=gospelpresenter');
-    expect([refused.status, refused.link, /data-error="not-linked"/.test(refused.html)]).toEqual([400, null, true]);
+  });
+
+  it('AUTH-A6: an app\'s sign-in with a Google account that is not linked says so, and hands the app the reason and no token', async () => {
+    const refused = await appSignIn(h, account('Stranger'), 'callback_scheme=gospelpresenter-test');
+    expect([refused.status, refused.link]).toEqual([400, 'gospelpresenter-test://auth#error=not-linked']);
+    expect(refused.html).toContain('Det här Google-kontot är inte kopplat till något konto i Gospel Presenter.');
+    const english = await appSignIn(h, account('Stranger'), 'callback_scheme=gospelpresenter-test', { 'accept-language': 'en-GB,en;q=0.9' });
+    expect(english.html).toContain('This Google account is not linked to an account in Gospel Presenter.');
+  });
+
+  it('AUTH-R4: an app\'s refused sign-in says the same whether or not the address has an account', async () => {
+    const fe = await member('Fe', 'user');
+    const unknown = await appSignIn(h, account('Nobody'), 'device=Mac');
+    const members = await appSignIn(h, { ...account('Mallory'), email: fe.email }, 'device=Mac');
+    expect([members.status, members.link, members.html]).toEqual([unknown.status, unknown.link, unknown.html]);
+  });
+
+  it('an app\'s sign-in declined at Google keeps its own page, and hands the app nothing', async () => {
+    const declined = await appSignIn(h, null, 'device=Mac');
+    expect([declined.status, declined.link, /data-error="google-failed"/.test(declined.html)]).toEqual([400, null, true]);
+    expect(declined.html).toContain('Inloggningen misslyckades. Gå tillbaka till Gospel Presenter och försök igen.');
   });
 
   it('replayed: a signed-out token and a used invitation are refused', async () => {

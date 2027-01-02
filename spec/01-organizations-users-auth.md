@@ -836,7 +836,10 @@ ViewUsers is required (`GospelPresenter/GospelPresenter.Shared/Pages/Admin/Devic
 - **AUTH-A5** Given an invite older than 7 days, when it is opened, then "Inbjudan har gått ut. Be din
   administratör skapa en ny." is shown and no provider buttons appear.
 - **AUTH-A6** Given a provider identity that is not linked to any user, when it signs in via `/login`,
-  then the browser ends on `/authentication-error` ("Inloggningsfel").
+  then the browser ends on `/authentication-error` ("Inloggningsfel"). In 2.0 the person is told why (issue 154): "Det
+  här Google-kontot är inte kopplat till något konto i Gospel Presenter. Logga in på ett annat sätt, välj ett annat
+  Google-konto eller be om en inbjudan.", on the sign-in page in a browser, and from an app both on the browser's page
+  and in the app, which goes back to its sign-in. The text is the same whether or not the address has an account.
 - **AUTH-A7** Given two enabled providers, when `/login` is opened, then only the first button is shown
   until "Fler alternativ" is clicked.
 

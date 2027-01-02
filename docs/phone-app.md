@@ -51,7 +51,8 @@ ASWebAuthenticationSession, iOS's sheet for signing in (`WebAuthPlugin.swift`), 
 cookies and asks once whether the app may sign in with the server's site. The server hands the token back on
 `gospelpresenter://auth#token=…`; the sheet catches that scheme itself, so it needs no registering and no other
 app can take it. `apps/web/src/auth/appSignIn.ts` is the web app's side for both apps; Capacitor's JavaScript is
-loaded only in the phone app's build. Closing the sheet goes back to the sign-in button without an error. A device
+loaded only in the phone app's build. Closing the sheet goes back to the sign-in button without an error; a Google
+account that is not linked closes the sheet too (`#error=not-linked`), and the sign-in page says so. A device
 on a host's LAN pairs with a code, as now.
 
 **Updates outside the App Store** (Lars, 2026-11-03: hosted by us): the server hands out its own web bundle with

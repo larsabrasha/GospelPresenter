@@ -78,4 +78,9 @@ contextBridge.exposeInMainWorld('gpDesktop', {
     ipcRenderer.on('sign-in-callback', on);
     return () => void ipcRenderer.off('sign-in-callback', on);
   },
+  onSignInEnded(cb: (why: 'not-linked') => void) {
+    const on = () => cb('not-linked');
+    ipcRenderer.on('sign-in-not-linked', on);
+    return () => void ipcRenderer.off('sign-in-not-linked', on);
+  },
 });

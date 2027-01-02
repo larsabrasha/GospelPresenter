@@ -12,9 +12,12 @@ interface AppSignIn {
   openSignIn(path: string): Promise<boolean>;
   /** Called with the session token when the sign-in hands it back. Returns an unsubscribe. */
   onSignInCallback(cb: (token: string) => void): () => void;
-  /** Called when the sign-in ended without a token: the phone app's sheet was closed, or failed. The desktop app cannot tell. */
-  onSignInEnded?(cb: (failed: boolean) => void): () => void;
+  /** Called when the sign-in ended without a token. Of these the desktop app can tell only `not-linked`. */
+  onSignInEnded?(cb: (why: SignInEnd) => void): () => void;
 }
+
+/** The phone app's sheet was closed, or failed; or the server handed back that the Google account is not linked. */
+type SignInEnd = 'cancelled' | 'failed' | 'not-linked';
 
 /** The phone app's scheme: a sheet of its own catches it, so it needs no registering and meets no other app's. */
 const PHONE_SCHEME = 'gospelpresenter';
@@ -27,7 +30,7 @@ interface WebAuth {
 
 function phoneSignIn(): AppSignIn {
   const signedIn = new Set<(token: string) => void>();
-  const ended = new Set<(failed: boolean) => void>();
+  const ended = new Set<(why: SignInEnd) => void>();
   const listen = <T>(set: Set<T>, cb: T) => {
     set.add(cb);
     return () => void set.delete(cb);
@@ -36,9 +39,10 @@ function phoneSignIn(): AppSignIn {
   // takes `then` for a method of its own, so it cannot be a promise's value.
   const plugin = import('@capacitor/core').then(({ registerPlugin }) => ({ webAuth: registerPlugin<WebAuth>('WebAuth') }));
   const finish = (url: string) => {
-    const token = new URLSearchParams(new URL(url).hash.slice(1)).get('token') ?? '';
+    const answer = new URLSearchParams(new URL(url).hash.slice(1));
+    const token = answer.get('token') ?? '';
     if (TOKEN.test(token)) signedIn.forEach((cb) => cb(token));
-    else ended.forEach((cb) => cb(true));
+    else ended.forEach((cb) => cb(answer.get('error') === 'not-linked' ? 'not-linked' : 'failed'));
   };
   return {
     callbackScheme: PHONE_SCHEME,
@@ -48,7 +52,7 @@ function phoneSignIn(): AppSignIn {
       // Told on a later task: a sheet that fails at once must not end the sign-in before the page starts waiting for it.
       webAuth.start({ url: serverUrl(path), callbackScheme: PHONE_SCHEME }).then(
         (r) => setTimeout(() => finish(r.url)),
-        (e: { code?: string }) => setTimeout(() => ended.forEach((cb) => cb(e.code !== 'cancelled'))),
+        (e: { code?: string }) => setTimeout(() => ended.forEach((cb) => cb(e.code === 'cancelled' ? 'cancelled' : 'failed'))),
       );
       return true;
     },

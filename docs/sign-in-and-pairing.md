@@ -140,7 +140,9 @@ invitations in the flow rather than accepting them after sign-in, since a person
 the invitation. The ID token is checked with
 Web Crypto: RS256 only, against Google's published keys (cached, fetched again for a new key at most
 once a minute), then `iss`, `aud`, `exp`, `iat`, `nonce`, `sub` and `email_verified`. Why a sign-in was
-refused goes to the server log; the user sees one generic error (spec 01). A browser comes back to
+refused goes to the server log; the user sees one generic error (spec 01), but for a Google account that is linked to
+no one (`not-linked`, issue 154): it says so, and what one can do. It says the same whether or not the account's
+address is someone's here, so never add a word that depends on a lookup of the address. A browser comes back to
 `/signed-in`, and the page collects its session with a one-time cookie (`POST /api/auth/google/finish`),
 so no token is in a URL.
 
@@ -149,7 +151,9 @@ callback_scheme=…` in the system browser (spec 01 device sign-in), or, to acce
 window began; the server hands the token back on the app's callback scheme in the URL fragment. The
 schemes are `gospelpresenter`, `gospelpresenter-test` and `gospelpresenter-local`, compared exactly;
 any other is refused before a sign-in even starts, and no token is minted (AUTH-R10). The app waits 5
-minutes for one callback and ignores any other. A development build uses `gospelpresenter-local` and
+minutes for one callback and ignores any other. Refused as `not-linked`, the app gets `{scheme}://auth#error=not-linked`
+the same way, and goes back to its sign-in with the reason; after any other refusal it waits on, and the person goes
+back with Avbryt. A development build uses `gospelpresenter-local` and
 registers it with the operating system only with `GP_REGISTER_SCHEME=1`, so a dev run does not take
 over the scheme; on macOS it then arrives as `open-url`, elsewhere as a second launch.
 

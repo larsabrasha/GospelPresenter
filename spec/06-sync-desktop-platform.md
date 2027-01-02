@@ -812,7 +812,8 @@ Device scenarios assume the new local-first client (desktop/PWA) with a "simulat
   When the user picks English in Settings, Then the UI reloads in English and their other devices use
   English after their next start.
 - **DESK-A6** Given sign-in started, When the browser hands back `gospelpresenter-test://…#token=…` to the
-  Test build, Then it is signed in; When no callback arrives in 5 min, Then it returns to the login
+  Test build, Then it is signed in; When the browser hands back `…#error=not-linked` (new in 2.0), Then it returns to
+  the login screen, which says why (AUTH-A6); When no callback arrives in 5 min, Then it returns to the login
   screen without an error; When `/app-login?callback_scheme=evil` is requested, Then 400 and no token.
 - **DESK-A7** Given the user signs out, Then the login screen shows and local library data is still
   present after signing in again as the same user.

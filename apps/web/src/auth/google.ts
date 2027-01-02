@@ -62,10 +62,10 @@ export function useDesktopSignIn(onSignedIn: (r: SignInResponse) => void) {
         setError(t('auth.failed'));
       }
     });
-    // The phone app's sheet, closed without a sign-in: back to the button, with an error only if it failed.
-    const offEnded = app.onSignInEnded?.((failed) => {
+    // Ended without a sign-in: back to the button, with an error unless the person closed the phone app's sheet.
+    const offEnded = app.onSignInEnded?.((why) => {
       setWaiting(false);
-      if (failed) setError(t('auth.failed'));
+      if (why !== 'cancelled') setError(t(why === 'not-linked' ? 'error.not-linked' : 'auth.failed'));
     });
     return () => {
       offCallback();

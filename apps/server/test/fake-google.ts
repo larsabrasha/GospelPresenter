@@ -190,11 +190,11 @@ export class TestBrowser {
   }
 
   /** Opens `url` and follows redirects. Ends at a page, or at the first URL that is not http(s). */
-  async open(url: string): Promise<{ url: string; status: number; html: string }> {
+  async open(url: string, headers?: Record<string, string>): Promise<{ url: string; status: number; html: string }> {
     let at = url;
     for (let i = 0; i < 10; i++) {
       if (!/^https?:/.test(at)) return { url: at, status: 0, html: '' };
-      const res = await this.fetch(at);
+      const res = await this.fetch(at, { headers });
       const location = res.headers.get('location');
       if (res.status >= 300 && res.status < 400 && location) {
         at = new URL(location, at).toString();
