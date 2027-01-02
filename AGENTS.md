@@ -99,6 +99,9 @@ the rewrite must match; how to run and compare it: the `old-app-compare` skill
 ## Workflow
 
 - Ask before changing behaviour; the spec and `docs/` say what the app does.
+- A new feature someone can see is off in production until Lars has approved it: a line in
+  `packages/core/src/features.ts` and a condition on its name (`docs/new-features.md`). Not a fix, nor a change to the
+  database, sync, sign-in or security. Only Lars decides that a line goes.
 - A spec change is committed together with the code it describes.
 - Commit only after the checks of "Which e2e specs" pass, and only when asked.
 - A Stop hook (`.claude/hooks/check-app.mjs`) runs `pnpm check:quick` when the turn changed the app's

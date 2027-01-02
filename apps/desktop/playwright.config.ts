@@ -2,6 +2,10 @@ import { availableParallelism } from 'node:os';
 import { defineConfig } from '@playwright/test';
 import { portRanges } from './e2e/ports.ts';
 
+// The new features not approved yet are on in every app the tests start (docs/new-features.md); a test of one turned off
+// starts its own with `launch({ env: { GP_NEW_FEATURES: 'off' } })`, and `GP_NEW_FEATURES=off pnpm e2e` runs them all so.
+process.env.GP_NEW_FEATURES ??= 'on';
+
 export default defineConfig({
   testDir: 'e2e',
   // Builds the app unless turbo just did (a direct `playwright test <spec>`).

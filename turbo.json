@@ -44,7 +44,8 @@
       "passThroughEnv": [
         "GP_E2E_BLOCK",
         "GP_E2E_WORKERS",
-        "GP_E2E_VISIBLE"
+        "GP_E2E_VISIBLE",
+        "GP_NEW_FEATURES"
       ]
     }
   }
